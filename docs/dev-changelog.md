@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-16 - Release Desktop 1.1.193 / Android 1.2.107 / iPad & iPhone 1.1.113 / Website: "Wait for a tap between halves"
+
+- **Ask (client, Messenger):** with Two GIFs per session (strip cut in half for two groups) she wanted a tap before each group's photos. The existing "Wait for a tap" stops after every photo.
+- **What changed:** `advanceMode` gains `'halves'` (`#advanceSelect` option, `#advanceHint`). New `tapAfterShot(index, n)`: `'tap'` = every photo; `'halves'` = only after photo `ceil(n/2)` (0-based index `ceil(n/2) - 1`), the same split as `gifHalfLabel` / Two GIFs. Used by the between-shot pause in `countdownThenCapture` (`tapHere`) and by `isTightAfter`. A retake of that photo waits again; other photos keep `betweenSec`; `#betweenRow` stays visible. Saved/loaded via `snapshotSetup` / `applySetup`; Session step summary says "tap between halves"; ready line "tap after photo N". The Two GIFs hint (`#gifSplitHint`) adds a pointer while `advanceMode === 'auto'` (read in try: `advanceMode` is declared later in the script). Setup guide line updated.
+- **Older apps:** a setup saved as `'halves'` is ignored by older apps (they keep their previous choice).
+- **Checked here:** headless Chrome with a fake camera, real 4-photo sessions: halves stops only after photo 2 ("Tap for photo 3 of 4", still waiting 3 s later), tap stops after 1/2/3, auto never, a retake at the halves stop waits again; 3-photo layout stops after photo 2. assemble-booth --check, test-booth-startup, test-last-photo-wait-save, test-gif-two-halves. Not run on a real laptop, tablet or iPad.
+
 ## 2026-12-16 - Release Desktop 1.1.192 / Android 1.2.106 / iPad & iPhone 1.1.112 / 360 Arm Cam Android 1.0.12 / iOS 1.0.13 / Website
 
 - **What went out:** everything committed but not released after 1.1.191, merged into main together: `ipad-printer-scan` (3b588f8f + eb9fe777), `save-before-print` (650e524f), `spin-event-qr` (3f742b4f), the Custom frames Auto text fields (98383c71, already on main), and the main-only commits b58e38e0 / ed2e9eec (manual-only updates, Desk mask zoom/skin, Canva gradient sky) and 1554433a / d65bddc7. Bumps: Desktop 1.1.191 -> 1.1.192, Android 1.2.105 -> 1.2.106 (versionCode 308), iPad & iPhone 1.1.111 -> 1.1.112 (build 121), 360 Arm Cam Android 1.0.11 -> 1.0.12, iOS 1.0.12 -> 1.0.13 (tags set the version). Not tagged: Roving, Print Helper, Rush ID.

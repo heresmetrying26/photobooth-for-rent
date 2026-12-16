@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.193', date: '2026-12-16' },
   { version: '1.1.192', date: '2026-12-16' },
   { version: '1.1.191', date: '2026-12-16' },
   { version: '1.1.190', date: '2026-12-15' },
@@ -484,7 +485,13 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-16', title: 'Desktop 1.1.192, Android 1.2.106, iPad & iPhone 1.1.112 and 360 Arm Cam 1.0.12 / 1.0.13 & Website: saved before printing, your own live text on frames, iPad Epson Wi-Fi printer finder and updates only when you choose', for: ['website', 'app', 'android', 'ipad'], app: '1.1.192', android: '1.2.106', ipad: '1.1.112',
+    date: '2026-12-16', title: 'Desktop 1.1.193, Android 1.2.107, iPad & iPhone 1.1.113 & Website: wait for a tap between the two halves', for: ['website', 'app', 'android', 'ipad'], app: '1.1.193', android: '1.2.107', ipad: '1.1.113',
+    items: [
+      '✂️ Cutting each print in the middle for two groups? Setup, Session, Countdown, Between photos has a new choice: Wait for a tap between halves. The first half of the photos runs by itself, then the booth stops and waits for a tap before the second half (photos 1 and 2, tap, photos 3 and 4 on a 4-photo strip), so the second group has time to step in. Tap Next photo, or press your clicker. It goes well with Two GIFs in Extras, GIF.'
+    ]
+  },
+  {
+    date: '2026-12-16', title: 'Desktop 1.1.192,Android 1.2.106, iPad & iPhone 1.1.112 and 360 Arm Cam 1.0.12 / 1.0.13 & Website: saved before printing, your own live text on frames, iPad Epson Wi-Fi printer finder and updates only when you choose', for: ['website', 'app', 'android', 'ipad'], app: '1.1.192', android: '1.2.106', ipad: '1.1.112',
     items: [
       '💾 Laptop app: each guest’s finished photo and single shots are now saved on the laptop before their print is sent. If the booth page ever runs out of memory while printing, that guest’s photos are no longer lost. The print waits up to 10 seconds for the save, and saving a single photo never waits for a print.',
       '🔔 Updates only happen when you choose. The laptop app (Windows and Mac) and the Android tablet app never download or install an update by themselves. Tap Download, then Restart now or Install now. Close the laptop app with an update waiting and it asks once: open App updates, or close without updating. On a Mac, tap Open installer to open the download.',

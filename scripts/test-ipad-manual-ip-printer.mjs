@@ -77,5 +77,9 @@ check('iPad Wi-Fi Epson prints through AirPrint first (adoptAirPrint), own modes
   assert.ok(src.includes("if (!p.dialog && !paper.receipt && (await iosAirPrintFor(p, wo)))"));
   assert.ok(src.indexOf('await iosAirPrintFor(p, wo)') < src.indexOf('if (p.escpr) {', src.indexOf('async function printViaWifiRaw')), 'before Epson mode');
 });
+check('iPad L8050 job ends like Epson drivers (LD before JE) and uses port 9100 before LPD on a router', () => {
+  assert.ok(/0x4C, 0x44, 0x00, 0x00\]\)\s*\n\s*trl\.append\(contentsOf: \[0x4A, 0x45, 0x01, 0x00, 0x00\]\)/.test(lpd), 'LD then JE in the trailer');
+  assert.ok(vc.includes('let useLpdFirst = (isL8050 && rawOpenNow) ? false : (wantLpd ||'), 'L8050 with 9100 open skips LPD first');
+});
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); }
 console.log('OK');

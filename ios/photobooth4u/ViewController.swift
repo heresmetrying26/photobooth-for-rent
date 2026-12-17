@@ -3169,9 +3169,13 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                     : EscprNet.genericEscprConfig(opts: opts, borderless: borderless)
 
                 let wantLpd = (opts["lpd"] as? Bool) ?? false
-                let useLpdFirst = wantLpd ||
+                // Epson L8050 on a router: port 9100 first. That is the way Epson's own driver is known to print to it over the network
+                // (CUPS socket://<printer>:9100); the LPD queue left a client's L8050 "busy" with nothing printed. LPD stays the way
+                // for a printer that only opens 515 (the L8050's own Wi-Fi Direct, 192.168.223.1) and the fallback when 9100 refuses.
+                let rawOpenNow = PrinterProbe.isPortOpen(ip: host, port: rawPort, timeout: 1.2)
+                let useLpdFirst = (isL8050 && rawOpenNow) ? false : (wantLpd ||
                     (savedRawPort == 0 && savedLpdPort > 0) ||
-                    (!PrinterProbe.isPortOpen(ip: host, port: rawPort, timeout: 1.2) && PrinterProbe.isPortOpen(ip: host, port: lpdPort, timeout: 1.2))
+                    (!rawOpenNow && PrinterProbe.isPortOpen(ip: host, port: lpdPort, timeout: 1.2)))
 
                 let sets = max(1, min(copies, 20))
                 for c in 0..<sets {

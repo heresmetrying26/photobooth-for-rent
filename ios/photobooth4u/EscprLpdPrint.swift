@@ -614,6 +614,9 @@ enum EscprJob {
         trl.append(contentsOf: [0x1B, 0x40])
         trl.append(contentsOf: [0x1B, 0x28, 0x52, 0x08, 0x00, 0x00])
         trl.append(contentsOf: ascii("REMOTE1"))
+        // LD (load defaults) before JE, as Epson's own drivers end a job (libescpr SendEndJob, the Windows L8050 driver capture) and
+        // as the Android app has sent since 1.2.37. The iPad job ended without it.
+        trl.append(contentsOf: [0x4C, 0x44, 0x00, 0x00])
         trl.append(contentsOf: [0x4A, 0x45, 0x01, 0x00, 0x00])
         trl.append(contentsOf: [0x1B, 0x00, 0x00, 0x00])
         try emit(trl)

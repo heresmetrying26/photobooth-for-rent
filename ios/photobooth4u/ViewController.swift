@@ -380,6 +380,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         userContent.add(self, name: "pbUpdateCheck")
         userContent.add(self, name: "pbUpdateStart")
         userContent.add(self, name: "pbPickAirPrint")
+        userContent.add(self, name: "pbAdoptAirPrint")
         userContent.add(self, name: "pbClearAirPrint")
         userContent.add(self, name: "pbPrintAirPrint")
         userContent.add(self, name: "pbPrintRawTcp")
@@ -548,6 +549,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             },
             clearAirPrint: function() {
               try { window.webkit.messageHandlers.pbClearAirPrint.postMessage({}); } catch (e) {}
+            },
+            adoptAirPrint: function(ip, name) {
+              try { window.webkit.messageHandlers.pbAdoptAirPrint.postMessage({ ip: String(ip || ''), name: String(name || '') }); return true; } catch (e) { return false; }
             },
             savedAirPrint: function() {
               if (typeof window.__pbIosAirPrint === 'string') return window.__pbIosAirPrint;
@@ -2362,6 +2366,52 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         }
     }
 
+    /// Uses the iPad's own AirPrint for a Wi-Fi printer the booth found by its address (an Epson L8050 on the router or on its
+    /// Wi-Fi Direct). AirPrint is what other photo booth apps use: iPadOS makes the print job itself and keeps sending it even if the
+    /// app is left. Asks the printer at ipp://<address>:631/ipp/print; when it answers, it becomes the saved Silent AirPrint printer
+    /// (only if none is saved, or the saved one is this printer). Answers through window.__pbAdoptAirPrintDone({ok, name, reason}).
+    private func adoptAirPrint(ip rawIp: String, name: String) {
+        let host = String(rawIp.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ":", maxSplits: 1).first ?? "")
+        func reply(_ ok: Bool, _ shown: String, _ reason: String) {
+            let obj: [String: Any] = ["ok": ok, "ip": rawIp, "name": shown, "reason": reason]
+            let json = safeJsJson(obj, fallback: "{\"ok\":false}")
+            DispatchQueue.main.async { [weak self] in
+                self?.webView?.evaluateJavaScript("window.__pbAdoptAirPrintDone&&window.__pbAdoptAirPrintDone(\(json));", completionHandler: nil)
+            }
+        }
+        guard UIPrintInteractionController.isPrintingAvailable,
+              host.range(of: "^\\d{1,3}(\\.\\d{1,3}){3}$", options: .regularExpression) != nil,
+              let url = URL(string: "ipp://\(host):631/ipp/print") else {
+            reply(false, "", "unavailable")
+            return
+        }
+        let saved = UserDefaults.standard.string(forKey: airprintUrlKey) ?? ""
+        if !saved.isEmpty, URL(string: saved)?.host != host {
+            reply(false, "", "other-saved")            // the operator picked another AirPrint printer: leave it alone
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            let printer = UIPrinter(url: url)
+            var done = false
+            let timeout = DispatchWorkItem { if !done { done = true; reply(false, "", "timeout") } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8.0, execute: timeout)
+            printer.contactPrinter { available in
+                DispatchQueue.main.async {
+                    guard !done else { return }
+                    done = true
+                    timeout.cancel()
+                    guard available else { reply(false, "", "no-airprint"); return }
+                    let shown = !printer.displayName.isEmpty && printer.displayName != host ? printer.displayName : (name.isEmpty ? host : name)
+                    UserDefaults.standard.set(url.absoluteString, forKey: self.airprintUrlKey)
+                    UserDefaults.standard.set(shown, forKey: self.airprintNameKey)
+                    self.emitAirPrintEvent(name: shown, url: url.absoluteString)
+                    reply(true, shown, "")
+                }
+            }
+        }
+    }
+
     private func clearSavedAirPrint() {
         UserDefaults.standard.removeObject(forKey: airprintUrlKey)
         UserDefaults.standard.removeObject(forKey: airprintNameKey)
@@ -3204,6 +3254,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             performIosUpdate(download: true)
         } else if message.name == "pbPickAirPrint" {
             pickSavedAirPrint()
+        } else if message.name == "pbAdoptAirPrint", let dict = message.body as? [String: Any] {
+            adoptAirPrint(ip: (dict["ip"] as? String) ?? "", name: (dict["name"] as? String) ?? "")
         } else if message.name == "pbClearAirPrint" {
             clearSavedAirPrint()
         } else if message.name == "pbPrintAirPrint", let dict = message.body as? [String: Any] {

@@ -65,5 +65,16 @@ check('ready check flags a printer stuck "busy" while the booth is not printing;
   assert.ok(src.includes('function escprStayInAppHint()'));
   assert.equal((src.match(/escprStayInAppHint\(\);/g) || []).length, 2);
 });
+check('iPad Wi-Fi Epson prints through AirPrint first (adoptAirPrint), own modes stay as fallback', () => {
+  assert.ok(vc.includes('userContent.add(self, name: "pbAdoptAirPrint")'));
+  assert.ok(vc.includes('adoptAirPrint: function(ip, name)'));
+  assert.ok(vc.includes('message.name == "pbAdoptAirPrint"'));
+  assert.ok(vc.includes('URL(string: "ipp://\\(host):631/ipp/print")'), 'AirPrint URL from the address');
+  assert.ok(vc.includes('reply(false, "", "other-saved")'), 'never replaces a different saved AirPrint printer');
+  assert.ok(src.includes('function iosAirPrintFor(p, wo)'));
+  assert.ok(src.includes("(wo && wo.quality === 'high720')"), 'High 720 dpi keeps Epson mode');
+  assert.ok(src.includes("if (!p.dialog && !paper.receipt && (await iosAirPrintFor(p, wo)))"));
+  assert.ok(src.indexOf('await iosAirPrintFor(p, wo)') < src.indexOf('if (p.escpr) {', src.indexOf('async function printViaWifiRaw')), 'before Epson mode');
+});
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); }
 console.log('OK');

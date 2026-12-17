@@ -72589,12 +72589,45 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (cv && !done.has(cv)) { done.add(cv); pbReleaseCanvas(cv); }
         }
       }
+      // iPad: Wi-Fi Epson printers go through AirPrint when the printer answers AirPrint at its address (checked once per address per
+      // app session). The printer becomes the saved Silent AirPrint printer, so there is no pop-up. Older iPad apps lack adoptAirPrint.
+      const iosAirPrintAdopted = {};
+      function iosAirPrintFor(p, wo) {
+        if (!IOS_APP || !p || !p.ip || p.usb || p.dialog || !epsonLNetPrinter(p) || (wo && wo.quality === 'high720')) return Promise.resolve(false);
+        if (!window.__PBPrint || typeof window.__PBPrint.adoptAirPrint !== 'function' || typeof window.__PBPrint.print !== 'function') return Promise.resolve(false);
+        const ip = wdHost(p);
+        if (!iosAirPrintAdopted[ip]) {
+          iosAirPrintAdopted[ip] = new Promise(resolve => {
+            const prev = window.__pbAdoptAirPrintDone;
+            const t = setTimeout(() => { window.__pbAdoptAirPrintDone = prev; resolve(false); }, 10000);
+            window.__pbAdoptAirPrintDone = (r) => {
+              if (!r || String(r.ip || '').split(':')[0] !== ip) { try { if (typeof prev === 'function') prev(r); } catch (e) { } return; }
+              clearTimeout(t); window.__pbAdoptAirPrintDone = prev;
+              try { if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'AirPrint for ' + (p.name || ip) + ' at ' + ip + ': ' + (r.ok ? 'yes (' + (r.name || '') + ')' : 'no (' + (r.reason || '') + ')'), null, true); } catch (e) { }
+              if (r.ok) { try { showToast('Printing through AirPrint on ' + (r.name || p.name || ip) + ' (no pop-ups).', 4500); } catch (e) { } }
+              resolve(!!r.ok);
+            };
+            if (!window.__PBPrint.adoptAirPrint(ip, p.name || '')) { clearTimeout(t); window.__pbAdoptAirPrintDone = prev; resolve(false); }
+          });
+        }
+        return iosAirPrintAdopted[ip];
+      }
       async function printViaWifiRaw(all, paper, printer, wopts) {
         const p = printer || wifiPrinter;
         let nowPhoto = false;
         if (p && !p.dialog && p.raw && !p.ipp && !p.escpr) { try { nowPhoto = await iosEnsureIppKind(p); } catch (e) { } }
         if (nowPhoto) showToast('This is a photo printer (' + p.name + '): printing the photo with its photo mode.', 5000);
         const wo = (nowPhoto ? null : wopts) || wifiOpts(p);               // the printer's own colour / quality / paper type
+        // iPad + Epson L8050 (or another Epson ink-tank) on Wi-Fi: print through the iPad's own AirPrint, like other photo booth apps.
+        // iPadOS makes the job and keeps sending it when the app is left; the app's own Epson mode left a client's L8050 "busy"
+        // with nothing printed. The app's own modes stay as the fallback (no AirPrint answer, or High 720 dpi picked).
+        if (!p.dialog && !paper.receipt && (await iosAirPrintFor(p, wo))) {
+          const dlgA = pbEncodePrintDataUrls(all, 'image/jpeg', 0.92, paper);
+          const drA = JSON.parse(window.__PBPrint.print('Photobooth ' + (paper.name || ''), paper.w, paper.h, JSON.stringify(dlgA)) || '{}');
+          if (!drA.ok) throw new Error(drA.error || 'AirPrint did not open.');
+          _pbLastPrintSentAt = Date.now();
+          return;
+        }
         if (p.dialog) {
           // Android / iOS native print system: AirPrint on iPad, Android print dialog on Android.
           const dlg = pbEncodePrintDataUrls(all, 'image/jpeg', 0.92, paper);

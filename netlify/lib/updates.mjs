@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.194', date: '2026-12-17' },
   { version: '1.1.193', date: '2026-12-16' },
   { version: '1.1.192', date: '2026-12-16' },
   { version: '1.1.191', date: '2026-12-16' },
@@ -484,6 +485,16 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-17', title: 'Desktop 1.1.194, Android 1.2.108, iPad & iPhone 1.1.115 & Website: prints no longer wait for saves, safer photo retries, steadier Tablet Bridge and easier diagnostics', for: ['website', 'app', 'android', 'ipad'], app: '1.1.194', android: '1.2.108', ipad: '1.1.115',
+    items: [
+      '🖨️ Laptop app (offline mode): printing no longer pauses up to 10 seconds waiting for all photos to finish saving first. Prints now go out right away again, matching how the booth worked before Desktop 1.1.192.',
+      '💾 Laptop app, Android tablet and iPad: when a photo, single shot or GIF fails to save on the device, the booth now retries up to 5 times before placing it in the waiting list to save later. On the laptop app, retries never create duplicate copies like photo (2) when the same picture is already saved.',
+      '📱 Laptop app & Tablet Bridge: steadier long-event connection with lower memory use when sharing previews, cleaner restarts after installing an update, and faster memory cleanup when rotating or deleting shots.',
+      '🩺 Laptop app & Android tablet: you can now send the diagnostics log and hang trace to support whenever you have internet, even while using Offline Mode.',
+      '📶 iPad & iPhone 1.1.115 also includes the updated offline booth page with automatic Wi-Fi photo printer finding.'
+    ]
+  },
   {
     date: '2026-12-17', title: 'Website & iPad: the iPad finds your Wi-Fi photo printer on the Wi-Fi it is on', for: ['website', 'ipad'],
     items: [

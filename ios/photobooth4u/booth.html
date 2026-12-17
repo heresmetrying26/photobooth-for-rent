@@ -77941,7 +77941,9 @@ async function encodeMp4(framesObj, opts) {
       // app session). The printer becomes the saved Silent AirPrint printer, so there is no pop-up. Older iPad apps lack adoptAirPrint.
       const iosAirPrintAdopted = {};
       function iosAirPrintFor(p, wo) {
-        if (!IOS_APP || !p || !p.ip || p.usb || p.dialog || !epsonLNetPrinter(p) || (wo && wo.quality === 'high720')) return Promise.resolve(false);
+        // Only for a printer that answered IPP (port 631) when it was found: the Epson L8050 itself has no AirPrint (it only opens
+        // 515 / 9100), so asking AirPrint there would only add a wait before the Epson mode.
+        if (!IOS_APP || !p || !p.ip || p.usb || p.dialog || !p.ipp || !epsonLNetPrinter(p) || (wo && wo.quality === 'high720')) return Promise.resolve(false);
         if (!window.__PBPrint || typeof window.__PBPrint.adoptAirPrint !== 'function' || typeof window.__PBPrint.print !== 'function') return Promise.resolve(false);
         const ip = wdHost(p);
         if (!iosAirPrintAdopted[ip]) {

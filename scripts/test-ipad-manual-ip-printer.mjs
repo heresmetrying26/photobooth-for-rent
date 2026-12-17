@@ -73,6 +73,7 @@ check('iPad Wi-Fi Epson prints through AirPrint first (adoptAirPrint), own modes
   assert.ok(vc.includes('reply(false, "", "other-saved")'), 'never replaces a different saved AirPrint printer');
   assert.ok(src.includes('function iosAirPrintFor(p, wo)'));
   assert.ok(src.includes("(wo && wo.quality === 'high720')"), 'High 720 dpi keeps Epson mode');
+  assert.ok(src.includes('p.usb || p.dialog || !p.ipp || !epsonLNetPrinter(p)'), 'only printers that answered IPP 631 (the L8050 has no AirPrint)');
   assert.ok(src.includes("if (!p.dialog && !paper.receipt && (await iosAirPrintFor(p, wo)))"));
   assert.ok(src.indexOf('await iosAirPrintFor(p, wo)') < src.indexOf('if (p.escpr) {', src.indexOf('async function printViaWifiRaw')), 'before Epson mode');
 });

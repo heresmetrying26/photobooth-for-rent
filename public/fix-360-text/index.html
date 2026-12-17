@@ -87,6 +87,11 @@
     .note { font-size: 12.5px; line-height: 1.45; border-radius: 10px; padding: 8px 11px; margin-top: 10px; }
     .note.warn { background: var(--amber-bg); color: var(--amber); }
     .note.ok { background: var(--green-bg); color: var(--green); }
+    .pill-warn { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 800; background: var(--amber-bg); color: var(--amber); vertical-align: 1px; }
+    .chk { display: flex; align-items: flex-start; gap: 9px; margin: 0 0 12px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: #FAF7F2; cursor: pointer; font-size: 13.5px; line-height: 1.4; }
+    .chk input { width: 17px; height: 17px; margin-top: 2px; accent-color: var(--red); flex: none; }
+    .chk b { display: block; color: var(--ink); }
+    .chk small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
     .live { display: flex; gap: 14px; align-items: center; margin-top: 12px; }
     #liveCanvas { width: 120px; max-height: 200px; object-fit: contain; border-radius: 8px; background: #000; }
     .help ul { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--ink); line-height: 1.55; }
@@ -183,7 +188,12 @@
 
     <section class="card" id="step3" hidden>
       <h2><span class="num">3</span>Make the new videos</h2>
-      <p class="lead" id="makeLead">The new videos keep the size, frame rate and sound of the originals. Keep this page open until they are done.</p>
+      <p class="lead" id="makeLead">The new videos keep the size and sound of the originals. Any video over 60 fps is automatically saved at smooth 30 fps so iPhone Photos and QuickTime play it at normal speed. Keep this page open until they are done.</p>
+      <div class="note warn" id="fpsNote" hidden style="margin:0 0 12px"></div>
+      <label class="chk" id="fixSpeedWrap">
+        <input type="checkbox" id="fixSpeedOnly">
+        <span><b>Fix iPhone slow-mo playback only (keep the current text)</b><small>Use this when your names are already right, and you only want to stop iPhone Photos / QuickTime from playing the video in slow motion.</small></span>
+      </label>
       <div class="row">
         <button class="btn primary" type="button" id="makeBtn">✨ Make the new videos</button>
         <button class="btn" type="button" id="stopBtn" hidden>■ Stop</button>
@@ -204,7 +214,8 @@
       <h2>Good to know</h2>
       <ul>
         <li>The old text is erased (filled in with the colours around it), blurred or covered with a colour band, and the new text is drawn on top in the same style as the 360 apps. The music and sound are kept as they are.</li>
-        <li>Works best on a laptop with Chrome or Edge. On iPhone or iPad, use Safari. The new videos are MP4, the same size and frame rate as the originals, and the sound is copied as it is.</li>
+        <li>Works best on a laptop with Chrome or Edge. On iPhone or iPad, use Safari. Videos over 60 fps are automatically converted to smooth 30 fps so iPhone Photos and QuickTime play them at normal speed instead of slow motion.</li>
+        <li>Need to fix iPhone slow-mo playback on already-recorded videos without changing the text? Tick "Fix iPhone slow-mo playback only" in step 3 and click Make the new videos.</li>
         <li>On a laptop with Chrome or Edge, "Replace the old file" saves the new video over the old one, with the same name in the same folder. On a phone, save the new video to Photos or Gallery, then delete the old one.</li>
         <li>Made the videos on the laptop app? There you can also make them again without the old text: open the video in 360, tap Edit again, change the text, then Process changes.</li>
         <li>To stop this from happening again, update the 360 app to the newest version and check the names on the preview before the first guest.</li>
@@ -240,6 +251,7 @@
     var S = {
       box: { x: 0.08, y: 0.80, w: 0.84, h: 0.15 },
       cover: 'fill', blur: 70, dark: 20, band: '#1c1a1e',
+      speedOnly: false,
       t1: { text: '', font: 'cursive', color: '#fff2a8', size: 52, x: 0.5, y: 0.855 },
       t2: { text: '', font: 'serif', color: '#ffffff', size: 30, x: 0.5, y: 0.92 }
     };
@@ -394,9 +406,9 @@
     // src is a <video> or a function that draws the frame; s = the settings (the live ones by default).
     function paint(ctx, src, W, H, original, s) {
       if (typeof src === 'function') src(ctx, W, H); else ctx.drawImage(src, 0, 0, W, H);
-      if (original) return;
-      var live = !s || s === S;
       s = s || S;
+      if (original || s.speedOnly) return;
+      var live = !s || s === S;
       applyCover(ctx, W, H, s);
       drawLine(ctx, W, H, 1, s.t1, live);
       drawLine(ctx, W, H, 2, s.t2, live);
@@ -413,7 +425,7 @@
       if (!pv.videoWidth) return;
       var W = stage.width, H = stage.height;
       paint(sctx, pv, W, H, showOrig);
-      if (showOrig) return;
+      if (showOrig || S.speedOnly) return;
       // guides (not in the made video)
       var b = boxPx(W, H), hp = handlePx(), lw = Math.max(2, Math.round(W / 360));
       sctx.save();
@@ -579,6 +591,12 @@
     }
     bindFont('t1Font', S.t1); bindFont('t2Font', S.t2);
     setCover(S.cover);
+    $('fixSpeedOnly').checked = !!S.speedOnly;
+    $('fixSpeedOnly').onchange = function () {
+      S.speedOnly = !!this.checked;
+      save();
+      if (!playing) drawStage();
+    };
     $('pickColorBtn').onclick = function () { picking = !picking; this.classList.toggle('on', picking); };
     $('centerBtn').onclick = function () {
       var b = S.box, two = String(S.t2.text || '').trim() !== '';
@@ -602,7 +620,7 @@
       var added = 0;
       Array.prototype.forEach.call(list || [], function (f, i) {
         if (!/^video\//.test(f.type) && !/\.(mp4|mov|m4v|webm)$/i.test(f.name)) return;
-        items.push({ id: ++seq, file: f, handle: (handles && handles[i]) || null, url: URL.createObjectURL(f), name: f.name, dur: 0, w: 0, h: 0, status: 'ready', pct: 0, out: null, thumb: '' });
+        items.push({ id: ++seq, file: f, handle: (handles && handles[i]) || null, url: URL.createObjectURL(f), name: f.name, dur: 0, w: 0, h: 0, fps: 0, status: 'ready', pct: 0, out: null, thumb: '' });
         added++;
       });
       if (!added) return;
@@ -611,6 +629,27 @@
       readInfo();
     }
     var infoBusy = false;
+    async function probeFps(it) {
+      if (!EXACT || it.fpsProbed || it.fpsProbing) return;
+      it.fpsProbing = true;
+      var input = null;
+      try {
+        var MB = await loadMB();
+        input = new MB.Input({ formats: MB.ALL_FORMATS, source: new MB.BlobSource(it.file) });
+        var vt = await input.getPrimaryVideoTrack();
+        if (vt) {
+          var st = await vt.computePacketStats();
+          if (st && st.averagePacketRate && isFinite(st.averagePacketRate)) {
+            it.fps = Math.round(st.averagePacketRate);
+          }
+        }
+      } catch (e) { }
+      finally {
+        it.fpsProbing = false;
+        it.fpsProbed = true;
+        try { input && input.dispose && input.dispose(); } catch (e) { }
+      }
+    }
     function readInfo() {
       if (infoBusy) return;
       var it = items.find(function (x) { return !x.thumb && !x.infoFailed; });
@@ -618,7 +657,10 @@
       infoBusy = true;
       var v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.preload = 'auto';
-      var done = function () { infoBusy = false; v.removeAttribute('src'); v.load(); renderList(); readInfo(); };
+      var done = function () {
+        v.removeAttribute('src'); v.load();
+        probeFps(it).then(function () { infoBusy = false; renderList(); readInfo(); }, function () { infoBusy = false; renderList(); readInfo(); });
+      };
       v.onloadedmetadata = function () {
         it.dur = v.duration; it.w = v.videoWidth; it.h = v.videoHeight;
         try { v.currentTime = Math.min(1, (v.duration || 2) / 2); } catch (e) { done(); }
@@ -645,7 +687,13 @@
         var mid = document.createElement('div');
         var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = it.name;
         var meta = document.createElement('div'); meta.className = 'meta';
-        meta.textContent = (it.dur ? fmt(it.dur) : '…') + (it.w ? ' · ' + it.w + '×' + it.h : '') + ' · ' + (it.file.size / 1048576).toFixed(1) + ' MB';
+        meta.textContent = (it.dur ? fmt(it.dur) : '…') + (it.w ? ' · ' + it.w + '×' + it.h : '') + (it.fps ? ' · ' + it.fps + ' fps' : '') + ' · ' + (it.file.size / 1048576).toFixed(1) + ' MB';
+        if (it.fps > 60) {
+          var warn = document.createElement('span');
+          warn.className = 'pill-warn';
+          warn.textContent = '⚠ iPhone slow-mo (' + it.fps + ' fps → 30 fps)';
+          meta.appendChild(warn);
+        }
         mid.appendChild(nm); mid.appendChild(meta);
         if (it.status === 'making') { var bar = document.createElement('div'); bar.className = 'bar'; bar.innerHTML = '<i style="width:' + Math.round(it.pct * 100) + '%"></i>'; mid.appendChild(bar); }
         var right = document.createElement('div'); right.className = 'row'; right.style.justifyContent = 'flex-end';
@@ -696,6 +744,16 @@
       $('dlAllBtn').hidden = doneCount < 2;
       $('replAllBtn').hidden = items.filter(function (x) { return x.status === 'done' && x.out && x.handle && !x.replaced; }).length < 2;
       $('replAllBtn').disabled = busy;
+      var highFps = items.filter(function (x) { return x.fps > 60; });
+      var fn = $('fpsNote');
+      if (fn) {
+        if (highFps.length) {
+          fn.hidden = false;
+          fn.textContent = '⚠ ' + highFps.length + ' video' + (highFps.length === 1 ? ' is' : 's are') + ' above 60 fps (which makes iPhone Photos and QuickTime play them in slow motion). They will automatically be saved at smooth 30 fps so they play at normal speed everywhere.';
+        } else {
+          fn.hidden = true;
+        }
+      }
     }
     // Chrome / Edge on a laptop: open the files with a handle so "Replace the old file" can save over them.
     $('pickBtn').onclick = async function () {
@@ -755,16 +813,25 @@
         var W = await vt.getDisplayWidth(), H = await vt.getDisplayHeight();
         if (!W || !H) return null;
         var dur = 0; try { dur = await input.computeDuration(); } catch (e) { }
-        var orig = 0;
-        try { var st = await vt.computePacketStats(); orig = st && st.averageBitrate || 0; } catch (e) { }
+        var orig = 0, srcFps = it.fps || 0;
+        try {
+          var st = await vt.computePacketStats();
+          if (st && st.averageBitrate) orig = st.averageBitrate;
+          if (st && st.averagePacketRate && isFinite(st.averagePacketRate)) srcFps = st.averagePacketRate;
+        } catch (e) { }
+        if (srcFps > 0) it.fps = Math.round(srcFps);
         if (!orig) orig = it.file.size * 8 / Math.max(1, dur || it.dur || 1);
-        // never below the original's own bitrate (+25%), so the rest of the picture keeps its quality
-        var rate = Math.round(Math.min(50e6, Math.max(W * H * 30 * 0.12, orig * 1.25)));
-        // Guests' online QR links can pass on a video of up to 30 MB: when the original fits, keep the new one under it too.
-        if (it.file.size <= 30 * 1048576 && dur > 0) {
+        // Apple Photos and QuickTime auto-enable Slo-Mo on videos >= ~85-100 fps.
+        // Always normalize high-FPS inputs (>60 fps) or speed-only repairs to strict 30 fps CFR.
+        var capTo30 = (srcFps > 60) || !!set.speedOnly;
+        var effectiveOrig = (capTo30 && srcFps > 35) ? (orig * (30 / srcFps)) : orig;
+        // Keep crisp quality while avoiding carrying bloated ~100 fps bitrates into a 30 fps output
+        var rate = Math.round(Math.min(50e6, Math.max(W * H * 30 * (capTo30 ? 0.15 : 0.12), effectiveOrig * 1.25)));
+        // Guests' online QR links can pass on a video of up to 30 MB: keep repaired / under-30-MB videos under 27 MB too.
+        if ((it.file.size <= 30 * 1048576 || capTo30) && dur > 0) {
           var aRate = 192000;
           try { var at = await input.getPrimaryAudioTrack(); if (!at) aRate = 0; else { var ast = await at.computePacketStats(); if (ast && ast.averageBitrate) aRate = ast.averageBitrate; } } catch (e) { }
-          var room = Math.floor(27 * 1048576 * 8 / dur - aRate);
+          var room = Math.floor(26 * 1048576 * 8 / dur - aRate);
           if (room > 1e6 && room < rate) rate = room;
         }
         var codec = await MB.getFirstEncodableVideoCodec(['avc', 'hevc'], { width: W, height: H, bitrate: rate });
@@ -772,16 +839,18 @@
         var c = $('liveCanvas'); c.width = W; c.height = H;
         var ctx = c.getContext('2d');
         var output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new MB.BufferTarget() });
+        var videoCfg = {
+          codec: codec, bitrate: rate, forceTranscode: true, allowTransformationMetadata: false,
+          processedWidth: W, processedHeight: H,
+          process: function (sample) {
+            paint(ctx, function (cx, w, h) { sample.draw(cx, 0, 0, w, h); }, W, H, false, set);
+            return c;
+          }
+        };
+        if (capTo30) videoCfg.frameRate = 30;
         var conv = await MB.Conversion.init({
           input: input, output: output, showWarnings: false,
-          video: {
-            codec: codec, bitrate: rate, forceTranscode: true, allowTransformationMetadata: false,
-            processedWidth: W, processedHeight: H,
-            process: function (sample) {
-              paint(ctx, function (cx, w, h) { sample.draw(cx, 0, 0, w, h); }, W, H, false, set);
-              return c;
-            }
-          },
+          video: videoCfg,
           audio: {}
         });
         if (!conv.isValid) return null;
@@ -793,7 +862,7 @@
         curConv = null;
         var buf = output.target.buffer;
         if (!buf || !buf.byteLength) return null;
-        it.how = 'exact'; it.rate = rate; it.codec = codec;
+        it.how = 'exact'; it.rate = rate; it.codec = codec; it.outFps = capTo30 ? 30 : (it.fps || 0);
         return new Blob([buf], { type: 'video/mp4' });
       } finally {
         curConv = null;
@@ -821,9 +890,9 @@
       if (!audioCtx) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
       return audioCtx;
     }
-    function outName(name, type) {
+    function outName(name, type, speedOnly) {
       var base = String(name).replace(/\.[a-z0-9]+$/i, '');
-      return base + '-new-text' + (/mp4/.test(type) ? '.mp4' : '.webm');
+      return base + (speedOnly ? '-30fps' : '-new-text') + (/mp4/.test(type) ? '.mp4' : '.webm');
     }
     function waitEvent(el, ev, ms) {
       return new Promise(function (res, rej) {
@@ -856,7 +925,7 @@
       }
       if (!blob || !blob.size) throw new Error('The browser made an empty video. Try Chrome or Edge.');
       if (it.out) URL.revokeObjectURL(it.out.url);
-      it.out = { blob: blob, url: URL.createObjectURL(blob), name: outName(it.name, blob.type), type: blob.type };
+      it.out = { blob: blob, url: URL.createObjectURL(blob), name: outName(it.name, blob.type, !!set.speedOnly), type: blob.type };
       it.status = 'done'; it.pct = 1; it.replaced = false; it.replaceErr = '';
       it.madeWith = JSON.stringify(set);
     }
@@ -871,8 +940,8 @@
       var ctx = c.getContext('2d');
       if (v.currentTime > 0.01) { v.currentTime = 0; await waitEvent(v, 'seeked', 10000); }
       paint(ctx, v, W, H, false, set);
-      // a new frame each time the video shows one (its own frame rate); fixed 30 where frame callbacks are missing
-      var stream = ('requestVideoFrameCallback' in v) ? c.captureStream() : c.captureStream(30);
+      // Always cap recorder fallback to 30 fps so 120 Hz ProMotion screens / >60 fps sources never trigger iOS Slo-Mo
+      var stream = c.captureStream(30);
       var ac = getAudio(), src = null;
       if (ac) {
         try {
@@ -920,8 +989,9 @@
     var wake = null;
     async function makeAll() {
       if (busy || !items.length) return;
-      if (!String(S.t1.text || '').trim() && !String(S.t2.text || '').trim() && S.cover === 'none') {
-        alert('Type the new text first (or choose how to hide the old text).');
+      var hasHighFps = items.some(function (x) { return x.fps > 60; });
+      if (!S.speedOnly && !hasHighFps && !String(S.t1.text || '').trim() && !String(S.t2.text || '').trim() && S.cover === 'none') {
+        alert('Type the new text first (or tick "Fix iPhone slow-mo playback only" below).');
         return;
       }
       busy = true; stopReq = false;

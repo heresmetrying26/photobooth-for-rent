@@ -290,10 +290,16 @@ async function gbDownloadAll(items, btn, base) {
       row.appendChild(sh);
     }
 
+    var isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    var isAndroid = /Android/.test(navigator.userAgent);
     var dlLabel = vid ? 'Save video' : gif ? 'Save GIF' : solo ? 'Save solo photo' : 'Save photo';
     var savedNote = el('div', 'tip');
-    savedNote.style.cssText = 'display:none;background:#e8f6ee;border:1px solid #b7e2c8;color:#1b5e36;border-radius:10px;padding:10px 12px;font-weight:600';
-    savedNote.textContent = 'Saved! You can now switch back to your regular Wi-Fi or Mobile Data so the next guest can connect fast.';
+    savedNote.style.cssText = 'display:none;background:#e8f6ee;border:1px solid #b7e2c8;color:#1b5e36;border-radius:10px;padding:10px 12px;font-weight:600;text-align:left';
+    if(isIos){
+      savedNote.innerHTML = '<b>Downloaded!</b> Next on iPhone: open <b>Downloads</b> (tap the blue <b>↓</b> arrow or <b>•••</b> → Downloads) → tap the file → Share → <b>' + (vid ? 'Save Video' : 'Save Image') + '</b>. Then you can switch back to your regular Wi-Fi or Mobile Data.';
+    } else {
+      savedNote.textContent = 'Saved! You can now switch back to your regular Wi-Fi or Mobile Data so the next guest can connect fast.';
+    }
     var dl = el('a', 'btn' + (navigator.share && window.isSecureContext ? ' alt' : ''), dlLabel);
     dl.href = src + '?dl=1'; dl.setAttribute('download', name);
     dl.onclick = function(){ track('downloads'); setTimeout(function(){ savedNote.style.display = 'block'; }, 900); };
@@ -357,9 +363,7 @@ async function gbDownloadAll(items, btn, base) {
     wrap.appendChild(row);
     wrap.appendChild(savedNote);
     var tip = el('p', 'tip');
-    var isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-    var isAndroid = /Android/.test(navigator.userAgent);
-    if(isIos) tip.innerHTML = '<b>How to save on iPhone:</b><br>1. Tap <b>' + dlLabel + '</b>.<br>2. Tap the blue download arrow ⬇️ in Safari’s address bar, then tap the file.<br>3. Tap Share &gt; <b>' + (vid ? 'Save Video' : 'Save Image') + '</b> to keep it in Photos.<br><span style="display:block;margin-top:6px;opacity:.88"><b>iPhone stuck loading?</b> Turn <b>Mobile Data (4G/5G) OFF</b> for 5 seconds, stay on Booth Wi-Fi, then reload.</span>';
+    if(isIos) tip.innerHTML = '<b>How to save to iPhone Photos:</b><br>1. Tap <b>' + dlLabel + '</b>, then tap <b>Download</b>.<br>2. Open <b>Downloads</b> (tap the blue <b>↓</b> arrow or <b>•••</b> → Downloads), then tap the file.<br>3. Tap Share &gt; <b>' + (vid ? 'Save Video' : 'Save Image') + '</b> to keep it in Photos.<br><span style="display:block;margin-top:6px;opacity:.88"><b>iPhone stuck loading?</b> Turn <b>Mobile Data (4G/5G) OFF</b> for 5 seconds, stay on Booth Wi-Fi, then reload.</span>';
     else if(isAndroid) tip.innerHTML = '<b>How to save on Android:</b><br>Tap <b>' + dlLabel + '</b>. It downloads directly to your device and appears in Google Photos / Gallery.';
     else tip.innerHTML = 'Tap <b>' + dlLabel + '</b> to download directly to your device.';
     wrap.appendChild(tip);

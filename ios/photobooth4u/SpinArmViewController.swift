@@ -1881,7 +1881,12 @@ final class SpinArmViewController: UIViewController,
         case .failure(let err):
             sourceToSave = rawURL
             removeAfterSave = [rawURL]
-            showToast("Render fallback (raw saved): \(err.localizedDescription)")
+            let rawFps = AVURLAsset(url: rawURL).tracks(withMediaType: .video).first?.nominalFrameRate ?? 0
+            if rawFps.isFinite && rawFps > 65.0 {
+                showToast("Render fallback (raw \(Int(rawFps.rounded())) fps saved — switch to 60 FPS if iPhone plays slow)")
+            } else {
+                showToast("Render fallback (raw saved): \(err.localizedDescription)")
+            }
         }
 
         let saved = PBLocal.shared.saveVideoFile(

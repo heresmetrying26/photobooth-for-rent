@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-16 - 360 Standalone iOS & `/fix-360-text/`: fix ~100 fps exports triggering iPhone Photos / QuickTime Slo-Mo (unreleased)
+
+- **Report (client, Messenger, 360 Arm Cam standalone iOS app + `/fix-360-text/`):** `95_360_spin.mp4` (`0:25`, `34.1 MB`) played normally in Safari/Files, but once saved to iPhone Photos stretched to `01:16` with pitched-down slow-mo audio (`Edit → Playback Speed` showed `100% · 100 fps`). Running `70_360_spin.mp4` (`0:21`, `720×1280`, `28.4 MB`) through `/fix-360-text/` produced `70_360_spin-new-text.mp4` which also stretched to `01:08` in macOS QuickTime Player.
+- **Root cause:** `AVMutableVideoComposition(asset: composition) { ... }` in `ios/photobooth4u/SpinRenderer.swift` set `sourceTrackIDForFrameTiming` to the composition video track ID instead of `kCMPersistentTrackID_Invalid`, causing `AVAssetExportSession` to ignore `videoComp.frameDuration = 1/30` and emit high-FPS/VFR timestamps (~100 fps on 120 fps recordings + ~10.9 Mbps bloated 720p files that also exceeded the 27 MB cloud-sync cap). Apple Photos & QuickTime auto-enable Slo-Mo on videos >= ~85–100 fps. `/fix-360-text/` did not set Mediabunny `frameRate`, preserving the ~100 fps stream.
+- **What changed:**
+  - `ios/photobooth4u/SpinRenderer.swift` (shared by standalone **360 Arm Cam** and main **photobooth4u** iOS/iPad targets): decoupled `videoComp.sourceTrackIDForFrameTiming = kCMPersistentTrackID_Invalid`; added strict 30 fps CFR `exportStrict30FpsMP4` (`AVAssetReaderVideoCompositionOutput` + `AVAssetReaderAudioMixOutput` → `AVAssetWriter` with quantized `0/30, 1/30, ...` PTS slots, explicit H.264 High profile bitrates matching Android parity ~4.2 Mbps 720p / ~7.5 Mbps 1080p, `AVVideoAllowFrameReorderingKey: false`, `+faststart`, empty metadata) with `AVAssetExportSession` fallback; capped `buildReversedClip` intermediate reverse clips to <=60 fps; added synchronous `normalizeHighFpsFallbackSync` guard if full FX export fails on >65 fps captures.
+  - `ios/photobooth4u/SpinArmViewController.swift`: warns clearly if a >65 fps raw clip ever reaches the last-resort raw fallback.
+  - `ios/photobooth4u/LocalShareServer.swift` & `android/app/src/main/assets/share/gallery.html`: clearer iPhone offline Save Video instructions covering both Safari's blue `↓` arrow and iOS 18/26's `••• → Downloads` menu.
+  - `public/fix-360-text/index.html`: probes source FPS via `vt.computePacketStats().averagePacketRate`, flags >60 fps clips in the list/banner, forces Mediabunny `frameRate: 30` (and `c.captureStream(30)` on recorder fallback) with proportional bitrate scaling (shrinking bloated 100 fps clips under 27 MB), and adds a **"Fix iPhone slow-mo playback only (keep the current text)"** checkbox (`-30fps.mp4`) so already-shot wedding clips can be batch-repaired in the browser.
+- **Checked here:** `scripts/test-360-ios-slomo-fix.mjs` (new), `test-ios-iphone-spinarm.mjs`, `test-spinarm-standalone.mjs`, `test-360-text-stays.mjs`, `test-spin-event-qr.mjs`, `simulate-360-back-to-back.mjs`. Swift was not compiled on this Windows machine — must build via Xcode/CI and verify on a real iPhone at 120 FPS + Speed Ramp + save to Photos.
+
 ## 2026-12-17 - Release Desktop 1.1.194 / Android 1.2.108 (versionCode 310) / iPad & iPhone 1.1.115 (build 124) / Website
 
 - **What went out:** all committed changes after `desktop-v1.1.193` / `android-v1.2.107` (`2793913a`) and `ios-v1.1.114` (`40f92354`):

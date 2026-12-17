@@ -586,16 +586,45 @@ final class SpinRenderer {
             }
         }
         videoComp.renderSize = renderSize
-        videoComp.frameDuration = CMTime(value: 1, timescale: 30)
+        videoComp.frameDuration = CMTime(value: 1, timescale: outputFps)
+        // Decouple frame timing from the composition's source track so 60/120 fps captures and 2x scaleTimeRange
+        // segments NEVER emit >30 fps / VFR timestamps (iOS Photos & QuickTime auto-enable Slo-Mo >= ~85-100 fps).
+        videoComp.sourceTrackIDForFrameTiming = kCMPersistentTrackID_Invalid
 
         let outURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("pb4u-360-render-\(UUID().uuidString).mp4")
         try? FileManager.default.removeItem(at: outURL)
 
+        // Primary path: strict 30 fps CFR AVAssetReader + AVAssetWriter with explicit H.264 bitrate control,
+        // +faststart, and zero Apple Slo-Mo metadata. Guarantees iPhone Photos / QuickTime never trigger Slo-Mo
+        // and keeps 720p exports ~12-15 MB (well under the 27 MB cloud-sync limit).
+        let writerResult = exportStrict30FpsMP4(
+            composition: composition,
+            videoComp: videoComp,
+            audioMix: audioMix,
+            renderSize: renderSize,
+            effectiveQuality: effectiveQuality,
+            outTotalSec: outTotalSec,
+            outURL: outURL,
+            progress: progress
+        )
+        switch writerResult {
+        case .success(let writtenURL):
+            opticalReader?.close()
+            cleanup(tempReverseURL)
+            DispatchQueue.main.async {
+                progress?(1.0)
+                completion(.success(writtenURL))
+            }
+            return
+        case .failure:
+            try? FileManager.default.removeItem(at: outURL)
+        }
+
+        // Fallback path: AVAssetExportSession (also decoupled via sourceTrackIDForFrameTiming = Invalid & empty metadata).
         // IMPORTANT: Always use AVAssetExportPresetHighestQuality with custom AVMutableVideoComposition
         // because fixed-dimension presets (1920x1080 / 1280x720 / 960x540) force landscape sizing or fail (-11841)
-        // on portrait (9:16) and square (1:1) compositions. HighestQuality honors exact `videoComp.renderSize`
-        // (1080p / 720p / 540p) and scales VideoToolbox bitrate proportionally to pixel area automatically.
+        // on portrait (9:16) and square (1:1) compositions.
         let avail = AVAssetExportSession.allExportPresets()
         let desiredPreset: String = avail.contains(AVAssetExportPresetHighestQuality)
             ? AVAssetExportPresetHighestQuality
@@ -604,12 +633,20 @@ final class SpinRenderer {
         guard let exporter = AVAssetExportSession(asset: composition, presetName: desiredPreset) else {
             opticalReader?.close()
             cleanup(tempReverseURL)
-            DispatchQueue.main.async { completion(.failure(makeError("Could not create video exporter."))) }
+            if let safe30 = normalizeHighFpsFallbackSync(sourceURL: sourceURL) {
+                DispatchQueue.main.async {
+                    progress?(1.0)
+                    completion(.success(safe30))
+                }
+            } else {
+                DispatchQueue.main.async { completion(.failure(makeError("Could not create video exporter."))) }
+            }
             return
         }
         exporter.outputURL = outURL
         exporter.outputFileType = .mp4
         exporter.shouldOptimizeForNetworkUse = true
+        exporter.metadata = []
         exporter.videoComposition = videoComp
         if let am = audioMix {
             exporter.audioMix = am
@@ -628,15 +665,390 @@ final class SpinRenderer {
             timer.cancel()
             opticalReader?.close()
             cleanup(tempReverseURL)
-            DispatchQueue.main.async {
-                progress?(1.0)
-                if exporter.status == .completed {
+            if exporter.status == .completed {
+                DispatchQueue.main.async {
+                    progress?(1.0)
                     completion(.success(outURL))
-                } else {
-                    try? FileManager.default.removeItem(at: outURL)
-                    completion(.failure(exporter.error ?? makeError("Video export failed.")))
+                }
+                return
+            }
+            let exportErr = exporter.error ?? makeError("Video export failed.")
+            try? FileManager.default.removeItem(at: outURL)
+            // If full FX export failed on a high-FPS capture (>65 fps, e.g. 120 fps),
+            // produce a plain 1x 30 fps CFR copy before returning so guests never receive a raw 120 fps Slo-Mo file.
+            if let safe30 = normalizeHighFpsFallbackSync(sourceURL: sourceURL) {
+                DispatchQueue.main.async {
+                    progress?(1.0)
+                    completion(.success(safe30))
+                }
+            } else {
+                DispatchQueue.main.async {
+                    progress?(1.0)
+                    completion(.failure(exportErr))
                 }
             }
+        }
+    }
+
+    // MARK: - Strict 30 fps CFR Writer (Prevents iOS Photos / QuickTime Slo-Mo Detection)
+
+    private static let outputFps: Int32 = 30
+
+    private static func targetVideoBitrate(width: Int, height: Int, quality: Int, outTotalSec: Double) -> Int {
+        let shortSide = min(width, height)
+        let isLong = outTotalSec >= 29.0
+        if shortSide <= 560 || quality <= 540 {
+            return isLong ? 2_000_000 : 2_400_000
+        }
+        if shortSide <= 740 || quality <= 720 {
+            return isLong ? 3_500_000 : 4_200_000
+        }
+        return isLong ? 5_500_000 : 7_500_000
+    }
+
+    /// Exports an `AVMutableComposition` + `AVMutableVideoComposition` via `AVAssetReader` + `AVAssetWriter`
+    /// onto a strictly monotonic 30 fps constant-frame-rate timeline (`0/30, 1/30, 2/30, ...`) with controlled
+    /// H.264 bitrate, `+faststart`, and zero QuickTime Slo-Mo metadata.
+    private static func exportStrict30FpsMP4(
+        composition: AVMutableComposition,
+        videoComp: AVMutableVideoComposition,
+        audioMix: AVMutableAudioMix?,
+        renderSize: CGSize,
+        effectiveQuality: Int,
+        outTotalSec: Double,
+        outURL: URL,
+        progress: ((Float) -> Void)?
+    ) -> Result<URL, Error> {
+        let outW = max(2, (Int(renderSize.width.rounded()) / 2) * 2)
+        let outH = max(2, (Int(renderSize.height.rounded()) / 2) * 2)
+        let compVideoTracks = composition.tracks(withMediaType: .video)
+        guard !compVideoTracks.isEmpty else {
+            return .failure(makeError("No video track in composition."))
+        }
+
+        let reader: AVAssetReader
+        let writer: AVAssetWriter
+        do {
+            reader = try AVAssetReader(asset: composition)
+            writer = try AVAssetWriter(outputURL: outURL, fileType: .mp4)
+        } catch {
+            return .failure(error)
+        }
+
+        writer.shouldOptimizeForNetworkUse = true
+        writer.metadata = []
+
+        let readerVideoOut = AVAssetReaderVideoCompositionOutput(
+            videoTracks: compVideoTracks,
+            videoSettings: [
+                kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA)
+            ]
+        )
+        readerVideoOut.videoComposition = videoComp
+        readerVideoOut.alwaysCopiesSampleData = false
+        guard reader.canAdd(readerVideoOut) else {
+            return .failure(makeError("Could not attach video reader output."))
+        }
+        reader.add(readerVideoOut)
+
+        let videoBitrate = targetVideoBitrate(width: outW, height: outH, quality: effectiveQuality, outTotalSec: outTotalSec)
+        let videoSettings: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: outW,
+            AVVideoHeightKey: outH,
+            AVVideoCompressionPropertiesKey: [
+                AVVideoAverageBitRateKey: videoBitrate,
+                AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+                AVVideoExpectedSourceFrameRateKey: Int(outputFps),
+                AVVideoMaxKeyFrameIntervalKey: Int(outputFps),
+                AVVideoAllowFrameReorderingKey: false
+            ]
+        ]
+        let videoWriterInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+        videoWriterInput.expectsMediaDataInRealTime = false
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+            assetWriterInput: videoWriterInput,
+            sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
+                kCVPixelBufferWidthKey as String: outW,
+                kCVPixelBufferHeightKey as String: outH
+            ]
+        )
+        guard writer.canAdd(videoWriterInput) else {
+            return .failure(makeError("Could not attach H.264 video writer input."))
+        }
+        writer.add(videoWriterInput)
+
+        var readerAudioOut: AVAssetReaderAudioMixOutput? = nil
+        var audioWriterInput: AVAssetWriterInput? = nil
+        let compAudioTracks = composition.tracks(withMediaType: .audio)
+        if !compAudioTracks.isEmpty {
+            let pcmSettings: [String: Any] = [
+                AVFormatIDKey: Int(kAudioFormatLinearPCM),
+                AVSampleRateKey: 44100.0,
+                AVNumberOfChannelsKey: 2,
+                AVLinearPCMBitDepthKey: 16,
+                AVLinearPCMIsFloatKey: false,
+                AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsNonInterleaved: false
+            ]
+            let aOut = AVAssetReaderAudioMixOutput(audioTracks: compAudioTracks, audioSettings: pcmSettings)
+            if let am = audioMix {
+                aOut.audioMix = am
+            }
+            aOut.alwaysCopiesSampleData = false
+            let aacSettings: [String: Any] = [
+                AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+                AVSampleRateKey: 44100.0,
+                AVNumberOfChannelsKey: 2,
+                AVEncoderBitRateKey: 128_000
+            ]
+            let aIn = AVAssetWriterInput(mediaType: .audio, outputSettings: aacSettings)
+            aIn.expectsMediaDataInRealTime = false
+            if reader.canAdd(aOut) && writer.canAdd(aIn) {
+                reader.add(aOut)
+                writer.add(aIn)
+                readerAudioOut = aOut
+                audioWriterInput = aIn
+            }
+        }
+
+        guard writer.startWriting() else {
+            return .failure(writer.error ?? makeError("Could not start video writer."))
+        }
+        guard reader.startReading() else {
+            writer.cancelWriting()
+            return .failure(reader.error ?? makeError("Could not start video reader."))
+        }
+        writer.startSession(atSourceTime: .zero)
+
+        let group = DispatchGroup()
+        let videoQueue = DispatchQueue(label: "com.photobooth4u.spinrender.vwrite", qos: .userInitiated)
+        let audioQueue = DispatchQueue(label: "com.photobooth4u.spinrender.awrite", qos: .userInitiated)
+
+        var emittedFrames: Int64 = 0
+        var videoFailed = false
+        var audioFailed = false
+
+        var videoFinished = false
+        var nextAllowedSlot: Int64 = 0
+        var lastReportedPct: Float = 0.0
+        var lastReportedAt: CFAbsoluteTime = 0
+        let fpsDouble = Double(outputFps)
+
+        group.enter()
+        videoWriterInput.requestMediaDataWhenReady(on: videoQueue) {
+            while !videoFinished && videoWriterInput.isReadyForMoreMediaData {
+                if reader.status != .reading || writer.status == .failed || writer.status == .cancelled {
+                    if reader.status == .failed || writer.status == .failed {
+                        videoFailed = true
+                    }
+                    videoFinished = true
+                    videoWriterInput.markAsFinished()
+                    group.leave()
+                    return
+                }
+                autoreleasepool {
+                    guard let sample = readerVideoOut.copyNextSampleBuffer() else {
+                        videoFinished = true
+                        videoWriterInput.markAsFinished()
+                        group.leave()
+                        return
+                    }
+                    guard let pixelBuf = CMSampleBufferGetImageBuffer(sample) else {
+                        return
+                    }
+                    let rawPts = CMSampleBufferGetPresentationTimeStamp(sample)
+                    let ptsSec = CMTimeGetSeconds(rawPts)
+                    let maxValidPts = max(outTotalSec + 30.0, 3600.0)
+                    guard ptsSec.isFinite && ptsSec >= -0.001 && ptsSec <= maxValidPts else { return }
+
+                    // Quantize onto a strict 30 fps CFR grid (>= 1/30 s gap between every frame).
+                    // Preserves exact A/V sync while making >30 fps spikes mathematically impossible.
+                    let slot = Int64((max(0.0, ptsSec) * fpsDouble).rounded())
+                    if emittedFrames > 0 && slot < nextAllowedSlot {
+                        return
+                    }
+                    let outSlot = max(nextAllowedSlot, slot)
+                    let outPts = CMTime(value: outSlot, timescale: outputFps)
+                    if adaptor.append(pixelBuf, withPresentationTime: outPts) {
+                        emittedFrames += 1
+                        nextAllowedSlot = outSlot + 1
+                        if let prog = progress, outTotalSec > 0.1 {
+                            let now = CFAbsoluteTimeGetCurrent()
+                            if now - lastReportedAt >= 0.10 {
+                                let pct = Float(min(0.98, max(0.0, Double(outSlot) / (fpsDouble * outTotalSec))))
+                                if pct > lastReportedPct {
+                                    lastReportedPct = pct
+                                    lastReportedAt = now
+                                    DispatchQueue.main.async { prog(pct) }
+                                }
+                            }
+                        }
+                    } else if writer.status == .failed || writer.status == .cancelled {
+                        videoFailed = true
+                        videoFinished = true
+                        videoWriterInput.markAsFinished()
+                        group.leave()
+                    }
+                }
+            }
+        }
+
+        if let aOut = readerAudioOut, let aIn = audioWriterInput {
+            var audioFinished = false
+            group.enter()
+            aIn.requestMediaDataWhenReady(on: audioQueue) {
+                while !audioFinished && aIn.isReadyForMoreMediaData {
+                    if reader.status != .reading || writer.status == .failed || writer.status == .cancelled {
+                        if reader.status == .failed || writer.status == .failed {
+                            audioFailed = true
+                        }
+                        audioFinished = true
+                        aIn.markAsFinished()
+                        group.leave()
+                        return
+                    }
+                    autoreleasepool {
+                        guard let sample = aOut.copyNextSampleBuffer() else {
+                            audioFinished = true
+                            aIn.markAsFinished()
+                            group.leave()
+                            return
+                        }
+                        if !aIn.append(sample) {
+                            if writer.status == .failed || writer.status == .cancelled {
+                                audioFailed = true
+                            }
+                            audioFinished = true
+                            aIn.markAsFinished()
+                            group.leave()
+                        }
+                    }
+                }
+            }
+        }
+
+        group.wait()
+
+        if videoFailed || audioFailed || reader.status == .failed || writer.status == .failed || emittedFrames <= 0 {
+            let err = writer.error ?? reader.error ?? makeError("Strict 30 fps video export failed.")
+            reader.cancelReading()
+            writer.cancelWriting()
+            try? FileManager.default.removeItem(at: outURL)
+            return .failure(err)
+        }
+
+        let finishSem = DispatchSemaphore(value: 0)
+        writer.finishWriting { finishSem.signal() }
+        let waited = finishSem.wait(timeout: .now() + 45)
+        if waited == .timedOut || writer.status != .completed {
+            let err = writer.error ?? makeError("Video writer finish timed out.")
+            reader.cancelReading()
+            writer.cancelWriting()
+            try? FileManager.default.removeItem(at: outURL)
+            return .failure(err)
+        }
+
+        let fileSize = (try? FileManager.default.attributesOfItem(atPath: outURL.path)[.size] as? NSNumber)?.intValue ?? 0
+        guard fileSize > 1024 else {
+            try? FileManager.default.removeItem(at: outURL)
+            return .failure(makeError("Exported video file was empty."))
+        }
+        return .success(outURL)
+    }
+
+    /// Raw-fallback guard: if full FX export fails on a high-frame-rate capture (>65 fps, e.g. 120 fps),
+    /// transcodes a plain 1x 30 fps CFR copy synchronously on the caller's background queue so guests never
+    /// receive a raw 120 fps Slo-Mo file (even when the screen was closed mid-render).
+    /// Returns `nil` if the source is already <=65 fps or if normalization cannot run.
+    private static func normalizeHighFpsFallbackSync(sourceURL: URL) -> URL? {
+        let asset = AVURLAsset(url: sourceURL, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        guard let srcVideo = asset.tracks(withMediaType: .video).first else {
+            return nil
+        }
+        let srcFps = srcVideo.nominalFrameRate
+        let minDurSec = CMTimeGetSeconds(srcVideo.minFrameDuration)
+        let peakFps = (minDurSec.isFinite && minDurSec > 0.001) ? (1.0 / minDurSec) : Double(srcFps)
+        guard Double(srcFps) > 65.0 || peakFps > 65.0 else {
+            return nil
+        }
+
+        let dur = asset.duration
+        let durSec = CMTimeGetSeconds(dur)
+        guard durSec.isFinite && durSec > 0.2 else {
+            return nil
+        }
+
+        let comp = AVMutableComposition()
+        guard let compVideo = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+            return nil
+        }
+        do {
+            try compVideo.insertTimeRange(CMTimeRange(start: .zero, duration: dur), of: srcVideo, at: .zero)
+            compVideo.preferredTransform = srcVideo.preferredTransform
+            if let srcAudio = asset.tracks(withMediaType: .audio).first,
+               let compAudio = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+                try? compAudio.insertTimeRange(CMTimeRange(start: .zero, duration: dur), of: srcAudio, at: .zero)
+            }
+        } catch {
+            return nil
+        }
+
+        let oriented = srcVideo.naturalSize.applying(srcVideo.preferredTransform)
+        let rawW = abs(oriented.width)
+        let rawH = abs(oriented.height)
+        guard rawW.isFinite && rawH.isFinite && rawW > 0 && rawH > 0 else {
+            return nil
+        }
+        let shortRaw = max(1.0, min(rawW, rawH))
+        let scaleDown = min(1.0, 720.0 / shortRaw)
+        let outW = max(2, (Int((rawW * scaleDown).rounded()) / 2) * 2)
+        let outH = max(2, (Int((rawH * scaleDown).rounded()) / 2) * 2)
+        let renderSize = CGSize(width: outW, height: outH)
+        let canvasRect = CGRect(origin: .zero, size: renderSize)
+
+        let videoComp = AVMutableVideoComposition(asset: comp) { request in
+            autoreleasepool {
+                let src = request.sourceImage
+                let ext = src.extent
+                guard ext.width > 0, ext.height > 0 else {
+                    request.finish(with: src, context: SpinRenderer.sharedCIContext)
+                    return
+                }
+                let sx = renderSize.width / ext.width
+                let sy = renderSize.height / ext.height
+                let sc = max(sx, sy)
+                let tx = (renderSize.width - ext.width * sc) * 0.5 - ext.origin.x * sc
+                let ty = (renderSize.height - ext.height * sc) * 0.5 - ext.origin.y * sc
+                let outImg = src.transformed(by: CGAffineTransform(a: sc, b: 0, c: 0, d: sc, tx: tx, ty: ty)).cropped(to: canvasRect)
+                request.finish(with: outImg, context: SpinRenderer.sharedCIContext)
+            }
+        }
+        videoComp.renderSize = renderSize
+        videoComp.frameDuration = CMTime(value: 1, timescale: outputFps)
+        videoComp.sourceTrackIDForFrameTiming = kCMPersistentTrackID_Invalid
+
+        let outURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pb4u-360-safe30-\(UUID().uuidString).mp4")
+        try? FileManager.default.removeItem(at: outURL)
+
+        let res = exportStrict30FpsMP4(
+            composition: comp,
+            videoComp: videoComp,
+            audioMix: nil,
+            renderSize: renderSize,
+            effectiveQuality: 720,
+            outTotalSec: durSec,
+            outURL: outURL,
+            progress: nil
+        )
+        switch res {
+        case .success(let u):
+            return u
+        case .failure:
+            try? FileManager.default.removeItem(at: outURL)
+            return nil
         }
     }
 
@@ -825,13 +1237,21 @@ final class SpinRenderer {
         guard w > 0, h > 0 else { return nil }
 
         guard let writer = try? AVAssetWriter(outputURL: outURL, fileType: .mp4) else { return nil }
+        // Cap reversed intermediate clip to <=60 fps (cuts 120 fps RAM/encode in half while preserving smooth 0.5x reverse slow-mo;
+        // the final exportStrict30FpsMP4 pass quantizes everything cleanly to strict 30 fps CFR).
+        let nominalFps = videoTrack.nominalFrameRate
+        let srcFps = (nominalFps.isFinite && nominalFps > 1.0)
+            ? max(30, min(60, Int(nominalFps.rounded())))
+            : 30
+        let minKeepDeltaSec = 1.0 / 62.0
         let vSettings: [String: Any] = [
             AVVideoCodecKey: AVVideoCodecType.h264,
             AVVideoWidthKey: w,
             AVVideoHeightKey: h,
             AVVideoCompressionPropertiesKey: [
                 AVVideoAverageBitRateKey: 8_000_000,
-                AVVideoExpectedSourceFrameRateKey: 30
+                AVVideoExpectedSourceFrameRateKey: srcFps,
+                AVVideoAllowFrameReorderingKey: false
             ]
         ]
         let writerInput = AVAssetWriterInput(mediaType: .video, outputSettings: vSettings)
@@ -876,10 +1296,15 @@ final class SpinRenderer {
                 guard reader.startReading() else { return }
 
                 var batch: [(CVPixelBuffer, CMTime)] = []
+                var lastReadSec: Double = -1.0
                 while let sample = output.copyNextSampleBuffer() {
                     if let pb = CMSampleBufferGetImageBuffer(sample) {
                         let pts = CMSampleBufferGetPresentationTimeStamp(sample)
-                        batch.append((pb, pts))
+                        let ptsSec = CMTimeGetSeconds(pts)
+                        if lastReadSec < 0 || (ptsSec - lastReadSec) >= minKeepDeltaSec {
+                            batch.append((pb, pts))
+                            lastReadSec = ptsSec
+                        }
                     }
                 }
                 reader.cancelReading()
@@ -890,7 +1315,10 @@ final class SpinRenderer {
                     }
                     if let prev = prevOrigTime {
                         let delta = CMTimeSubtract(prev, pts)
-                        let safeDelta = CMTimeGetSeconds(delta) > 0.001 ? delta : CMTime(value: 1, timescale: 30)
+                        let deltaSec = CMTimeGetSeconds(delta)
+                        let safeDelta = (deltaSec.isFinite && deltaSec >= (1.0 / 62.0))
+                            ? delta
+                            : CMTime(value: 1, timescale: CMTimeScale(srcFps))
                         cursorOut = CMTimeAdd(cursorOut, safeDelta)
                     }
                     prevOrigTime = pts

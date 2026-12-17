@@ -831,10 +831,22 @@ class LocalShareServer {
                     <a class="btn alt" href="/e/\(slug)/">All Photos</a>
                 </div>
                 <div class="saved-note" id="pbSavedNote">Saved! You can now switch back to your regular Wi-Fi or Mobile Data so the next guest can connect fast.</div>
+                <p class="tip" id="pbIosHow" style="display:none"></p>
                 <p class="tip"><b>Stuck loading?</b> Check you’re on the Booth Wi-Fi, turn <b>Mobile Data (4G/5G) OFF</b> for 5 seconds, then tap Reload. On Android, if Wi-Fi says “No internet”, tap <b>Stay connected</b>.</p>
             </div>
             <script>(function(){
-                var dl=document.getElementById('btnDl'),sn=document.getElementById('pbSavedNote');
+                var isVid=\(isVideo ? "true" : "false"),isGif=\(isGif ? "true" : "false"),isIos=/iPad|iPhone|iPod/.test(navigator.userAgent)&&!window.MSStream;
+                var dl=document.getElementById('btnDl'),sn=document.getElementById('pbSavedNote'),iosHow=document.getElementById('pbIosHow');
+                if(isIos){
+                    var saveItem=isVid?'Save Video':'Save Image',btnWord=isVid?'Save Video':(isGif?'Save GIF':'Save Photo');
+                    if(iosHow){
+                        iosHow.style.display='block';
+                        iosHow.innerHTML='<b>How to save to iPhone Photos:</b><br>1. Tap <b>'+btnWord+'</b>, then tap <b>Download</b>.<br>2. Open <b>Downloads</b> (tap the blue <b>↓</b> arrow or <b>•••</b> → Downloads) and tap the file.<br>3. Tap Share → <b>'+saveItem+'</b>.';
+                    }
+                    if(sn){
+                        sn.innerHTML='<b>Downloaded!</b> Next on iPhone: open <b>Downloads</b> (<b>↓</b> or <b>•••</b> → Downloads) → tap the file → Share → <b>'+saveItem+'</b>. Then you can switch back to your regular Wi-Fi or Mobile Data.';
+                    }
+                }
                 if(dl&&sn)dl.addEventListener('click',function(){setTimeout(function(){sn.style.display='block'},900)});
                 var im=document.querySelector('.box img');
                 if(im){var base=im.getAttribute('src')||'',tries=0;im.addEventListener('error',function(){

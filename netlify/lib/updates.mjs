@@ -486,6 +486,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-17', title: 'iPad & iPhone 1.1.117 & Website: steadier Wi-Fi printing to the Epson L8050', for: ['website', 'ipad'], ipad: '1.1.117',
+    items: [
+      '🖨️ Epson L8050 on your router: the iPad now sends photos the same way Epson’s own printer software does, and finishes each photo the way the printer expects. This fixes Test print making the printer hum and then stay busy without printing.',
+      '📱 If you switch to another app for a moment while a photo is sending, the iPad keeps sending it. For long prints, stay in the booth app until the photo comes out.',
+      '⚠️ The printer check now warns you when the printer says it is busy but nothing is printing, and tells you to turn the printer off and on.',
+      '🔁 If a photo still gets stuck, turn the printer off and on, then print again.'
+    ]
+  },
+  {
     date: '2026-12-17', title: 'iPad & iPhone 1.1.116, 360 Arm Cam 1.0.13 / 1.0.14 & Website: 360 videos play at normal speed in iPhone Photos and Mac, plus one-click slow-mo repair on the 360 text fixer', for: ['website', 'ipad'], ipad: '1.1.116',
     items: [
       '🎞️ iPhone & iPad (photobooth4u 1.1.116 and standalone 360 Arm Cam 1.0.14 for iPhone): 360 videos recorded at 120 frames per second now save at a steady standard speed instead of a high frame rate, so iPhone Photos and Mac QuickTime no longer open them as stretched slow-motion videos after saving. Video files are also smaller, making them faster for guests to save and easier to upload to the online gallery.',

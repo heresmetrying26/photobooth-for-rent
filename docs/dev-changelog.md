@@ -4,14 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-17 - Unreleased (branch `claude/project-thread-r7nfkh`, PR 11): iPad L8050 Epson-mode job aligned with what is known to print
+## 2026-12-17 - iPad 1.1.117 (PR 11): iPad L8050 Epson-mode job aligned with what is known to print
 
 - **Research:** the L8050 has no AirPrint and only opens 515 / 9100 (Pia's ready check; older note in this file). The ha-addon-airprint-l8050 project (MIT; read only, nothing copied) prints to an L8050 over the network with Epson's own escpr2 driver through CUPS `socket://<printer>:9100`, so 9100 is a proven network path for this model. Our Android encoder (which printed dsnd jobs on a real L8050 over USB) ends each job with `REMOTE1 LD 00 00` + `JE 01 00 00` as libescpr / the Windows driver capture do; the iPad encoder sent `JE` without `LD`. The iPad also sent L8050 jobs over LPD first whenever 515 was open (`lpd: p.lpd && !p.raw`), which is the path Pia's printer was stuck on.
 - **Change:** iPad trailer adds `LD` before `JE`; `sendEscprPrint` sends an L8050 to 9100 first when 9100 is open (LPD stays first for 515-only, e.g. Wi-Fi Direct 192.168.223.1, and as the never-sent fallback). dsnd stays the default (RHV2 remains opt-in: it stalled on a real unit over USB).
 - **Simulation:** `node scripts/simulate-ipad-l8050-print.mjs` (17 checks, ~10 s). Builds the job from the Swift header/trailer source, sends it with a JS copy of the iPad 9100/LPD senders (guarded against the Swift) to a fake L8050 that checks every ESC/P-R command and decodes every row; models printer speed, head-cleaning stalls, Wi-Fi flow control, LPD late ack, Wi-Fi Direct, 9100 refused, 2 copies, app paused and app closed. Cannot model the real firmware.
 - **Not verified:** that either change is what her firmware 07.70.TN18Q3 needed; no L8050 here, no iPad log from her yet. Android net path still tries LPD first for an L8050 (unchanged).
 
-## 2026-12-17 - Unreleased (branch `claude/project-thread-r7nfkh`): iPad L8050 stuck "Printer is busy" after Test print
+## 2026-12-17 - iPad 1.1.117 (PR 11): iPad L8050 stuck "Printer is busy" after Test print
 
 - **Report (Pia, iPad app 1.1.116, iPadOS 27, router 192.168.254.x):** Test print to `EPSON L8050 Series · Wi-Fi · Photo` made the printer whirr; 7 minutes later nothing printed and both the booth ready check and Epson's app said "Printer is busy". Ready check saw only LPD 515 + Raw 9100 (no 631), so the entry was on Epson's own mode (ESC/P-R stream). The diagnostics log Rhox forwarded is from an iPhone (390x844, iPhone OS 18.7) with no print lines, not from Pia's iPad.
 - **Likely cause (not proven on a device):** ESC/P-R is streamed while the printer prints. `sendEscprPrint` / `sendIppPrint` had no UIKit background task, so switching to the Epson app (as in her screenshot) lets iOS suspend the app seconds later mid-stream; the printer then holds a half job and reports busy (SNMP hrDeviceStatus 4) and ignores new jobs until power-cycled. A half job left from earlier failed attempts gives the same symptom.

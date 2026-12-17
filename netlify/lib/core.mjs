@@ -327,8 +327,9 @@ export async function trashDriveFolder(folderUrl) {
 }
 
 const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const PLAN_NAME_SUFFIX_RE = /\s*·\s*(Monthly Online|Monthly Offline \(Laptop \+ Android\)|Monthly Online \+ Offline|Event Pass \(Per Event\)|Lifetime Online|Lifetime Offline|Lifetime Online \+ Offline)$/i;
-const PLAN_NAME_PREFIX_RE = /^(Monthly Online|Monthly Offline \(Laptop \+ Android\)|Monthly Online \+ Offline|Event Pass \(Per Event\)|Lifetime Online|Lifetime Offline|Lifetime Online \+ Offline)\s*·\s*PB-/i;
+const PLAN_NAME_ALT = '(?:Monthly|Yearly|Lifetime)\\s+(?:Offline\\s+—\\s+(?:Single Device|Multi-Device)|Online Only|Online \\+ Offline Combo\\s+—\\s+(?:Single Device|Multi-Device)|Online \\+ Offline|Online|Offline \\(Laptop \\+ Android\\)|Offline)|Event Pass \\(Per Event\\)';
+const PLAN_NAME_SUFFIX_RE = new RegExp('\\s*·\\s*(?:' + PLAN_NAME_ALT + ')$', 'i');
+const PLAN_NAME_PREFIX_RE = new RegExp('^(?:' + PLAN_NAME_ALT + ')\\s*·\\s*PB-', 'i');
 function cleanCustomerName(r) {
   const code = (r && r.code) || '';
   let raw = (r && r.label && r.label !== code) ? r.label : ((r && r.startName) || '');
@@ -363,17 +364,18 @@ function codeFacts(r) {
   const ex = extrasOf(r);
   const appBoth = (r && r.appMode === 'both') || (online && offlineOpt);
   const modeLabel = appBoth
-    ? 'Online + Offline'
+    ? 'Online + Offline Combo'
     : offlineOnly
-      ? (traditional ? 'Offline (Laptop App)' : 'Offline (Android Tablet App)')
-      : (traditional ? 'Online (Laptop)' : 'Online (Tablet)');
+      ? (traditional ? 'Offline App' : 'Offline (Android Tablet App)')
+      : (traditional ? 'Online Only' : 'Online (Tablet)');
+  const daysSpan = days === 365 ? '365 days (1 year)' : days === 30 ? '30 days (1 month)' : days === 1 ? '1 day' : (days + ' days');
   const validity = lifetime
     ? 'Lifetime (never expires)'
     : (r && r.status === 'active' && r.expiresAt)
       ? 'Valid until ' + fmtEmailDate(r.expiresAt)
       : (r && r.startsAt)
-        ? days + ' day' + (days === 1 ? '' : 's') + ' starting ' + fmtWhen(r.startsAt)
-        : days + ' day' + (days === 1 ? '' : 's') + ' from first use';
+        ? daysSpan + ' starting ' + fmtWhen(r.startsAt)
+        : daysSpan + ' from first use';
   const features = [traditional ? 'Laptop + guest screen' : 'Tablet booth'];
   if (retake) features.push('Retake');
   if (lock) features.push('Lock booth');
@@ -460,7 +462,7 @@ export function codeEmail(recs, origin, opts = {}) {
     const lines = [
       (f.name ? f.name + ' (' + f.modeLabel + ')' : f.modeLabel),
       'Access Code: ' + f.code,
-      'Valid: ' + f.validity + ' | Devices: up to ' + f.devices + (f.devices === 1 ? ' device' : ' devices'),
+      'Valid: ' + f.validity + ' | Devices: ' + (f.devices === 1 ? '1 device' : 'up to ' + f.devices + ' devices'),
       'Includes: ' + f.features.join(', ')
     ];
     if (opts.recipientEmail) lines.push('Registered email: ' + opts.recipientEmail);
@@ -502,7 +504,7 @@ export function codeEmail(recs, origin, opts = {}) {
       (f.name ? '<div style="font-weight:bold;font-size:15px;margin-bottom:4px">' + escHtml(f.name) + '</div>' : '') +
       '<div style="font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:.6px;color:#c93d27">Access Code</div>' +
       '<div style="font-family:monospace;font-size:21px;font-weight:bold;letter-spacing:1px;margin:2px 0 6px">' + escHtml(f.code) + '</div>' +
-      '<div style="font-size:13px;color:#1c1a1e"><b>' + escHtml(f.modeLabel) + '</b> &middot; ' + escHtml(f.validity) + ' &middot; up to <b>' + f.devices + '</b> device' + (f.devices === 1 ? '' : 's') + '</div>' +
+      '<div style="font-size:13px;color:#1c1a1e"><b>' + escHtml(f.modeLabel) + '</b> &middot; ' + escHtml(f.validity) + ' &middot; ' + (f.devices === 1 ? '<b>1</b> device' : 'up to <b>' + f.devices + '</b> devices') + '</div>' +
       '<div style="font-size:12px;color:#6b666c;margin-top:4px">Includes: ' + escHtml(f.features.join(', ')) + '</div>' +
       emailLine +
       '<div style="margin-top:8px;font-size:13px">' + actions.join(' &nbsp;&middot;&nbsp; ') + '</div>' +
@@ -541,20 +543,26 @@ export function upgradeEmail(rec, plan, origin) {
   const endsOn = !life && rec.status === 'active' && rec.expiresAt
     ? new Date(rec.expiresAt).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Manila' }) : '';
   const term = life ? 'It never expires.' : endsOn ? 'It is valid until ' + endsOn + '.' : 'It is valid for ' + (rec.days || (plan === 'yearly' ? 365 : 30)) + ' days from first use.';
-  const devs = Math.max(PLAN_DEVICES[plan] || 1, Math.floor(Number(rec.maxDevices) || 1));   // what the code really allows (never less than the plan)
-  const devLine = 'Your ' + label + ' plan can be used on up to ' + devs + ' devices at once.';
+  const isSingle = !!(rec.upgrade && rec.upgrade.tier === 'single');
+  const devs = isSingle ? Math.max(1, Math.floor(Number(rec.maxDevices) || 1)) : Math.max(PLAN_DEVICES[plan] || 1, Math.floor(Number(rec.maxDevices) || 1));   // what the code really allows (never less than the plan)
+  const planText = devs === 1 ? label + ' (Single Device)' : label;
+  const devLine = devs === 1
+    ? 'Your ' + label + ' (Single Device) plan covers 1 device.'
+    : 'Your ' + label + ' plan can be used on up to ' + devs + ' devices at once.';
   const stays = 'Your code stays the same, and your saved setup, frames and photos are unchanged.';
   const offline = rec.offlineOpt ? 'Offline app: connect the laptop or tablet to the internet once (or reopen the app while online) so it picks up the new dates, then it works with no internet again.' : '';
   const lifeNote = life ? 'The booth now asks for an event name, so each event gets its own folder. A laptop with the offline app should go online every few weeks to renew its licence.' : '';
-  const links = [['Open the booth', site + '/?code=' + encodeURIComponent(rec.code)], ['My Account & Devices', site + '/myaccount/' + encodeURIComponent(rec.code)]];
+  const links = rec.offlineOnly
+    ? [['Download the apps', site + '/downloads/'], ['My Account & Devices', site + '/myaccount/' + encodeURIComponent(rec.code)]]
+    : [['Open the booth', site + '/?code=' + encodeURIComponent(rec.code)], ['My Account & Devices', site + '/myaccount/' + encodeURIComponent(rec.code)]];
   if (life) links.push(['Lifetime Access Agreement', site + '/agreement/'], ['Lifetime FAQ', site + '/faq/']);
-  const text = 'Hi' + (name ? ' ' + name : '') + ',\n\nThank you for availing photobooth4u! Your account is upgraded to ' + label + '. ' + term +
+  const text = 'Hi' + (name ? ' ' + name : '') + ',\n\nThank you for availing photobooth4u! Your account is upgraded to ' + planText + '. ' + term +
     '\n\nAccess code: ' + rec.code + '\n' + devLine + '\n' + stays + (offline ? '\n' + offline : '') + (lifeNote ? '\n' + lifeNote : '') +
     '\n\n' + links.map((l) => l[0] + ': ' + l[1]).join('\n') + '\n\nMessage us anytime if you need help.\n\nphotobooth4u';
   const html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#1c1a1e;max-width:520px">' +
     '<p style="font-size:20px;font-weight:bold;margin:0 0 12px">photobooth<span style="background:#c93d27;color:#fff;border-radius:4px;padding:0 4px;font-size:12px;vertical-align:top">4u</span></p>' +
     '<p>Hi' + (name ? ' ' + escHtml(name) : '') + ',</p>' +
-    '<p>Thank you for availing photobooth4u! Your account is upgraded to <b>' + label + '</b>. ' + escHtml(term) + '</p>' +
+    '<p>Thank you for availing photobooth4u! Your account is upgraded to <b>' + escHtml(planText) + '</b>. ' + escHtml(term) + '</p>' +
     '<p style="margin:8px 0;padding:12px 14px;background:#f5f1ea;border-radius:10px">Access code<br><b style="font-size:20px;letter-spacing:1px">' + escHtml(rec.code) + '</b></p>' +
     '<p><b>' + escHtml(devLine) + '</b></p><p>' + escHtml(stays) + '</p>' + (offline ? '<p>' + escHtml(offline) + '</p>' : '') + (lifeNote ? '<p>' + escHtml(lifeNote) + '</p>' : '') +
     '<p>' + links.map((l) => '<a href="' + escHtml(l[1]) + '" style="color:#c93d27;font-weight:bold">' + escHtml(l[0]) + '</a>').join(' &nbsp;·&nbsp; ') + '</p>' +

@@ -683,16 +683,18 @@ export default safe(async (req, context) => {
       return json({ ok: true, label: rec.label });
     }
 
-    case 'makelifetime': { // upgrade a booking to lifetime access
+    case 'makelifetime': { // upgrade a booking to lifetime access (tier: 'single' = 1 dev, default 'multi' = 5 dev)
       const { key, rec } = await getRec();
       if (!rec || rec.kind === 'bonus') return json({ error: 'Code not found.' }, 404);
       if (rec.lifetime) return json({ error: 'This code is already lifetime.' }, 400);
+      const tier = b.tier === 'single' ? 'single' : 'multi';
+      const targetDevices = tier === 'single' ? 1 : PLAN_DEVICES.lifetime;
       rec.lifetime = true;
-      rec.maxDevices = Math.max(maxDevicesOf(rec), PLAN_DEVICES.lifetime);   // lifetime: up to 5 devices (raised, never lowered)
+      rec.maxDevices = Math.max(maxDevicesOf(rec), targetDevices);   // multi: up to 5 devices, single: 1 (raised, never lowered)
       if (rec.status === 'active') rec.expiresAt = LIFETIME_EXP;
-      rec.upgrade = { plan: 'lifetime', at: Date.now() };   // the Upgrade handout / message read this
+      rec.upgrade = { plan: 'lifetime', tier, at: Date.now() };   // the Upgrade handout / message read this
       await putLicense(store, key, rec);
-      return json({ ok: true, rec, email: await mailUpgrade(rec, 'lifetime', req), to: rec.email || null });
+      return json({ ok: true, rec, tier, maxDevices: rec.maxDevices, email: await mailUpgrade(rec, 'lifetime', req), to: rec.email || null });
     }
 
     case 'extend': {
@@ -713,9 +715,10 @@ export default safe(async (req, context) => {
       return json({ ok: true });
     }
 
-    case 'upgrade': { // a tester / short code goes monthly (+30 days) or yearly (+365 days); same rules as "extend"
+    case 'upgrade': { // a tester / short code goes monthly (+30 days) or yearly (+365 days); tier: 'single' (1 dev) or default 'multi' (2 / 3 dev)
       const plan = b.plan === 'yearly' ? 'yearly' : b.plan === 'monthly' ? 'monthly' : '';
       if (!plan) return json({ error: 'Pick monthly or yearly.' }, 400);
+      const tier = b.tier === 'single' ? 'single' : 'multi';
       const add = plan === 'yearly' ? 365 : 30;
       const { key, rec } = await getRec();
       if (!rec) return json({ error: 'Code not found.' }, 404);
@@ -728,10 +731,11 @@ export default safe(async (req, context) => {
         rec.days = expired ? add : (rec.days || 0) + add;
       } else if (rec.status === 'unused') rec.days += add;
       else return json({ error: 'Restore this code before upgrading it.' }, 400);
-      rec.upgrade = { plan, days: add, at: Date.now() };   // the Upgrade handout / message read this
-      rec.maxDevices = Math.max(maxDevicesOf(rec), PLAN_DEVICES[plan]);   // monthly 2, yearly 3 devices (raised, never lowered)
+      rec.upgrade = { plan, tier, days: add, at: Date.now() };   // the Upgrade handout / message read this
+      const targetDevices = tier === 'single' ? 1 : PLAN_DEVICES[plan];
+      rec.maxDevices = Math.max(maxDevicesOf(rec), targetDevices);   // multi: monthly 2, yearly 3; single: 1 (raised, never lowered)
       await putLicense(store, key, rec);
-      return json({ ok: true, plan, expiresAt: rec.status === 'active' ? rec.expiresAt : null, email: await mailUpgrade(rec, plan, req), to: rec.email || null });
+      return json({ ok: true, plan, tier, maxDevices: rec.maxDevices, expiresAt: rec.status === 'active' ? rec.expiresAt : null, email: await mailUpgrade(rec, plan, req), to: rec.email || null });
     }
 
     case 'shorten': { // take days off a code (e.g. a month was set by mistake instead of a few days)

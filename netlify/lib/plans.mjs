@@ -5,47 +5,167 @@ import {
 
 export const ALL_PLANS = {
   // Monthly Subscriptions (30 days from first unlock)
-  online: {
-    id: 'online',
-    title: 'Monthly Online',
+  offline_single: {
+    id: 'offline_single',
+    title: 'Monthly Offline — Single Device',
     category: 'monthly',
-    price: 799,
-    priceStr: '₱799 / month',
-    description: 'iPad, tablet or laptop browser · online · unlimited events',
+    tier: 'single',
+    price: 699,
+    priceStr: '₱699 / month',
+    description: 'Offline app (Windows, Mac, Android & iPad) · 1 device · no internet needed',
     days: 30,
     lifetime: false,
     devices: 1,
     traditional: true,
-    offlineOpt: false,
-    offlineOnly: false
+    offlineOpt: true,
+    offlineOnly: true,
+    appMode: 'offline'
   },
   offline: {
     id: 'offline',
-    title: 'Monthly Offline (Laptop + Android)',
+    title: 'Monthly Offline — Multi-Device',
     category: 'monthly',
+    tier: 'multi',
     price: 999,
     priceStr: '₱999 / month',
-    description: 'Windows / Mac + Android tablet offline apps · zero internet needed',
+    description: 'Offline app (Windows, Mac, Android & iPad) · up to 2 devices · no internet needed',
+    days: 30,
+    lifetime: false,
+    devices: 2,
+    traditional: true,
+    offlineOpt: true,
+    offlineOnly: true,
+    appMode: 'offline'
+  },
+  online: {
+    id: 'online',
+    title: 'Monthly Online Only',
+    category: 'monthly',
+    tier: 'multi',
+    price: 799,
+    priceStr: '₱799 / month',
+    description: 'Chrome / Safari web booth · 7-day online galleries & GCash / Maya QR · up to 2 devices',
+    days: 30,
+    lifetime: false,
+    devices: 2,
+    traditional: true,
+    offlineOpt: false,
+    offlineOnly: false,
+    appMode: null
+  },
+  both_single: {
+    id: 'both_single',
+    title: 'Monthly Online + Offline Combo — Single Device',
+    category: 'monthly',
+    tier: 'single',
+    price: 999,
+    priceStr: '₱999 / month',
+    description: 'Online web booth & Offline apps on one code · 1 device',
     days: 30,
     lifetime: false,
     devices: 1,
     traditional: true,
     offlineOpt: true,
-    offlineOnly: true
+    offlineOnly: false,
+    appMode: 'both'
   },
   both: {
     id: 'both',
-    title: 'Monthly Online + Offline',
+    title: 'Monthly Online + Offline Combo — Multi-Device',
     category: 'monthly',
+    tier: 'multi',
     price: 1399,
     priceStr: '₱1,399 / month',
-    description: 'Both: online booth & offline desktop app',
+    description: 'Everything in Online and the Offline apps on one code · up to 2 devices',
     days: 30,
+    lifetime: false,
+    devices: 2,
+    traditional: true,
+    offlineOpt: true,
+    offlineOnly: false,
+    appMode: 'both'
+  },
+
+  // Yearly Subscriptions (365 days from first unlock)
+  year_offline_single: {
+    id: 'year_offline_single',
+    title: 'Yearly Offline — Single Device',
+    category: 'yearly',
+    tier: 'single',
+    price: 1499,
+    priceStr: '₱1,499 / year',
+    description: 'Offline app (Windows, Mac, Android & iPad) · 1 device · no internet needed',
+    days: 365,
     lifetime: false,
     devices: 1,
     traditional: true,
     offlineOpt: true,
-    offlineOnly: false
+    offlineOnly: true,
+    appMode: 'offline'
+  },
+  year_offline: {
+    id: 'year_offline',
+    title: 'Yearly Offline — Multi-Device',
+    category: 'yearly',
+    tier: 'multi',
+    price: 1999,
+    priceStr: '₱1,999 / year',
+    description: 'Offline app (Windows, Mac, Android & iPad) · up to 3 devices · no internet needed',
+    days: 365,
+    lifetime: false,
+    devices: 3,
+    traditional: true,
+    offlineOpt: true,
+    offlineOnly: true,
+    appMode: 'offline'
+  },
+  year_online: {
+    id: 'year_online',
+    title: 'Yearly Online Only',
+    category: 'yearly',
+    tier: 'multi',
+    price: 1699,
+    priceStr: '₱1,699 / year',
+    description: 'Chrome / Safari web booth · 7-day online galleries & GCash / Maya QR · up to 3 devices',
+    days: 365,
+    lifetime: false,
+    devices: 3,
+    traditional: true,
+    offlineOpt: false,
+    offlineOnly: false,
+    appMode: null
+  },
+  year_both_single: {
+    id: 'year_both_single',
+    title: 'Yearly Online + Offline Combo — Single Device',
+    category: 'yearly',
+    tier: 'single',
+    price: 1999,
+    priceStr: '₱1,999 / year',
+    description: 'Online web booth & Offline apps on one code · 1 device',
+    days: 365,
+    lifetime: false,
+    devices: 1,
+    traditional: true,
+    offlineOpt: true,
+    offlineOnly: false,
+    appMode: 'both'
+  },
+  year_both: {
+    id: 'year_both',
+    title: 'Yearly Online + Offline Combo — Multi-Device',
+    category: 'yearly',
+    tier: 'multi',
+    price: 2499,
+    priceStr: '₱2,499 / year',
+    description: 'Everything in Online and the Offline apps on one code · up to 3 devices',
+    days: 365,
+    lifetime: false,
+    devices: 3,
+    traditional: true,
+    offlineOpt: true,
+    offlineOnly: false,
+    appMode: 'both'
   },
 
   // Per Event Packages (24 hours on event date)
@@ -53,6 +173,7 @@ export const ALL_PLANS = {
     id: 'laptop',
     title: 'Event Pass (Per Event)',
     category: 'event',
+    tier: 'single',
     price: 599,
     priceStr: '₱599 / event',
     description: 'Tablet or laptop · guest screen, auto-print · online or offline app',
@@ -61,52 +182,93 @@ export const ALL_PLANS = {
     devices: 1,
     traditional: true,
     offlineOpt: true,
-    offlineOnly: false
+    offlineOnly: false,
+    appMode: 'both'
   },
 
-  // Lifetime Packages (Never expires, 5 devices)
-  lifeonline: {
-    id: 'lifeonline',
-    title: 'Lifetime Online',
+  // Lifetime Packages (Never expires)
+  lifeoffline_single: {
+    id: 'lifeoffline_single',
+    title: 'Lifetime Offline — Single Device',
     category: 'lifetime',
-    price: 3299,
-    priceStr: '₱3,299 one-time',
-    description: 'Tablet or laptop in the browser · every event · never expires · 5 devices',
+    tier: 'single',
+    price: 2999,
+    priceStr: '₱2,999 one-time',
+    description: 'Offline app (Windows, Mac, Android & iPad) · never expires · 1 device',
     days: 1,
     lifetime: true,
-    devices: 5,
+    devices: 1,
     traditional: true,
-    offlineOpt: false,
-    offlineOnly: false
+    offlineOpt: true,
+    offlineOnly: true,
+    appMode: 'offline',
+    spin360: false
   },
   lifeoffline: {
     id: 'lifeoffline',
-    title: 'Lifetime Offline',
+    title: 'Lifetime Offline — Multi-Device',
     category: 'lifetime',
+    tier: 'multi',
     price: 3999,
     priceStr: '₱3,999 one-time',
-    description: 'The Windows / Mac / Android app, works with no internet · every event · never expires · 5 devices (excluding 360 booth)',
+    description: 'Offline app (Windows, Mac, Android & iPad) · never expires · up to 5 devices',
     days: 1,
     lifetime: true,
     devices: 5,
     traditional: true,
     offlineOpt: true,
     offlineOnly: true,
+    appMode: 'offline',
+    spin360: false
+  },
+  lifeonline: {
+    id: 'lifeonline',
+    title: 'Lifetime Online Only',
+    category: 'lifetime',
+    tier: 'multi',
+    price: 3299,
+    priceStr: '₱3,299 one-time',
+    description: 'Chrome / Safari web booth · 7-day online galleries & GCash / Maya QR · never expires · up to 5 devices',
+    days: 1,
+    lifetime: true,
+    devices: 5,
+    traditional: true,
+    offlineOpt: false,
+    offlineOnly: false,
+    appMode: null
+  },
+  lifetime_single: {
+    id: 'lifetime_single',
+    title: 'Lifetime Online + Offline Combo — Single Device',
+    category: 'lifetime',
+    tier: 'single',
+    price: 3999,
+    priceStr: '₱3,999 one-time',
+    description: 'Online web booth & Offline apps on one code · never expires · 1 device',
+    days: 1,
+    lifetime: true,
+    devices: 1,
+    traditional: true,
+    offlineOpt: true,
+    offlineOnly: false,
+    appMode: 'both',
     spin360: false
   },
   lifetime: {
     id: 'lifetime',
-    title: 'Lifetime Online + Offline',
+    title: 'Lifetime Online + Offline Combo — Multi-Device',
     category: 'lifetime',
+    tier: 'multi',
     price: 4999,
     priceStr: '₱4,999 one-time',
-    description: 'Both: online booth & offline Windows / Mac / Android app · never expires · 5 devices (excluding 360 booth)',
+    description: 'Everything in Online and the Offline apps on one code · never expires · up to 5 devices',
     days: 1,
     lifetime: true,
     devices: 5,
     traditional: true,
     offlineOpt: true,
     offlineOnly: false,
+    appMode: 'both',
     spin360: false
   },
 
@@ -202,6 +364,12 @@ export function getPlanDeliverables(planKey, code) {
       url: '/downloads/',
       desc: 'Download the Android APK, then enter your access code on the tablet'
     });
+    links.push({
+      id: 'ipad-app',
+      name: 'iPad / iPhone Offline App',
+      url: '/how-to-ipad-offline/',
+      desc: 'Install guide for the offline iPad / iPhone app'
+    });
   }
 
   // Printing guides are for every plan: online plans print through the Print Helper or AirPrint.
@@ -288,26 +456,31 @@ export async function fulfillPlanPayment({ store, planKey, name, email, renewCod
         if (planCfg.id === 'addon_offline') {
           existing.offlineOpt = true;
           existing.offlineOnly = false;
+          existing.appMode = 'both';
         } else if (planCfg.id === 'addon_online') {
           existing.offlineOnly = false;
+          if (existing.offlineOpt) existing.appMode = 'both';
         } else if (planCfg.id === 'addon_spin360') {
           existing.extras = normExtras(existing.extras);
           existing.extras.spin360 = true;
         }
       } else if (planCfg.category === 'lifetime') {
+        const tier = planCfg.tier || ((planCfg.devices || 1) === 1 ? 'single' : 'multi');
         existing.lifetime = true;
-        existing.maxDevices = Math.max(existing.maxDevices || 1, planCfg.devices || 5);
+        existing.maxDevices = Math.max(existing.maxDevices || 1, planCfg.devices || 1);
         if (existing.status === 'active') existing.expiresAt = LIFETIME_EXP;
         if (planCfg.offlineOpt) existing.offlineOpt = true;
         if (planCfg.offlineOnly) existing.offlineOnly = true;
         if (!planCfg.offlineOnly) existing.offlineOnly = false;
+        if (planCfg.appMode) existing.appMode = planCfg.appMode;
         if (planCfg.spin360 === false && (!existing.extras || existing.extras.spin360 === undefined)) {
           existing.extras = normExtras(existing.extras);
           existing.extras.spin360 = false;
         }
-        existing.upgrade = { plan: 'lifetime', at: now };
-      } else if (planCfg.category === 'monthly' || planCfg.category === 'event') {
-        const addDays = planCfg.days || (planCfg.category === 'monthly' ? 30 : 1);
+        existing.upgrade = { plan: 'lifetime', tier, at: now };
+      } else if (planCfg.category === 'monthly' || planCfg.category === 'yearly' || planCfg.category === 'event') {
+        const addDays = planCfg.days || (planCfg.category === 'yearly' ? 365 : planCfg.category === 'monthly' ? 30 : 1);
+        const tier = planCfg.tier || ((planCfg.devices || 1) === 1 ? 'single' : 'multi');
         if (existing.status === 'active') {
           const expired = !existing.expiresAt || existing.expiresAt <= now;
           existing.expiresAt = Math.max(existing.expiresAt || 0, now) + addDays * DAY;
@@ -316,10 +489,14 @@ export async function fulfillPlanPayment({ store, planKey, name, email, renewCod
           if (existing.startsAt && existing.startsAt + (existing.days || 0) * DAY <= now) existing.startsAt = null;
           existing.days = (existing.days || 0) + addDays;
         }
-        if (planCfg.category === 'monthly') existing.upgrade = { plan: 'monthly', days: addDays, at: now };
+        if (planCfg.category === 'monthly' || planCfg.category === 'yearly') {
+          existing.maxDevices = Math.max(existing.maxDevices || 1, planCfg.devices || 1);
+          existing.upgrade = { plan: planCfg.category, tier, days: addDays, at: now };
+        }
         if (planCfg.offlineOpt) existing.offlineOpt = true;
         if (planCfg.offlineOnly) existing.offlineOnly = true;
         if (!planCfg.offlineOnly) existing.offlineOnly = false;
+        if (planCfg.appMode) existing.appMode = planCfg.appMode;
       }
       // Optionally update account name / email on renewal (preserving Drive folderName so photos never move)
       const cleanName = String(name || '').replace(/[<>]/g, '').trim().slice(0, 80);
@@ -327,14 +504,18 @@ export async function fulfillPlanPayment({ store, planKey, name, email, renewCod
         if (!existing.folderName) existing.folderName = existing.label || existing.code;
         existing.label = cleanName;
       } else if (planCfg.category !== 'addon' && existing.label) {
-        for (const p of Object.values(ALL_PLANS)) {
-          if (p.category === 'addon') continue;
-          if (existing.label.endsWith(' · ' + p.title)) {
+        const knownTitles = [
+          ...Object.values(ALL_PLANS).filter((p) => p.category !== 'addon').map((p) => p.title),
+          'Monthly Online', 'Monthly Offline (Laptop + Android)', 'Monthly Online + Offline',
+          'Lifetime Online', 'Lifetime Offline', 'Lifetime Online + Offline'
+        ];
+        for (const t of knownTitles) {
+          if (existing.label.endsWith(' · ' + t)) {
             if (!existing.folderName) existing.folderName = existing.label;
-            existing.label = existing.label.slice(0, -p.title.length) + planCfg.title;
+            existing.label = existing.label.slice(0, -t.length) + planCfg.title;
             break;
           }
-          if (existing.label === p.title + ' · ' + existing.code) {
+          if (existing.label === t + ' · ' + existing.code) {
             if (!existing.folderName) existing.folderName = existing.label;
             existing.label = planCfg.title + ' · ' + existing.code;
             break;
@@ -389,6 +570,7 @@ export async function fulfillPlanPayment({ store, planKey, name, email, renewCod
       gifOpt: true,
       offlineOpt: !!planCfg.offlineOpt,
       offlineOnly: !!planCfg.offlineOnly,
+      appMode: planCfg.appMode !== undefined ? planCfg.appMode : (planCfg.offlineOpt ? (planCfg.offlineOnly ? 'offline' : 'both') : null),
       extras: normExtras(planCfg.spin360 === true ? { spin360: true } : { spin360: false }),
       // Automatically enable all booth feature switches for every paid plan:
       retakeOpt: true,   // Give retake switch

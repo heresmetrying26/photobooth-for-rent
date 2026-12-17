@@ -592,6 +592,145 @@
       margin-top: 4px;
     }
 
+    .pkg-grid {
+      display: grid;
+      grid-template-columns: minmax(175px, 1.35fr) repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      align-items: stretch;
+      margin-top: 6px;
+    }
+
+    .pkg-head {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--dim);
+      text-align: center;
+      padding: 2px 4px 4px;
+    }
+
+    .pkg-head:first-child {
+      text-align: left;
+    }
+
+    .pkg-row-lbl {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: #FAF7F2;
+      border: 1px solid var(--line);
+    }
+
+    .pkg-row-lbl b {
+      font-size: 12.5px;
+      line-height: 1.25;
+      color: var(--ink);
+    }
+
+    .pkg-pill {
+      display: inline-block;
+      align-self: flex-start;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-bottom: 3px;
+    }
+
+    .pkg-pill.off {
+      background: #E5F4F0;
+      color: #1D6E60;
+    }
+
+    .pkg-pill.on {
+      background: #E8F0FF;
+      color: #0858D6;
+    }
+
+    .pkg-pill.both {
+      background: #FBEDEA;
+      color: #C93D27;
+    }
+
+    .pkg-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      padding: 8px 6px;
+      line-height: 1.2;
+      text-align: center;
+    }
+
+    .pkg-btn strong {
+      font-size: 13.5px;
+      font-weight: 800;
+    }
+
+    .pkg-btn small {
+      font-size: 10.5px;
+      font-weight: 600;
+      opacity: .78;
+    }
+
+    .pkg-btn .pkg-term {
+      display: none;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      opacity: .72;
+    }
+
+    .pkg-selected {
+      margin: 8px 0 0;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #FAF7F2;
+      border: 1px solid var(--line);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--dim);
+    }
+
+    .pkg-selected.on {
+      background: #FBEDEA;
+      border-color: #f0c9c4;
+      color: #8f2616;
+    }
+
+    @media (max-width: 580px) {
+      .pkg-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .pkg-head {
+        display: none;
+      }
+
+      .pkg-row-lbl {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        margin-top: 4px;
+      }
+
+      .pkg-pill {
+        margin-bottom: 0;
+      }
+
+      .pkg-btn .pkg-term {
+        display: block;
+      }
+    }
+
     .bonusrow {
       display: flex;
       gap: 10px;
@@ -1779,32 +1918,52 @@
             </div>
           </div>
           <div class="modebox">
-            <label style="font-size:13px;color:var(--ink);">Package</label>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <label style="font-size:13px;color:var(--ink);margin:0;">Package <span style="font-weight:500;color:var(--dim);">(Discount Season pricing)</span></label>
+              <a href="/assets/photobooth4u-pricing.png" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:var(--blue);text-decoration:none;">View full pricing image &nearr;</a>
+            </div>
             <div id="newPackages">
-              <div class="meta pkg-l">Per event</div>
-              <div class="row" style="gap:6px;">
-                <button type="button" class="small" data-pkg="laptop">Event Pass · ₱599</button>
+              <div class="pkg-grid">
+                <div class="pkg-head">Plan</div>
+                <div class="pkg-head">Monthly (30d)</div>
+                <div class="pkg-head">Yearly (365d)</div>
+                <div class="pkg-head">Lifetime</div>
+
+                <div class="pkg-row-lbl"><span class="pkg-pill off">Offline</span><b>Single Device</b></div>
+                <button type="button" class="pkg-btn" data-pkg="monthoffline_single"><span class="pkg-term">Monthly</span><strong>&#8369;699</strong><small>1 device</small></button>
+                <button type="button" class="pkg-btn" data-pkg="yearoffline_single"><span class="pkg-term">Yearly</span><strong>&#8369;1,499</strong><small>1 device</small></button>
+                <button type="button" class="pkg-btn" data-pkg="lifeoffline_single"><span class="pkg-term">Lifetime</span><strong>&#8369;2,999</strong><small>1 device</small></button>
+
+                <div class="pkg-row-lbl"><span class="pkg-pill off">Offline</span><b>Multi-Device</b></div>
+                <button type="button" class="pkg-btn" data-pkg="monthoffline"><span class="pkg-term">Monthly</span><strong>&#8369;999</strong><small>up to 2 devices</small></button>
+                <button type="button" class="pkg-btn" data-pkg="yearoffline"><span class="pkg-term">Yearly</span><strong>&#8369;1,999</strong><small>up to 3 devices</small></button>
+                <button type="button" class="pkg-btn" data-pkg="lifeoffline"><span class="pkg-term">Lifetime</span><strong>&#8369;3,999</strong><small>up to 5 devices</small></button>
+
+                <div class="pkg-row-lbl"><span class="pkg-pill on">Online</span><b>Online Only</b></div>
+                <button type="button" class="pkg-btn" data-pkg="monthonline"><span class="pkg-term">Monthly</span><strong>&#8369;799</strong><small>up to 2 devices</small></button>
+                <button type="button" class="pkg-btn" data-pkg="yearonline"><span class="pkg-term">Yearly</span><strong>&#8369;1,699</strong><small>up to 3 devices</small></button>
+                <button type="button" class="pkg-btn" data-pkg="lifeonline"><span class="pkg-term">Lifetime</span><strong>&#8369;3,299</strong><small>up to 5 devices</small></button>
+
+                <div class="pkg-row-lbl"><span class="pkg-pill both">Online + Offline</span><b>Combo Single Device</b></div>
+                <button type="button" class="pkg-btn" data-pkg="monthboth_single"><span class="pkg-term">Monthly</span><strong>&#8369;999</strong><small>1 device</small></button>
+                <button type="button" class="pkg-btn" data-pkg="yearboth_single"><span class="pkg-term">Yearly</span><strong>&#8369;1,999</strong><small>1 device</small></button>
+                <button type="button" class="pkg-btn" data-pkg="lifetime_single"><span class="pkg-term">Lifetime</span><strong>&#8369;3,999</strong><small>1 device</small></button>
+
+                <div class="pkg-row-lbl"><span class="pkg-pill both">Online + Offline</span><b>Combo (Multi-Device)</b></div>
+                <button type="button" class="pkg-btn" data-pkg="monthboth"><span class="pkg-term">Monthly</span><strong>&#8369;1,399</strong><small>up to 2 devices</small></button>
+                <button type="button" class="pkg-btn" data-pkg="yearboth"><span class="pkg-term">Yearly</span><strong>&#8369;2,499</strong><small>up to 3 devices</small></button>
+                <button type="button" class="pkg-btn" data-pkg="lifetime"><span class="pkg-term">Lifetime</span><strong>&#8369;4,999</strong><small>up to 5 devices</small></button>
               </div>
-              <div class="meta pkg-l">Monthly (30 days)</div>
+              <div class="meta pkg-l">Other</div>
               <div class="row" style="gap:6px;">
-                <button type="button" class="small" data-pkg="monthonline">Online · ₱799</button>
-                <button type="button" class="small" data-pkg="monthoffline">Offline (Laptop + Android) · ₱999</button>
-                <button type="button" class="small" data-pkg="monthboth">Online + Offline · ₱1,399</button>
-              </div>
-              <div class="meta pkg-l">Lifetime (excl. 360 desk)</div>
-              <div class="row" style="gap:6px;">
-                <button type="button" class="small" data-pkg="lifeonline">Online · ₱3,299</button>
-                <button type="button" class="small" data-pkg="lifeoffline">Offline · ₱3,999</button>
-                <button type="button" class="small" data-pkg="lifetime">Online + Offline · ₱4,999</button>
-              </div>
-              <div class="meta pkg-l">Android tablet app</div>
-              <div class="row" style="gap:6px;">
-                <button type="button" class="small" data-pkg="android">Android app only (offline)</button>
+                <button type="button" class="small" data-pkg="laptop">Event Pass &middot; &#8369;599 (1 day &middot; 1 device)</button>
               </div>
             </div>
+            <div id="newPkgSelected" class="pkg-selected">Pick a package above to auto-fill days, devices &amp; app mode.</div>
             <div class="meta" style="margin:8px 0 0;">Fills in every setting below for that package; you can still
-              change any of them. Every package starts with retakes, lock booth, GIF and all paper sizes on. Guest
-              payments are on too (the offline and Android apps get vouchers; the GCash / Maya QR needs the website).
+              change any of them. Every package starts with retakes, lock booth, GIF and all paper sizes on (360 video
+              desk stays off by default &mdash; tick it below if included). Guest payments are on too (offline apps get
+              vouchers; GCash / Maya QR needs online mode).
             </div>
           </div>
           <div class="modebox">
@@ -1882,12 +2041,12 @@
               (videos from the 360 arm &rarr; QR; Standalone 360 on iOS/Android &amp; Laptop 360 Desk — off by default)</label>
           </div>
           <div class="modebox">
-            <label class="toggle"><input type="checkbox" id="newOffline"> Offline app (Windows / Mac / Android)</label>
-            <label class="toggle" style="margin-top:6px;"><input type="checkbox" id="newOfflineOnly"> Laptop app only
+            <label class="toggle"><input type="checkbox" id="newOffline"> Offline app (Windows / Mac / Android / iPad)</label>
+            <label class="toggle" style="margin-top:6px;"><input type="checkbox" id="newOfflineOnly"> Offline app only
               (the website booth refuses this code)</label>
             <label class="toggle" style="margin-top:6px;"><input type="checkbox" id="newAppBoth"> Allow Online + Offline switching in the app (starts in Offline Mode)</label>
-            <div class="meta" style="margin:6px 0 0;">Laptop Booth, Lifetime Offline and Lifetime Online + Offline
-              include the offline app. Lifetime Offline is laptop app only (the website booth refuses it).</div>
+            <div class="meta" style="margin:6px 0 0;">Offline and Combo plans include the offline app (Windows, Mac,
+              Android &amp; iPad). Offline-only plans refuse the website booth; Online Only plans run in Chrome / Safari.</div>
           </div>
           <div class="modebox">
             <label style="font-size:13px;color:var(--ink);">Tablet screen orientation</label>
@@ -2174,7 +2333,7 @@
           </summary>
           <div style="margin-top:14px;">
             <p class="meta" style="margin-top:0;">
-              Simulate a completed payment for any package (Monthly, Per Event, or Lifetime) without spending real
+              Simulate a completed payment for any package (Monthly, Yearly, Lifetime, or Per Event) without spending real
               money. Automatically creates real codes, provisions the database, and displays the exact post-payment
               fulfillment screen, download guides, and apps delivered to customers.
             </p>
@@ -2185,17 +2344,28 @@
                   for="simPlanSelect">Package to simulate</label>
                 <select id="simPlanSelect" class="sel" style="width:100%;">
                   <optgroup label="Monthly Subscriptions (30 days)">
-                    <option value="online">Online · ₱799 / mo</option>
-                    <option value="offline">Offline Laptop + Android · ₱999 / mo</option>
-                    <option value="both">Online + Offline · ₱1,399 / mo</option>
+                    <option value="offline_single">Offline — Single Device · ₱699 / mo (1 dev)</option>
+                    <option value="offline">Offline — Multi-Device · ₱999 / mo (2 dev)</option>
+                    <option value="online">Online Only · ₱799 / mo (2 dev)</option>
+                    <option value="both_single">Combo Single Device · ₱999 / mo (1 dev)</option>
+                    <option value="both">Combo Multi-Device · ₱1,399 / mo (2 dev)</option>
+                  </optgroup>
+                  <optgroup label="Yearly Subscriptions (365 days)">
+                    <option value="year_offline_single">Offline — Single Device · ₱1,499 / yr (1 dev)</option>
+                    <option value="year_offline">Offline — Multi-Device · ₱1,999 / yr (3 dev)</option>
+                    <option value="year_online">Online Only · ₱1,699 / yr (3 dev)</option>
+                    <option value="year_both_single">Combo Single Device · ₱1,999 / yr (1 dev)</option>
+                    <option value="year_both">Combo Multi-Device · ₱2,499 / yr (3 dev)</option>
+                  </optgroup>
+                  <optgroup label="Lifetime Packages (Never expires)">
+                    <option value="lifeoffline_single">Lifetime Offline — Single Device · ₱2,999 (1 dev)</option>
+                    <option value="lifeoffline">Lifetime Offline — Multi-Device · ₱3,999 (5 dev)</option>
+                    <option value="lifeonline">Lifetime Online Only · ₱3,299 (5 dev)</option>
+                    <option value="lifetime_single">Lifetime Combo Single Device · ₱3,999 (1 dev)</option>
+                    <option value="lifetime">Lifetime Combo Multi-Device · ₱4,999 (5 dev)</option>
                   </optgroup>
                   <optgroup label="Per Event Packages (24 hrs)">
-                    <option value="laptop">Event Pass · ₱599 / event</option>
-                  </optgroup>
-                  <optgroup label="Lifetime Packages (Never expires, 5 devices)">
-                    <option value="lifeonline">Lifetime Online · ₱3,299</option>
-                    <option value="lifeoffline">Lifetime Offline · ₱3,999 (excl. 360)</option>
-                    <option value="lifetime">Lifetime Online + Offline · ₱4,999 (excl. 360)</option>
+                    <option value="laptop">Event Pass · ₱599 / event (1 dev)</option>
                   </optgroup>
                   <optgroup label="Lifetime Add-ons">
                     <option value="addon_spin360">Add-on: 360 Video Desk · ₱1,500</option>
@@ -3029,9 +3199,12 @@
         } else {
           if (st !== 'revoked' && !l.lifetime) acts += '<button class="small" data-a="extend" data-c="' + c + '">+ Add days</button>';
           if (st !== 'revoked' && !l.lifetime) acts += '<button class="small" data-a="shorten" data-c="' + c + '">− Remove days</button>';
-          if (st !== 'revoked' && !l.lifetime) acts += '<button class="small" data-a="upgrade" data-plan="monthly" data-c="' + c + '" title="Adds 30 days (counted from today if the code already ended), then copies a thank-you message for the customer">⬆ Upgrade to monthly (+30 days)</button>';
-          if (st !== 'revoked' && !l.lifetime) acts += '<button class="small" data-a="upgrade" data-plan="yearly" data-c="' + c + '" title="Adds 365 days (counted from today if the code already ended), then copies a thank-you message for the customer">⬆ Upgrade to yearly (+365 days)</button>';
-          if (st !== 'revoked' && !l.lifetime) acts += '<button class="small" data-a="makelifetime" data-c="' + c + '">Make lifetime</button>';
+          if (st !== 'revoked' && !l.lifetime) acts += '<button class="small" data-a="upgrade" data-plan="monthly" data-tier="single" data-c="' + c + '" title="Adds 30 days, 1 device (never lowers if higher), then copies a thank-you message">⬆ Monthly Single (+30d)</button>';
+          if (st !== 'revoked' && !l.lifetime) acts += '<button class="small" data-a="upgrade" data-plan="monthly" data-tier="multi" data-c="' + c + '" title="Adds 30 days, up to 2 devices (raised if lower, never lowered), then copies a thank-you message">⬆ Monthly Multi (+30d)</button>';
+          if (st !== 'revoked' && !l.lifetime) acts += '<button class="small" data-a="upgrade" data-plan="yearly" data-tier="single" data-c="' + c + '" title="Adds 365 days, 1 device (never lowers if higher), then copies a thank-you message">⬆ Yearly Single (+365d)</button>';
+          if (st !== 'revoked' && !l.lifetime) acts += '<button class="small" data-a="upgrade" data-plan="yearly" data-tier="multi" data-c="' + c + '" title="Adds 365 days, up to 3 devices (raised if lower, never lowered), then copies a thank-you message">⬆ Yearly Multi (+365d)</button>';
+          if (st !== 'revoked' && !l.lifetime) acts += '<button class="small" data-a="makelifetime" data-tier="single" data-c="' + c + '" title="Never expires, 1 device (never lowers if higher), then copies a thank-you message">Make lifetime Single</button>';
+          if (st !== 'revoked' && !l.lifetime) acts += '<button class="small" data-a="makelifetime" data-tier="multi" data-c="' + c + '" title="Never expires, up to 5 devices (raised if lower, never lowered), then copies a thank-you message">Make lifetime Multi</button>';
           if (unusedish || (st === 'expired' && !l.redeemedAt)) acts += '<button class="small" data-a="schedopen" data-c="' + c + '">' + (l.startsAt ? 'Change date' : 'Set date') + '</button>';
         }
         acts += '<button class="small" data-a="printedit" data-c="' + c + '">Print settings</button>';
@@ -3513,12 +3686,21 @@
             await refresh(); return;
           }
           if (a === 'makelifetime') {
-            if (!confirm('Make ' + code + ' lifetime? It will never expire, and the booth will ask for an event name so each event gets its own Drive folder. It can be used on up to 5 devices (raised if lower, never lowered).' + (LIC[code] && LIC[code].email ? '\n\nA thank-you email goes to ' + LIC[code].email + '.' : '\n\nNo email on file, so nothing is emailed.'))) return;
-            var lj = await api({ action: 'makelifetime', code: code });
-            var lifeRec = lj.rec || Object.assign({}, LIC[code] || { code: code }, { lifetime: true, maxDevices: Math.max((LIC[code] && LIC[code].maxDevices) || 1, 5), upgrade: { plan: 'lifetime', at: Date.now() } });
+            var lTier = b.dataset.tier === 'single' ? 'single' : 'multi';
+            var lTargetD = lTier === 'single' ? 1 : 5;
+            var curL = LIC[code] || { code: code };
+            var curLD = Math.max(1, curL.maxDevices || 1);
+            var nextLD = Math.max(curLD, lTargetD);
+            var lDevNote = nextLD === 1
+              ? 'It will cover 1 device (Single Device).'
+              : (lTier === 'single' ? 'It stays at ' + nextLD + ' devices (never lowered).' : 'It can be used on up to ' + nextLD + ' devices (raised if lower, never lowered).');
+            var lTierLbl = lTier === 'single' ? 'Lifetime (Single Device)' : 'Lifetime (Multi-Device)';
+            if (!confirm('Make ' + code + ' ' + lTierLbl + '? It will never expire, and the booth will ask for an event name so each event gets its own Drive folder. ' + lDevNote + (curL.email ? '\n\nA thank-you email goes to ' + curL.email + '.' : '\n\nNo email on file, so nothing is emailed.'))) return;
+            var lj = await api({ action: 'makelifetime', code: code, tier: lTier });
+            var lifeRec = lj.rec || Object.assign({}, curL, { lifetime: true, maxDevices: lj.maxDevices || nextLD, upgrade: { plan: 'lifetime', tier: lTier, at: Date.now() } });
             LIC[code] = lifeRec;
             var copiedLife = await copyUpgradeMessage({ code: lifeRec.code, name: lifeRec.label || lifeRec.code, rec: lifeRec, asUpgrade: true }, true);
-            toast(code + ' is now lifetime. ' + emailNote(lj) + (copiedLife ? ' Message copied too.' : ''), lj.email === 'failed');
+            toast(code + ' is now ' + lTierLbl + '. ' + emailNote(lj) + (copiedLife ? ' Message copied too.' : ''), lj.email === 'failed');
             await refresh(); return;
           }
           if (a === 'schedopen') {
@@ -3833,17 +4015,26 @@
             return;
           }
           if (a === 'upgrade') {
-            var plan = b.dataset.plan === 'yearly' ? 'yearly' : 'monthly', addD = plan === 'yearly' ? 365 : 30;
+            var plan = b.dataset.plan === 'yearly' ? 'yearly' : 'monthly';
+            var tier = b.dataset.tier === 'single' ? 'single' : 'multi';
+            var addD = plan === 'yearly' ? 365 : 30;
+            var targetD = tier === 'single' ? 1 : (plan === 'yearly' ? 3 : 2);
             var cur5 = LIC[code]; if (!cur5) { toast('Open the code row first so it loads', true); return; }
-            var live = cur5.status === 'active', base5 = Math.max(cur5.expiresAt || 0, Date.now());
+            var cur5D = Math.max(1, cur5.maxDevices || 1), next5D = Math.max(cur5D, targetD);
+            var live = cur5.status === 'active', now5 = Date.now(), expired5 = live && (!cur5.expiresAt || cur5.expiresAt <= now5), base5 = Math.max(cur5.expiresAt || 0, now5);
             var endTxt = live ? 'It will then run until ' + new Date(base5 + addD * DAY).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) + '.' : 'The ' + addD + ' days are added to its length.';
-            if (!confirm('Upgrade ' + code + ' to ' + plan + '? This adds ' + addD + ' days' + (live && (cur5.expiresAt || 0) < Date.now() ? ' from today (it already ended)' : '') + '. ' + endTxt + '\n\nTheir setup, frames and photos stay as they are, and the code can be used on up to ' + (plan === 'yearly' ? 3 : 2) + ' devices (raised if lower, never lowered).' + (cur5.email ? '\n\nA thank-you email goes to ' + cur5.email + '.' : '\n\nNo email on file, so nothing is emailed.'))) return;
-            var uj = await api({ action: 'upgrade', code: code, plan: plan });
-            var after = Object.assign({}, cur5, { upgrade: { plan: plan, days: addD, at: Date.now() }, maxDevices: Math.max(cur5.maxDevices || 1, plan === 'yearly' ? 3 : 2) });
-            if (live) after.expiresAt = uj.expiresAt || base5 + addD * DAY; else after.days = (cur5.days || 0) + addD;
+            var planLbl = (plan === 'yearly' ? 'Yearly' : 'Monthly') + ' (' + (tier === 'single' ? 'Single Device' : 'Multi-Device') + ')';
+            var devNote = next5D === 1
+              ? 'the code stays at 1 device (Single Device).'
+              : (tier === 'single' ? 'the code stays at ' + next5D + ' devices (never lowered).' : 'the code can be used on up to ' + next5D + ' devices (raised if lower, never lowered).');
+            if (!confirm('Upgrade ' + code + ' to ' + planLbl + '? This adds ' + addD + ' days' + (expired5 ? ' from today (it already ended)' : '') + '. ' + endTxt + '\n\nTheir setup, frames and photos stay as they are, and ' + devNote + (cur5.email ? '\n\nA thank-you email goes to ' + cur5.email + '.' : '\n\nNo email on file, so nothing is emailed.'))) return;
+            var uj = await api({ action: 'upgrade', code: code, plan: plan, tier: tier });
+            var after = Object.assign({}, cur5, { upgrade: { plan: plan, tier: tier, days: addD, at: Date.now() }, maxDevices: uj.maxDevices || next5D });
+            if (live) { after.expiresAt = uj.expiresAt || base5 + addD * DAY; after.days = expired5 ? addD : (cur5.days || 0) + addD; }
+            else { after.days = (cur5.days || 0) + addD; }
             LIC[code] = after;
             var copied = await copyUpgradeMessage({ code: after.code, name: after.label || after.code, rec: after, asUpgrade: true }, true);
-            toast('Upgraded to ' + plan + '. ' + emailNote(uj) + (copied ? ' Message copied too.' : ' Use “Copy upgrade message” for a chat message.'), uj.email === 'failed');
+            toast('Upgraded to ' + planLbl + '. ' + emailNote(uj) + (copied ? ' Message copied too.' : ' Use “Copy upgrade message” for a chat message.'), uj.email === 'failed');
             await refresh(); return;
           }
           if (a === 'upgradepdf') {
@@ -4051,7 +4242,10 @@
 
         var rowsHtml = created.map(function (l) {
           LIC[l.code] = l;
-          var tag = l.kind === 'bonus' ? 'bonus · ' + fmtMinutes(l.minutes) : l.lifetime ? 'lifetime' + (l.maxDevices > 1 ? ' · ' + l.maxDevices + ' devices' : '') : (l.startsAt ? 'opens ' + fmtDate(l.startsAt) : l.days + ' day' + (l.days === 1 ? '' : 's'));
+          var lf = l.kind === 'bonus' ? null : handoutFacts({ code: l.code, name: l.label || l.code, rec: l });
+          var tag = l.kind === 'bonus'
+            ? 'bonus · ' + fmtMinutes(l.minutes)
+            : (lf.title + ' · ' + lf.devicesShort + (l.startsAt && !l.lifetime ? ' · opens ' + fmtDate(l.startsAt) : ''));
           var showName = (l.label && l.label !== l.code) ? l.label : '';
           var resList = byCode[l.code] || [];
           var emList = emailsOfJS(l);
@@ -4405,9 +4599,10 @@
 
           $('simResBadge').textContent = (res.plan.title || plan) + ' · ' + (res.plan.priceStr || '₱' + res.plan.price);
           $('simResCode').textContent = res.code;
+          var simDevTxt = (res.plan.devices || 1) === 1 ? '1 device' : ('up to ' + res.plan.devices + ' devices');
           $('simResCodeNote').textContent = res.renewed
-            ? 'Existing code successfully extended / upgraded (+30 days or lifetime).'
-            : (res.plan.lifetime ? 'Lifetime access · never expires · up to 5 devices.' : (res.plan.days || 30) + ' days access · starts on first redemption.');
+            ? 'Existing code successfully extended / upgraded (' + (res.plan.lifetime ? 'lifetime' : res.plan.category === 'addon' ? (res.plan.title || 'add-on') : ('+' + (res.plan.days || 30) + ' days')) + (res.plan.devices ? ' · ' + simDevTxt : '') + ').'
+            : (res.plan.lifetime ? 'Lifetime access · never expires · ' + simDevTxt + '.' : (res.plan.days || 30) + ' days access · ' + simDevTxt + ' · starts on first redemption.');
 
 
           // Render deliverables (PDFs & Links)
@@ -4478,65 +4673,119 @@
         try { var v = localStorage.getItem('pb_admin_' + id); if (v) $(id).open = v === '1'; } catch (e) { }
         $(id).addEventListener('toggle', function () { try { localStorage.setItem('pb_admin_' + id, $(id).open ? '1' : '0'); } catch (e) { } });
       });
-      // Package presets (Tablet Booth / Laptop Booth / Lifetime Online / Lifetime Offline / Lifetime Online + Offline).
-      // Lifetime Online adding the offline app later (₱2,200): open the code → Give offline app.
-      // Lifetime Offline adding the online booth later (₱1,500): open the code → Allow website too.
+      // Package presets matching the full Discount Season pricing on /about-us/ (/assets/photobooth4u-pricing.png).
+      // 360 video desk stays off by default; tick #newXSpin below if included.
       var PKG = {
-        tablet: { days: 1, devices: 1, lifetime: false, traditional: true, gif: true, offline: false, only: false },
-        laptop: { days: 1, devices: 1, lifetime: false, traditional: true, gif: true, offline: true, only: false },
-        monthonline: { days: 30, devices: 1, lifetime: false, traditional: true, gif: true, offline: false, only: false },
-        monthoffline: { days: 30, devices: 1, lifetime: false, traditional: true, gif: true, offline: true, only: true },
-        monthboth: { days: 30, devices: 1, lifetime: false, traditional: true, gif: true, offline: true, only: false },
-        android: { days: 30, devices: 1, lifetime: false, traditional: true, gif: true, offline: true, only: true },
-        lifeonline: { days: 1, devices: 5, lifetime: true, traditional: true, gif: true, offline: false, only: false },
-        lifeoffline: { days: 1, devices: 5, lifetime: true, traditional: true, gif: true, offline: true, only: true },
-        lifetime: { days: 1, devices: 5, lifetime: true, traditional: true, gif: true, offline: true, only: false, both: true }
+        monthoffline_single: { title: 'Monthly Offline — Single Device', price: '₱699 / mo', days: 30, devices: 1, lifetime: false, traditional: true, gif: true, offline: true, only: true, both: false },
+        yearoffline_single:  { title: 'Yearly Offline — Single Device', price: '₱1,499 / yr', days: 365, devices: 1, lifetime: false, traditional: true, gif: true, offline: true, only: true, both: false },
+        lifeoffline_single:  { title: 'Lifetime Offline — Single Device', price: '₱2,999 one-time', days: 1, devices: 1, lifetime: true, traditional: true, gif: true, offline: true, only: true, both: false },
+
+        monthoffline: { title: 'Monthly Offline — Multi-Device', price: '₱999 / mo', days: 30, devices: 2, lifetime: false, traditional: true, gif: true, offline: true, only: true, both: false },
+        yearoffline:  { title: 'Yearly Offline — Multi-Device', price: '₱1,999 / yr', days: 365, devices: 3, lifetime: false, traditional: true, gif: true, offline: true, only: true, both: false },
+        lifeoffline:  { title: 'Lifetime Offline — Multi-Device', price: '₱3,999 one-time', days: 1, devices: 5, lifetime: true, traditional: true, gif: true, offline: true, only: true, both: false },
+
+        monthonline: { title: 'Monthly Online Only', price: '₱799 / mo', days: 30, devices: 2, lifetime: false, traditional: true, gif: true, offline: false, only: false, both: false },
+        yearonline:  { title: 'Yearly Online Only', price: '₱1,699 / yr', days: 365, devices: 3, lifetime: false, traditional: true, gif: true, offline: false, only: false, both: false },
+        lifeonline:  { title: 'Lifetime Online Only', price: '₱3,299 one-time', days: 1, devices: 5, lifetime: true, traditional: true, gif: true, offline: false, only: false, both: false },
+
+        monthboth_single: { title: 'Monthly Online + Offline Combo — Single Device', price: '₱999 / mo', days: 30, devices: 1, lifetime: false, traditional: true, gif: true, offline: true, only: false, both: true },
+        yearboth_single:  { title: 'Yearly Online + Offline Combo — Single Device', price: '₱1,999 / yr', days: 365, devices: 1, lifetime: false, traditional: true, gif: true, offline: true, only: false, both: true },
+        lifetime_single:  { title: 'Lifetime Online + Offline Combo — Single Device', price: '₱3,999 one-time', days: 1, devices: 1, lifetime: true, traditional: true, gif: true, offline: true, only: false, both: true },
+
+        monthboth: { title: 'Monthly Online + Offline Combo — Multi-Device', price: '₱1,399 / mo', days: 30, devices: 2, lifetime: false, traditional: true, gif: true, offline: true, only: false, both: true },
+        yearboth:  { title: 'Yearly Online + Offline Combo — Multi-Device', price: '₱2,499 / yr', days: 365, devices: 3, lifetime: false, traditional: true, gif: true, offline: true, only: false, both: true },
+        lifetime:  { title: 'Lifetime Online + Offline Combo — Multi-Device', price: '₱4,999 one-time', days: 1, devices: 5, lifetime: true, traditional: true, gif: true, offline: true, only: false, both: true },
+
+        laptop: { title: 'Event Pass (Per Event)', price: '₱599 / event', days: 1, devices: 1, lifetime: false, traditional: true, gif: true, offline: true, only: false, both: true }
       };
+      function syncSelectedPkg() {
+        var life = $('newLifetime').checked;
+        var days = Math.floor(Number($('newDays').value) || 0);
+        var devs = Math.floor(Number($('newDevices').value) || 0);
+        var only = $('newOfflineOnly').checked;
+        var both = !!($('newAppBoth') && $('newAppBoth').checked);
+        var off = $('newOffline').checked || only || both;
+        var matchKey = null;
+        var keys = Object.keys(PKG);
+        for (var i = 0; i < keys.length; i++) {
+          var k = keys[i], p = PKG[k];
+          if (!!p.lifetime === life && p.devices === devs && (life || p.days === days) && !!p.offline === off && !!p.only === only && !!p.both === both) {
+            matchKey = k; break;
+          }
+        }
+        [].forEach.call($('newPackages').querySelectorAll('[data-pkg]'), function (x) {
+          x.classList.toggle('primary', x.dataset.pkg === matchKey);
+        });
+        var note = $('newPkgSelected');
+        if (!note) return;
+        var termTxt = life ? 'Lifetime (never expires)' : fmtDaysSpan(days || 1);
+        var devTxt = devs === 1 ? '1 device' : ('up to ' + Math.max(1, devs) + ' devices');
+        var modeTxt = only ? 'Offline app only' : off ? 'Online + Offline' : 'Online Only';
+        if (matchKey) {
+          var mp = PKG[matchKey];
+          note.textContent = 'Selected: ' + mp.title + ' · ' + mp.price + ' · ' + termTxt + ' · ' + devTxt + ' · ' + modeTxt;
+          note.classList.add('on');
+        } else {
+          note.textContent = 'Custom: ' + termTxt + ' · ' + devTxt + ' · ' + modeTxt + ' (pick a package above to fill in full pricing)';
+          note.classList.remove('on');
+        }
+      }
       $('newPackages').addEventListener('click', function (e) {
         var b = e.target.closest('[data-pkg]'); if (!b) return;
-        var p = PKG[b.dataset.pkg];
+        var p = PKG[b.dataset.pkg]; if (!p) return;
         $('newDays').value = p.days; $('newDevices').value = p.devices;
         $('newLifetime').checked = p.lifetime; $('newDays').disabled = p.lifetime;
+        if (!p.lifetime && $('newAgreed')) $('newAgreed').checked = false;
         $('newTraditional').checked = p.traditional; $('newGif').checked = p.gif; $('newOffline').checked = p.offline; $('newOfflineOnly').checked = p.only;
         if ($('newAppBoth')) $('newAppBoth').checked = !!p.both;
         var orRadio = document.querySelector('[name="newOrientation"][value="either"]'); if (orRadio) orRadio.checked = true;
         $('newRetake').checked = true; $('newTypes').checked = false; $('newLock').checked = true; $('newPay').checked = true;
         if ($('newArrangePrint')) $('newArrangePrint').checked = false;
         $('newXSpin').checked = (p.spin === true);
-        [].forEach.call(this.querySelectorAll('[data-pkg]'), function (x) { x.classList.toggle('primary', x === b); });
+        syncSelectedPkg();
         syncEmailCreateUI();
       });
+      $('newDays').addEventListener('input', syncSelectedPkg);
+      $('newDays').addEventListener('change', syncSelectedPkg);
+      $('newDevices').addEventListener('input', syncSelectedPkg);
+      $('newDevices').addEventListener('change', syncSelectedPkg);
       $('newOfflineOnly').addEventListener('change', function () {
         if (this.checked) {
           $('newOffline').checked = true;
           if ($('newAppBoth')) $('newAppBoth').checked = false;
         }
+        syncSelectedPkg();
       });
       $('newOffline').addEventListener('change', function () {
         if (!this.checked) {
           $('newOfflineOnly').checked = false;
           if ($('newAppBoth')) $('newAppBoth').checked = false;
         }
+        syncSelectedPkg();
       });
       if ($('newAppBoth')) $('newAppBoth').addEventListener('change', function () {
         if (this.checked) {
           $('newOffline').checked = true;
           $('newOfflineOnly').checked = false;
         }
+        syncSelectedPkg();
       });
       $('newLifetime').addEventListener('change', function () {
         $('newDays').disabled = this.checked;
         if (this.checked) {
           $('newTraditional').checked = true; $('newGif').checked = true; $('newOffline').checked = true;   // Lifetime includes the offline app (untick for Lifetime Online)
           if ($('newAppBoth') && !$('newOfflineOnly').checked) $('newAppBoth').checked = true;
-        } else if ($('newAppBoth')) {
-          $('newAppBoth').checked = false;
+        } else {
+          if ($('newAppBoth')) $('newAppBoth').checked = false;
+          if ($('newAgreed')) $('newAgreed').checked = false;
         }
         // Lifetime codes: up to 5 devices at once by default.
         if (this.checked && $('newDevices').value === '1') $('newDevices').value = '5';
         else if (!this.checked && $('newDevices').value === '5') $('newDevices').value = '1';
+        syncSelectedPkg();
         syncEmailCreateUI();
       });
+      syncSelectedPkg();
 
       // ---- Customer Handout PDF Generator ----
       function makeQrDataUrl(url) {
@@ -4551,8 +4800,29 @@
       // What the renter bought, in one shape, from either a booking record (Voucher PDF / message buttons) or
       // a simulated purchase. Everything in the handout and the WhatsApp message is built from this, so it only
       // mentions what that renter actually has.
-      var HANDOUT_PLAN_SUFFIX_RE = /\s*·\s*(Monthly Online|Monthly Offline \(Laptop \+ Android\)|Monthly Online \+ Offline|Event Pass \(Per Event\)|Lifetime Online|Lifetime Offline|Lifetime Online \+ Offline)$/i;
-      var HANDOUT_PLAN_PREFIX_RE = /^(Monthly Online|Monthly Offline \(Laptop \+ Android\)|Monthly Online \+ Offline|Event Pass \(Per Event\)|Lifetime Online|Lifetime Offline|Lifetime Online \+ Offline)\s*·\s*PB-/i;
+      var HANDOUT_PLAN_ALT = '(?:Monthly|Yearly|Lifetime)\\s+(?:Offline\\s+—\\s+(?:Single Device|Multi-Device)|Online Only|Online \\+ Offline Combo\\s+—\\s+(?:Single Device|Multi-Device)|Online \\+ Offline|Online|Offline \\(Laptop \\+ Android\\)|Offline)|Event Pass \\(Per Event\\)';
+      var HANDOUT_PLAN_SUFFIX_RE = new RegExp('\\s*·\\s*(?:' + HANDOUT_PLAN_ALT + ')$', 'i');
+      var HANDOUT_PLAN_PREFIX_RE = new RegExp('^(?:' + HANDOUT_PLAN_ALT + ')\\s*·\\s*PB-', 'i');
+      function fmtDaysSpan(d) {
+        var n = Math.max(1, Math.floor(Number(d) || 1));
+        if (n === 365) return '365 days (1 year)';
+        if (n === 30) return '30 days (1 month)';
+        if (n === 1) return '1 day (24 hours)';
+        return n + ' days';
+      }
+      function planTitleFor(term, offlineOnly, offlineOpt, traditional, devices, isUpgrade) {
+        var isSingle = devices === 1;
+        if (!isUpgrade && term === 'Per Event' && !offlineOnly && offlineOpt && isSingle) {
+          return 'Event Pass (Online + Offline)';
+        }
+        if (offlineOnly) {
+          return term + ' ' + (traditional ? 'Offline' : 'Offline (Android App)') + (isSingle ? ' — Single Device' : ' — Multi-Device');
+        }
+        if (offlineOpt) {
+          return term + ' Online + Offline Combo' + (isSingle ? ' — Single Device' : ' — Multi-Device');
+        }
+        return term + ' ' + (traditional ? 'Online Only' : 'Online (Tablet)') + (isSingle ? ' — Single Device' : '');
+      }
       function handoutFacts(info) {
         var r = info.rec, p = info.plan || {}, f = {};
         var isUpgradeDoc = !!info.asUpgrade;
@@ -4564,11 +4834,13 @@
         f.name = rawName.replace(HANDOUT_PLAN_SUFFIX_RE, '').trim();
         if (r) {
           f.lifetime = !!r.lifetime; f.days = r.days || 1; f.devices = Math.max(1, r.maxDevices || 1);
-          f.offlineOpt = !!r.offlineOpt; f.offlineOnly = !!r.offlineOnly; f.traditional = !!r.traditional;
+          f.offlineOnly = !!r.offlineOnly;
+          f.offlineOpt = !!(r.offlineOpt || r.offlineOnly || r.appMode === 'offline' || r.appMode === 'both');
+          f.traditional = r.traditional !== false;
           f.gif = r.gifOpt !== false; f.retake = !!r.retakeOpt; f.lock = !!r.lockOpt; f.pay = !!r.payOpt;
           f.print = !!(r.print && r.print.enabled); f.sizes = r.print && r.print.sizes ? r.print.sizes.length : 0;
           f.opens = r.startsAt || 0;
-          var ex = r.extras || {}; f.vintage = ex.vintage !== false; f.roving = ex.roving !== false; f.flipbook = ex.flipbook !== false; f.spin360 = ex.spin360 === true;
+          var ex = r.extras || {}; f.vintage = ex.vintage !== false; f.roving = ex.roving !== false; f.flipbook = ex.flipbook !== false; f.video = ex.video !== false; f.spin360 = ex.spin360 === true;
           f.arrangePrint = !!r.arrangePrintOpt;
           f.rush = !!r.rushOpt;
           f.printStation = !!r.printStationOpt;
@@ -4593,37 +4865,48 @@
               : spanDays === 1 ? 'Per Event'
               : spanDays + '-Day';
           }
-          var model = f.offlineOnly ? (f.traditional ? 'Offline (Laptop App)' : 'Offline (Android Tablet App)') : f.offlineOpt ? 'Online + Offline' : (f.traditional ? 'Online (Laptop)' : 'Online (Tablet)');
-          f.title = term + ' ' + model;
+          f.term = term;
+          f.title = planTitleFor(term, f.offlineOnly, f.offlineOpt, f.traditional, f.devices, isUpgradeDoc);
         } else {
-          f.lifetime = !!p.lifetime; f.days = p.days || 1; f.devices = p.devices || 1;
-          f.offlineOpt = !!p.offlineOpt; f.offlineOnly = !!p.offlineOnly; f.traditional = p.traditional !== false;
+          f.lifetime = !!p.lifetime; f.days = p.days || 1; f.devices = Math.max(1, p.devices || 1);
+          f.offlineOnly = !!p.offlineOnly; f.offlineOpt = !!(p.offlineOpt || p.offlineOnly); f.traditional = p.traditional !== false;
           f.gif = true; f.retake = true; f.lock = true; f.pay = true; f.print = true; f.sizes = 15; f.opens = 0;
-          f.vintage = f.roving = f.flipbook = true;
+          f.vintage = f.roving = f.flipbook = f.video = true;
           f.spin360 = p.spin360 === true;
           f.arrangePrint = false;
           f.rush = false;
           f.printStation = false;
           f.endsOn = '';
+          f.term = f.lifetime ? 'Lifetime' : (f.days === 365 ? 'Yearly' : f.days === 30 ? 'Monthly' : f.days === 1 ? 'Per Event' : f.days + '-Day');
           f.title = p.title || 'Photobooth Package';
         }
         f.online = !f.offlineOnly;
         f.android = f.offlineOnly && !f.traditional;
+        f.isCombo = f.online && f.offlineOpt;
+        f.tier = f.devices === 1 ? 'single' : 'multi';
+        f.devicesShort = f.devices === 1 ? '1 device' : ('up to ' + f.devices + ' devices');
+        f.devicesLabel = f.devices === 1 ? '1 device' : ('up to ' + f.devices + ' devices at once');
+        f.modeSummary = f.offlineOnly
+          ? (f.android ? 'Android Offline App — no internet needed' : 'Offline App — Windows, Mac, Android & iPad, no internet needed')
+          : f.isCombo
+            ? 'Web Booth + Windows, Mac, Android & iPad Offline Apps on one code'
+            : 'Web Booth — Chrome / Safari, 7-day online galleries & GCash / Maya QR';
+        var daysSpan = fmtDaysSpan(f.days);
         f.valid = f.lifetime
           ? 'Lifetime · never expires'
           : f.endsOn
             ? 'Valid until ' + f.endsOn
             : f.opens
-              ? f.days + ' day' + (f.days === 1 ? '' : 's') + ' from ' + fmtDate(f.opens)
-              : f.days + ' day' + (f.days === 1 ? '' : 's') + ' from first use';
+              ? daysSpan + ' from ' + fmtDate(f.opens)
+              : daysSpan + ' from first use';
         // Upgrade metadata (used by Upgrade handout PDF & Copy upgrade message).
         if (isUpgradeDoc && r && (r.upgrade || r.lifetime)) {
           var upPlan = r.lifetime ? 'lifetime' : (r.upgrade && r.upgrade.plan === 'yearly' ? 'yearly' : 'monthly');
           f.upgrade = upPlan === 'lifetime'
-            ? { plan: 'lifetime', label: 'Lifetime', days: 0 }
+            ? { plan: 'lifetime', tier: f.tier, label: 'Lifetime', days: 0 }
             : upPlan === 'yearly'
-              ? { plan: 'yearly', label: 'Yearly', days: (r.upgrade && r.upgrade.days) || 365 }
-              : { plan: 'monthly', label: 'Monthly', days: (r.upgrade && r.upgrade.days) || 30 };
+              ? { plan: 'yearly', tier: f.tier, label: 'Yearly', days: (r.upgrade && r.upgrade.days) || 365 }
+              : { plan: 'monthly', tier: f.tier, label: 'Monthly', days: (r.upgrade && r.upgrade.days) || 30 };
         }
         return f;
       }
@@ -4641,6 +4924,7 @@
         if (f.vintage) a.push('Vintage looks');
         if (f.roving) a.push('Photographer desk');
         if (f.flipbook) a.push('Flipbook');
+        if (f.video) a.push('Video guestbook');
         if (f.spin360) a.push('360 video desk');
         if (f.rush) a.push('Rush ID station');
         if (f.printStation) a.push('Print Station');
@@ -4698,7 +4982,7 @@
         if (f.offlineOpt) {
           steps.push(f.android
             ? '<b>Install the Android app</b> &mdash; Download the APK from the Downloads page on your tablet, open it, then enter your Access Code on the <b>Activate this tablet</b> screen. Works with no internet.'
-            : '<b>Install the ' + (f.online ? 'Offline ' : '') + 'Laptop App</b> &mdash; Download the Windows / Mac app from the App Downloads link below and enter your Access Code to activate it. Works with no internet' + (f.online ? ' at the venue' : '') + '.');
+            : '<b>Install the Offline App</b> &mdash; Download for Windows, Mac or Android from the Downloads link below (or open the iPad Offline guide), then enter your Access Code to activate it. Works with no internet' + (f.online ? ' at the venue' : '') + '.');
         }
         steps.push(f.android
           ? '<b>Connect your Camera</b> &mdash; The tablet’s own camera works right away. Pick it in <b>Setup &rarr; Camera</b>.'
@@ -4720,8 +5004,8 @@
         var upBannerHtml = '';
         if (f.upgrade) {
           upBannerHtml = f.upgrade.plan === 'lifetime'
-            ? '<div class="up-banner"><b>Thank you for availing photobooth4u!</b><br>Your account is upgraded to <b>Lifetime</b> &mdash; it <b>never expires</b>' + (f.devices > 1 ? ' (up to <b>' + f.devices + ' devices</b> at once)' : '') + '.</div>'
-            : '<div class="up-banner"><b>Thank you for availing photobooth4u!</b><br>Your account is upgraded to <b>' + esc(f.upgrade.label) + '</b> (' + f.upgrade.days + ' days added)' + (f.endsOn ? ' &mdash; valid until <b>' + esc(f.endsOn) + '</b>' : '') + '.</div>';
+            ? '<div class="up-banner"><b>Thank you for availing photobooth4u!</b><br>Your account is upgraded to <b>' + esc(f.title) + '</b> &mdash; it <b>never expires</b> (' + esc(f.devicesLabel) + ').</div>'
+            : '<div class="up-banner"><b>Thank you for availing photobooth4u!</b><br>Your account is upgraded to <b>' + esc(f.title) + '</b> (' + f.upgrade.days + ' days added &middot; ' + esc(f.devicesLabel) + ')' + (f.endsOn ? ' &mdash; valid until <b>' + esc(f.endsOn) + '</b>' : '') + '.</div>';
         }
 
         var links = [];
@@ -4730,8 +5014,8 @@
         }
         links.push(['👤 My Account &amp; Devices', origin + '/myaccount/' + encodeURIComponent(code), 'Manage/remove devices, galleries &amp; settings']);
         if (f.offlineOpt) {
-          links.push(['💻 App Downloads', origin + '/app/#' + code, 'Windows &amp; Mac desktop app']);
-          links.push(['📱 Android App', origin + '/downloads/', 'Android tablet APK']);
+          links.push(['💻 App Downloads', origin + '/downloads/', 'Windows, Mac &amp; Android apps']);
+          links.push(['🍎 iPad Offline App', origin + '/how-to-ipad-offline/', 'iPad / iPhone offline install guide']);
         }
         var guides = [];
         if (f.online) {
@@ -4803,12 +5087,12 @@
           + '<div class="code-box">'
           + '<div class="code-label">🔑 Access Code</div>'
           + '<div class="code-value">' + esc(code) + '</div>'
-          + '<div class="code-hint">' + (f.online ? 'Enter at photobooth4u.netlify.app' + (f.offlineOpt ? ' or in the app' : '') : 'Enter in the photobooth4u ' + (f.android ? 'Android app' : 'laptop app')) + '</div>'
+          + '<div class="code-hint">' + (f.online ? 'Enter at photobooth4u.netlify.app' + (f.offlineOpt ? ' or in the app' : '') : 'Enter in the photobooth4u ' + (f.android ? 'Android app' : 'Offline App (Windows, Mac, Android or iPad)')) + '</div>'
           + '</div>'
           + '</div>'
 
           + '<div class="incl"><div class="section-title">What’s included</div>'
-          + '<div class="valid">' + esc(f.valid) + (f.devices > 1 ? ' &middot; up to ' + f.devices + ' devices at once' : '') + '</div>'
+          + '<div class="valid">' + esc(f.valid) + ' &middot; ' + esc(f.devicesLabel) + '</div>'
           + featHtml
           + '</div>'
 
@@ -4839,23 +5123,27 @@
       }
       // The short thank-you for an upgraded code (Upgrade to monthly / yearly / lifetime). Returns true when it reached the clipboard.
       function upgradeMessageText(info) {
-        var origin = location.origin, f = handoutFacts(Object.assign({}, info, { asUpgrade: true })), code = f.code;
+        var origin = location.origin, f = handoutFacts(Object.assign({}, info, { asUpgrade: true })), code = f.code, encCode = encodeURIComponent(code);
         if (!f.upgrade) return '';
         var isLife = f.upgrade.plan === 'lifetime';
         var lines = [
           '📸 *photobooth4u* — Thank you for availing photobooth4u app! 🎉',
           '',
           isLife
-            ? 'Your account is upgraded to *Lifetime* — it never expires!'
-            : 'Your account is upgraded to *' + f.upgrade.label + '* (' + f.upgrade.days + ' days added).',
+            ? 'Your account is upgraded to *' + f.title + '* — it never expires!'
+            : 'Your account is upgraded to *' + f.title + '* (' + f.upgrade.days + ' days added).',
           '🔑 *Access Code:* ' + code + ' (same code, nothing to change)',
-          '📱 Your ' + f.upgrade.label + ' plan can be used on up to ' + f.devices + ' devices at once.',
-          isLife ? '' : ('⏳ *' + (f.endsOn ? 'Valid until:* ' + f.endsOn : 'Valid:* ' + f.days + ' days from first use')),
+          '📋 *Plan:* ' + f.title + ' (' + f.modeSummary + ')',
+          '📱 *Devices:* ' + f.devicesLabel,
+          isLife ? '' : (f.endsOn ? '⏳ *Valid until:* ' + f.endsOn : '⏳ *Valid:* ' + f.valid),
           '✅ Your saved setup, frames and photos stay exactly as they are.',
           isLife ? '📁 The booth now asks for an event name, so each event gets its own folder.' : '',
-          f.offlineOpt ? '💻 Offline app: connect to the internet once (or reopen the app while online) so it picks up ' + (isLife ? 'your Lifetime upgrade.' : 'the new dates.') : '',
-          f.online ? '🚀 *Launch Booth:* ' + origin + '/?code=' + code : '',
-          '👤 *My Account (manage / remove a device & events):* ' + origin + '/myaccount/' + encodeURIComponent(code),
+          f.offlineOpt ? '💻 Offline app: connect your device to the internet once (or reopen the app while online) so it picks up ' + (isLife ? 'your Lifetime upgrade.' : 'the new dates.') : '',
+          f.online ? '🚀 *Launch Booth:* ' + origin + '/?code=' + encCode : '',
+          f.offlineOpt ? '⬇️ *App Downloads:* ' + origin + '/downloads/' : '',
+          (f.online
+            ? '👤 *My Account (manage / remove a device & events):* '
+            : '👤 *My Account (manage / remove a device & details):* ') + origin + '/myaccount/' + encCode,
           isLife ? '📄 *Lifetime Access Agreement:* ' + origin + '/agreement/' : '',
           '',
           '📖 *Complete Step-by-Step Setup Guide:* ' + origin + '/how-to-setup/',
@@ -4880,34 +5168,72 @@
         var origin = location.origin;
         var f = handoutFacts(info);
         var code = f.code;
+        var encCode = encodeURIComponent(code);
         var lines = [
           '📸 *photobooth4u* — ' + f.title + (f.name ? ' — ' + f.name : ''),
           '',
           '🔑 *Access Code:* ' + code,
-          '⏳ *Valid:* ' + f.valid + (f.devices > 1 ? ' · up to ' + f.devices + ' devices' : ''),
+          '📋 *Plan:* ' + f.title + ' (' + f.modeSummary + ')',
+          '⏳ *Valid:* ' + f.valid,
+          '📱 *Devices:* ' + f.devicesLabel,
           '✨ *Includes:* ' + handoutFeatures(f).join(', '),
           '',
           '📖 *Start Here — Complete Step-by-Step Setup Guide:*',
           origin + '/how-to-setup/',
-          '',
-          '⬇️ *Where to Download the Apps:*',
-          '💻 *Laptop (Windows / Mac) & Android App:* ' + origin + '/downloads/',
-          '🍎 *iPad / iPhone Offline App:* ' + origin + '/how-to-ipad-offline/',
-          '📷 *Roving DSLR Bridge App:* ' + origin + '/how-to-install-roving-bridge/',
-          f.online ? '🚀 *Online Web Booth:* ' + origin + '/?code=' + code : '',
-          '',
-          '👤 *My Account (if you want to remove a specific device, view events & details):*',
-          origin + '/myaccount/' + encodeURIComponent(code),
-          '',
-          '📶 *How to Use Offline QR Sharing:*',
-          origin + '/how-to-offline-qr/',
-          '',
-          '💬 If you have any concerns, message us or ask *Phoebe Bot*, our AI chatbot who can answer your queries (you can also send photos of your concern!) while Rhox, the developer, isn\'t available to reply:',
-          '🤖 *Ask Phoebe Bot:* ' + origin + '/support/',
-          '',
-          'Enjoy your events! 🎉'
-        ].filter(function (l, i, a) { return l !== '' || (i > 0 && a[i - 1] !== ''); });
-        return lines.join('\n');
+          ''
+        ];
+        if (f.online) {
+          lines.push(f.isCombo ? '🚀 *Online Web Booth (Chrome / Safari):*' : '🚀 *Open the Online Web Booth (Chrome / Safari):*');
+          lines.push(origin + '/?code=' + encCode);
+          if (!f.offlineOpt) {
+            lines.push('_(Open in Chrome or Safari on your laptop, iPad or tablet — no offline app download is needed for this Online Only plan.)_');
+          }
+          lines.push('');
+        }
+        if (f.offlineOpt) {
+          lines.push('⬇️ *Where to Download the Offline Apps:*');
+          if (f.android) {
+            lines.push('📱 *Android App (APK):* ' + origin + '/downloads/');
+          } else {
+            lines.push('💻 *Laptop (Windows / Mac) & Android App:* ' + origin + '/downloads/');
+            lines.push('🍎 *iPad / iPhone Offline App:* ' + origin + '/how-to-ipad-offline/');
+          }
+          if (f.roving) lines.push('📷 *Roving DSLR Bridge App:* ' + origin + '/how-to-install-roving-bridge/');
+          if (f.offlineOnly) {
+            lines.push('_(Enter your code inside the installed app — this Offline plan does not open on the web browser.)_');
+          }
+          lines.push('');
+        }
+        if (f.spin360) {
+          lines.push('🎥 *360 Video Studio Guide:*');
+          lines.push(origin + '/how-to-360/');
+          lines.push('');
+        }
+        if (f.rush) {
+          lines.push('🪪 *Rush ID & Photo Print Station:*');
+          lines.push(origin + '/rush/');
+          lines.push('');
+        }
+        lines.push(f.online
+          ? '👤 *My Account (manage / remove a specific device, view events & details):*'
+          : '👤 *My Account (manage / remove a specific device & view details):*');
+        lines.push(origin + '/myaccount/' + encCode);
+        lines.push('');
+        if (f.offlineOpt) {
+          lines.push('📶 *How to Use Offline QR Sharing:*');
+          lines.push(origin + '/how-to-offline-qr/');
+          lines.push('');
+        }
+        if (f.lifetime) {
+          lines.push('📄 *Lifetime Access Agreement:*');
+          lines.push(origin + '/agreement/');
+          lines.push('');
+        }
+        lines.push('💬 If you have any concerns, message us or ask *Phoebe Bot*, our AI chatbot who can answer your queries (you can also send photos of your concern!) while Rhox, the developer, isn\'t available to reply:');
+        lines.push('🤖 *Ask Phoebe Bot:* ' + origin + '/support/');
+        lines.push('');
+        lines.push('Enjoy your events! 🎉');
+        return lines.filter(function (l, i, a) { return l !== '' || (i > 0 && a[i - 1] !== ''); }).join('\n');
       }
 
       function copyCustomerMessage(info, silent) {

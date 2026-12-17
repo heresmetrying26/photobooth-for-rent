@@ -70706,6 +70706,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // out a head cleaning first (the iPad app now waits up to 5 minutes for it), so the booth must not give up on the job at 2 minutes.
       // Android keeps its 2-minute wait (unchanged).
       var ESCPR_NET_WAIT_MS = IOS_APP ? 360000 : 0;
+      // iPad: Epson's own print mode streams the photo while the printer prints it. Leaving the app in that time (for the Epson app,
+      // say) pauses the stream and leaves the printer "busy" with half a photo, so say so once per app session.
+      var _escprStayToastShown = false;
+      function escprStayInAppHint() {
+        if (!IOS_APP || _escprStayToastShown) return;
+        _escprStayToastShown = true;
+        try { showToast('Sending the photo to the Epson… Keep this app open until the photo comes out.', 6000); } catch (e) { }
+      }
       function epsonLNetPrinter(p) { return !!(p && p.ip && !p.usb && !p.dialog && (isEpsonL8050(p) || EPSON_L_NET_NAME.test(p.name || ''))); }
       // Printers (by address) that refused the standard job but took Epson's own: later prints in this app session go straight to it.
       const wifiEscprFirst = {};
@@ -71003,6 +71011,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             epsonModel: p.epsonModel || (isEpsonL8050(p) ? 'L8050' : ''),
             lpd: !!(p.lpd && !p.raw)
           });
+          escprStayInAppHint();
           return wifiJob(id => window.__PBNet.printEscpr(id, p.ip, paper.w, paper.h, pack.copies, JSON.stringify(pack.pics), JSON.stringify(escprOpts)), Math.max(pack.ms, ESCPR_NET_WAIT_MS));
         };
         // Opt-in L8050 720 dpi on Wi-Fi (4x6 only): stream native 720 dpi ESC/P-R directly over port 9100 or LPD :515 (fall back to IPP only if refused).
@@ -71825,7 +71834,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 if (res.ports && res.ports.lpd) openPorts.push('LPD ' + res.ports.lpd);
                 if (res.ports && res.ports.raw) openPorts.push('Raw ' + res.ports.raw);
                 lines.push('2. Printer (' + (res.ip || p.ip) + '): Reachable \u2713' + (res.model ? ' · ' + res.model : '') + (openPorts.length ? ' (' + openPorts.join(', ') + ')' : ''));
-                if (res.snmpSummary) {
+                if (res.snmpSummary && res.snmpState === 'printing' && !(res.snmpFaults && res.snmpFaults.length) && !printing) {
+                  // The booth is not printing, yet the printer says it is: it is usually stuck on a photo that never finished arriving.
+                  lines.push('3. Printer status: \u26a0\ufe0f The printer says it is busy, but the booth is not printing. It is probably stuck on an unfinished photo: turn the printer off and on, wait until it is quiet, then tap Test print and keep this app open until the photo comes out.');
+                } else if (res.snmpSummary) {
                   lines.push('3. Printer status: ' + (res.snmpFaults && res.snmpFaults.length ? '\u26a0\ufe0f ' : '\u2713 ') + res.snmpSummary);
                 } else {
                   lines.push('3. Printer status: Ready (no SNMP alerts)');
@@ -72577,12 +72589,47 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (cv && !done.has(cv)) { done.add(cv); pbReleaseCanvas(cv); }
         }
       }
+      // iPad: Wi-Fi Epson printers go through AirPrint when the printer answers AirPrint at its address (checked once per address per
+      // app session). The printer becomes the saved Silent AirPrint printer, so there is no pop-up. Older iPad apps lack adoptAirPrint.
+      const iosAirPrintAdopted = {};
+      function iosAirPrintFor(p, wo) {
+        // Only for a printer that answered IPP (port 631) when it was found: the Epson L8050 itself has no AirPrint (it only opens
+        // 515 / 9100), so asking AirPrint there would only add a wait before the Epson mode.
+        if (!IOS_APP || !p || !p.ip || p.usb || p.dialog || !p.ipp || !epsonLNetPrinter(p) || (wo && wo.quality === 'high720')) return Promise.resolve(false);
+        if (!window.__PBPrint || typeof window.__PBPrint.adoptAirPrint !== 'function' || typeof window.__PBPrint.print !== 'function') return Promise.resolve(false);
+        const ip = wdHost(p);
+        if (!iosAirPrintAdopted[ip]) {
+          iosAirPrintAdopted[ip] = new Promise(resolve => {
+            const prev = window.__pbAdoptAirPrintDone;
+            const t = setTimeout(() => { window.__pbAdoptAirPrintDone = prev; resolve(false); }, 10000);
+            window.__pbAdoptAirPrintDone = (r) => {
+              if (!r || String(r.ip || '').split(':')[0] !== ip) { try { if (typeof prev === 'function') prev(r); } catch (e) { } return; }
+              clearTimeout(t); window.__pbAdoptAirPrintDone = prev;
+              try { if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'AirPrint for ' + (p.name || ip) + ' at ' + ip + ': ' + (r.ok ? 'yes (' + (r.name || '') + ')' : 'no (' + (r.reason || '') + ')'), null, true); } catch (e) { }
+              if (r.ok) { try { showToast('Printing through AirPrint on ' + (r.name || p.name || ip) + ' (no pop-ups).', 4500); } catch (e) { } }
+              resolve(!!r.ok);
+            };
+            if (!window.__PBPrint.adoptAirPrint(ip, p.name || '')) { clearTimeout(t); window.__pbAdoptAirPrintDone = prev; resolve(false); }
+          });
+        }
+        return iosAirPrintAdopted[ip];
+      }
       async function printViaWifiRaw(all, paper, printer, wopts) {
         const p = printer || wifiPrinter;
         let nowPhoto = false;
         if (p && !p.dialog && p.raw && !p.ipp && !p.escpr) { try { nowPhoto = await iosEnsureIppKind(p); } catch (e) { } }
         if (nowPhoto) showToast('This is a photo printer (' + p.name + '): printing the photo with its photo mode.', 5000);
         const wo = (nowPhoto ? null : wopts) || wifiOpts(p);               // the printer's own colour / quality / paper type
+        // iPad + Epson L8050 (or another Epson ink-tank) on Wi-Fi: print through the iPad's own AirPrint, like other photo booth apps.
+        // iPadOS makes the job and keeps sending it when the app is left; the app's own Epson mode left a client's L8050 "busy"
+        // with nothing printed. The app's own modes stay as the fallback (no AirPrint answer, or High 720 dpi picked).
+        if (!p.dialog && !paper.receipt && (await iosAirPrintFor(p, wo))) {
+          const dlgA = pbEncodePrintDataUrls(all, 'image/jpeg', 0.92, paper);
+          const drA = JSON.parse(window.__PBPrint.print('Photobooth ' + (paper.name || ''), paper.w, paper.h, JSON.stringify(dlgA)) || '{}');
+          if (!drA.ok) throw new Error(drA.error || 'AirPrint did not open.');
+          _pbLastPrintSentAt = Date.now();
+          return;
+        }
         if (p.dialog) {
           // Android / iOS native print system: AirPrint on iPad, Android print dialog on Android.
           const dlg = pbEncodePrintDataUrls(all, 'image/jpeg', 0.92, paper);
@@ -72665,6 +72712,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             epsonModel: p.epsonModel || (isEpsonL8050(p) ? 'L8050' : ''),
             lpd: !!(p.lpd && !p.raw)
           });
+          escprStayInAppHint();
           await wifiJob(id => window.__PBNet.printEscpr(id, p.ip, paper.w, paper.h, packE.copies, JSON.stringify(packE.pics), JSON.stringify(escprOpts)), Math.max(packE.ms, ESCPR_NET_WAIT_MS));
           return;
         }

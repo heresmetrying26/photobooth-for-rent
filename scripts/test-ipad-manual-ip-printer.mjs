@@ -53,5 +53,33 @@ check('booth list shows "Checking…" while the iPad probes, and keeps refreshin
   assert.ok(src.includes("(p.probing && !p.usb) ? ' · Checking…'"));
   assert.ok(src.includes('[1500, 3500, 6500, 9500, 14000, 20000, 28000]'));
 });
+check('iPad keeps sending a Wi-Fi photo when the app is left for a moment (background task)', () => {
+  for (const fn of ['sendIppPrint', 'sendEscprPrint']) {
+    const body = vc.slice(vc.indexOf('private func ' + fn), vc.indexOf('private func ' + fn) + 900);
+    assert.ok(/PBBackgroundTask\(name: "pb4u-(ipp|escpr)-print"\)/.test(body), fn + ' starts a background task');
+    assert.ok(body.includes('defer { bg.end() }'), fn + ' ends it');
+  }
+});
+check('ready check flags a printer stuck "busy" while the booth is not printing; Epson mode asks to keep the app open', () => {
+  assert.ok(src.includes("res.snmpState === 'printing' && !(res.snmpFaults && res.snmpFaults.length) && !printing"));
+  assert.ok(src.includes('function escprStayInAppHint()'));
+  assert.equal((src.match(/escprStayInAppHint\(\);/g) || []).length, 2);
+});
+check('iPad Wi-Fi Epson prints through AirPrint first (adoptAirPrint), own modes stay as fallback', () => {
+  assert.ok(vc.includes('userContent.add(self, name: "pbAdoptAirPrint")'));
+  assert.ok(vc.includes('adoptAirPrint: function(ip, name)'));
+  assert.ok(vc.includes('message.name == "pbAdoptAirPrint"'));
+  assert.ok(vc.includes('URL(string: "ipp://\\(host):631/ipp/print")'), 'AirPrint URL from the address');
+  assert.ok(vc.includes('reply(false, "", "other-saved")'), 'never replaces a different saved AirPrint printer');
+  assert.ok(src.includes('function iosAirPrintFor(p, wo)'));
+  assert.ok(src.includes("(wo && wo.quality === 'high720')"), 'High 720 dpi keeps Epson mode');
+  assert.ok(src.includes('p.usb || p.dialog || !p.ipp || !epsonLNetPrinter(p)'), 'only printers that answered IPP 631 (the L8050 has no AirPrint)');
+  assert.ok(src.includes("if (!p.dialog && !paper.receipt && (await iosAirPrintFor(p, wo)))"));
+  assert.ok(src.indexOf('await iosAirPrintFor(p, wo)') < src.indexOf('if (p.escpr) {', src.indexOf('async function printViaWifiRaw')), 'before Epson mode');
+});
+check('iPad L8050 job ends like Epson drivers (LD before JE) and uses port 9100 before LPD on a router', () => {
+  assert.ok(/0x4C, 0x44, 0x00, 0x00\]\)\s*\n\s*trl\.append\(contentsOf: \[0x4A, 0x45, 0x01, 0x00, 0x00\]\)/.test(lpd), 'LD then JE in the trailer');
+  assert.ok(vc.includes('let useLpdFirst = (isL8050 && rawOpenNow) ? false : (wantLpd ||'), 'L8050 with 9100 open skips LPD first');
+});
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); }
 console.log('OK');

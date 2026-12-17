@@ -2869,7 +2869,11 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     /// through window.__PBNetResult, like the Android app does.
     private func sendIppPrint(job: String, ipPort: String, widthMm: Double, heightMm: Double, copies: Int, pagesJson: String, optionsJson: String) {
         guard !job.isEmpty else { return }
+        // Keep sending if the iPad leaves the app for a moment (the Epson app, Control Center, a notification). Without this, iOS
+        // pauses the app a few seconds later in the middle of the photo, and the printer sits "busy" with half a job.
+        let bg = Thread.isMainThread ? PBBackgroundTask(name: "pb4u-ipp-print") : DispatchQueue.main.sync { PBBackgroundTask(name: "pb4u-ipp-print") }
         printQueue.async { [weak self] in
+            defer { bg.end() }
             guard let self = self else { return }
             do {
                 let pages: [Data] = try autoreleasepool {
@@ -3013,7 +3017,11 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     /// window.__PBNet.printEscpr: streams Epson ESC/P-R (L8050 360/720 dpi borderless or generic Epson) over LPD (:515) or Raw (:9100).
     private func sendEscprPrint(job: String, ipPort: String, widthMm: Double, heightMm: Double, copies: Int, pagesJson: String, optionsJson: String) {
         guard !job.isEmpty else { return }
+        // Keep sending if the iPad leaves the app for a moment (the Epson app, Control Center, a notification). Without this, iOS
+        // pauses the app a few seconds later in the middle of the photo, and the printer sits "busy" with half a job.
+        let bg = Thread.isMainThread ? PBBackgroundTask(name: "pb4u-escpr-print") : DispatchQueue.main.sync { PBBackgroundTask(name: "pb4u-escpr-print") }
         printQueue.async { [weak self] in
+            defer { bg.end() }
             guard let self = self else { return }
             var activeHost = self.ippTarget(ipPort)
             do {

@@ -53,5 +53,17 @@ check('booth list shows "Checking…" while the iPad probes, and keeps refreshin
   assert.ok(src.includes("(p.probing && !p.usb) ? ' · Checking…'"));
   assert.ok(src.includes('[1500, 3500, 6500, 9500, 14000, 20000, 28000]'));
 });
+check('iPad keeps sending a Wi-Fi photo when the app is left for a moment (background task)', () => {
+  for (const fn of ['sendIppPrint', 'sendEscprPrint']) {
+    const body = vc.slice(vc.indexOf('private func ' + fn), vc.indexOf('private func ' + fn) + 900);
+    assert.ok(/PBBackgroundTask\(name: "pb4u-(ipp|escpr)-print"\)/.test(body), fn + ' starts a background task');
+    assert.ok(body.includes('defer { bg.end() }'), fn + ' ends it');
+  }
+});
+check('ready check flags a printer stuck "busy" while the booth is not printing; Epson mode asks to keep the app open', () => {
+  assert.ok(src.includes("res.snmpState === 'printing' && !(res.snmpFaults && res.snmpFaults.length) && !printing"));
+  assert.ok(src.includes('function escprStayInAppHint()'));
+  assert.equal((src.match(/escprStayInAppHint\(\);/g) || []).length, 2);
+});
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); }
 console.log('OK');

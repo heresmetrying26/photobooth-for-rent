@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-17 - Unreleased (branch `claude/project-thread-r7nfkh`): iPad L8050 stuck "Printer is busy" after Test print
+
+- **Report (Pia, iPad app 1.1.116, iPadOS 27, router 192.168.254.x):** Test print to `EPSON L8050 Series · Wi-Fi · Photo` made the printer whirr; 7 minutes later nothing printed and both the booth ready check and Epson's app said "Printer is busy". Ready check saw only LPD 515 + Raw 9100 (no 631), so the entry was on Epson's own mode (ESC/P-R stream). The diagnostics log Rhox forwarded is from an iPhone (390x844, iPhone OS 18.7) with no print lines, not from Pia's iPad.
+- **Likely cause (not proven on a device):** ESC/P-R is streamed while the printer prints. `sendEscprPrint` / `sendIppPrint` had no UIKit background task, so switching to the Epson app (as in her screenshot) lets iOS suspend the app seconds later mid-stream; the printer then holds a half job and reports busy (SNMP hrDeviceStatus 4) and ignores new jobs until power-cycled. A half job left from earlier failed attempts gives the same symptom.
+- **Change:** `PBBackgroundTask` around both send paths (created on main, ended in `defer`); ready check shows a warning (not a check mark) when SNMP says printing but the booth's `printing` is false; one-time iPad toast "Keep this app open until the photo comes out" before `printEscpr`. iOS gives a background task only ~30 s, so a long switch away can still cut a photo.
+- **Checked here:** assemble-booth --check, test-booth-startup, test-print-alignment, test-camera-quality, test-ipad-manual-ip-printer (2 new checks), test-ipad-diag, test-printer-routing, test-updates-notes. test-epson-l8050 keeps its 3 known failures. Swift compiled only via the GitHub iPad workflow; not run on a real iPad or L8050.
+
 ## 2026-12-17 - Release iPad & iPhone 1.1.116 (build 125) / 360 Arm Cam Android 1.0.13 / iOS 1.0.14 / Website: fix ~100 fps 360 exports triggering iPhone Photos / QuickTime Slo-Mo
 
 - **Report (client, Messenger, 360 Arm Cam standalone iOS app + `/fix-360-text/`):** `95_360_spin.mp4` (`0:25`, `34.1 MB`) played normally in Safari/Files, but once saved to iPhone Photos stretched to `01:16` with pitched-down slow-mo audio (`Edit → Playback Speed` showed `100% · 100 fps`). Running `70_360_spin.mp4` (`0:21`, `720×1280`, `28.4 MB`) through `/fix-360-text/` produced `70_360_spin-new-text.mp4` which also stretched to `01:08` in macOS QuickTime Player.

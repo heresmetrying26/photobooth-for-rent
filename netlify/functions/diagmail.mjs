@@ -82,25 +82,39 @@ export function buildDiagMail(raw) {
   const now = Number(b.sentAt) > 0 ? Number(b.sentAt) : Date.now();
   const crumbs = (Array.isArray(b.crumbs) ? b.crumbs : []).slice(-MAX_CRUMBS)
     .filter((c) => c && typeof c === 'object')
-    .map((c) => ({ t: Number(c.t) || now, g: clean(c.g, 12).toUpperCase(), m: clean(c.m, 150), d: cleanData(c.d) }));
+    .map((c) => ({
+      t: Number(c.t) || now, g: clean(c.g, 12).toUpperCase(), m: clean(c.m, 150), d: cleanData(c.d),
+      // A line the booth folded together from a restart loop says how many starts it stands for (data x).
+      x: c.d && typeof c.d === 'object' && Number(c.d.x) > 0 ? Math.min(Math.round(Number(c.d.x)), 9999) : 1
+    }));
   const restarted = crumbs.some((c) => c.g === 'RESTART');
   const memWarn = crumbs.filter((c) => c.g === 'MEM').length;
   const errs = crumbs.filter((c) => c.g === 'ERR').length;
+  // Booth page starts in this log. Five or more is a restart loop: the page keeps being ended and started again (client 2026-12-17: ~80 in 12 minutes).
+  const starts = crumbs.filter((c) => c.g === 'BOOT').reduce((n, c) => n + c.x, 0);
+  const loop = starts >= 5;
+  // Which iPad, how much memory, and whether it was in Low Power Mode or hot (the iPad app 1.1.118+ reports them).
+  const ramGb = Number(dev.ramMB) > 0 ? Math.round(Number(dev.ramMB) / 102.4) / 10 : 0;
+  const modelLine = dev.model
+    ? 'Model: ' + clean(dev.model, 20) + (dev.modelName ? ' (' + clean(dev.modelName, 40) + ')' : '') + (ramGb ? ' · ' + ramGb + ' GB RAM' : '') +
+      (dev.lowPower ? ' · LOW POWER MODE' : '') + (dev.thermal && dev.thermal !== 'nominal' ? ' · heat: ' + clean(dev.thermal, 12) : '')
+    : '';
 
   const head = [
     'Device: ' + clean(dev.uaShort || dev.ua || 'unknown', 90) + (dev.iosLowRam ? ' (low-RAM)' : ''),
+    modelLine,
     'App version: ' + clean(dev.appVer || '?', 20) + ' · Screen: ' + clean(dev.screen || '?', 24) + ' · Online: ' + (b.online === false ? 'no' : 'yes'),
     'Printer: ' + clean(dev.printer || '-', 60) + ' · Paper: ' + clean(dev.printSize || '-', 20) + ' · Layout: ' + clean(dev.layout || '-', 30),
     'Client label: ' + clean(b.label || '-', 80) + ' · Type: ' + clean(b.type || '-', 20) + (b.sid ? ' · Live trace code: ' + clean(b.sid, 24) : ''),
     'Canvases in memory: ' + (Number(b.mem && b.mem.canvases) || 0) + ' (' + (Number(b.mem && b.mem.canvasMp) || 0) + ' MP)',
     'Step running when the page last stopped: ' + clean(b.open || 'none', 150),
-    'Summary: ' + (restarted ? 'PAGE RESTARTED DURING A STEP · ' : '') + memWarn + ' memory warning(s) · ' + errs + ' error(s)',
+    'Summary: ' + (loop ? 'RESTART LOOP (' + starts + ' booth page starts in this log) · ' : '') + (restarted ? 'PAGE RESTARTED DURING A STEP · ' : '') + memWarn + ' memory warning(s) · ' + errs + ' error(s)',
     b.note ? 'Note: ' + clean(b.note, 300) : ''
   ].filter(Boolean);
 
   const lines = crumbs.map((c) => stamp(c.t) + '  ' + c.g.padEnd(7) + ' ' + c.m + (c.d ? '  [' + c.d + ']' : ''));
   const label = clean(b.label || '', 40);
-  const subject = ('[diag] ' + (label ? label + ' · ' : '') + clean(dev.uaShort || 'device', 60) + (restarted ? ' · RESTARTED' : '')).slice(0, 150);
+  const subject = ('[diag] ' + (label ? label + ' · ' : '') + clean(dev.uaShort || 'device', 60) + (restarted ? ' · RESTARTED' : '') + (loop ? ' · RESTART LOOP' : '')).slice(0, 150);
 
   // The Windows / Mac app adds the end of its own log (camera.log: why the app closed, camera and printer messages).
   // Cleaned line by line like the steps (IP addresses and long encoded blobs removed); a tablet or the website has none.

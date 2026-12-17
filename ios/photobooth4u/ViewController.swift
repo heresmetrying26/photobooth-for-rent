@@ -115,6 +115,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
+        PBRunInfo.memoryWarning()
         NativeCameraBridge.shared.clearMemoryCaches()
         URLCache.shared.removeAllCachedResponses()
         DispatchQueue.main.async { [weak self] in
@@ -124,6 +125,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        PBRunInfo.start()      // numbers this run and notes how the last one ended (the booth page reads it as window.__PB.iosRun)
         view.backgroundColor = UIColor(red: 0.96, green: 0.95, blue: 0.92, alpha: 1.0) // #F5F1EA
 
         // 1. Start local servers & USB camera browser
@@ -298,6 +300,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             pendingReloadOnActive = false
             IccCameraHelper.shared.ensureListening(forceRestart: true)
             LocalShareServer.shared.ensureListening(forceRestart: false)
+            PBRunInfo.willReload("reload after returning to the app")
             loadBooth()
             return
         }
@@ -306,6 +309,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 wv.stopLoading()
                 IccCameraHelper.shared.ensureListening(forceRestart: true)
                 LocalShareServer.shared.ensureListening(forceRestart: false)
+                PBRunInfo.willReload("page still loading after 8 s (app resumed)")
                 loadBooth()
             }
             return
@@ -313,6 +317,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         if wv.url == nil {
             IccCameraHelper.shared.ensureListening(forceRestart: true)
             LocalShareServer.shared.ensureListening(forceRestart: false)
+            PBRunInfo.willReload("no page on screen (app resumed)")
             loadBooth()
             return
         }
@@ -325,6 +330,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             guard self.gateContainer == nil, self.presentedViewController == nil, UIApplication.shared.applicationState == .active, self.webView?.isLoading == false else { return }
             IccCameraHelper.shared.ensureListening(forceRestart: true)
             LocalShareServer.shared.ensureListening(forceRestart: false)
+            PBRunInfo.willReload("page did not answer (resume check)")
             self.loadBooth()
         }
         wv.evaluateJavaScript("document.readyState === 'complete' ? (!window.__PB || (window.__pbMainBooted === true && window.__pbStartBound === true) ? 'ok' : 'broken') : 'loading'") { [weak self] val, err in
@@ -338,6 +344,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 }
                 IccCameraHelper.shared.ensureListening(forceRestart: true)
                 LocalShareServer.shared.ensureListening(forceRestart: false)
+                PBRunInfo.willReload("booth script not ready (resume check)")
                 self.loadBooth()
             }
         }
@@ -921,6 +928,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     @objc private func didTapBackToBooth() {
         backToBoothBtn?.isHidden = true
         webView.scrollView.isScrollEnabled = true
+        PBRunInfo.willReload("Back to Booth button")
         loadBooth()
     }
 
@@ -930,6 +938,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         let st = AppLicence.shared.status()
         if st.ok {
             activePayload = st.payload
+            if boothLoadedOnce { PBRunInfo.willReload("licence checked again") }
             loadBooth()
         } else {
             activePayload = nil
@@ -988,6 +997,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         window.__PB.appAuth={licence:\(jsonStr(licStr)),mid:\(jsonStr(midStr))};
         window.__PB.ios=true;
         window.__PB.iosLowRam=\(isLowRamDevice ? "true" : "false");
+        window.__PB.iosRun=\(PBRunInfo.json());
         window.__PB.offline=true;
         window.__PB.type='rental';
         window.__PB.gifOpt=\(gifOpt ? "true" : "false");
@@ -1103,6 +1113,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         if loadedViaOta { clearOtaCache() }
         IccCameraHelper.shared.ensureListening(forceRestart: true)
         LocalShareServer.shared.ensureListening(forceRestart: false)
+        PBRunInfo.willReload("Tap to Reload button")
         loadBooth()
     }
 
@@ -1164,6 +1175,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 self.webView?.stopLoading()
                 IccCameraHelper.shared.ensureListening(forceRestart: true)
                 LocalShareServer.shared.ensureListening(forceRestart: false)
+                PBRunInfo.willReload("page took over 8 s to load, retried")
                 self.loadBooth()
             }
             loadWatchdogWorkItem = watch
@@ -1289,6 +1301,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                     UserDefaults.standard.set(bundleHash, forKey: self.otaBundledHashKey)
                     self.emitUpdateEvent(["state": "installed", "current": curVer, "hash": downloadedHash])
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                        PBRunInfo.willReload("booth update installed")
                         self.loadBooth()
                     }
                 } catch {
@@ -3450,6 +3463,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 self.navRetryCount = 0
                 IccCameraHelper.shared.ensureListening(forceRestart: true)
                 LocalShareServer.shared.ensureListening(forceRestart: false)
+                PBRunInfo.willReload("the booth page asked for a reload")
                 self.loadBooth()
             }
         }
@@ -3741,6 +3755,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                     self.clearOtaCache()
                     self.bootRecoveryAttempts = 0
                     IccCameraHelper.shared.ensureListening(forceRestart: true)
+                    PBRunInfo.willReload("booth script did not start (update cleared)")
                     self.loadBooth()
                     return
                 }
@@ -3748,6 +3763,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                     self.bootRecoveryAttempts += 1
                     IccCameraHelper.shared.ensureListening(forceRestart: true)
                     LocalShareServer.shared.ensureListening(forceRestart: false)
+                    PBRunInfo.willReload("booth script did not start, retried")
                     self.loadBooth()
                 } else {
                     self.showNativeReloadFallback()
@@ -3759,6 +3775,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        PBRunInfo.webProcessEnded()
         loadWatchdogWorkItem?.cancel()
         loadWatchdogWorkItem = nil
         bootVerifyWorkItem?.cancel()
@@ -3797,6 +3814,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         IccCameraHelper.shared.ensureListening(forceRestart: true)
         if loadedViaOta {
             clearOtaCache()
+            PBRunInfo.willReload("booth update failed to load, cleared")
             loadBooth()
             return
         }
@@ -3816,6 +3834,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 return
             }
             IccCameraHelper.shared.ensureListening(forceRestart: true)
+            PBRunInfo.willReload("page failed to load, retry \(self.navRetryCount)")
             self.loadBooth()
         }
         navRetryWorkItem = item

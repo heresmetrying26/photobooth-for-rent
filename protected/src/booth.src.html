@@ -128477,6 +128477,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           uaShort: (isIpad ? 'iPad' : (/iPhone/.test(ua) ? 'iPhone' : (/Android/.test(ua) ? 'Android' : 'Desktop'))) + (osVer ? ' OS ' + osVer : '') + (pb.ios ? ' (iPad App ' + ((pb.desktop && pb.desktop.v) || '?') + ')' : ' (Web)'),
           iosApp: !!pb.ios,
           iosLowRam: pb.iosLowRam == null ? null : !!pb.iosLowRam,
+          model: String((pb.iosRun && pb.iosRun.model) || '').slice(0, 20),
+          modelName: String((pb.iosRun && pb.iosRun.name) || '').slice(0, 40),
+          ramMB: Number(pb.iosRun && pb.iosRun.ramMB) || 0,
+          lowPower: pb.iosRun && pb.iosRun.lowPower != null ? !!pb.iosRun.lowPower : null,
+          thermal: String((pb.iosRun && pb.iosRun.therm) || '').slice(0, 12),
           appVer: (pb.desktop && pb.desktop.v) || '',
           offline: !!pb.offline,
           screen: screen.width + 'x' + screen.height + '@' + (window.devicePixelRatio || 1) + 'x',
@@ -128618,6 +128623,49 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           } else if (!boxTimer) boxTimer = setTimeout(boxSave, 600);
         } catch (e) { }
       }
+      // Why did the booth page start? (Client 2026-12-17: an iPad restarted its page about 80 times in 12 minutes; the log only said
+      // "Booth page started" 80 times, which also pushed every other line out of it.)
+      // - The iPad app says why it loaded the page (window.__PB.iosRun, app 1.1.118+): iOS ended the page, a retry, a button...
+      // - Any iPad app version: a flag in localStorage is set while a page is open and cleared by pagehide (it fires on every
+      //   normal reload). A flag still there at start-up means the last page was ended from outside: iOS memory, a crash, or the
+      //   app closed. Its value says whether the page was on screen or in the background.
+      // - Starts less than 2 minutes apart are folded into one line with a count, so a restart loop cannot fill the log.
+      var ALIVE_KEY = 'pb_page_alive', aliveClosing = false;
+      function aliveVis() { return document.visibilityState === 'hidden' ? 'hidden' : 'visible'; }
+      function aliveWrite(v) { if (aliveClosing) return; try { localStorage.setItem(ALIVE_KEY, JSON.stringify({ t: Date.now(), v: v })); } catch (e) { } }
+      function boxClock(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2); }
+      function boxBoot(dv, now) {
+        var pb = window.__PB || {}, run = (pb.iosRun && typeof pb.iosRun === 'object') ? pb.iosRun : null;
+        var ended = '';
+        try {
+          if (pb.ios && window.top === window) {
+            var al = JSON.parse(localStorage.getItem(ALIVE_KEY) || 'null');
+            if (al && now - Number(al.t || 0) < 12 * 3600000) ended = al.v === 'hidden' ? 'ended in the background' : 'ended on screen, not closed';
+            aliveWrite(aliveVis());
+            document.addEventListener('visibilitychange', function () { aliveWrite(aliveVis()); });
+            window.addEventListener('pagehide', function () { aliveClosing = true; try { localStorage.removeItem(ALIVE_KEY); } catch (e) { } });
+            window.addEventListener('pageshow', function (e) { if (e && e.persisted) { aliveClosing = false; aliveWrite(aliveVis()); } });
+          }
+        } catch (e) { }
+        var prevC = box.length ? box[box.length - 1] : null;
+        if (prevC && prevC.g === 'BOOT' && now - Number(prevC.t || 0) < 120000) {
+          var pd = prevC.d || {};
+          var md = { x: (Number(pd.x) || 1) + 1, since: pd.since || boxClock(prevC.t) };
+          if (run) { md.why = run.why; md.kills = run.kills; md.run = run.run; md.load = run.load; md.up = run.up; md.avail = run.avail; }
+          if (ended) md.last = ended;
+          box[box.length - 1] = { t: now, g: 'BOOT', m: 'Booth page started again', d: boxCompact(md) };
+          boxSave();
+          return;
+        }
+        var d = { screen: dv.screen, printer: dv.printer };
+        if (run) {
+          d.why = run.why;
+          if (ended) d.last = ended;
+          d.run = run.run; d.load = run.load; d.up = run.up; d.avail = run.avail;
+          if (run.prev) d.prev = run.prev; else if (run.therm && run.therm !== 'nominal') d.heat = run.therm;
+        } else if (ended) d.last = ended;
+        boxAdd('BOOT', 'Booth page started (' + dv.uaShort + (dv.iosLowRam ? ', low-RAM iPad' : '') + ')', d, now);
+      }
       function boxInit() {
         boxLoad();
         var now = Date.now();
@@ -128627,7 +128675,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         boxOpen = ''; boxOpenAt = 0;
         var dv = deviceSnapshot();
-        boxAdd('BOOT', 'Booth page started (' + dv.uaShort + (dv.iosLowRam ? ', low-RAM iPad' : '') + ')', { screen: dv.screen, printer: dv.printer }, now);
+        boxBoot(dv, now);
         window.addEventListener('error', function (e) { pbDiag('ERR', 'Error: ' + (e.message || 'unknown'), { line: e.lineno || 0 }, true); });
         window.addEventListener('unhandledrejection', function (e) { pbDiag('ERR', 'Rejection: ' + ((e.reason && e.reason.message) || String(e.reason || '')), null, true); });
         window.addEventListener('pb-memory-pressure', function () { pbDiag('MEM', 'iOS memory pressure warning', scanCanvases(), true); });
@@ -128665,6 +128713,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var r = boxReport('');
         var fmt = function (t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2); };
         var lines = ['photobooth4u diagnostics · ' + new Date(r.sentAt).toString().slice(0, 33), r.device.uaShort + ' · app ' + (r.device.appVer || '?') + ' · ' + r.device.screen + ' · printer: ' + r.device.printer + ' · size: ' + (r.device.printSize || '-'), 'label: ' + (r.label || '-') + ' · canvases: ' + r.mem.canvases + ' (' + r.mem.canvasMp + ' MP)', ''];
+        if (r.device.model) lines.splice(2, 0, 'model: ' + r.device.model + (r.device.modelName ? ' (' + r.device.modelName + ')' : '') + (r.device.ramMB ? ' · ' + (Math.round(r.device.ramMB / 102.4) / 10) + ' GB RAM' : '') + (r.device.lowPower ? ' · LOW POWER MODE' : '') + (r.device.thermal && r.device.thermal !== 'nominal' ? ' · heat: ' + r.device.thermal : ''));
         for (var i = 0; i < r.crumbs.length; i++) {
           var c = r.crumbs[i];
           lines.push(fmt(c.t) + ' ' + c.g + ' ' + c.m + (c.d ? ' ' + JSON.stringify(c.d) : ''));

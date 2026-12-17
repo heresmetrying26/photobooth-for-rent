@@ -2,6 +2,7 @@ import Foundation
 import UIKit
 import Photos
 import Network
+import os
 
 /**
  * photobooth4u — iOS / iPadOS Local Event & Photo Storage
@@ -1029,5 +1030,145 @@ final class PBBackgroundTask {
         id = .invalid
         lock.unlock()
         if t != .invalid { app.endBackgroundTask(t) }
+    }
+}
+
+/// What support needs to know about this run of the iPad app, handed to the booth page as window.__PB.iosRun on every page load:
+/// which iPad it is, how much memory it has and has left, why the booth page was (re)loaded, and how the app's last run ended.
+/// (Client 2026-12-17: an iPad restarted its booth page about 80 times in 12 minutes and the log could not say why.)
+/// iOS does not let an app see which other apps are open, so that cannot be logged: the free memory, memory warnings, heat and
+/// Low Power Mode say whether the iPad was short of resources instead.
+enum PBRunInfo {
+    private static let lock = NSLock()
+    private static let stateKey = "pb4u_run_state"       // "fg" on screen, "bg" in the background, "exit" after a normal quit
+    private static let launchKey = "pb4u_launch_no"
+    private static var started = false
+    private static var pendingWhy = "app start"
+    private static var loads = 0
+    private static var kills = 0
+    private static var warnings = 0
+    private static let startedAt = Date()
+
+    /// Read once when this run starts: this run's number, and how the run before it ended
+    /// (still "fg" = it died while on screen: a crash or iOS memory; "bg" = it was closed in the background).
+    private static let launch: (no: Int, prev: String) = {
+        let d = UserDefaults.standard
+        let no = d.integer(forKey: launchKey) + 1
+        let was = d.string(forKey: stateKey) ?? ""
+        d.set(no, forKey: launchKey)
+        d.set("fg", forKey: stateKey)
+        switch was {
+        case "fg": return (no, "last run ended on screen (crash or memory)")
+        case "bg": return (no, "last run ended in the background")
+        case "exit": return (no, "last run was quit normally")
+        default: return (no, "")
+        }
+    }()
+
+    private static let names: [String: String] = [
+        "iPad15,7": "iPad (A16, 11th generation)", "iPad15,8": "iPad (A16, 11th generation)",
+        "iPad13,18": "iPad (10th generation)", "iPad13,19": "iPad (10th generation)",
+        "iPad12,1": "iPad (9th generation)", "iPad12,2": "iPad (9th generation)",
+        "iPad11,6": "iPad (8th generation)", "iPad11,7": "iPad (8th generation)",
+        "iPad7,11": "iPad (7th generation)", "iPad7,12": "iPad (7th generation)",
+        "iPad7,5": "iPad (6th generation)", "iPad7,6": "iPad (6th generation)",
+        "iPad6,11": "iPad (5th generation)", "iPad6,12": "iPad (5th generation)",
+        "iPad5,3": "iPad Air 2", "iPad5,4": "iPad Air 2",
+        "iPad11,3": "iPad Air (3rd generation)", "iPad11,4": "iPad Air (3rd generation)",
+        "iPad13,1": "iPad Air (4th generation)", "iPad13,2": "iPad Air (4th generation)",
+        "iPad13,16": "iPad Air (5th generation)", "iPad13,17": "iPad Air (5th generation)",
+        "iPad11,1": "iPad mini (5th generation)", "iPad11,2": "iPad mini (5th generation)",
+        "iPad14,1": "iPad mini (6th generation)", "iPad14,2": "iPad mini (6th generation)"
+    ]
+
+    private static func setState(_ s: String) {
+        UserDefaults.standard.set(s, forKey: stateKey)
+    }
+
+    /// Call once, early (the booth screen's viewDidLoad): numbers this run and starts watching the app going to the background.
+    static func start() {
+        lock.lock()
+        let already = started
+        started = true
+        lock.unlock()
+        if already { return }
+        _ = launch
+        _ = startedAt
+        let nc = NotificationCenter.default
+        nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in PBRunInfo.setState("fg") }
+        nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in PBRunInfo.setState("bg") }
+        nc.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in PBRunInfo.setState("exit") }
+    }
+
+    private static let killedWhy = "iOS ended the booth page"
+
+    /// Say why the next booth page load happens (read and cleared by json()). The reason "iOS ended the booth page" stays: the
+    /// reload that follows (even one held back until the app returns to the screen) is because of it.
+    static func willReload(_ why: String) {
+        lock.lock()
+        if pendingWhy != killedWhy { pendingWhy = why }
+        lock.unlock()
+    }
+
+    /// iOS ended the booth page's own process (memory, or a crash inside it); the app reloads the page.
+    static func webProcessEnded() {
+        lock.lock()
+        kills += 1
+        pendingWhy = killedWhy
+        lock.unlock()
+    }
+
+    static func memoryWarning() {
+        lock.lock()
+        warnings += 1
+        lock.unlock()
+    }
+
+    private static func modelId() -> String {
+        var sys = utsname()
+        uname(&sys)
+        var out = ""
+        for c in Mirror(reflecting: sys.machine).children {
+            if let v = c.value as? Int8, v > 0 { out.append(Character(UnicodeScalar(UInt8(v)))) }
+        }
+        return out
+    }
+
+    /// The JSON object the booth page reads as window.__PB.iosRun. Call it once per page load: it counts the load and clears the reason.
+    static func json() -> String {
+        lock.lock()
+        loads += 1
+        let why = pendingWhy
+        pendingWhy = "page reloaded"           // a later load that nobody gave a reason for
+        let n = loads, k = kills, w = warnings
+        lock.unlock()
+        let pi = ProcessInfo.processInfo
+        let thermal: String
+        switch pi.thermalState {
+        case .nominal: thermal = "nominal"
+        case .fair: thermal = "fair"
+        case .serious: thermal = "serious"
+        case .critical: thermal = "critical"
+        @unknown default: thermal = "unknown"
+        }
+        let id = modelId()
+        let obj: [String: Any] = [
+            "model": id,
+            "name": names[id] ?? "",
+            "ramMB": Int(pi.physicalMemory / 1_048_576),
+            "run": launch.no,
+            "prev": n == 1 ? launch.prev : "",
+            "load": n,
+            "why": why,
+            "up": Int(Date().timeIntervalSince(startedAt)),
+            "avail": os_proc_available_memory() / 1_048_576,
+            "therm": thermal,
+            "lowPower": pi.isLowPowerModeEnabled,
+            "warn": w,
+            "kills": k
+        ]
+        guard let d = try? JSONSerialization.data(withJSONObject: obj, options: []),
+              let s = String(data: d, encoding: .utf8) else { return "{}" }
+        return s
     }
 }

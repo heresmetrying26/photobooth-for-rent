@@ -13,20 +13,42 @@ export const ROLLING_RELEASE_DAYS = 30;
 
 const DAY_MS = 86400000;
 
-// Domain synonym groups (English + Tagalog/Taglish) so plain client questions
-// ("hindi pantay 2x6 dnp", "walang auto cut", "white line on side", "baliktad camera", "where is lock pin")
-// reliably retrieve the exact matching guide sections, live UI buttons, and release notes.
+// Tight, focused domain synonym groups (English + Tagalog/Taglish) so plain client questions
+// ("teach mi how to use this for onsite studio booth", "hindi pantay 2x6 dnp", "baliktad camera", "where is lock pin")
+// retrieve the exact matching guides and live UI controls without cross-polluting unrelated brands or 360.
 const SYNONYM_GROUPS = [
-  ['edge', 'edges', 'border', 'borders', 'margin', 'margins', 'white line', 'white lines', 'cut off', 'cut-off', 'trim', 'trimmed', 'trimming', 'crop', 'cropped', 'bleed', 'overscan', 'borderless', 'scale', 'scaling', 'zoom', 'alignment', 'align', 'center', 'centered', 'centering', 'off-center', 'off center', 'uneven', 'pantay', 'hindi pantay', 'tabingi', 'gitna', 'horizontal', 'vertical', 'middle cut', 'cut line', 'strip cut', 'edge test', 'print edge test'],
-  ['auto cut', 'auto-cut', 'autocut', '2inch cut', '2-inch cut', '2 inch cut', 'nagcucut', 'hindi nagcucut', 'walang cut', 'no cut', 'not cutting', 'strip', 'strips', '2x6', '6x4-split', 'type1', 'type2', 'printing defaults', 'double-strip', 'double strip', '1 strip per sheet', 'strip templates', 'print size'],
-  ['printer', 'print', 'prints', 'printing', 'hiti', 'dnp', 'ds-rx1', 'rx1', 'ds620', 'qw410', 'epson', 'l8050', 'selphy', 'canon', 'citizen', 'mitsubishi', 'sinfonia', 'thermal', 'receipt', 'instax', 'vozy', 'airprint', 'mopria', 'usb', 'ipp', 'bluetooth', '4r', '4x6', 'keychain', 'xl', 'reprint', 'reprints', 'hot folder', 'print station', 'scan laptop qr', 'auto-print', 'auto print', 'find wi-fi printers', 'find wifi printers', 'check printer', 'blank router', 'save before print'],
-  ['camera', 'dslr', 'mirrorless', 'canon', 'nikon', 'sony', 'fujifilm', 'panasonic', 'lumix', 'gopro', 'webcam', 'hdmi', 'live view', 'focus', 'auto-focus', 'autofocus', 'shutter', 'exposure', 'raw', 'jpeg', 'mirror', 'baliktad', 'flip', 'flipped', 'battery', 'heat', 'ptpcamerad', 'rotate', 'rotate 90', 'orientation'],
-  ['desk', 'photoman', 'roving', 'photographer', 'mask', 'masks', 'all skin', 'smooth skin', 'tame shine', 'even out redness', 'main subject only', 'blemish', 'retouch', 'editor', 'preset', 'presets', 'template', 'template maker', 'skin', 'face skin', 'hair', 'clothes', 'develop', 'histogram', 'queue'],
-  ['360', 'spin', 'arm', 'slow', 'slow motion', 'audio', 'sound', 'music', 'video', 'live wall', 'booth', 'dji', 'osmo', 'whole event', 'one per video', 'guest qr code', 'event videos'],
-  ['qr', 'wifi', 'wi-fi', 'hotspot', 'offline', 'offline mode', 'online mode', 'booth wifi', 'booth wi-fi', 'stay connected', 'photo qr', 'myaccount', 'my account', 'station', 'sharing station', 'lumashare', 'gallery', 'cloud', 'sync', 'share settings', 'event', 'events', 'folder', 'backup', 'browse & reprint', 'update', 'updates', 'app updates', 'manual update', 'auto update', 'open installer', 'restart now', 'install now', 'version', 'licence', 'license'],
-  ['pay', 'payment', 'payments', 'paymongo', 'gcash', 'cash', 'coin', 'voucher', 'vouchers', 'mall', 'attendant', 'pin', 'lock', 'lock booth', 'cashier', 'esp32'],
-  ['ipad', 'iphone', 'ios', 'android', 'tablet', 'mac', 'macos', 'windows', 'laptop', 'bridge', 'guest screen', 'guest monitor', 'second screen'],
-  ['frame', 'frames', 'canva', 'sample picture', 'auto text', 'print number', 'copy to all frames', 'in front of frame', 'behind frame', 'layout', 'layouts', 'spot', 'spots', 'window', 'collage', 'sticker', 'stickers', 'green screen', 'chroma', 'background', 'flipbook', 'gif', 'two gifs', 'guestbook', 'welcome', 'result', 'countdown', 'retake', 'voice', 'natural voice', 'hands-free', 'wave', 'smile', 'start without touching', 'flash', 'screen flash']
+  ['onsite', 'on-site', 'onsite studio', 'on-site studio', 'studio booth', 'self-shoot', 'self shoot', 'self-portrait', 'self portrait', 'portrait studio', 'pop-up studio', 'studio'],
+  ['clicker', 'shutter remote', 'remote shutter', 'bluetooth clicker', 'bluetooth remote', 'presenter clicker', 'wait for a tap', 'wait for save photo', 'mall mode', 'hands-free', 'hands free', 'wave', 'smile'],
+  ['teach', 'tutorial', 'walkthrough', 'step by step', 'step-by-step', 'first time', 'first-time', 'beginner', 'newbie', 'getting started', 'get started', 'quick start', 'quick-start', 'paano gamitin', 'paturo', 'turo'],
+  ['photographer desk', 'photographer', 'photoman', 'roving', 'roving bridge', 'tether', 'tethered', 'tethering', 'watch folder', 'watched folder', 'lightroom', 'choose folder', 'auto-frame', 'auto frame', 'retouch', 'blemish', 'ai masks', 'smooth skin', 'tame shine', 'even out redness', 'main subject only', 'template maker', 'matching pair'],
+  ['360', '360 booth', '360 video', '360 desk', '360 arm', 'spin', 'spin booth', 'slow motion', 'slow-mo', 'slomo', 'speed ramp', 'arm trigger', 'gyro', 'live wall', 'event videos', 'whole event', 'one per video'],
+  ['edge', 'edges', 'border', 'borders', 'margin', 'margins', 'white line', 'white lines', 'cut off', 'cut-off', 'trim', 'trimmed', 'crop', 'bleed', 'overscan', 'borderless', 'scale', 'scaling', 'alignment', 'align', 'center', 'centering', 'off-center', 'off center', 'uneven', 'pantay', 'hindi pantay', 'tabingi', 'gitna', 'horizontal', 'vertical', 'middle cut', 'cut line', 'edge test', 'print edge test'],
+  ['auto cut', 'auto-cut', 'autocut', '2inch cut', '2-inch cut', '2 inch cut', 'nagcucut', 'hindi nagcucut', 'walang cut', 'no cut', 'not cutting', '2x6', '6x4-split', 'type1', 'type2', 'printing defaults', 'double-strip', 'double strip', '1 strip per sheet', 'strip templates', 'split cut'],
+  ['printer', 'print', 'prints', 'printing', 'auto-print', 'auto print', 'reprint', 'reprints', 'paper size', 'print queue', 'print station', 'scan laptop qr', 'hot folder', 'find wi-fi printers', 'find wifi printers', 'check printer'],
+  ['thermal', 'receipt', 'vozy', 'xprinter', 'rongta', 'munbyn', 'qirui', '58mm', '80mm', 'paper roll'],
+  ['instax', 'fujifilm instax', 'instant film'],
+  ['keychain', 'keychains', 'acrylic keychain', 'framesheet', 'frame collage', 'gang-print', '2.5x7.5'],
+  ['xl', 'giant strip', 'long strip', '4x12', '8x24', '8x32'],
+  ['flipbook', 'flipbooks', 'flip book', 'mini-book', 'mini book', 'staple'],
+  ['guestbook', 'video guestbook', 'video message', 'video messages'],
+  ['trading card', 'trading cards', 'collectible card', 'holo card', 'card style', 'photocard', 'photocards'],
+  ['green screen', 'greenscreen', 'chroma', 'chroma key', 'remove background', 'swap background', 'no cloth', 'ai background', 'backdrop'],
+  ['lut', 'luts', 'cube', 'filter', 'filters', 'bw', 'black and white', 'monochrome', 'k-film', 'noir', 'skin smoothing', 'color grade', 'colour grade'],
+  ['frame', 'frames', 'canva', 'template', 'templates', 'layout', 'layouts', 'photo spot', 'photo spots', 'sample picture', 'auto text', 'print number', 'copy to all frames', 'in front of frame', 'behind frame', 'frame studio', 'collage', 'sticker', 'stickers'],
+  ['gif', 'gifs', 'two gifs', 'boomerang', 'live motion'],
+  ['guest screen', 'guest monitor', 'second screen', 'second monitor', '2nd screen', 'external monitor', 'tv', 'tv screen', 'hdmi monitor', 'mirror booth', 'portrait kiosk', 'rotate 90', 'tablet bridge', 'extended camera'],
+  ['sharing station', 'lumashare', 'second tablet', 'browse & reprint'],
+  ['rush', 'rush id', 'id photo', 'passport photo', '1x1', '2x2'],
+  ['arrange', 'arrange & print', 'arrange and print'],
+  ['strobe', 'strobes', 'flash', 'speedlight', 'softbox', 'ring light', 'steady lights', 'exposure', 'iso', 'shutter speed', 'aperture', 'brighter live view', 'dark print', 'dark prints', 'lightness'],
+  ['camera', 'dslr', 'mirrorless', 'webcam', 'hdmi capture', 'capture card', 'live view', 'autofocus', 'auto-focus', 'focus', 'ptpcamerad', 'mirror', 'baliktad', 'flipped', 'flip', 'raw', 'jpeg', 'dummy battery', 'sd card backup'],
+  ['panasonic', 'lumix'],
+  ['dji', 'osmo', 'pocket 3'],
+  ['qr', 'qr code', 'wifi', 'wi-fi', 'hotspot', 'offline mode', 'online mode', 'booth wifi', 'booth wi-fi', 'stay connected', 'photo qr', 'myaccount', 'my account', 'gallery', 'online gallery', 'cloud sync'],
+  ['my events', 'new event', 'switch event', 'saved profile', 'saved profiles', 'backup folder', 'photos folder', 'app updates', 'manual update', 'auto update', 'open installer', 'restart now', 'install now', 'license', 'licence', 'device slot'],
+  ['pay', 'payment', 'payments', 'paymongo', 'gcash', 'maya', 'cash', 'coin', 'coin slot', 'bill acceptor', 'voucher', 'vouchers', 'cashier', 'esp32', 'neopixel', 'relay'],
+  ['lock', 'lock booth', 'pin', '4-digit pin', 'kiosk mode'],
+  ['welcome', 'attract screen', 'result', 'countdown', 'retake', 'natural voice']
 ];
 
 const STOP_WORDS = new Set([
@@ -36,17 +58,128 @@ const STOP_WORDS = new Set([
   'na', 'ko', 'mo', 'ako', 'yung', 'nung', 'lang', 'naman', 'bakit', 'paano', 'pano', 'saan', 'san', 'may',
   'wala', 'hindi', 'di', 'kasi', 'pero', 'pag', 'kapag', 'parang', 'ung', 'its', 'also', 'too', 'still',
   'button', 'buttons', 'setting', 'settings', 'option', 'options', 'feature', 'features', 'maam', 'sir',
-  'nasaan', 'makikita', 'gamitin', 'turn', 'need', 'want'
+  'nasaan', 'makikita', 'gamitin', 'turn', 'need', 'want', 'mi', 'me', 'my', 'it', 'to', 'in', 'on', 'of',
+  'or', 'is', 'be', 'do', 'so', 'at', 'by', 'an', 'as', 'if', 'up', 'no', 'booth', 'booths', 'photobooth',
+  'photobooths', 'photo', 'photos', 'picture', 'pictures', 'app', 'apps', 'make', 'add', 'get', 'way',
+  'ways', 'run', 'running', 'work', 'works', 'working', 'connect', 'connected', 'best', 'good', 'open',
+  'show', 'try', 'take', 'put', 'tell', 'give', 'own', 'one', 'two', 'new', 'any', 'set', 'without'
 ]);
+
+// Brand- or mode-specific guide pages: down-weight sharply unless the client actually mentions
+// that brand/mode (or is already reading that page), so e.g. Citizen/Sinfonia/DJI/360 guides never
+// drown out general setup, keychain, flipbook, or studio questions.
+const PAGE_SPECIFIC_HINTS = {
+  '/how-to-print-dnp/': ['dnp', 'rx1', 'rx1hs', 'ds620', 'ds620a', 'ds40', 'qw410', 'ds820', 'ds820a'],
+  '/how-to-print-hiti/': ['hiti', 'p525l', 'p520l', 'p510s', 'p320w'],
+  '/how-to-print-citizen/': ['citizen', 'cy', 'cx', 'cz'],
+  '/how-to-print-mitsubishi/': ['mitsubishi', 'd70dw', 'd80dw', 'd90dw', 'cpd70dw', 'cpd80dw', 'cpd90dw'],
+  '/how-to-print-sinfonia/': ['sinfonia', 'cs2', 's6145', 's2145'],
+  '/how-to-print-selphy/': ['selphy', 'cp1300', 'cp1500'],
+  '/how-to-print-xl/': ['xl', 'giant', 'long', '4x12', '8x24', '8x32', '1220'],
+  '/how-to-print-thermal/': ['thermal', 'receipt', 'vozy', 'xprinter', 'rongta', 'munbyn', 'qirui', '58mm', '80mm'],
+  '/how-to-ipad-dji/': ['dji', 'osmo', 'pocket'],
+  '/how-to-lumix/': ['lumix', 'panasonic'],
+  '/how-to-360/': ['360', 'spin', 'slomo', 'slow', 'gyro', 'arm', 'boomerang', 'ramp'],
+  '/how-to-360-app/': ['360', 'spin', 'slomo', 'slow', 'gyro', 'arm'],
+  '/how-to-360-arm/': ['360', 'spin', 'slomo', 'slow', 'gyro', 'arm'],
+  '/how-to-ipad-epson-l8050/': ['l8050', 'epson'],
+  '/how-to-ipad-l8050-wifi-direct/': ['l8050', 'epson', 'direct'],
+  '/how-to-print-android/': ['android', 'huawei', 'samsung', 'xiaomi', 'lenovo', 'otg', 'mopria', 'tablet'],
+  '/how-to-ipad-offline/': ['ipad', 'ipados', 'ios', 'sideloadly'],
+  '/how-to-ipad/': ['ipad', 'ipados', 'ios'],
+  '/how-to-ipad-camera/': ['ipad', 'ipados', 'camo', 'iriun'],
+  '/cash-acceptor/': ['esp32', 'coin', 'bill', 'cash', 'acceptor', 'paymongo', 'cloudflare', 'neopixel', 'relay', 'gcash', 'maya', 'payment', 'payments']
+};
+
+const SPIN_HINTS = new Set(['360', 'spin', 'slomo', 'slow', 'gyro', 'arm', 'boomerang', 'ramp']);
 
 function normalizeForMatch(s) {
   return String(s || '')
     .toLowerCase()
     .replace(/×/g, 'x')
+    .replace(/\bb\s*&\s*w\b/g, 'bw')
     .replace(/[’‘]/g, "'")
     .replace(/[“”]/g, '"')
     .replace(/[–—]/g, '-');
 }
+
+function toPadded(s) {
+  return ' ' + normalizeForMatch(s).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+}
+
+function tokenize(s, { dropStop = false } = {}) {
+  const clean = normalizeForMatch(s).replace(/[^a-z0-9]+/g, ' ').trim();
+  if (!clean) return [];
+  const out = [];
+  for (const t of clean.split(' ')) {
+    if (t.length < 2) continue;
+    if (dropStop && STOP_WORDS.has(t)) continue;
+    out.push(t);
+  }
+  return out;
+}
+
+function hasWord(tokenSet, w) {
+  if (tokenSet.has(w)) return true;
+  if (w.length >= 4 && w.endsWith('s') && !w.endsWith('ss') && tokenSet.has(w.slice(0, -1))) return true;
+  if (w.length >= 4 && tokenSet.has(w + 's')) return true;
+  return false;
+}
+
+function hasTerm(padded, tokenSet, term) {
+  const p = toPadded(term).trim();
+  if (!p) return false;
+  if (p.includes(' ')) return padded.includes(' ' + p + ' ');
+  return hasWord(tokenSet, p);
+}
+
+// Pre-index guides & live UI once at module load for exact word-boundary matching and IDF weighting.
+const GUIDE_INDEX = (Array.isArray(GUIDE_SECTIONS) ? GUIDE_SECTIONS : []).map((sec) => {
+  const titleStr = `${sec.guide} ${sec.heading} ${sec.url}`;
+  const titlePad = toPadded(titleStr);
+  const bodyPad = toPadded(sec.text);
+  const titleTok = new Set(tokenize(titleStr));
+  const bodyTok = new Set(tokenize(sec.text));
+  return { sec, titlePad, bodyPad, titleTok, bodyTok };
+});
+
+const GUIDE_DF = new Map();
+for (const entry of GUIDE_INDEX) {
+  const seen = new Set([...entry.titleTok, ...entry.bodyTok]);
+  for (const t of seen) {
+    GUIDE_DF.set(t, (GUIDE_DF.get(t) || 0) + 1);
+  }
+}
+
+function termIdf(term) {
+  const n = Math.max(1, GUIDE_INDEX.length);
+  const words = tokenize(term, { dropStop: true });
+  const parts = words.length ? words : tokenize(term);
+  if (!parts.length) return 1;
+  let sum = 0;
+  for (const w of parts) {
+    const df = GUIDE_DF.get(w) || 0;
+    sum += Math.log((n + 1) / (df + 1)) + 1;
+  }
+  return Math.min(9.5, sum);
+}
+
+const UI_INDEX = (Array.isArray(LIVE_UI_SECTIONS) ? LIVE_UI_SECTIONS : []).map((area) => {
+  const controlList = [
+    ...(area.tabs || []),
+    ...(area.labels || []),
+    ...(area.drawers || []),
+    ...(area.switches || []),
+    ...(area.buttons || [])
+  ];
+  const pathPad = toPadded(area.path);
+  const pathTok = new Set(tokenize(area.path));
+  const controlsStr = controlList.join(' | ');
+  const controlsPad = toPadded(controlsStr);
+  const controlsTok = new Set(tokenize(controlsStr));
+  const controlItems = controlList.map((c) => ({ pad: toPadded(c), tok: new Set(tokenize(c)) }));
+  return { area, pathPad, pathTok, controlsPad, controlsTok, controlItems };
+});
 
 function noteTimestamp(note) {
   if (!note || !note.date) return 0;
@@ -96,39 +229,35 @@ export function getRecentReleaseNotes(days = ROLLING_RELEASE_DAYS, now = Date.no
 // Splits a query into high-precision direct terms (user's own words + bigrams)
 // and lower-weight synonym terms (so "dnp" always outranks sibling brands like "hiti").
 function parseQueryTerms(rawQuery) {
-  const q = normalizeForMatch(rawQuery);
-  if (!q.trim()) return { rawTerms: [], synTerms: [], allTerms: [] };
+  const qPad = toPadded(rawQuery);
+  if (!qPad.trim()) return { rawTerms: [], synTerms: [], allTerms: [], queryTokens: new Set() };
 
-  const tokens = q.split(/[^a-z0-9._-]+/).filter((t) => t.length >= 2 && !STOP_WORDS.has(t));
-  const rawSet = new Set(tokens);
-  // Keep 2-word phrases from the user's original words (e.g. "auto cut", "lock booth", "middle cut")
-  const rawWords = q.split(/[^a-z0-9._-]+/).filter((t) => t.length >= 2);
+  const rawWords = tokenize(rawQuery);
+  const queryTokens = new Set(rawWords);
+  const rawSet = new Set(rawWords.filter((t) => !STOP_WORDS.has(t)));
+  // Keep 2-word phrases from the user's original words (e.g. "auto cut", "lock booth", "onsite studio")
   for (let i = 0; i < rawWords.length - 1; i++) {
     const a = rawWords[i];
     const b = rawWords[i + 1];
-    if (!STOP_WORDS.has(a) || !STOP_WORDS.has(b)) {
+    if (!STOP_WORDS.has(a) && !STOP_WORDS.has(b)) {
       rawSet.add(`${a} ${b}`);
     }
   }
 
   const synSet = new Set();
   for (const group of SYNONYM_GROUPS) {
-    const hit = group.some((phrase) => {
-      const p = normalizeForMatch(phrase);
-      if (p.includes(' ')) return q.includes(p);
-      return rawSet.has(p);
-    });
+    const hit = group.some((phrase) => hasTerm(qPad, queryTokens, phrase));
     if (hit) {
       for (const phrase of group) {
-        const p = normalizeForMatch(phrase);
-        if (!rawSet.has(p)) synSet.add(p);
+        const p = toPadded(phrase).trim();
+        if (p && !rawSet.has(p) && !queryTokens.has(p)) synSet.add(p);
       }
     }
   }
 
   const rawTerms = [...rawSet];
   const synTerms = [...synSet];
-  return { rawTerms, synTerms, allTerms: [...rawTerms, ...synTerms] };
+  return { rawTerms, synTerms, allTerms: [...rawTerms, ...synTerms], queryTokens };
 }
 
 export function searchRelevantReleaseNotes(queryText, { days = ROLLING_RELEASE_DAYS, now = Date.now(), limit = 15 } = {}) {
@@ -137,20 +266,30 @@ export function searchRelevantReleaseNotes(queryText, { days = ROLLING_RELEASE_D
   if (!rawTerms.length && !synTerms.length) return recent.slice(0, limit);
 
   const scoreNote = (n, idx) => {
-    const titleLow = normalizeForMatch(n.title || '');
-    const bodyLow = normalizeForMatch((Array.isArray(n.items) ? n.items : []).join(' '));
-    const hay = titleLow + ' ' + bodyLow;
-    let score = 0;
+    const titleStr = n.title || '';
+    const bodyStr = (Array.isArray(n.items) ? n.items : []).join(' ');
+    const titlePad = toPadded(titleStr);
+    const bodyPad = toPadded(bodyStr);
+    const titleTok = new Set(tokenize(titleStr));
+    const bodyTok = new Set(tokenize(bodyStr));
+    let rawScore = 0;
+    let synScore = 0;
     for (const term of rawTerms) {
-      if (!hay.includes(term)) continue;
-      const w = term.includes(' ') ? 12 : 6;
-      score += titleLow.includes(term) ? w * 2 : w;
+      const inTitle = hasTerm(titlePad, titleTok, term);
+      const inBody = hasTerm(bodyPad, bodyTok, term);
+      if (!inTitle && !inBody) continue;
+      const w = (term.includes(' ') ? 3 : 2) * termIdf(term);
+      rawScore += inTitle ? w * 1.8 : w;
     }
     for (const term of synTerms) {
-      if (!hay.includes(term)) continue;
-      const w = term.includes(' ') ? 3 : 1.5;
-      score += titleLow.includes(term) ? w * 1.5 : w;
+      const inTitle = hasTerm(titlePad, titleTok, term);
+      const inBody = hasTerm(bodyPad, bodyTok, term);
+      if (!inTitle && !inBody) continue;
+      const w = (term.includes(' ') ? 0.9 : 0.45) * termIdf(term);
+      synScore += inTitle ? w * 1.5 : w;
     }
+    const cappedSyn = Math.min(synScore, rawScore > 0 ? rawScore * 0.6 + 8 : 10);
+    let score = rawScore + cappedSyn;
     if (score > 0) {
       score += Math.max(0, 2 - idx * 0.01);
     }
@@ -180,9 +319,9 @@ function normalizeGuidePath(pageUrl) {
 }
 
 // Dynamically retrieves the most relevant sections from ALL indexed public guides (including /how-to-setup/ and printer guides).
-export function searchRelevantGuideSections(queryText, { pageUrl = '', limit = 4 } = {}) {
-  if (!Array.isArray(GUIDE_SECTIONS) || !GUIDE_SECTIONS.length) return [];
-  const { rawTerms, synTerms } = parseQueryTerms(queryText);
+export function searchRelevantGuideSections(queryText, { pageUrl = '', limit = 5 } = {}) {
+  if (!GUIDE_INDEX.length) return [];
+  const { rawTerms, synTerms, queryTokens } = parseQueryTerms(queryText);
   const currentPage = normalizeGuidePath(pageUrl);
 
   if (!rawTerms.length && !synTerms.length) {
@@ -196,41 +335,56 @@ export function searchRelevantGuideSections(queryText, { pageUrl = '', limit = 4
   const askedOnline = /\bonline\b/i.test(queryText || '');
   const askedOffline = /\boffline\b/i.test(queryText || '');
   const wantsMode = askedOnline && !askedOffline ? 'online' : askedOffline && !askedOnline ? 'offline' : '';
+  const askedWhere = /\b(where|button|tab|step|saan|nasaan|setting|toggle|switch)\b/i.test(queryText || '');
+  const askedTutorial = /\b(teach|tutorial|walkthrough|beginner|newbie|first[- ]time|paturo|turo|paano gamitin|get started|getting started)\b/i.test(queryText || '');
 
   const scored = [];
-  for (const sec of GUIDE_SECTIONS) {
-    const titleLow = normalizeForMatch(`${sec.guide} ${sec.heading} ${sec.url}`);
-    const bodyLow = normalizeForMatch(sec.text);
-    let score = 0;
+  for (const entry of GUIDE_INDEX) {
+    const { sec, titlePad, bodyPad, titleTok, bodyTok } = entry;
+    let rawScore = 0;
+    let synScore = 0;
     let rawHits = 0;
 
     for (const term of rawTerms) {
-      const inTitle = titleLow.includes(term);
-      const inBody = bodyLow.includes(term);
+      const inTitle = hasTerm(titlePad, titleTok, term);
+      const inBody = hasTerm(bodyPad, bodyTok, term);
       if (!inTitle && !inBody) continue;
       rawHits++;
-      const w = term.includes(' ') ? 14 : 7;
-      score += inTitle ? w * 2 : w;
+      const w = (term.includes(' ') ? 3.2 : 2.2) * termIdf(term);
+      rawScore += inTitle ? w * 2.1 : w;
     }
     for (const term of synTerms) {
-      const inTitle = titleLow.includes(term);
-      const inBody = bodyLow.includes(term);
+      const inTitle = hasTerm(titlePad, titleTok, term);
+      const inBody = hasTerm(bodyPad, bodyTok, term);
       if (!inTitle && !inBody) continue;
-      const w = term.includes(' ') ? 3 : 1;
-      score += inTitle ? w * 1.8 : w;
+      const w = (term.includes(' ') ? 0.95 : 0.45) * termIdf(term);
+      synScore += inTitle ? w * 1.6 : w;
     }
 
-    if (currentPage && sec.pageUrl.toLowerCase() === currentPage && (score > 0 || rawHits > 0)) {
+    // Cap synonym expansion so many weak related words can never bury a strong exact match.
+    const cappedSyn = Math.min(synScore, rawScore > 0 ? rawScore * 0.65 + 8 : 11);
+    let score = rawScore + cappedSyn;
+    if (score < 4) continue;
+
+    if (currentPage && sec.pageUrl.toLowerCase() === currentPage) {
       score += 10;
     }
-    // Slight preference for the Step-by-Step Setup & Buttons Guide when user asks "where is [button]"
-    if (sec.pageUrl === '/how-to-setup/' && /\b(where|button|tab|step|saan|nasaan|setting|toggle|switch)\b/i.test(queryText || '') && rawHits > 0) {
+    if (sec.pageUrl === '/how-to-setup/' && askedWhere && rawHits > 0) {
       score += 5;
+    }
+    if (askedTutorial && (sec.url === '/how-to-setup/#quick-start' || sec.url === '/how-to-setup/#install-activate' || sec.url === '/how-to-onsite-studio/#which' || sec.url === '/how-to-onsite-studio/#event-booth')) {
+      score += 6;
+    }
+
+    // Down-weight brand- or mode-specific guides unless the client asked about that brand/mode (or is viewing it).
+    const reqHints = PAGE_SPECIFIC_HINTS[sec.pageUrl];
+    if (reqHints && currentPage !== sec.pageUrl && !reqHints.some((h) => hasWord(queryTokens, h))) {
+      score *= 0.25;
     }
 
     // The Offline Mode vs Online Mode guide has one section per mode (…-offline / …-online). Both mention the other
     // mode, so a plain keyword score can put the wrong one first: prefer the mode the client actually asked about.
-    if (score > 0 && sec.pageUrl === '/how-to-offline-online/') {
+    if (sec.pageUrl === '/how-to-offline-online/') {
       const modeOf = /-(offline|online)$/.exec(sec.url);
       if (modeOf && wantsMode && modeOf[1] !== wantsMode) score *= 0.5;
     }
@@ -242,7 +396,7 @@ export function searchRelevantGuideSections(queryText, { pageUrl = '', limit = 4
 
   scored.sort((a, b) => b.score - a.score || b.rawHits - a.rawHits);
 
-  // Avoid letting one huge guide take all slots unless it's clearly dominant: allow at most 2 sections per guide page.
+  // Avoid letting one huge guide take all slots: allow at most 2 sections per guide page.
   const picked = [];
   const perPage = new Map();
   for (const item of scored) {
@@ -255,8 +409,8 @@ export function searchRelevantGuideSections(queryText, { pageUrl = '', limit = 4
   return picked;
 }
 
-export function buildRelevantGuidesSection({ queryText = '', pageUrl = '', maxChars = 6200 } = {}) {
-  const matches = searchRelevantGuideSections(queryText, { pageUrl, limit: 4 });
+export function buildRelevantGuidesSection({ queryText = '', pageUrl = '', maxChars = 6800 } = {}) {
+  const matches = searchRelevantGuideSections(queryText, { pageUrl, limit: 5 });
   if (!matches.length) return '';
 
   const lines = [
@@ -268,7 +422,7 @@ export function buildRelevantGuidesSection({ queryText = '', pageUrl = '', maxCh
   for (const sec of matches) {
     const fullUrl = SITE_ORIGIN + sec.url;
     const header = `\n### ${sec.guide} — ${sec.heading}\nLink: ${fullUrl}\n`;
-    const budget = Math.min(2200, maxChars - used - header.length);
+    const budget = Math.min(2000, maxChars - used - header.length);
     if (budget < 220 && used > 0) break;
     const body = sec.text.length > budget ? sec.text.slice(0, Math.max(220, budget)).trimEnd() + '…' : sec.text;
     const block = header + body;
@@ -281,41 +435,43 @@ export function buildRelevantGuidesSection({ queryText = '', pageUrl = '', maxCh
 
 // Dynamically retrieves the exact live buttons, tabs, drawers & switches extracted from protected/src/booth.src.html.
 export function searchLiveUiControls(queryText, { limit = 3 } = {}) {
-  if (!Array.isArray(LIVE_UI_SECTIONS) || !LIVE_UI_SECTIONS.length) return [];
-  const { rawTerms, synTerms } = parseQueryTerms(queryText);
+  if (!UI_INDEX.length) return [];
+  const { rawTerms, synTerms, queryTokens } = parseQueryTerms(queryText);
   if (!rawTerms.length && !synTerms.length) return [];
+  const askedSpin = [...SPIN_HINTS].some((h) => hasWord(queryTokens, h));
 
   const scored = [];
-  for (const area of LIVE_UI_SECTIONS) {
-    const pathLow = normalizeForMatch(area.path);
-    const controlList = [
-      ...(area.tabs || []),
-      ...(area.labels || []),
-      ...(area.drawers || []),
-      ...(area.switches || []),
-      ...(area.buttons || [])
-    ];
-    const controlsLow = normalizeForMatch(controlList.join(' | '));
-    let score = 0;
+  for (const entry of UI_INDEX) {
+    const { area, pathPad, pathTok, controlsPad, controlsTok, controlItems } = entry;
+    let rawScore = 0;
+    let synScore = 0;
     let directHits = 0;
 
     for (const term of rawTerms) {
-      const inPath = pathLow.includes(term);
-      const inCtrl = controlsLow.includes(term);
+      const inPath = hasTerm(pathPad, pathTok, term);
+      const inCtrl = hasTerm(controlsPad, controlsTok, term);
       if (!inPath && !inCtrl) continue;
       directHits++;
-      const w = term.includes(' ') ? 15 : 8;
-      score += inPath ? w * 1.6 : w;
-      // Bonus when a specific switch/drawer/button text matches the term cleanly
-      if (controlList.some((c) => normalizeForMatch(c).includes(term))) score += 4;
+      const w = (term.includes(' ') ? 3.5 : 2.2) * termIdf(term);
+      rawScore += inPath ? w * 1.8 : w;
+      if (controlItems.some((c) => hasTerm(c.pad, c.tok, term))) rawScore += 3;
     }
     for (const term of synTerms) {
-      if (pathLow.includes(term)) score += 2.5;
-      else if (controlsLow.includes(term)) score += 1.2;
+      const inPath = hasTerm(pathPad, pathTok, term);
+      const inCtrl = hasTerm(controlsPad, controlsTok, term);
+      if (!inPath && !inCtrl) continue;
+      const w = (term.includes(' ') ? 1.1 : 0.45) * termIdf(term);
+      synScore += inPath ? w * 1.8 : w;
     }
 
-    if (score >= 6 && directHits > 0) {
-      scored.push({ area, score: score + directHits * 6, directHits });
+    const cappedSyn = Math.min(synScore, rawScore > 0 ? rawScore * 0.65 + 7 : 10);
+    let score = rawScore + cappedSyn;
+    if (area.id === 'spinOverlay' && !askedSpin) {
+      score *= 0.2;
+    }
+
+    if ((directHits > 0 && score >= 5) || cappedSyn >= 5.5) {
+      scored.push({ area, score: score + directHits * 4, directHits });
     }
   }
 
@@ -331,10 +487,11 @@ export function buildLiveUiButtonsSection({ queryText = '', maxChars = 4200 } = 
   const prioritize = (items, maxCount) => {
     if (!Array.isArray(items) || !items.length) return [];
     const rank = (s) => {
-      const low = normalizeForMatch(s);
+      const pad = toPadded(s);
+      const tok = new Set(tokenize(s));
       let r = 0;
-      for (const t of rawTerms) if (low.includes(t)) r += t.includes(' ') ? 10 : 5;
-      for (const t of synTerms) if (low.includes(t)) r += 1;
+      for (const t of rawTerms) if (hasTerm(pad, tok, t)) r += t.includes(' ') ? 10 : 5;
+      for (const t of synTerms) if (hasTerm(pad, tok, t)) r += 1;
       return r;
     };
     return [...items]
@@ -448,6 +605,7 @@ const BASE_KB = `You are **Phoebe** (short for **PB4u** — photobooth4u), the o
 - Help both existing clients (troubleshooting camera, printer, edges/scaling, auto-cut, offline QR, app install, frames, settings, codes, exact button locations) and prospective buyers (plans, pricing, free trial, hardware compatibility).
 - Match the client's language naturally: reply in English if they write in English, or in natural, friendly Tagalog / Taglish if they write in Tagalog / Taglish.
 - Be warm, practical, clear, and concise. Use short numbered steps and **bold exact button/tab paths** (e.g., **Setup → 4 Printer → Choose printer & paper → 2×6 Strip templates → Fine-tune print → Print alignment & edges**) so operators at live events can find buttons in seconds — and so replies sound natural when spoken aloud by Phoebe's voice.
+- **Tutorials & broad "teach me how" requests** (e.g., "teach me how to use this for onsite studio booth", "paano gamitin first time", "how do I run a self-shoot studio"): Always give a genuinely helpful, practical step-by-step tutorial right away — never punt with only a link. When a broad phrase can mean more than one setup (like "onsite studio"), briefly list the matching workflows with their exact starting paths + clickable guide link, give the essential setup steps, and end with **1 short question** (e.g., photographer-operated vs. self-shoot, and laptop vs. tablet/iPad + camera/printer) so you can walk them through button-by-button on the next reply.
 - Always rely on the **RELEVANT OFFICIAL GUIDE SECTIONS** and **LIVE APP BUTTONS & CONTROLS** sections provided below (auto-synced from the live booth code and website guides). Quote button names verbatim and share direct clickable links (including \`#anchor\` links like https://photobooth4u.netlify.app/how-to-setup/#step4-printer or https://photobooth4u.netlify.app/how-to-print-dnp/#align) when helpful.
 - When a client sends one or more PHOTOS or SCREENSHOTS:
   1. Carefully inspect every photo — read any visible error messages, printer names/lights, paper size settings, print alignment/white lines/cut-off edges, middle-cut asymmetry, camera errors, Wi-Fi names, IP addresses, or app version numbers.
@@ -496,7 +654,7 @@ Use these exact menu paths when a user asks "where is [button/feature]?" or need
    - **Focus & Test**: **🔍 Auto-Focus Lens**, **📸 Take Test Shot**, **Adjust camera exposure**.
 4. **Setup → 4 Printer** (/how-to-setup/#step4-printer — also reachable directly from **Printer** on the Photo Session bottom dock!)
    - **Choose printer & paper**: pick paper size, **More paper sizes & routing** (custom sizes, XL strips, keychains, Laptop Print Station with **Scan Laptop QR**), **1 Printer 1 for this size**, **Find a Wi-Fi, USB, Bluetooth, Hot Folder, or Instax printer** (iPad 1.1.112+ also has **Find Wi-Fi printers** and **Check Printer & QR Ready**), **2×6 Strip templates** (separate printer/queue for 2 strips on one sheet + auto-cut; shows **Where prints go** routing badges), **More printers** (Printer 2+ load balancing or second size).
-   - **Print preview** · **Print after each session** (Auto-print; on the offline laptop app 1.1.192+, each guest's finished photo and solo shots are saved to the laptop before the print is sent, waiting up to 10 s so photos are never lost) · **Print button for guests** · **Let guests choose how many copies**.
+   - **Print preview** · **Print after each session** (Auto-print; on Desktop 1.1.194+, prints go out right away without waiting up to 10 s for saves, and failed local saves retry up to 5 times automatically without creating duplicates) · **Print button for guests** · **Let guests choose how many copies**.
    - **More print options**: **Check the page before the first print**, **Print first before showing QR**, **Let guests ask for a print from their phone**, **Link vouchers to printers**, **Change the wording guests see**, **Laptop Print Station handling**.
    - **Fine-tune print** (inside Printer 1 AND inside **2×6 Strip templates**): **Print quality**, **Photo size on paper**, **1 strip per sheet (full size, don’t pair 2 side-by-side)**, **Cut line between the 2 strips** (**Off** / **Faint** / **Clear**) + **Middle cut**, **Large / XL sheet resolution**, **Borderless, no trimming**, **Print alignment & edges** (**Scale**, **Horizontal**, **Vertical**, **Edges (margins)** Top/Bottom/Left/Right, **Print edge test**), **Lightness & Colour Correction**, **Thermal test strips**, **Printer options, manual IP & troubleshooting**.
 5. **Setup → 5 Extras** (/how-to-setup/#step5-extras)
@@ -566,8 +724,15 @@ Whenever a client sends a photo or asks about **edges, white lines, cut-off side
   - **Gallery messages**: Offline "Site can't be reached" = the guest is not on the booth Wi-Fi (rejoin, tap Stay Connected, mobile data off for a few seconds). Online "Your photos are on their way" = the booth is still uploading (the page refreshes itself); "Can't load the photos" = the guest has no signal; "This gallery is private" = the event is set to Only their own, so the guest must scan their own QR; "This page has expired" = the 7 days are over.
 - **iPad + Epson L8050 (Wi-Fi printing + Guest QR)** (pocket router guide: https://photobooth4u.netlify.app/how-to-ipad-epson-l8050/ · Wi-Fi Direct standalone guide: https://photobooth4u.netlify.app/how-to-ipad-l8050-wifi-direct/): Two reliable setups — **Plan A (best for Offline QR, works on all iPads)**: put the printer, the iPad AND guests' phones on ONE 2.4 GHz pocket Wi-Fi router (no SIM needed; AP/client isolation OFF). **Plan B (Cellular iPad with SIM only, no router needed)**: join the printer's DIRECT- Wi-Fi, tap (i) → Configure IP → Manual → IP 192.168.223.10, Subnet Mask 255.255.255.0, **leave Router blank** → Save; printing goes to 192.168.223.1 over Wi-Fi Direct while Online QR uploads use the iPad's 4G/5G SIM. Do NOT use DIRECT- for Offline QR: Epson's L8050 manual says devices on DIRECT- cannot talk to each other, so guests cannot open offline QR there. Note the L8050 does NOT support Apple AirPrint — always select "EPSON L8050 Series … Photo" (never AirPrint). Plan A steps: (1) connect the L8050 to the pocket router via WPS (hold router WPS, then printer Wi-Fi 5s) or Epson Smart Panel (2.4 GHz only; iPhone hotspot: Maximize Compatibility ON); (2) hold printer i button 5s to print the network status sheet for its IP; (3) iPad joins the pocket Wi-Fi ("No Internet Connection" is normal; forget DIRECT-); (4) Setup → 4 Printer → 4R (4×6) → tap **Find Wi-Fi printers** (iPad 1.1.112+) or type the IP → Add → Allow Local Network → select "EPSON L8050 Series … Photo" → tap **Check Printer & QR Ready** (checks ports, paper/ink status, and QR setup) → Test print; (5) Setup → 6 Share → Share & QR: verify http://192.168.x.x:47777 ✓, enter Booth Wi-Fi name & password, Download WIFI QR Sign. Print-only events without QR can use DIRECT- with "Connect Epson L8050 · Wi-Fi Direct (192.168.223.1)".
 
+- **On-Site Studio, Self-Shoot & Specialty Booths** (full step-by-step guide: https://photobooth4u.netlify.app/how-to-onsite-studio/ — sections: #which, #photographer, #self-shoot-camera, #self-shoot-flow, #event-booth, #studio-fixes, #checklist):
+  - **1. Photographer-operated on-site studio** (#photographer): create the event in **Setup → 6 Share → My events → ＋ New event**, set up the printer in **Setup → 4 Printer**, then open **⋯ → Photographer desk** (Windows/Mac laptop app). In **Connect & QR**, connect a wired DSLR over USB (with **SD card backup (DSLR USB)** set to **Auto** or **On** to keep RAW+JPEG on the card), click **Choose folder** to watch a Lightroom / tether export folder, scan the QR with **Roving DSLR Bridge**, or drag/drop / **Choose photos**. Set your frame in **Template & Flow** / **Template Maker** (**Same template for all**, or **Matching Pair** + **Auto-switch by orientation**; **Different photos** vs **Repeat 1 photo**). Review & edit in **Queue** (**Looks**, **Adjust**, **Retouch** AI masks + **Blemish**), then click **Make print + QR** (or turn on **Auto-frame new photos** + **Print after each session**). Use **Show on Booth** / **Show QR & Card** for guests, and **↗ Pop Out** if running Photographer Desk alongside the main booth.
+  - **2. Self-shoot / self-portrait studio booth** (#self-shoot-camera & #self-shoot-flow): in **Setup → 3 Camera**, connect DSLR/mirrorless (JPEG mode, dummy battery, vendor apps closed); open **Focus & Test → Adjust camera exposure** (**Read from camera**, **Camera check → Flash or strobe** or **Steady lights** → **Apply suggested settings**) and keep **Brighter live view from the camera (ISO)** on **Auto** (or **Auto setup**) so live view stays bright with studio strobes while restoring photo ISO before each shot. Under **Settings**, keep **Mirror the live view** ON and **Mirror saved & printed photos too** OFF (so text on shirts/props reads normally). For unframed full-DSLR solo shots (desktop, no effects), enable **Include solo shots in gallery** in **Setup → 7 Session → Result & QR**. Pick studio looks (**B&W**, **K-Film**, **Film**, **Noir**) or load **+ Add LUT (.cube)** + **Soft skin smoothing** + **Let guests choose a look on guest screen** in **Setup → 5 Extras → Decorations → Filter**. For the guest display, open **Setup → 7 Session → Display & lock** → **Open guest screen** on an extended HDMI TV/monitor (pick **Landscape (16:9)** or **Portrait (9:16 kiosk)**; **↻ Rotate 90** for sideways mirror-booth cameras) or pair a tablet via **Tablet Bridge** (/how-to-tablet-camera/). For remote triggering, pair any **Bluetooth pocket shutter clicker** (Volume Up/Down), **wireless presenter clicker** (PageDown/PageUp/arrows), Bluetooth pedal, or keyboard **Space / Enter** (no extra in-app pairing tab; keep focus out of text boxes/modals). In **Setup → 7 Session → Countdown → Timer & retake options**, set **Between photos** to **Wait for a tap** (each clicker press takes the next pose) or **Continue by itself**, **After the last photo** to **Wait for Save Photo** or **Preview, then QR**, optionally enable **Show animated "Look Up ▲▲" camera cue**, and use **Mall mode** (**Extra photos to pick from**: Double 8→4 / Triple 12→4 + **Session time limit** 1½–10 min) for timed pick-your-favorites sessions. (For hands-free start, pick **Wave** or **Smile** in **Setup → 7 Session → Sound & FX**.)
+  - **3. Standard on-site event photo booth** (#event-booth): install & activate (/downloads/, \`TRIAL\` for 5-day free offline trial), create an event in **Setup → 6 Share → My events**, move left to right across **Setup 1–7** (/how-to-setup/), tap **Start photo session →**, and save reusable presets via **⋯ → Saved profiles…**.
+  - **Other specialty modes**: **Trading cards** (**Setup → 1 Design → Card style**), **Flipbook** (**Setup → 5 Extras → Output mode → Flipbook**, /how-to-extras/#flip), **Video guestbook** (**Setup → 5 Extras → Video guestbook**, /how-to-extras/#guestbook), **Green screen / AI background removal** (**Setup → 5 Extras → Decorations → Green screen → No cloth (AI) / Green screen**), **Keychain strips** (/keychain-guide/), **Arrange & Print** (**⋯ → Arrange & Print**), **Sharing Station** (/station/), **Rush ID** (/rush/).
+
 ## OFFICIAL GUIDE LINKS (share exact relevant links as https://photobooth4u.netlify.app/...)
 - Complete Step-by-Step App & Buttons Guide: /how-to-setup/ (short link /setup-guide)
+- On-Site Studio & Self-Shoot Booth Guide (Photographer Desk, Self-Shoot w/ Clicker & Strobes, Event Booth): /how-to-onsite-studio/ Sections: #which, #photographer, #self-shoot-camera, #self-shoot-flow, #event-booth, #studio-fixes, #checklist
 - Plans & Overview: /about-us/ · Features Overview: /features/ · Full Comparison: /compare/ · FAQ: /faq/ · What's New: /updates/
 - Downloads: /downloads/ · My Account & Devices: /myaccount/ (direct link: /myaccount/YOUR-CODE; legacy /lifetime/ also works) · Agreement: /agreement/
 - Printers Directory: /printers/ · Cameras Directory: /cameras/
@@ -575,7 +740,7 @@ Whenever a client sends a photo or asks about **edges, white lines, cut-off side
 - Offline Mode vs Online Mode (setup, guest photos & where the gallery is; one tab per mode): /how-to-offline-online/ (/how-to-offline-online/?mode=online or ?mode=offline). Sections: #setup, #setup-share, #guests-offline, #guests-online, #gallery-offline, #gallery-online, #checklist-offline, #checklist-online
 - iPad + Epson L8050 (Plan A pocket router + Offline QR, Plan B Cellular iPad Blank Router + Wi-Fi Direct Online QR): /how-to-ipad-epson-l8050/ Sections: #answer, #need, #printer, #app, #qr, #cellular, #fix
 - iPad + Epson L8050 Wi-Fi Direct Guide (standalone print-only & Cellular Plan B Blank Router): /how-to-ipad-l8050-wifi-direct/ Sections: #overview, #update, #printer, #ipad, #cellular, #app, #fix
-- Camera, Tablet & Studio Guides: /how-to-offline-qr/, /how-to-ipad-offline/, /how-to-ipad-camera/, /how-to-tablet-camera/, /how-to-ipad-dji/, /how-to-360/, /how-to-360-app/, /how-to-360-arm/, /how-to-photoman/, /how-to-extras/, /cash-acceptor/
+- Camera, Tablet & Studio Guides: /how-to-onsite-studio/, /how-to-offline-qr/, /how-to-ipad-offline/, /how-to-ipad/, /how-to-ipad-camera/, /how-to-tablet-camera/, /how-to-ipad-dji/, /how-to-lumix/, /how-to-360/, /how-to-360-app/, /how-to-360-arm/, /how-to-photoman/, /how-to-roving-bridge/, /how-to-install-roving-bridge/, /how-to-extras/, /cash-acceptor/
 - Test & Diagnostic Tools: /printer-test/, /camera-test/, /laptop-check/, /mac-check/, /ipad-debug/`;
 
 export function buildSystemInstruction({

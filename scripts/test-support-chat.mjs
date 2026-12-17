@@ -29,6 +29,8 @@ const {
   countSupportIndex,
   buildEscalationMail,
   buildSystemInstruction,
+  formatAiErrorRecord,
+  summaryOfSession,
   PHOEBE_GREETING,
   cleanTextForSpeech,
   synthesizeElevenLabsSpeech,
@@ -529,6 +531,73 @@ await test('client HTML inline scripts, floating widget JS, and /how-to-setup/ g
     assert.equal(open, close, `/how-to-setup/ unbalanced <${tag}> (${open} vs ${close})`);
   }
   assert.match(setupHtml, /support-widget\.js/, '/how-to-setup/ should include the floating AI support widget');
+
+  // Validate internal #anchors, balanced tags & widget include in public/how-to-onsite-studio/index.html
+  const studioHtml = fs.readFileSync('public/how-to-onsite-studio/index.html', 'utf8');
+  const sIds = new Set([...studioHtml.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  const sHrefs = [...studioHtml.matchAll(/\bhref="#([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(sHrefs.length >= 4, '/how-to-onsite-studio/ should have TOC/hero anchors');
+  for (const h of sHrefs) {
+    assert.ok(sIds.has(h), `/how-to-onsite-studio/ broken internal anchor #${h}`);
+  }
+  for (const tag of ['section', 'table', 'main', 'ol']) {
+    const open = (studioHtml.match(new RegExp(`<${tag}\\b`, 'gi')) || []).length;
+    const close = (studioHtml.match(new RegExp(`</${tag}>`, 'gi')) || []).length;
+    assert.equal(open, close, `/how-to-onsite-studio/ unbalanced <${tag}> (${open} vs ${close})`);
+  }
+  assert.match(studioHtml, /support-widget\.js/, '/how-to-onsite-studio/ should include the floating AI support widget');
+});
+
+await test('Phoebe retrieval handles on-site studio & specialty tutorials without unrelated brand/360 pollution', () => {
+  const studioSecs = GUIDE_SECTIONS.filter((s) => s.pageUrl === '/how-to-onsite-studio/');
+  for (const id of ['which', 'photographer', 'self-shoot-camera', 'self-shoot-flow', 'event-booth', 'studio-fixes', 'checklist']) {
+    assert.ok(studioSecs.some((s) => s.url === `/how-to-onsite-studio/#${id}`), `should index /how-to-onsite-studio/#${id}`);
+  }
+  assert.ok(studioSecs.every((s) => !s.text.endsWith('…')), 'no /how-to-onsite-studio/ section should be truncated');
+  assert.ok(GUIDE_SECTIONS.filter((s) => s.pageUrl === '/keychain-guide/').length >= 2, 'keychain guide body should be fully indexed');
+
+  const onsite = searchRelevantGuideSections('teach mi how to use this for onsite studio booth', { pageUrl: '/support/' });
+  assert.equal(onsite[0].pageUrl, '/how-to-onsite-studio/', 'onsite studio query should rank /how-to-onsite-studio/ first');
+  assert.ok(!onsite.some((s) => /citizen|sinfonia|ipad-dji/.test(s.pageUrl)), 'generic booth query must not pull unrelated brand guides');
+  assert.ok(!searchLiveUiControls('teach mi how to use this for onsite studio booth').some((u) => u.id === 'spinOverlay'), 'generic booth query must not pull 360 Desk UI');
+
+  assert.ok(searchRelevantGuideSections('how to setup self shoot studio with clicker').some((s) => s.url === '/how-to-onsite-studio/#self-shoot-flow'));
+  assert.ok(searchRelevantGuideSections('how to use this for portrait studio with photographer').some((s) => s.url === '/how-to-onsite-studio/#photographer'));
+  assert.equal(searchLiveUiControls('how to use this for portrait studio with photographer')[0].id, 'deskOverlay');
+  assert.ok(searchRelevantGuideSections('how to use tether folder or lightroom').some((s) => s.url === '/how-to-onsite-studio/#photographer'));
+  assert.ok(searchRelevantGuideSections('how to use flipbook booth').some((s) => s.url === '/how-to-extras/#flip'));
+  assert.equal(searchRelevantGuideSections('how to make keychain photo strips')[0].pageUrl, '/keychain-guide/');
+  assert.ok(searchRelevantGuideSections('how to make trading cards photo booth').some((s) => s.url === '/how-to-setup/#step1-design'));
+  assert.ok(searchRelevantGuideSections('how to setup 360 photo booth with iphone').some((s) => s.pageUrl === '/how-to-360-arm/'));
+  assert.ok(!searchRelevantGuideSections('how to setup 360 photo booth with iphone').some((s) => /citizen|sinfonia/.test(s.pageUrl)));
+  assert.ok(searchRelevantGuideSections('how to use ipad with epson l8050').some((s) => s.pageUrl === '/how-to-ipad-epson-l8050/'));
+  assert.equal(searchLiveUiControls('how to connect guest monitor TV screen for mirror booth')[0].id, 'step7_display');
+
+  const prompt = buildSystemInstruction({
+    queryText: 'teach mi how to use this for onsite studio booth',
+    pageUrl: '/support/',
+    customPrompt: 'Promo note '.repeat(300)
+  });
+  assert.match(prompt, /https:\/\/photobooth4u\.netlify\.app\/how-to-onsite-studio\//);
+  assert.match(prompt, /Brighter live view from the camera/);
+  assert.match(prompt, /Wait for a tap/);
+  assert.match(prompt, /1\.1\.194\+/);
+  assert.ok(prompt.length < 65000, `onsite studio prompt should stay under 65 KB (got ${prompt.length} chars)`);
+});
+
+await test('formatAiErrorRecord redacts API keys and summaryOfSession exposes lastAiError for Admin Inbox', () => {
+  const err = new Error('Quota exceeded for key AIzaSySecretExampleKey1234567890');
+  err.status = 429;
+  const rec = formatAiErrorRecord(err, 'gemini-3.5-flash-lite');
+  assert.equal(rec.status, 429);
+  assert.equal(rec.model, 'gemini-3.5-flash-lite');
+  assert.equal(rec.message.includes('AIzaSy'), false);
+  assert.match(rec.message, /\[redacted-key\]/);
+
+  const { session } = newSessionRecord();
+  assert.equal(summaryOfSession(session).lastAiError, null);
+  session.lastAiError = rec;
+  assert.equal(summaryOfSession(session).lastAiError.status, 429);
 });
 
 if (!process.exitCode) {

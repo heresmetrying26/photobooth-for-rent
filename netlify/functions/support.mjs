@@ -18,6 +18,7 @@ import {
   tokenMatches,
   checkSupportRateLimit,
   sendEscalationAlert,
+  formatAiErrorRecord,
   MAX_IMAGES_PER_MSG,
   MAX_IMAGE_BYTES,
   MAX_MESSAGES_PER_SESSION
@@ -308,6 +309,7 @@ export default safe(async (req, context) => {
       images: []
     };
     session.messages.push(replyMsg);
+    session.lastAiError = null;
     if (ai.id) {
       session.lastInteractionId = ai.id;
       session.lastInteractionModel = ai.model || cfg.model;
@@ -329,7 +331,8 @@ export default safe(async (req, context) => {
       messengerUrl: cfg.messengerUrl
     });
   } catch (err) {
-    // Keep the client's message & photos saved even if Gemini is temporarily busy or unreachable.
+    // Keep the client's message & photos saved (plus an admin-only error record) even if Gemini fails.
+    session.lastAiError = formatAiErrorRecord(err, cfg.model);
     await saveSupportSession(session).catch(() => {});
     console.error('support ai error:', err && err.message ? err.message : err);
     const isQuota = err && (err.status === 429 || /quota|rate limit|resource_exhausted/i.test(String(err.message || '')));

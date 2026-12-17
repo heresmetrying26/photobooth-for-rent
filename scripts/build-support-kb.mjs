@@ -136,9 +136,13 @@ function extractGuideSections(page) {
     });
   }
 
-  // Fallback for pages without <section> blocks (e.g. FAQ / directories using <details> or <div> cards)
-  if (!sections.length) {
-    const text = htmlToPlain(main);
+  // Fallback for pages without <section> blocks (e.g. FAQ / directories using <details> or <div> cards),
+  // or pages where only a small hero sits inside <section> while the real guide body uses <div>/<h2> (e.g. keychain-guide).
+  const totalSecChars = sections.reduce((n, s) => n + s.text.length, 0);
+  const fullMainText = htmlToPlain(main);
+  if (!sections.length || (totalSecChars < 800 && fullMainText.length > totalSecChars * 2)) {
+    sections.length = 0;
+    const text = fullMainText;
     if (text.length >= 40) {
       const CHUNK = 2200;
       for (let i = 0; i < text.length && sections.length < 6; i += CHUNK) {

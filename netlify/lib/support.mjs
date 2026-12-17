@@ -382,6 +382,18 @@ export async function listSupportIndex(store = supportStore()) {
   return (ix && Array.isArray(ix.items)) ? ix : { updatedAt: 0, items: [] };
 }
 
+export function formatAiErrorRecord(err, model = '') {
+  const status = Number(err && err.status) || 0;
+  const rawMsg = (err && err.message) ? String(err.message) : String(err || 'Unknown AI error');
+  const redacted = rawMsg.replace(/AIza[A-Za-z0-9_-]{10,}/g, '[redacted-key]');
+  return {
+    at: Date.now(),
+    status,
+    model: cleanLine(model || '', 64),
+    message: cleanLine(redacted, 240) || 'Unknown AI error'
+  };
+}
+
 export function summaryOfSession(s) {
   const msgs = Array.isArray(s.messages) ? s.messages : [];
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user');
@@ -402,7 +414,8 @@ export function summaryOfSession(s) {
     msgCount: msgs.length,
     photoCount,
     escalatedAt: s.escalatedAt || null,
-    unread: !!s.unread
+    unread: !!s.unread,
+    lastAiError: s.lastAiError || null
   };
 }
 
@@ -476,6 +489,7 @@ export function newSessionRecord({ pageUrl = '', userAgent = '', clientName = ''
     escalateNote: '',
     adminNote: '',
     unread: true,
+    lastAiError: null,
     messages: []
   };
   return { session, token };

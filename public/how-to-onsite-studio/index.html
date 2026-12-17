@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>On-Site Studio &amp; Self-Shoot Booth Guide · photobooth4u</title>
+<meta name="description" content="Step-by-step tutorial for running photobooth4u as an on-site studio booth: photographer-operated portrait studio (Photographer Desk), self-shoot / self-portrait studio with remote clicker &amp; guest monitor, and standard on-site event photo booth.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500..700;1,500..700&family=Manrope:wght@400..800&display=swap">
+<style>
+  :root{ --bg:#f6f1ea; --card:#fffdf9; --ink:#1f1a1d; --dim:#5d555b; --line:#e4ddd3; --red:#c8402a; --red-soft:#fbeee9; --dark:#1f1a1d; --green:#21764d; --green-soft:#eef6ef; --amber:#8a5a00; --amber-soft:#fff6e0; }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;}
+  a{color:var(--red);}
+  .wrap{max-width:880px; margin:0 auto; padding:0 16px;}
+  header.hero{background:var(--dark); color:#f6f1ea; padding:44px 0 48px;}
+  .brand{display:flex; align-items:center; gap:10px; font:600 22px 'Fraunces',Georgia,serif; color:#f6f1ea; text-decoration:none;}
+  .brand .mark{display:grid; grid-template-columns:repeat(2,9px); gap:3px;}
+  .brand .mark i{width:9px; height:9px; border-radius:2px; background:#f6f1ea;} .brand .mark i:nth-child(2){background:var(--red);}
+  .eyebrow{font-size:13px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:#e8715a; margin:28px 0 8px;}
+  h1{font:600 clamp(32px,6.5vw,50px)/1.06 'Fraunces',Georgia,serif; margin:0 0 14px;}
+  h1 em{color:#e8715a; font-style:italic;}
+  .lead{color:#d9cfc6; font-size:17px; max-width:700px; margin:0 0 22px;}
+  .hero-actions{display:flex; flex-wrap:wrap; gap:12px; align-items:center;}
+  .btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:46px; padding:11px 20px; border-radius:999px; font-weight:800; font-size:15px; text-decoration:none; background:var(--red); color:#fff;}
+  .btn.alt{background:transparent; border:1.5px solid #6b615b; color:#f6f1ea;}
+  nav.toc{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:-24px 0 8px; position:relative;}
+  nav.toc a{display:block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; text-decoration:none; color:var(--ink); box-shadow:0 8px 20px rgba(70,45,25,.08);}
+  nav.toc b{display:block; color:var(--red); font-size:11px; letter-spacing:.14em; text-transform:uppercase;}
+  nav.toc span{font-weight:700; font-size:14px;}
+  section.part{padding:34px 0 6px; scroll-margin-top:14px;}
+  section.part h2{font:600 clamp(25px,4.2vw,33px)/1.15 'Fraunces',Georgia,serif; margin:0 0 6px;}
+  .part .kicker{font-size:12px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--red); margin:0 0 4px;}
+  .part .why{color:var(--dim); margin:0 0 14px;}
+  ol.steps{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px;}
+  ol.steps > li{display:grid; grid-template-columns:40px 1fr; gap:14px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 18px;}
+  ol.steps .n{width:40px; height:40px; border-radius:50%; background:var(--red); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0;}
+  ol.steps h3{margin:4px 0 4px; font-size:17px;}
+  ol.steps p{margin:0; color:var(--dim);}
+  ol.steps p + p{margin-top:6px;}
+  ol.steps ul{margin:6px 0 0; padding-left:18px; color:var(--dim);}
+  code{font:600 13.5px ui-monospace,'SF Mono',Menlo,Consolas,monospace; background:#efe7dd; border-radius:6px; padding:1px 6px; color:var(--ink);}
+  .path{font-weight:700; color:var(--ink);}
+  table{width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; font-size:15px;}
+  th, td{text-align:left; padding:11px 14px; border-bottom:1px solid var(--line); vertical-align:top;}
+  th{font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); background:#f3ece3;}
+  tr:last-child td{border-bottom:0;}
+  td:first-child{font-weight:700; width:28%;}
+  .tbl-wrap{overflow-x:auto;}
+  .callout{background:var(--red-soft); border:1px solid #f1cfc5; border-radius:16px; padding:16px 18px; margin-top:14px;}
+  .callout h3{margin:0 0 4px; font-size:16px;}
+  .callout p{margin:0; color:var(--dim);}
+  .callout.ok{background:var(--green-soft); border-color:#cfe5d2;}
+  .callout.ok h3{color:var(--green);}
+  .callout.amber{background:var(--amber-soft); border-color:#f0dca8;}
+  .callout.amber h3{color:var(--amber);}
+  footer{padding:40px 0 60px; color:var(--dim); font-size:14px;}
+  .help{display:flex; align-items:center; justify-content:space-between; gap:16px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 18px; margin-bottom:18px;}
+  .help h3{margin:0 0 2px;} .help p{margin:0;}
+  @media (max-width:720px){ nav.toc{grid-template-columns:1fr 1fr;} td:first-child{width:auto;} .help{flex-direction:column; align-items:flex-start;} }
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <a class="brand" href="/about-us/"><span class="mark"><i></i><i></i><i></i><i></i></span>photobooth4u</a>
+  <p class="eyebrow">On-Site Studio · Self-Shoot · Portrait Booth</p>
+  <h1>How to Run an <em>On-Site Studio</em> Booth</h1>
+  <p class="lead">One app handles all three on-site studio workflows &mdash; a photographer-operated portrait studio, a self-shoot / self-portrait booth with a remote clicker, and a classic event photo booth. Pick your workflow below and follow the exact steps.</p>
+  <div class="hero-actions">
+    <a class="btn" href="#photographer">1. Photographer Studio</a>
+    <a class="btn alt" href="#self-shoot-camera">2. Self-Shoot Studio</a>
+    <a class="btn alt" href="#event-booth">3. Standard Event Booth</a>
+    <a class="btn alt" href="#checklist">Pre-Event Checklist</a>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <nav class="toc" aria-label="On-site studio sections">
+    <a href="#which"><b>Start</b><span>Pick Your Setup</span></a>
+    <a href="#photographer"><b>Option 1</b><span>Photographer Desk</span></a>
+    <a href="#self-shoot-camera"><b>Option 2</b><span>Self-Shoot Studio</span></a>
+    <a href="#event-booth"><b>Option 3</b><span>Event Photo Booth</span></a>
+  </nav>
+
+  <section class="part" id="which">
+    <p class="kicker">Start Here · 3 Ways to Run an On-Site Studio</p>
+    <h2>Pick Your On-Site Studio Setup</h2>
+    <p class="why">Before setting up, choose who presses the shutter and how guests receive prints and softcopies.</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>Setup Type</th><th>Who Shoots</th><th>Best For</th><th>Where in the App</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1. Photographer-Operated Studio</td>
+            <td>A photographer with a DSLR / mirrorless camera</td>
+            <td>Weddings, debuts, corporate headshots, pop-up portrait corners, roving photoman</td>
+            <td><span class="path">&ctdot; &rarr; Photographer desk</span> (Windows / Mac laptop app)</td>
+          </tr>
+          <tr>
+            <td>2. Self-Shoot / Self-Portrait Studio</td>
+            <td>Guests themselves with a remote clicker, countdown, or tap</td>
+            <td>Korean-style self-photo studios, mall pop-ups, studio backdrops with strobes &amp; TV monitor</td>
+            <td><span class="path">1 Setup</span> (Steps 1&ndash;7) &rarr; <span class="path">2 Photo Session</span> + <span class="path">Open guest screen</span></td>
+          </tr>
+          <tr>
+            <td>3. Standard On-Site Event Booth</td>
+            <td>Guests tap the booth screen (or attendant assists)</td>
+            <td>Birthdays, weddings, parties with automated 2&times;6 strips or 4R prints &amp; QR</td>
+            <td><span class="path">1 Setup</span> (Steps 1&ndash;7) &rarr; <span class="path">2 Photo Session</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout ok">
+      <h3>Running both a self-serve booth and a photographer at the same event?</h3>
+      <p>Open <span class="path">&ctdot; &rarr; Photographer desk</span> and click <b>&#8599; Pop Out</b> so the Photographer Desk runs in its own window while the main photo booth serves guests. Their templates stay completely separate.</p>
+    </div>
+  </section>
+
+  <section class="part" id="photographer">
+    <p class="kicker">Option 1 · Photographer-Operated On-Site Studio</p>
+    <h2>Portrait Studio with Photographer Desk</h2>
+    <p class="why">Shoot freely with your DSLR or mirrorless camera (on a tripod with strobes or walking around) and edit, frame, print, and share via QR from your laptop.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><div>
+        <h3>Create the event and open Photographer Desk</h3>
+        <p>Start in <span class="path">Setup &rarr; 6 Share &rarr; &#128197; My events &rarr; &plus; New event</span> so this booking gets its own folder and QR, then connect your printer in <span class="path">Setup &rarr; 4 Printer</span>. Next, open the top bar <span class="path">&ctdot; &rarr; Photographer desk</span>.</p>
+      </div></li>
+      <li><span class="n">2</span><div>
+        <h3>Connect your camera or watched tether folder</h3>
+        <p>Open the <b>Connect &amp; QR</b> tab inside Photographer Desk and pick how shots arrive:</p>
+        <ul>
+          <li><b>Wired DSLR / tethered laptop:</b> plug in by USB and check <b>SD card backup (DSLR USB)</b> (<b>Auto</b> or <b>On</b> keeps RAW + JPEG on your card).</li>
+          <li><b>Lightroom / tether software watch folder:</b> click <b>Choose folder</b> to watch the folder where your camera or editor exports finished JPEGs.</li>
+          <li><b>Wireless roving DSLR or phone:</b> scan the pairing QR with the <b>Roving DSLR Bridge</b> app, or drag/drop files with <b>Choose photos</b>.</li>
+        </ul>
+      </div></li>
+      <li><span class="n">3</span><div>
+        <h3>Pick your frame &amp; orientation flow</h3>
+        <p>Open <b>Template &amp; Flow</b> (or design one in <b>Template Maker</b>). Choose <b>Same template for all</b>, or pair a vertical and horizontal frame with <b>Matching Pair</b> + <b>Auto-switch by orientation</b> so portraits and wide group shots match automatically. Pick <b>Different photos</b> or <b>Repeat 1 photo</b>.</p>
+      </div></li>
+      <li><span class="n">4</span><div>
+        <h3>Review, retouch, print &amp; share QR</h3>
+        <p>Incoming shots appear in <b>Queue</b> (filter by <b>Portrait</b> or <b>Landscape</b>, skip blinked shots). Click a photo to open the editor for <b>Looks</b>, <b>Adjust</b>, and <b>Retouch</b> (AI skin/hair/clothes masks + <b>Blemish</b>), then click <b>Make print + QR</b> &mdash; or turn on <b>Auto-frame new photos</b> + <b>Print after each session</b> for instant prints. Use <b>Show on Booth</b> or <b>Show QR &amp; Card</b> in <b>Prints</b> / <b>Live Preview</b> for guests to scan.</p>
+      </div></li>
+    </ol>
+    <p style="margin-top:12px;">Full guides: <a href="/how-to-photoman/">Roving Photoman &amp; Photographer Desk Guide</a> &middot; <a href="/how-to-roving-bridge/">Roving DSLR Field Guide</a>.</p>
+  </section>
+
+  <section class="part" id="self-shoot-camera">
+    <p class="kicker">Option 2 · Self-Shoot / Self-Portrait Studio (Part 1)</p>
+    <h2>Camera, Studio Lighting &amp; Look</h2>
+    <p class="why">Set up a DSLR or mirrorless camera facing your backdrop with studio strobes or continuous softboxes so guests see a bright live mirror and get crisp studio portraits.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><div>
+        <h3>Create the event &amp; connect the camera</h3>
+        <p>In <span class="path">Setup &rarr; 6 Share &rarr; My events</span>, create a new event. Plug in your camera with a data USB cable (use a dummy battery, turn Auto Power-Off off, set <b>JPEG</b> not RAW-only, and quit EOS Utility / Photos / Image Capture). Open <span class="path">Setup &rarr; 3 Camera &rarr; Connect</span> and verify live view appears.</p>
+      </div></li>
+      <li><span class="n">2</span><div>
+        <h3>Dial in strobes &amp; keep live view bright</h3>
+        <p>Open <span class="path">Setup &rarr; 3 Camera &rarr; Focus &amp; Test &rarr; Adjust camera exposure</span>. Click <b>Read from camera</b>, or pick <b>Flash or strobe</b> / <b>Steady lights</b> under <b>Camera check</b> and tap <b>Apply suggested settings</b>. If live view looks dark with manual strobe exposure, leave <b>Brighter live view from the camera (ISO)</b> on <b>Auto</b> (or tap <b>Auto setup</b>) &mdash; it brightens the preview only and restores your photo ISO right before each shot.</p>
+      </div></li>
+      <li><span class="n">3</span><div>
+        <h3>Check mirroring &amp; full-res solo shots</h3>
+        <p>Under <span class="path">Setup &rarr; 3 Camera &rarr; Settings</span>, keep <b>Mirror the live view</b> ON so guests pose like looking in a mirror, and keep <b>Mirror saved &amp; printed photos too</b> OFF so text on shirts and props reads normally. To save clean unframed portraits (full DSLR resolution on desktop when no effects are active), enable <b>Include solo shots in gallery</b> in <span class="path">Setup &rarr; 7 Session &rarr; Result &amp; QR</span>.</p>
+      </div></li>
+      <li><span class="n">4</span><div>
+        <h3>Choose frames, B&amp;W / colour looks, or a custom LUT</h3>
+        <p>Pick a layout or upload your studio frame in <span class="path">Setup &rarr; 2 Layout &rarr; Customised frames</span> (1-shot 4R, 4-shot collage, or 2&times;6 strips). In <span class="path">Setup &rarr; 5 Extras &rarr; Decorations &rarr; Filter</span>, pick a studio look (such as <b>B&amp;W</b>, <b>K-Film</b>, <b>Film</b>, or <b>Noir</b>) or load your own with <b>+ Add LUT (.cube)</b>. Optionally turn on <b>Soft skin smoothing</b> and <b>Let guests choose a look on guest screen</b>.</p>
+      </div></li>
+    </ol>
+  </section>
+
+  <section class="part" id="self-shoot-flow">
+    <p class="kicker">Option 2 · Self-Shoot / Self-Portrait Studio (Part 2)</p>
+    <h2>Guest Monitor, Remote Clicker &amp; Timed Sessions</h2>
+    <p class="why">Let guests see themselves on a large TV or tablet and snap at their own pace with a pocket shutter clicker.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><div>
+        <h3>Open the guest screen (TV monitor or tablet)</h3>
+        <p>Go to <span class="path">Setup &rarr; 7 Session &rarr; Display &amp; lock</span>. For an HDMI TV/monitor, set Windows/Mac display mode to <b>Extend</b>, tap <b>Open guest screen</b>, and click the window once for full screen. Choose <b>Landscape (16:9)</b> or <b>Portrait (9:16 kiosk)</b> under <b>Preview &amp; booth screen shape</b>, and use <b>&#8635; Rotate 90</b> if your camera is mounted sideways (e.g. a portrait or mirror booth). Using an Android tablet or iPad instead? Pair it over Wi-Fi with <b>Tablet Bridge</b> (<a href="/how-to-tablet-camera/">Tablet Bridge guide</a>).</p>
+      </div></li>
+      <li><span class="n">2</span><div>
+        <h3>Pair a remote shutter clicker (or presenter)</h3>
+        <p>Pair a standard <b>Bluetooth pocket shutter clicker</b> (sends Volume Up / Volume Down), a <b>wireless presenter clicker</b> (PageDown / PageUp / arrows), or a Bluetooth pedal to the booth device &mdash; or press <b>Space</b> / <b>Enter</b> on the keyboard. No extra in-app pairing menu is required. Pressing the clicker starts from the Welcome screen, triggers or skips the wait between shots, and resets after the Result screen. (Want completely hands-free starts? Open <span class="path">Setup &rarr; 7 Session &rarr; Sound &amp; FX</span> and choose <b>Wave</b> or <b>Smile</b>.)</p>
+      </div></li>
+      <li><span class="n">3</span><div>
+        <h3>Set clicker-paced or auto countdown &amp; timed picking</h3>
+        <p>Open <span class="path">Setup &rarr; 7 Session &rarr; Countdown &rarr; Timer &amp; retake options</span>:</p>
+        <ul>
+          <li><b>Between photos:</b> pick <b>Wait for a tap</b> so each clicker press takes the next pose, or <b>Continue by itself</b> for an automatic countdown.</li>
+          <li><b>After the last photo:</b> pick <b>Wait for Save Photo</b> so guests can inspect or retake before finishing, or <b>Preview, then QR</b>.</li>
+          <li><b>Timed self-shoot pick-your-favorites:</b> turn on <b>Mall mode</b>, pick <b>Extra photos to pick from</b> (<b>Double</b> take 8 pick 4, or <b>Triple</b> take 12 pick 4), and set a <b>Session time limit</b> (1&frac12;&ndash;10 min).</li>
+          <li><b>Eye-line cue:</b> enable <b>Show animated &ldquo;Look Up &#9650;&#9650;&rdquo; camera cue</b> if the camera lens sits above the monitor.</li>
+        </ul>
+      </div></li>
+      <li><span class="n">4</span><div>
+        <h3>Printer, QR sharing, payments &amp; lock</h3>
+        <p>Set your printer in <span class="path">Setup &rarr; 4 Printer</span> (<b>Print after each session</b> or <b>Print button for guests</b>, plus <b>Let guests choose how many copies</b>). Pick <b>Offline Mode</b> (Booth Wi-Fi) or <b>Online Mode</b> (cloud QR) in <span class="path">Setup &rarr; 6 Share</span> (<a href="/how-to-offline-online/">Offline vs Online guide</a>). If guests pay per session, configure <span class="path">Setup &rarr; 7 Session &rarr; Payments</span>. Finish with <b>Lock booth</b> (4-digit PIN) and <span class="path">&ctdot; &rarr; Full screen (hide tabs)</span>.</p>
+      </div></li>
+    </ol>
+  </section>
+
+  <section class="part" id="event-booth">
+    <p class="kicker">Option 3 · Standard On-Site Event Photo Booth</p>
+    <h2>Quick-Start Tutorial (First-Time Setup)</h2>
+    <p class="why">For classic weddings, birthdays, and parties, move left to right through the 7 steps inside <b>1 Setup</b>:</p>
+    <ol class="steps">
+      <li><span class="n">1</span><div>
+        <h3>Install, activate &amp; create your event</h3>
+        <p>Download the app at <a href="/downloads/">/downloads/</a>, enter your access code (or <code>TRIAL</code> for the 5-day free offline trial), and open <span class="path">Setup &rarr; 6 Share &rarr; My events &rarr; &plus; New event</span>.</p>
+      </div></li>
+      <li><span class="n">2</span><div>
+        <h3>Steps 1&ndash;2: Design &amp; Layout</h3>
+        <p>Pick a ready-made theme in <span class="path">Setup &rarr; 1 Design</span>, or upload your own Canva/PNG frame in <span class="path">Setup &rarr; 2 Layout &rarr; Customised frames</span> (check photo spots and set <b>Print size</b> to <b>Auto</b>, <b>Strips</b>, or <b>4R</b>).</p>
+      </div></li>
+      <li><span class="n">3</span><div>
+        <h3>Steps 3&ndash;4: Camera &amp; Printer</h3>
+        <p>Connect your camera in <span class="path">Setup &rarr; 3 Camera</span> and take a test shot. Pick your paper size and printer in <span class="path">Setup &rarr; 4 Printer</span> (assign your auto-cut queue under <b>2&times;6 Strip templates</b> for strips) and run one real test print.</p>
+      </div></li>
+      <li><span class="n">4</span><div>
+        <h3>Steps 5&ndash;7: Extras, Share &amp; Session</h3>
+        <p>Optional GIF / Flipbook / Filter / Green screen in <b>5 Extras</b>; <b>Offline Mode</b> (turn on <b>Make this laptop the booth Wi-Fi</b>) or <b>Online Mode</b> in <b>6 Share</b>; Welcome screen, countdown, and <b>Lock booth</b> PIN in <b>7 Session</b>. Tap <b>Start photo session &rarr;</b>. Tip: save your finished setup via <span class="path">&ctdot; &rarr; Saved profiles&hellip;</span> to reload it in 1 tap next booking!</p>
+      </div></li>
+    </ol>
+    <p style="margin-top:12px;">Need every button explained? Open the <a href="/how-to-setup/">Complete Step-by-Step App Guide</a>.</p>
+  </section>
+
+  <section class="part" id="studio-fixes">
+    <p class="kicker">Troubleshooting</p>
+    <h2>Quick Fixes for On-Site Studio Setups</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Problem</th><th>Fastest Fix</th></tr></thead>
+        <tbody>
+          <tr><td>Live view is pitch black with studio strobes</td><td>In <span class="path">Setup &rarr; 3 Camera &rarr; Focus &amp; Test &rarr; Adjust camera exposure</span>, set <b>Brighter live view from the camera (ISO)</b> to <b>Auto</b> (or a higher preview ISO) and tap <b>Auto setup</b>. Also turn off Exposure Simulation on the camera if needed.</td></tr>
+          <tr><td>Remote clicker isn&rsquo;t triggering shots</td><td>Confirm it is paired in OS Bluetooth settings, close any open print/template modal, and click once outside any text box (typing pauses remote triggers). For per-shot control, set <b>Between photos</b> to <b>Wait for a tap</b>.</td></tr>
+          <tr><td>Printed words on shirts/props are backwards</td><td>Open <span class="path">Setup &rarr; 3 Camera &rarr; Settings</span>: keep <b>Mirror the live view</b> ON, and switch <b>Mirror saved &amp; printed photos too</b> OFF.</td></tr>
+          <tr><td>Prints look darker than the studio monitor</td><td>Open <span class="path">Setup &rarr; 4 Printer &rarr; Fine-tune print &rarr; Lightness &amp; Colour Correction</span> and raise <b>Lightness / Exposure</b> to <code>+20</code> to <code>+40</code> (only affects prints, never QR softcopies).</td></tr>
+          <tr><td>Photos don&rsquo;t show up in Photographer Desk from Lightroom</td><td>Open <span class="path">&ctdot; &rarr; Photographer desk &rarr; Connect &amp; QR</span> and re-select the export folder with <b>Choose folder</b>, and make sure Lightroom exports JPEG files into that exact folder.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="part" id="checklist">
+    <p class="kicker">Before Doors Open</p>
+    <h2>On-Site Studio 60-Second Checklist</h2>
+    <ol class="steps">
+      <li><span class="n">1</span><div><b>New event folder:</b> Created in <span class="path">Setup &rarr; 6 Share &rarr; My events</span> (so QR &amp; files stay separate).</div></li>
+      <li><span class="n">2</span><div><b>Camera power &amp; format:</b> Dummy battery plugged in, Auto Power-Off disabled, <b>JPEG</b> mode (or RAW+JPEG with <b>SD card backup</b> on), and vendor apps closed (EOS Utility / Photos / Image Capture).</div></li>
+      <li><span class="n">3</span><div><b>Lighting &amp; test shot:</b> Run one full session (or trigger the strobe with the clicker); check focus, flash sync, brightness, and un-mirrored print text.</div></li>
+      <li><span class="n">4</span><div><b>Real test print:</b> Verify paper size, 2&times;6 auto-cut, edges/scaling, and print brightness.</div></li>
+      <li><span class="n">5</span><div><b>Guest QR scan:</b> Scan with your own phone (on Booth Wi-Fi if Offline Mode) and confirm the photo downloads cleanly.</div></li>
+      <li><span class="n">6</span><div><b>Lock &amp; save profile:</b> Save your preset in <span class="path">&ctdot; &rarr; Saved profiles&hellip;</span>, then turn on <b>Lock booth</b> (4-digit PIN) for unattended/self-shoot booths.</div></li>
+    </ol>
+  </section>
+</main>
+
+<footer class="wrap">
+  <div class="help">
+    <div>
+      <h3>Want Phoebe to walk you through your exact gear?</h3>
+      <p>Tell Phoebe your setup (photographer-operated vs. self-shoot, laptop vs. tablet/iPad, camera, and printer) for tailored step-by-step guidance in English or Taglish.</p>
+    </div>
+    <a class="btn" href="/support/">Ask Phoebe AI</a>
+  </div>
+  photobooth4u &middot; <a href="/how-to-setup/">Complete App Guide</a> &middot; <a href="/how-to-photoman/">Photographer Desk Guide</a> &middot; <a href="/how-to-tablet-camera/">Tablet Bridge</a> &middot; <a href="/how-to-offline-online/">Offline vs Online</a> &middot; <a href="/printers/">Printers</a> &middot; <a href="/cameras/">Cameras</a> &middot; <a href="/downloads/">Downloads</a>
+</footer>
+<script src="/assets/support-widget.js" defer></script>
+</body>
+</html>

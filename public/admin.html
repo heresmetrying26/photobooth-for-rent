@@ -5699,6 +5699,7 @@
               (x.photoCount ? '<span class="badge" style="background:#fff3e0;color:#b45309;">&#128247; ' + x.photoCount + '</span>' : '') +
               (x.clientCode ? '<span class="badge" style="background:#f0ece5;color:#333;">' + esc(x.clientCode) + '</span>' : '') +
               (x.humanTakeover ? '<span class="badge" style="background:#e8f5ef;color:#143d2c;">Human active</span>' : '') +
+              (x.lastAiError ? '<span class="badge b-revoked" title="' + esc(x.lastAiError.message || 'AI reply failed') + '">AI error</span>' : '') +
             '</div>' +
           '</button>';
         }).join('');
@@ -5748,6 +5749,16 @@
             '<div><b>Code</b>' + esc(s.clientCode || '—') + '</div>' +
             '<div><b>Page</b>' + esc(s.pageUrl || '/support/') + '</div>' +
           '</div>' +
+          (s.lastAiError
+            ? '<div style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:12.5px;line-height:1.45;">' +
+                '<b>Phoebe could not reply</b>' +
+                (s.lastAiError.status ? ' · HTTP ' + esc(String(s.lastAiError.status)) : '') +
+                (s.lastAiError.model ? ' · <code>' + esc(s.lastAiError.model) + '</code>' : '') +
+                (s.lastAiError.at ? ' · ' + esc(supRelTime(s.lastAiError.at)) : '') +
+                '<div style="margin-top:3px;">' + esc(s.lastAiError.message || 'Unknown error') + '</div>' +
+                '<div style="margin-top:3px;color:#7f1d1d;">Admin-only notice (not shown to client). Check your Gemini API key/quota in Settings or reply manually below.</div>' +
+              '</div>'
+            : '') +
           '<div class="sup-msgs" id="supMsgsWrap">' + (msgsHtml || '<div class="meta">No messages yet.</div>') + '</div>' +
           '<div class="sup-reply-box">' +
             '<label for="supReplyInput" style="font-weight:700;font-size:13px;">Send a human reply directly into this client\'s chat</label>' +

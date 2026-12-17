@@ -486,6 +486,14 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-17', title: 'iPad & iPhone 1.1.116, 360 Arm Cam 1.0.13 / 1.0.14 & Website: 360 videos play at normal speed in iPhone Photos and Mac, plus one-click slow-mo repair on the 360 text fixer', for: ['website', 'ipad'], ipad: '1.1.116',
+    items: [
+      '🎞️ iPhone & iPad (photobooth4u 1.1.116 and standalone 360 Arm Cam 1.0.14 for iPhone): 360 videos recorded at 120 frames per second now save at a steady standard speed instead of a high frame rate, so iPhone Photos and Mac QuickTime no longer open them as stretched slow-motion videos after saving. Video files are also smaller, making them faster for guests to save and easier to upload to the online gallery.',
+      '🛠️ Website 360 text fixer: automatically spots high frame rate 360 videos and saves them back at normal speed with smaller file sizes. A new Fix iPhone slow-mo playback only (keep the current text) option lets you repair already-recorded event clips in batches without changing their text.',
+      '📲 iPhone offline QR saving (iPad & iPhone 1.1.116, 360 Arm Cam 1.0.14 for iPhone and 1.0.13 for Android): the on-screen guide and confirmation banner now explain both the blue download arrow and the three-dots Downloads menu before tapping Share and Save Video.'
+    ]
+  },
+  {
     date: '2026-12-17', title: 'Desktop 1.1.194, Android 1.2.108, iPad & iPhone 1.1.115 & Website: prints no longer wait for saves, safer photo retries, steadier Tablet Bridge and easier diagnostics', for: ['website', 'app', 'android', 'ipad'], app: '1.1.194', android: '1.2.108', ipad: '1.1.115',
     items: [
       '🖨️ Laptop app (offline mode): printing no longer pauses up to 10 seconds waiting for all photos to finish saving first. Prints now go out right away again, matching how the booth worked before Desktop 1.1.192.',

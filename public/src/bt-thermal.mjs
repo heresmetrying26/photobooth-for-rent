@@ -117,14 +117,134 @@
     return c;
   }
   function isCatDevice(name, svcUuid, proto) {
+    if (proto === 'tspl' || proto === 'cpcl') return false;
+    if (isTsplDevice(name, proto)) return false;
     if (proto === 'cat') return true;
     var s = String(svcUuid || '').toLowerCase();
     if (s.indexOf('ae30') >= 0 || s.indexOf('ae00') >= 0) return true;
     return /^(C19|LIOTOG|MX\d|GB0|GT0|YT0|PD01)/i.test(String(name || '').trim());
   }
+  function isTsplDevice(name, proto) {
+    if (proto === 'tspl') return true;
+    var s = String(name || '').trim();
+    if (/_E(?:$|[^a-z0-9])/i.test(s)) return false;
+    return /^(?:QR[-_ ]?(?:368|488|586|588|668|888)|IP[-_ ]?368|QIRUI|QRPRT|BY[-_ ]?(?:368|426|480|482)|AIYIN|AYIN|BEEPRT)/i.test(s);
+  }
   function isKnown58mmPrinter(name) {
     return /(?:^|[^a-z0-9])(?:vo[zx]y[\s_-]*(?:p50|50)|p50|mp[-_ ]?210|pt[-_ ]?210|mpt[-_ ]?(?:ii|iii|2|3)|rpp[-_ ]?(?:02n?|200)|xp[-_ ]?58[a-z0-9]*|pos[-_ ]?58[a-z0-9]*|t[-_ ]?58[a-z0-9]*|gzm?[-_ ]?58|58\s*mm)(?![a-z0-9])/i.test(String(name || ''));
   }
+
+  // ── TSPL2 label printer encoder (Qirui QR-368BT / AiYin / Beeprt, 203 dpi = 8 dots/mm) ──
+  function TsplEncoder(paperWidth) {
+    this._w   = paperWidth || 576;
+    this._buf = [];
+  }
+  TsplEncoder.prototype._str = function(s) {
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      this._buf.push(c < 128 ? c : 63);
+    }
+    return this;
+  };
+  TsplEncoder.prototype.encode = function(canvas, feed) {
+    var ctx = canvas.getContext('2d');
+    var W = canvas.width, H = canvas.height;
+    var byteW = Math.ceil(W / 8);
+    var wMm = Math.max(1, byteW);
+    var imgData = ctx.getImageData(0, 0, W, H).data;
+    var maxPageH = 1600;
+    var blank = new Uint8Array(H);
+    for (var ry = 0; ry < H; ry++) {
+      var white = 1;
+      for (var rx = 0, ri = ry * W * 4; rx < W; rx++, ri += 4) {
+        if (0.299 * imgData[ri] + 0.587 * imgData[ri + 1] + 0.114 * imgData[ri + 2] < 128) { white = 0; break; }
+      }
+      blank[ry] = white;
+    }
+    for (var startY = 0; startY < H; startY += pageH) {
+      var pageH = Math.min(maxPageH, H - startY);
+      if (startY + pageH < H) {
+        for (var e = startY + pageH; e > startY + Math.max(64, pageH >> 2); e--) {
+          if (blank[e - 1] && blank[e]) { pageH = e - startY; break; }
+        }
+        if (pageH > 8) pageH = pageH & ~7;
+      }
+      var hMm = Math.max(1, Math.ceil(pageH / 8));
+      this._str('SIZE ' + wMm + ' mm,' + hMm + ' mm\r\n');
+      this._str('REFERENCE 0,0\r\n');
+      this._str('GAP 0 mm,0 mm\r\n');
+      this._str('OFFSET 0 mm\r\n');
+      this._str('CLS\r\n');
+      this._str('BITMAP 0,0,' + byteW + ',' + pageH + ',0,');
+      for (var y = 0; y < pageH; y++) {
+        var srcY = startY + y;
+        for (var bx = 0; bx < byteW; bx++) {
+          var b = 0xFF;
+          for (var bit = 0; bit < 8; bit++) {
+            var x = bx * 8 + bit;
+            if (x < W) {
+              var idx = (srcY * W + x) * 4;
+              if (0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2] < 128) {
+                b &= ~(0x80 >> bit);
+              }
+            }
+          }
+          this._buf.push(b);
+        }
+      }
+      this._str('\r\nPRINT 1,1\r\n');
+    }
+    if (feed > 0) {
+      this._str('FEED ' + Math.min(320, Math.max(24, Math.round(feed * 24))) + '\r\n');
+    }
+    return this;
+  };
+  TsplEncoder.prototype.getBuffer = function() {
+    return new Uint8Array(this._buf);
+  };
+
+  // ── CPCL label printer encoder (fallback for CPCL-mode Qirui / AiYin batches) ──
+  function CpclEncoder(paperWidth) {
+    this._w   = paperWidth || 576;
+    this._buf = [];
+  }
+  CpclEncoder.prototype._str = function(s) {
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      this._buf.push(c < 128 ? c : 63);
+    }
+    return this;
+  };
+  CpclEncoder.prototype.encode = function(canvas, feed) {
+    var ctx = canvas.getContext('2d');
+    var W = canvas.width, H = canvas.height;
+    var byteW = Math.ceil(W / 8);
+    var imgData = ctx.getImageData(0, 0, W, H).data;
+    var feedDots = feed > 0 ? Math.min(320, Math.round(feed * 24)) : 0;
+    this._str('! 0 200 200 ' + (H + feedDots) + ' 1\r\n');
+    this._str('PAGE-WIDTH ' + (byteW * 8) + '\r\n');
+    this._str('CG ' + byteW + ' ' + H + ' 0 0 ');
+    for (var y = 0; y < H; y++) {
+      for (var bx = 0; bx < byteW; bx++) {
+        var b = 0;
+        for (var bit = 0; bit < 8; bit++) {
+          var x = bx * 8 + bit;
+          if (x < W) {
+            var idx = (y * W + x) * 4;
+            if (0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2] < 128) {
+              b |= (0x80 >> bit);
+            }
+          }
+        }
+        this._buf.push(b);
+      }
+    }
+    this._str('\r\nPRINT\r\n');
+    return this;
+  };
+  CpclEncoder.prototype.getBuffer = function() {
+    return new Uint8Array(this._buf);
+  };
   function CatPrinterEncoder() {
     this._w   = 384;
     this._buf = [];
@@ -372,7 +492,9 @@
     { namePrefix: 'Star' }, { namePrefix: 'MP' }, { namePrefix: 'BP' },
     { namePrefix: 'Printer' }, { namePrefix: 'MTP' }, { namePrefix: 'BlueTooth' },
     { namePrefix: 'VOZY' }, { namePrefix: 'VOXY' }, { namePrefix: 'G80' }, { namePrefix: 'V80' }, { namePrefix: 'P50' },
-    { namePrefix: 'Inner' }, { namePrefix: 'Qsprinter' }
+    { namePrefix: 'Inner' }, { namePrefix: 'Qsprinter' },
+    { namePrefix: 'QR-' }, { namePrefix: 'QR368' }, { namePrefix: 'IP-368' }, { namePrefix: 'QIRUI' }, { namePrefix: 'QiRui' }, { namePrefix: 'QRPRT' },
+    { namePrefix: 'AiYin' }, { namePrefix: 'AIYIN' }, { namePrefix: 'BY-' }, { namePrefix: 'BEEPRT' }
   ];
 
   // ── BtThermal class ───────────────────────────────────────────────────────
@@ -396,7 +518,10 @@
   BtThermal.prototype.effectiveCmd = function() {
     var prof = {};
     try { prof = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem('pb_bt_profile')) || '{}') || {}; } catch(_) {}
-    if (prof.cmd === 'cat' || prof.cmd === 'luck' || prof.cmd === 'star') return prof.cmd;
+    if (prof.cmd === 'escpos') return 'raster';
+    if (prof.cmd === 'cat' || prof.cmd === 'luck' || prof.cmd === 'star' || prof.cmd === 'tspl' || prof.cmd === 'cpcl') return prof.cmd;
+    if (isTsplDevice(this._name, this._proto)) return 'tspl';
+    if (this._proto === 'cpcl') return 'cpcl';
     if (isCatDevice(this._name, this._serviceUuid, this._proto)) return 'cat';
     return 'raster';
   };
@@ -431,7 +556,7 @@
         }
         self._mode = 'bridge';
         self._name = (r && r.name) || 'Bluetooth Printer';
-        self._serviceUuid = '';
+        self._serviceUuid = (r && r.service) || '';
         self._proto = (r && r.proto) || '';
         return self._name;
       });
@@ -482,25 +607,38 @@
 
   BtThermal.prototype._findWritableChar = function(server) {
     var self = this;
+    var IGNORED_SVC = { '1800': 1, '1801': 1, '180a': 1, '180f': 1 };
+    function isPrefWrite(u) {
+      return u.indexOf('ae01') >= 0 || u.indexOf('ff02') >= 0 || u.indexOf('2af1') >= 0 ||
+        u.indexOf('49535343-8841') >= 0 || u.indexOf('6e400002') >= 0 ||
+        u.indexOf('bef8d6c9') >= 0 || u.indexOf('fff2') >= 0 || u.indexOf('ffe1') >= 0;
+    }
+    function isPrefNotify(u) {
+      return u.indexOf('ae02') >= 0 || u.indexOf('ff01') >= 0 || u.indexOf('ff03') >= 0 ||
+        u.indexOf('2af0') >= 0 || u.indexOf('49535343-1e4d') >= 0 || u.indexOf('6e400003') >= 0 || u.indexOf('fff1') >= 0;
+    }
 
-    // Helper: inspect a service's characteristics for write capability (prefer ae01 / ff02)
+    // Helper: inspect a service's characteristics for write capability (prefer known printer TX chars)
     function searchService(svc) {
+      var sid = String(svc.uuid || '').toLowerCase();
+      var shortId = (sid.indexOf('0000') === 0 && sid.indexOf('-0000-1000-8000-00805f9b34fb') === 8) ? sid.slice(4, 8) : sid;
+      if (IGNORED_SVC[shortId]) return Promise.resolve(null);
       return svc.getCharacteristics().then(function(chars) {
         var writeChar = null, notifyChar = null;
         for (var i = 0; i < chars.length; i++) {
           var c = chars[i];
           var u = String(c.uuid || '').toLowerCase();
-          if (c.properties && c.properties.notify && (u.indexOf('ae02') >= 0 || u.indexOf('ff01') >= 0 || u.indexOf('ff03') >= 0)) {
+          if (c.properties && c.properties.notify && isPrefNotify(u)) {
             notifyChar = c;
           }
           if (c.properties && (c.properties.writeWithoutResponse || c.properties.write)) {
-            if (!writeChar || u.indexOf('ae01') >= 0 || u.indexOf('ff02') >= 0) {
+            if (!writeChar || isPrefWrite(u)) {
               writeChar = c;
             }
           }
         }
         if (!writeChar) return null;
-        self._serviceUuid = String(svc.uuid || '').toLowerCase();
+        self._serviceUuid = sid;
         if (notifyChar && typeof notifyChar.startNotifications === 'function') {
           return Promise.resolve(notifyChar.startNotifications()).catch(function() {}).then(function() { return writeChar; });
         }
@@ -508,9 +646,13 @@
       }).catch(function() { return null; });
     }
 
-    // Attempt services from WELL_KNOWN_SERVICES one by one
+    // Attempt services from WELL_KNOWN_SERVICES one by one (demote cat services for TSPL printers)
+    var svcList = isTsplDevice(self._name, self._proto)
+      ? WELL_KNOWN_SERVICES.filter(function(u) { return u.indexOf('ae30') < 0 && u.indexOf('ae00') < 0; })
+        .concat(WELL_KNOWN_SERVICES.filter(function(u) { return u.indexOf('ae30') >= 0 || u.indexOf('ae00') >= 0; }))
+      : WELL_KNOWN_SERVICES;
     var p = Promise.resolve(null);
-    WELL_KNOWN_SERVICES.forEach(function(uuid) {
+    svcList.forEach(function(uuid) {
       p = p.then(function(found) {
         if (found) return found;
         return server.getPrimaryService(uuid)
@@ -609,6 +751,16 @@
       catEnc.encode(mono, feed);
       return this.write(catEnc.getBuffer());
     }
+    if (cmd === 'tspl') {
+      var tsplEnc = new TsplEncoder(effW);
+      tsplEnc.encode(mono, cut ? (feed + 2) : feed);
+      return this.write(tsplEnc.getBuffer());
+    }
+    if (cmd === 'cpcl') {
+      var cpclEnc = new CpclEncoder(effW);
+      cpclEnc.encode(mono, cut ? (feed + 2) : feed);
+      return this.write(cpclEnc.getBuffer());
+    }
     var enc  = new EscPosEncoder(effW);
     if (cmd === 'luck') {
       enc.imageLuck(mono, 64, feed);
@@ -684,7 +836,10 @@
     BtThermal        : BtThermal,
     EscPosEncoder    : EscPosEncoder,
     CatPrinterEncoder: CatPrinterEncoder,
+    TsplEncoder      : TsplEncoder,
+    CpclEncoder      : CpclEncoder,
     isCatDevice      : isCatDevice,
+    isTsplDevice     : isTsplDevice,
     isKnown58mmPrinter: isKnown58mmPrinter,
     PAPER_WIDTHS     : PAPER_WIDTHS,
     toReceiptCanvas  : toReceiptCanvas,

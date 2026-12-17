@@ -691,7 +691,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
               connect: function() { return call('connect'); },
               connectSaved: function() {
                 if (!st.saved || !st.saved.address) return JSON.stringify({ ok: false, none: true });
-                if (st.connected) return JSON.stringify({ ok: true, connected: true, name: st.name || '', address: st.saved.address, proto: st.proto || '' });
+                if (st.connected) return JSON.stringify({ ok: true, connected: true, name: st.name || '', address: st.saved.address, proto: st.proto || '', service: st.service || '' });
                 post('connectSaved');
                 return JSON.stringify({ ok: true, started: true });
               },

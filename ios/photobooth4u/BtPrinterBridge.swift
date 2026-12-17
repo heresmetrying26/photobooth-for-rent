@@ -36,6 +36,8 @@ final class BtPrinterBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     private var writeChar: CBCharacteristic?
     private var connectedName = ""
     private var proto = ""
+    private var serviceUuid = ""
+    private var charUuid = ""
     private var ready = false
 
     // MARK: Known printers
@@ -57,15 +59,35 @@ final class BtPrinterBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         "0000ae30-0000-1000-8000-00805f9b34fb",
         "0000ae00-0000-1000-8000-00805f9b34fb"
     ]
+    private let ignoredServices: Set<String> = [
+        "00001800-0000-1000-8000-00805f9b34fb",
+        "00001801-0000-1000-8000-00805f9b34fb",
+        "0000180a-0000-1000-8000-00805f9b34fb",
+        "0000180f-0000-1000-8000-00805f9b34fb"
+    ]
+    private let preferredWriteChars: [String] = [
+        "0000ae01-", "0000ff02-", "00002af1-",
+        "49535343-8841-", "6e400002-", "bef8d6c9-",
+        "0000fff2-", "0000ffe1-"
+    ]
+    private let preferredNotifyChars: [String] = [
+        "0000ae02-", "0000ff01-", "0000ff03-", "00002af0-",
+        "49535343-1e4d-", "6e400003-", "0000fff1-"
+    ]
     private let namePrefixes: [String] = [
         "C19", "LIOTOG", "MX0", "MX1", "GB0", "GT0", "YT0", "PD01",
         "T80", "T58", "T-80", "T-58", "T9",
         "XP", "Xprinter", "TM", "Epson", "POS", "Receipt", "Thermal", "RPP", "Bixolon", "Star", "MP", "BP",
         "PT", "ZJ", "NT", "Netum", "Printer", "MTP", "MPT", "Inner", "Qsprinter", "Goojprt", "Munbyn", "Milestone",
         "HOIN", "Sunmi", "Imin", "Diyep", "RP", "Rongta", "HPRT", "Gprinter", "GP-", "iDPRT", "TSP", "P300",
-        "VOZY", "VOXY", "G80", "V80", "P50", "GZ", "GZM", "GZQIANJI"
+        "VOZY", "VOXY", "G80", "V80", "P50", "GZ", "GZM", "GZQIANJI",
+        "QR-", "QR368", "QR380", "QR488", "IP-368", "IP368", "QIRUI", "QRPRT", "AiYin", "Ayin", "BY-368", "BY368", "BY-426", "BY-480", "BEEPRT"
     ]
     private let catPrefixes: [String] = ["C19", "LIOTOG", "MX0", "MX1", "GB0", "GT0", "YT0", "PD01"]
+    private let tsplPrefixes: [String] = [
+        "QR-368", "QR368", "QR_368", "QR 368", "QR-488", "QR488", "QR-586", "QR-588", "QR-668", "QR-888",
+        "IP-368", "IP368", "QIRUI", "QRPRT", "BY-368", "BY368", "BY-426", "BY-480", "BY-482", "AIYIN", "AYIN", "BEEPRT"
+    ]
 
     // MARK: Connect state
 
@@ -325,21 +347,31 @@ final class BtPrinterBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         done(result)
     }
 
+    private func isTsplPrinterName(_ name: String) -> Bool {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if n.isEmpty || n.range(of: "_e($|[^a-z0-9])", options: .regularExpression) != nil { return false }
+        return tsplPrefixes.contains { n.hasPrefix($0.lowercased()) }
+    }
+
     private func pickWriteChannel(_ p: CBPeripheral) {
-        var best: (rank: Int, char: CBCharacteristic, service: String)?
-        var notify: CBCharacteristic?
+        let isTspl = isTsplPrinterName(connectedName)
+        var best: (rank: Int, char: CBCharacteristic, service: String, charId: String, notify: CBCharacteristic?)?
         for s in p.services ?? [] {
             let sid = full(s.uuid)
-            let svcRank = serviceOrder.firstIndex(of: sid) ?? 99
-            for c in s.characteristics ?? [] {
+            if ignoredServices.contains(sid) { continue }
+            var svcRank = serviceOrder.firstIndex(of: sid) ?? 99
+            if isTspl && catServices.contains(sid) { svcRank = 80 }
+            let chars = s.characteristics ?? []
+            let svcNotify = chars.first { c in
                 let cid = full(c.uuid)
-                if c.properties.contains(.notify) && (cid.contains("ae02") || cid.contains("ff01") || cid.contains("ff03")) && notify == nil {
-                    notify = c
-                }
+                return c.properties.contains(.notify) && preferredNotifyChars.contains { cid.hasPrefix($0) }
+            }
+            for c in chars {
+                let cid = full(c.uuid)
                 if c.properties.contains(.writeWithoutResponse) || c.properties.contains(.write) {
-                    let pref = (cid.contains("ae01") || cid.contains("ff02")) ? 0 : 1
+                    let pref = preferredWriteChars.contains { cid.hasPrefix($0) } ? 0 : 1
                     let rank = svcRank * 10 + pref
-                    if best == nil || rank < best!.rank { best = (rank, c, sid) }
+                    if best == nil || rank < best!.rank { best = (rank, c, sid, cid, svcNotify) }
                 }
             }
         }
@@ -347,9 +379,12 @@ final class BtPrinterBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDel
             failOpen("No Bluetooth LE print channel found on \(connectedName). This printer is probably a classic Bluetooth model, which an iPad cannot use. Use a Bluetooth LE printer, or a Wi-Fi / AirPrint printer.")
             return
         }
-        if let n = notify { p.setNotifyValue(true, for: n) }
+        if let n = chosen.notify { p.setNotifyValue(true, for: n) }
         writeChar = chosen.char
-        proto = (catServices.contains(chosen.service) || catPrefixes.contains { connectedName.lowercased().hasPrefix($0.lowercased()) }) ? "cat" : ""
+        serviceUuid = chosen.service
+        charUuid = chosen.charId
+        let isCat = !isTspl && (catServices.contains(chosen.service) || catPrefixes.contains { connectedName.lowercased().hasPrefix($0.lowercased()) })
+        proto = isTspl ? "tspl" : (isCat ? "cat" : "")
         ready = true
         UserDefaults.standard.set(p.identifier.uuidString, forKey: idKey)
         UserDefaults.standard.set(connectedName, forKey: nameKey)
@@ -377,6 +412,8 @@ final class BtPrinterBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         writeChar = nil
         ready = false
         proto = ""
+        serviceUuid = ""
+        charUuid = ""
     }
 
     /// forget = true also clears the remembered printer (the page's Disconnect / Change).
@@ -401,6 +438,8 @@ final class BtPrinterBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         peripheral = nil
         writeChar = nil
         ready = false
+        serviceUuid = ""
+        charUuid = ""
         pushState()
         if wasReady { emit(["type": "link", "on": false]) }
     }
@@ -619,6 +658,8 @@ final class BtPrinterBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDel
             "connected": ready && peripheral?.state == .connected,
             "name": connectedName,
             "proto": proto,
+            "service": serviceUuid,
+            "char": charUuid,
             "saved": saved
         ]
     }
@@ -643,7 +684,9 @@ final class BtPrinterBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDel
             "ok": true,
             "name": connectedName,
             "address": peripheral?.identifier.uuidString ?? "",
-            "proto": proto
+            "proto": proto,
+            "service": serviceUuid,
+            "char": charUuid
         ])
     }
 

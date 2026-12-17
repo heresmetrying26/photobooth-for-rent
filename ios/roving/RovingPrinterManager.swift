@@ -1121,11 +1121,18 @@ final class RovingPrinterManager {
         }
 
         let info = BtPrinterBridge.shared.nativeConnectedInfo()
-        let isCat = info.proto == "cat" || job.target.btProto == "cat"
+        let isTspl = info.proto == "tspl" || job.target.btProto == "tspl"
+        let isCat = !isTspl && (info.proto == "cat" || job.target.btProto == "cat")
         let widthDots = isCat ? 384 : (paper.key == "58mm" ? 384 : 576)
-        guard let payload = isCat
-            ? RovingReceiptRaster.encodeCatPrinter(jpegData: jpeg, widthDots: 384)
-            : RovingReceiptRaster.encodeEscPos(jpegData: jpeg, widthDots: widthDots) else {
+        let payloadOpt: Data?
+        if isTspl {
+            payloadOpt = RovingReceiptRaster.encodeTspl(jpegData: jpeg, widthDots: widthDots)
+        } else if isCat {
+            payloadOpt = RovingReceiptRaster.encodeCatPrinter(jpegData: jpeg, widthDots: 384)
+        } else {
+            payloadOpt = RovingReceiptRaster.encodeEscPos(jpegData: jpeg, widthDots: widthDots)
+        }
+        guard let payload = payloadOpt else {
             return (false, "Could not rasterize Bluetooth thermal photo")
         }
 
@@ -1564,6 +1571,31 @@ enum RovingReceiptRaster {
         }
         pkt(0xA1, [0x48, 0x00])      // feed paper
         pkt(0xA6, [0xAA, 0x55, 0x17, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x17]) // lattice end
+        return out
+    }
+
+    /// TSPL2 label printer protocol (Qirui QR-368BT / AiYin / Beeprt, 203 dpi = 8 dots/mm, continuous GAP 0 mm,0 mm).
+    static func encodeTspl(jpegData: Data, widthDots: Int = 576) -> Data? {
+        guard let (bits, widthBytes, height) = rasterizeMono(jpegData: jpegData, widthDots: widthDots) else { return nil }
+        var out = Data()
+        let wMm = max(1, widthBytes)
+        let maxPageH = 1600
+        var y = 0
+        while y < height {
+            let pageH = min(maxPageH, height - y)
+            let hMm = max(1, (pageH + 7) / 8)
+            let header = "SIZE \(wMm) mm,\(hMm) mm\r\nREFERENCE 0,0\r\nGAP 0 mm,0 mm\r\nOFFSET 0 mm\r\nCLS\r\nBITMAP 0,0,\(widthBytes),\(pageH),0,"
+            out.append(contentsOf: header.utf8)
+            let start = y * widthBytes
+            let end = start + pageH * widthBytes
+            // TSPL2 BITMAP uses 0 = black printed dot, 1 = white unprinted dot.
+            for i in start..<end {
+                out.append(bits[i] ^ 0xFF)
+            }
+            out.append(contentsOf: "\r\nPRINT 1,1\r\n".utf8)
+            y += pageH
+        }
+        out.append(contentsOf: "FEED 96\r\n".utf8)
         return out
     }
 

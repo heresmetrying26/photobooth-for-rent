@@ -99,6 +99,21 @@ class BTBridge(
         "0000ae30-0000-1000-8000-00805f9b34fb",
         "0000ae00-0000-1000-8000-00805f9b34fb"
     )
+    private val IGNORED_BLE_SERVICES = setOf(
+        "00001800-0000-1000-8000-00805f9b34fb",
+        "00001801-0000-1000-8000-00805f9b34fb",
+        "0000180a-0000-1000-8000-00805f9b34fb",
+        "0000180f-0000-1000-8000-00805f9b34fb"
+    )
+    private val PREFERRED_WRITE_CHARS = listOf(
+        "0000ae01-", "0000ff02-", "00002af1-",
+        "49535343-8841-", "6e400002-", "bef8d6c9-",
+        "0000fff2-", "0000ffe1-"
+    )
+    private val PREFERRED_NOTIFY_CHARS = listOf(
+        "0000ae02-", "0000ff01-", "0000ff03-", "00002af0-",
+        "49535343-1e4d-", "6e400003-", "0000fff1-"
+    )
 
     // Common thermal printer name prefixes (NOTE: NEVER include "Bluetooth" here because keyboards/speakers start with "Bluetooth")
     private val PRINTER_PREFIXES = arrayOf(
@@ -120,7 +135,9 @@ class BTBridge(
         // and "VOZY" / "VOXY" / "G80" / "V80" / "P50" cover all brand/model prefix variants.
         "VOZY", "VOXY", "G80", "V80", "P50",
         // GZQIANJI GZM5803L-BL mini 58mm printer (advertises as "GZM5803L..." or similar)
-        "GZ", "GZM", "GZQIANJI"
+        "GZ", "GZM", "GZQIANJI",
+        // Qirui / AiYin / Beeprt TSPL label printers (e.g. QR-368BT, QR-488, BY-368BT)
+        "QR-", "QR368", "QR380", "QR488", "IP-368", "IP368", "QIRUI", "QRPRT", "AIYIN", "AYIN", "BY-368", "BY368", "BY-426", "BY-480", "BEEPRT"
     )
 
     private var activeSocket: BluetoothSocket? = null
@@ -290,6 +307,19 @@ class BTBridge(
             n.startsWith("GT0", ignoreCase = true) ||
             n.startsWith("YT0", ignoreCase = true) ||
             n.startsWith("PD01", ignoreCase = true)
+    }
+
+    private val TSPL_PREFIXES = arrayOf(
+        "QR-368", "QR368", "QR_368", "QR 368", "QR-488", "QR488", "QR-586", "QR-588", "QR-668", "QR-888",
+        "IP-368", "IP368", "QIRUI", "QRPRT", "BY-368", "BY368", "BY-426", "BY-480", "BY-482", "AIYIN", "AYIN", "BEEPRT"
+    )
+    private val ESCPOS_SUFFIX_RE = Regex("_E(?:$|[^A-Za-z0-9])", RegexOption.IGNORE_CASE)
+
+    private fun isTsplPrinterName(name: String?): Boolean {
+        if (name.isNullOrBlank()) return false
+        val n = name.trim()
+        if (ESCPOS_SUFFIX_RE.containsMatchIn(n)) return false
+        return TSPL_PREFIXES.any { n.startsWith(it, ignoreCase = true) }
     }
 
     /**
@@ -664,7 +694,7 @@ class BTBridge(
             activeOutputStream = socket.outputStream
             connectedDeviceName = devName
             connectedDeviceAddress = device.address
-            connectedProto = ""
+            connectedProto = if (isTsplPrinterName(devName)) "tspl" else ""
             saveConnectedPrefs(device.address, devName, false)
             return null
         }
@@ -716,19 +746,23 @@ class BTBridge(
                 var notifyChar: BluetoothGattCharacteristic? = null
                 var matchedSvcUuid = ""
 
+                val isTspl = isTsplPrinterName(devName)
+
                 fun pickFromService(svc: android.bluetooth.BluetoothGattService): Boolean {
+                    val sid = svc.uuid.toString().lowercase()
+                    if (sid in IGNORED_BLE_SERVICES) return false
                     var w: BluetoothGattCharacteristic? = null
                     var n: BluetoothGattCharacteristic? = null
                     for (c in svc.characteristics) {
                         val u = c.uuid.toString().lowercase()
                         val props = c.properties
                         if ((props and BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0 &&
-                            (u.contains("ae02") || u.contains("ff01") || u.contains("ff03"))
+                            PREFERRED_NOTIFY_CHARS.any { u.startsWith(it) }
                         ) {
                             n = c
                         }
                         if ((props and (BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE or BluetoothGattCharacteristic.PROPERTY_WRITE)) != 0) {
-                            if (w == null || u.contains("ae01") || u.contains("ff02")) {
+                            if (w == null || PREFERRED_WRITE_CHARS.any { u.startsWith(it) }) {
                                 w = c
                             }
                         }
@@ -736,14 +770,21 @@ class BTBridge(
                     if (w != null) {
                         writeChar = w
                         notifyChar = n
-                        matchedSvcUuid = svc.uuid.toString().lowercase()
+                        matchedSvcUuid = sid
                         return true
                     }
                     return false
                 }
 
+                val orderedServices = if (isTspl) {
+                    BLE_SERVICE_UUIDS.filter { it.toString().lowercase() !in CAT_SERVICE_UUIDS } +
+                        BLE_SERVICE_UUIDS.filter { it.toString().lowercase() in CAT_SERVICE_UUIDS }
+                } else {
+                    BLE_SERVICE_UUIDS
+                }
+
                 var found = false
-                for (u in BLE_SERVICE_UUIDS) {
+                for (u in orderedServices) {
                     val svc = g.getService(u) ?: continue
                     if (pickFromService(svc)) { found = true; break }
                 }
@@ -761,7 +802,11 @@ class BTBridge(
                 }
 
                 activeWriteChar = writeChar
-                connectedProto = if (matchedSvcUuid in CAT_SERVICE_UUIDS || isCatPrinterName(devName)) "cat" else ""
+                connectedProto = when {
+                    isTspl -> "tspl"
+                    matchedSvcUuid in CAT_SERVICE_UUIDS || isCatPrinterName(devName) -> "cat"
+                    else -> ""
+                }
 
                 val nc = notifyChar
                 val desc = nc?.getDescriptor(CCCD_UUID)

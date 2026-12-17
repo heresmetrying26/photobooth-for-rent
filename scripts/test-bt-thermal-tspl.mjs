@@ -1,0 +1,255 @@
+// Verifies TSPL2 / CPCL Bluetooth thermal encoding, Qirui QR-368BT auto-detection,
+// BLE characteristic preference, and iOS/Android bridge wiring.
+// Run from repo root:
+//   node scripts/test-bt-thermal-tspl.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const booth = readFileSync('protected/booth.html', 'utf8');
+const btMjs = readFileSync('protected/src/bt-thermal.mjs', 'utf8');
+const btPub = readFileSync('public/src/bt-thermal.mjs', 'utf8');
+const swiftBridge = readFileSync('ios/photobooth4u/BtPrinterBridge.swift', 'utf8');
+const swiftRoving = readFileSync('ios/roving/RovingPrinterManager.swift', 'utf8');
+const ktBridge = readFileSync('android/app/src/main/java/com/photobooth4u/booth/BTBridge.kt', 'utf8');
+
+assert.equal(btMjs, btPub, 'protected/src/bt-thermal.mjs and public/src/bt-thermal.mjs must stay identical');
+
+// Extract inline bt-thermal IIFE from generated protected/booth.html
+const btStart = booth.indexOf('<!-- Bluetooth thermal receipt printer (tablet path) -->');
+assert.ok(btStart > 0, 'could not locate inline bt-thermal block in protected/booth.html');
+const scriptOpen = booth.indexOf('<script>', btStart) + '<script>'.length;
+const scriptClose = booth.indexOf('</script>', scriptOpen);
+const btInline = booth.slice(scriptOpen, scriptClose);
+
+function makeCanvas(w, h, paintFn) {
+  const data = new Uint8ClampedArray(w * h * 4);
+  data.fill(255);
+  if (paintFn) paintFn(data, w, h);
+  return {
+    width: w,
+    height: h,
+    _data: data,
+    getContext() {
+      return {
+        fillStyle: '#fff',
+        imageSmoothingEnabled: true,
+        imageSmoothingQuality: 'high',
+        fillRect(x, y, rw, rh) {
+          const v = this.fillStyle === '#000000' ? 0 : 255;
+          for (let yy = Math.max(0, y); yy < Math.min(h, y + rh); yy++) {
+            for (let xx = Math.max(0, x); xx < Math.min(w, x + rw); xx++) {
+              const i = (yy * w + xx) * 4;
+              data[i] = data[i + 1] = data[i + 2] = v;
+              data[i + 3] = 255;
+            }
+          }
+        },
+        drawImage(src) {
+          if (src._data && src.width === w && src.height === h) data.set(src._data);
+        },
+        getImageData() { return { data }; },
+        putImageData(id) { data.set(id.data); }
+      };
+    }
+  };
+}
+
+function loadBt(source) {
+  const store = new Map();
+  const writes = [];
+  const sandbox = {
+    Math, Array, Object, Number, String, JSON, Date, Promise, Error, RegExp, Uint8Array, Uint8ClampedArray, Float32Array,
+    setTimeout, clearTimeout,
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => { store.set(k, String(v)); },
+      removeItem: (k) => { store.delete(k); }
+    },
+    document: { createElement: () => makeCanvas(576, 16) },
+    __BTBridge: {
+      connect: () => JSON.stringify({ ok: true, name: 'QR-368BT_1A2B', proto: 'tspl', service: '0000ff00-0000-1000-8000-00805f9b34fb' }),
+      write: (b64) => { writes.push({ kind: 'write', buf: Buffer.from(b64, 'base64') }); return '{"ok":true}'; },
+      writePaced: (b64, chunk, delay) => { writes.push({ kind: 'writePaced', buf: Buffer.from(b64, 'base64'), chunk, delay }); return '{"ok":true}'; },
+      disconnect: () => '{"ok":true}'
+    }
+  };
+  sandbox.document.createElement = () => {
+    const c = makeCanvas(1, 1);
+    let _w = 1, _h = 1, _d = new Uint8ClampedArray(4).fill(255);
+    const resize = () => { _d = new Uint8ClampedArray(_w * _h * 4).fill(255); c._data = _d; };
+    Object.defineProperty(c, 'width', { get: () => _w, set: (v) => { _w = v; resize(); } });
+    Object.defineProperty(c, 'height', { get: () => _h, set: (v) => { _h = v; resize(); } });
+    c.getContext = () => ({
+      fillStyle: '#fff',
+      fillRect(x, y, rw, rh) {
+        const v = this.fillStyle === '#000000' ? 0 : 255;
+        for (let yy = Math.max(0, y); yy < Math.min(_h, y + rh); yy++) {
+          for (let xx = Math.max(0, x); xx < Math.min(_w, x + rw); xx++) {
+            const i = (yy * _w + xx) * 4;
+            _d[i] = _d[i + 1] = _d[i + 2] = v; _d[i + 3] = 255;
+          }
+        }
+      },
+      drawImage(src) {
+        if (src._data) {
+          for (let yy = 0; yy < Math.min(_h, src.height); yy++) {
+            for (let xx = 0; xx < Math.min(_w, src.width); xx++) {
+              const si = (yy * src.width + xx) * 4, di = (yy * _w + xx) * 4;
+              _d[di] = src._data[si]; _d[di + 1] = src._data[si + 1]; _d[di + 2] = src._data[si + 2]; _d[di + 3] = 255;
+            }
+          }
+        }
+      },
+      getImageData: () => ({ data: _d }),
+      putImageData: (id) => { _d.set(id.data); }
+    });
+    return c;
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox);
+  return { api: sandbox._btThermal, store, writes };
+}
+
+for (const [label, src] of [['booth.html', btInline], ['bt-thermal.mjs', btMjs]]) {
+  const { api, store, writes } = loadBt(src);
+
+  // 1. Model detection
+  for (const name of ['QR-368BT', 'QR-368BT_9A8D', 'QR-368BT_EA12', 'QR368BT', 'QR-368', 'IP-368BT', 'QIRUI-368', 'QRPRT', 'AiYin_1234', 'BY-368BT', 'BY-480BT_7B05', 'BEEPRT-368']) {
+    assert.equal(api.isTsplDevice(name), true, `${label}: ${name} must be TSPL`);
+    assert.equal(api.isCatDevice(name, '0000ae30-0000-1000-8000-00805f9b34fb', 'cat'), false, `${label}: ${name} must never be misclassified as cat`);
+    assert.equal(api.isKnown58mmPrinter(name), false, `${label}: ${name} must not be forced to 58mm`);
+  }
+  for (const name of ['XP-80C', 'VOZY G80', 'VOZY P50', 'C19', 'LIOTOG', 'Qsprinter', 'QR-380A', 'QR-386C', 'QR-365', 'QR-888XBT_E', 'QR-348BT_E', 'TM-T82X']) {
+    assert.equal(api.isTsplDevice(name), false, `${label}: ${name} must NOT be auto-TSPL`);
+  }
+  assert.equal(api.isCatDevice('C19', '', ''), true, `${label}: C19 stays cat`);
+
+  // 2. effectiveCmd precedence & backwards compatibility
+  const p = new api.BtThermal({ paperWidth: 576 });
+  p._name = 'QR-368BT_99AA';
+  p._serviceUuid = '0000ae30-0000-1000-8000-00805f9b34fb';
+  p._proto = 'cat';
+  assert.equal(p.effectiveCmd(), 'tspl', `${label}: QR-368BT defaults to TSPL even on ae30`);
+  store.set('pb_bt_profile', JSON.stringify({ speed: 'auto', cmd: 'cpcl' }));
+  assert.equal(p.effectiveCmd(), 'cpcl', `${label}: explicit cpcl overrides auto-TSPL`);
+  store.set('pb_bt_profile', JSON.stringify({ speed: 'auto', cmd: 'escpos' }));
+  assert.equal(p.effectiveCmd(), 'raster', `${label}: explicit escpos forces ESC/POS`);
+  store.set('pb_bt_profile', JSON.stringify({ speed: 'safe', cmd: 'raster' }));
+  p._name = 'C19';
+  assert.equal(p.effectiveCmd(), 'cat', `${label}: legacy saved cmd=raster preserves C19 cat auto-detect`);
+  p._name = 'XP-80C'; p._serviceUuid = ''; p._proto = '';
+  assert.equal(p.effectiveCmd(), 'raster', `${label}: XP-80C stays ESC/POS raster`);
+  store.clear();
+
+  // 3. TSPL2 BITMAP polarity, padding, and exact framing
+  const c1 = makeCanvas(10, 8, (d, w) => {
+    // pixel (0,0) black; rest white (including padding bits 10..15)
+    d[0] = d[1] = d[2] = 0;
+    // pixel (9,0) black -> second byte bit 1 cleared -> 0xBF
+    const i9 = 9 * 4;
+    d[i9] = d[i9 + 1] = d[i9 + 2] = 0;
+    // pixel (0,7) black
+    const iLast = 7 * w * 4;
+    d[iLast] = d[iLast + 1] = d[iLast + 2] = 0;
+  });
+  const tBuf = Buffer.from(new api.TsplEncoder(576).encode(c1, 5).getBuffer());
+  const expectedHdr = Buffer.from('SIZE 2 mm,1 mm\r\nREFERENCE 0,0\r\nGAP 0 mm,0 mm\r\nOFFSET 0 mm\r\nCLS\r\nBITMAP 0,0,2,8,0,');
+  const expectedTail = Buffer.from('\r\nPRINT 1,1\r\nFEED 120\r\n');
+  assert.ok(tBuf.subarray(0, expectedHdr.length).equals(expectedHdr), `${label}: TSPL header mismatch: ${tBuf.subarray(0, 80).toString('latin1')}`);
+  const px = tBuf.subarray(expectedHdr.length, expectedHdr.length + 16);
+  assert.equal(px[0], 0x7F, `${label}: TSPL (0,0) black must be 0x7F (0=black, 1=white)`);
+  assert.equal(px[1], 0xBF, `${label}: TSPL (9,0) black with white padding bits must be 0xBF`);
+  assert.equal(px[2], 0xFF, `${label}: TSPL white row must be 0xFF`);
+  assert.equal(px[14], 0x7F, `${label}: TSPL (0,7) black must be 0x7F`);
+  assert.ok(tBuf.subarray(expectedHdr.length + 16).equals(expectedTail), `${label}: TSPL trailer mismatch`);
+
+  // 4. TSPL2 multi-page split on blank rows for tall receipt (2000 dots)
+  const tall = makeCanvas(576, 2000, (d, w) => {
+    for (let y = 0; y < 2000; y++) {
+      if (y >= 1000 && y < 1020) continue; // blank gap between photos
+      const i = y * w * 4;
+      d[i] = d[i + 1] = d[i + 2] = 0;
+    }
+  });
+  const tallStr = Buffer.from(new api.TsplEncoder(576).encode(tall, 0).getBuffer()).toString('latin1');
+  assert.equal((tallStr.match(/PRINT 1,1\r\n/g) || []).length, 2, `${label}: 2000-dot receipt must split into 2 TSPL pages`);
+  assert.ok(tallStr.includes('BITMAP 0,0,72,1016,0,') && tallStr.includes('BITMAP 0,0,72,984,0,'), `${label}: split must land inside blank gap aligned to 8 dots`);
+  assert.ok(!tallStr.includes('FEED '), `${label}: feed=0 must omit FEED`);
+
+  // 5. CPCL polarity & framing (1=black, 0=white)
+  const cpBuf = Buffer.from(new api.CpclEncoder(576).encode(c1, 2).getBuffer());
+  const cpHdr = Buffer.from('! 0 200 200 56 1\r\nPAGE-WIDTH 16\r\nCG 2 8 0 0 ');
+  assert.ok(cpBuf.subarray(0, cpHdr.length).equals(cpHdr), `${label}: CPCL header mismatch`);
+  const cpPx = cpBuf.subarray(cpHdr.length, cpHdr.length + 16);
+  assert.equal(cpPx[0], 0x80, `${label}: CPCL (0,0) black must be 0x80`);
+  assert.equal(cpPx[1], 0x40, `${label}: CPCL (9,0) black must be 0x40`);
+  assert.ok(cpBuf.subarray(cpHdr.length + 16).equals(Buffer.from('\r\nPRINT\r\n')), `${label}: CPCL trailer mismatch`);
+
+  // 6. BLE characteristic preference (skip 1800, prefer ISSC 8841 over 1e4d, demote ae30 for QR-368BT)
+  const mkChar = (uuid, props) => ({ uuid, properties: props, startNotifications: async () => {} });
+  const mkSvc = (uuid, chars) => ({ uuid, getCharacteristics: async () => chars });
+  const services = [
+    mkSvc('00001800-0000-1000-8000-00805f9b34fb', [mkChar('00002a00-0000-1000-8000-00805f9b34fb', { write: true })]),
+    mkSvc('0000ae30-0000-1000-8000-00805f9b34fb', [mkChar('0000ae01-0000-1000-8000-00805f9b34fb', { writeWithoutResponse: true })]),
+    mkSvc('49535343-fe7d-4ae5-8fa9-9fafd205e455', [
+      mkChar('49535343-1e4d-4bd9-ba61-23c647249616', { notify: true, write: true }),
+      mkChar('49535343-8841-43f4-a8d4-ecbe34729bb3', { writeWithoutResponse: true })
+    ])
+  ];
+  const fakeServer = {
+    getPrimaryService: async (u) => {
+      const s = services.find((x) => x.uuid === u);
+      if (!s) throw new Error('missing');
+      return s;
+    },
+    getPrimaryServices: async () => services
+  };
+  const qr = new api.BtThermal();
+  qr._name = 'QR-368BT';
+  const ch = await qr._findWritableChar(fakeServer);
+  assert.equal(ch.uuid, '49535343-8841-43f4-a8d4-ecbe34729bb3', `${label}: QR-368BT must prefer ISSC 8841 over 1e4d and ae30`);
+
+  // Ensure Generic Access 1800 is skipped even when only 1800 + unknown custom service exist
+  const customOnly = [
+    mkSvc('00001800-0000-1000-8000-00805f9b34fb', [mkChar('00002a00-0000-1000-8000-00805f9b34fb', { write: true })]),
+    mkSvc('0000abf0-0000-1000-8000-00805f9b34fb', [mkChar('0000abf1-0000-1000-8000-00805f9b34fb', { writeWithoutResponse: true })])
+  ];
+  const ch2 = await qr._findWritableChar({
+    getPrimaryService: async () => { throw new Error('missing'); },
+    getPrimaryServices: async () => customOnly
+  });
+  assert.equal(ch2.uuid, '0000abf1-0000-1000-8000-00805f9b34fb', `${label}: must skip 0x1800 Generic Access`);
+
+  // 7. printViaBluetooth on inline booth.html uses TSPL + safe 128B/12ms pacing + 576-dot (72mm) width
+  if (label === 'booth.html') {
+    await api.printViaBluetooth(makeCanvas(576, 80), '80mm', { quality: 'draft' });
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].chunk, 128);
+    assert.equal(writes[0].delay, 12);
+    assert.ok(writes[0].buf.toString('latin1').startsWith('SIZE 72 mm,10 mm\r\nREFERENCE 0,0\r\nGAP 0 mm,0 mm\r\nOFFSET 0 mm\r\n'));
+
+    writes.length = 0;
+    await api.btPrinter.testText();
+    const txt = writes[0].buf.toString('latin1');
+    assert.ok(txt.includes('TSPL TEST OK') && txt.includes('PRINT 1,1'), 'testText must send TSPL TEXT label');
+
+    const badName = new api.TsplEncoder(576).textLabel('QR"368\r\nBT\u00e9').getBuffer();
+    const badStr = Buffer.from(badName).toString('latin1');
+    assert.ok(badStr.includes('"QR 368  BT?"'), 'TSPL textLabel must sanitize quotes/newlines/non-ASCII');
+  }
+}
+
+// 8. Booth UI & native bridges static wiring checks
+assert.ok(booth.includes('value="tspl">Label — Qirui QR-368BT (TSPL)'), 'btProfCmd must list TSPL option');
+assert.ok(booth.includes('value="cpcl">Label — CPCL'), 'btProfCmd must list CPCL option');
+assert.ok(booth.includes('value="escpos">Force ESC/POS (receipt mode)'), 'btProfCmd must list Force ESC/POS option');
+assert.ok(booth.includes("'TSPL Label'") && booth.includes("'CPCL Label'"), 'status line must label TSPL/CPCL');
+assert.ok(swiftBridge.includes('"QR-368"') && swiftBridge.includes('"49535343-8841-"') && swiftBridge.includes('00001800-0000-1000-8000-00805f9b34fb') && swiftBridge.includes('proto = isTspl ? "tspl"'), 'BtPrinterBridge.swift missing QR-368BT/TSPL wiring');
+assert.ok(swiftRoving.includes('encodeTspl') && swiftRoving.includes('bits[i] ^ 0xFF'), 'RovingPrinterManager.swift missing TSPL encoder');
+assert.ok(ktBridge.includes('"QR-368"') && ktBridge.includes('isTsplPrinterName') && ktBridge.includes('49535343-8841-'), 'BTBridge.kt missing QR-368BT/TSPL wiring');
+
+console.log('OK: all TSPL/CPCL & Qirui QR-368BT tests passed.');

@@ -30702,14 +30702,164 @@ If you want to offset all timestamps of a track such that the first one is zero,
         return c;
       }
       function isCatDevice(name, svcUuid, proto) {
+        if (proto === 'tspl' || proto === 'cpcl') return false;
+        if (isTsplDevice(name, proto)) return false;
         if (proto === 'cat') return true;
         var s = String(svcUuid || '').toLowerCase();
         if (s.indexOf('ae30') >= 0 || s.indexOf('ae00') >= 0) return true;
         return /^(C19|LIOTOG|MX\d|GB0|GT0|YT0|PD01)/i.test(String(name || '').trim());
       }
+      // Qirui / AiYin / Beeprt desktop & Bluetooth label printers (e.g. QR-368BT, BY-368BT, IP-368BT) speak TSPL2.
+      // Official QIRUIEx driver (3.3.6.642) uses cmd="cpcl" for QR-365/QR-386 and "_E" suffix for ESC/POS models, so exclude those.
+      function isTsplDevice(name, proto) {
+        if (proto === 'tspl') return true;
+        var s = String(name || '').trim();
+        if (/_E(?:$|[^a-z0-9])/i.test(s)) return false;
+        return /^(?:QR[-_ ]?(?:368|488|586|588|668|888)|IP[-_ ]?368|QIRUI|QRPRT|BY[-_ ]?(?:368|426|480|482)|AIYIN|AYIN|BEEPRT)/i.test(s);
+      }
       function isKnown58mmPrinter(name) {
         return /(?:^|[^a-z0-9])(?:vo[zx]y[\s_-]*(?:p50|50)|p50|mp[-_ ]?210|pt[-_ ]?210|mpt[-_ ]?(?:ii|iii|2|3)|rpp[-_ ]?(?:02n?|200)|xp[-_ ]?58[a-z0-9]*|pos[-_ ]?58[a-z0-9]*|t[-_ ]?58[a-z0-9]*|gzm?[-_ ]?58|58\s*mm)(?![a-z0-9])/i.test(String(name || ''));
       }
+
+      // ── TSPL2 label printer encoder (Qirui QR-368BT / AiYin / Beeprt, 203 dpi = 8 dots/mm) ──
+      // Uses GAP 0 mm,0 mm for continuous receipt rolls and standard TSPL2 BITMAP polarity
+      // (MSB-first, 0 = black printed dot, 1 = white unprinted dot). Splits very tall strips
+      // on blank rows (<= 200 mm per page) so small label frame buffers do not overflow.
+      function TsplEncoder(paperWidth) {
+        this._w = paperWidth || 576;
+        this._buf = [];
+        this._marks = [];
+      }
+      TsplEncoder.prototype._str = function (s) {
+        for (var i = 0; i < s.length; i++) {
+          var c = s.charCodeAt(i);
+          this._buf.push(c < 128 ? c : 63);
+        }
+        return this;
+      };
+      TsplEncoder.prototype.encode = function (canvas, feed) {
+        var ctx = canvas.getContext('2d');
+        var W = canvas.width, H = canvas.height;
+        var byteW = Math.ceil(W / 8);
+        var wMm = Math.max(1, byteW);
+        var imgData = ctx.getImageData(0, 0, W, H).data;
+        var maxPageH = 1600;
+        var blank = new Uint8Array(H);
+        for (var ry = 0; ry < H; ry++) {
+          var white = 1;
+          for (var rx = 0, ri = ry * W * 4; rx < W; rx++, ri += 4) {
+            if (0.299 * imgData[ri] + 0.587 * imgData[ri + 1] + 0.114 * imgData[ri + 2] < 128) { white = 0; break; }
+          }
+          blank[ry] = white;
+        }
+        for (var startY = 0; startY < H; startY += pageH) {
+          var pageH = Math.min(maxPageH, H - startY);
+          if (startY + pageH < H) {
+            for (var e = startY + pageH; e > startY + Math.max(64, pageH >> 2); e--) {
+              if (blank[e - 1] && blank[e]) { pageH = e - startY; break; }
+            }
+            if (pageH > 8) pageH = pageH & ~7;
+          }
+          var hMm = Math.max(1, Math.ceil(pageH / 8));
+          this._str('SIZE ' + wMm + ' mm,' + hMm + ' mm\r\n');
+          this._str('REFERENCE 0,0\r\n');
+          this._str('GAP 0 mm,0 mm\r\n');
+          this._str('OFFSET 0 mm\r\n');
+          this._str('CLS\r\n');
+          this._str('BITMAP 0,0,' + byteW + ',' + pageH + ',0,');
+          for (var y = 0; y < pageH; y++) {
+            var srcY = startY + y;
+            for (var bx = 0; bx < byteW; bx++) {
+              var b = 0xFF;
+              for (var bit = 0; bit < 8; bit++) {
+                var x = bx * 8 + bit;
+                if (x < W) {
+                  var idx = (srcY * W + x) * 4;
+                  if (0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2] < 128) {
+                    b &= ~(0x80 >> bit);
+                  }
+                }
+              }
+              this._buf.push(b);
+            }
+          }
+          this._str('\r\nPRINT 1,1\r\n');
+        }
+        if (feed > 0) {
+          this._str('FEED ' + Math.min(320, Math.max(24, Math.round(feed * 24))) + '\r\n');
+        }
+        return this;
+      };
+      TsplEncoder.prototype.textLabel = function (name) {
+        var wMm = Math.max(48, Math.round((this._w || 576) / 8));
+        var clean = String(name || 'Bluetooth printer').replace(/["\\\r\n]/g, ' ').replace(/[^\x20-\x7E]/g, '?').slice(0, 32);
+        this._str('SIZE ' + wMm + ' mm,30 mm\r\n');
+        this._str('REFERENCE 0,0\r\n');
+        this._str('GAP 0 mm,0 mm\r\n');
+        this._str('OFFSET 0 mm\r\n');
+        this._str('CLS\r\n');
+        this._str('TEXT 24,24,"3",0,1,1,"PHOTOBOOTH4U"\r\n');
+        this._str('TEXT 24,64,"3",0,1,1,"TSPL TEST OK"\r\n');
+        this._str('TEXT 24,104,"2",0,1,1,"' + clean + '"\r\n');
+        this._str('PRINT 1,1\r\n');
+        this._str('FEED 72\r\n');
+        return this;
+      };
+      TsplEncoder.prototype.getBuffer = function () { return new Uint8Array(this._buf); };
+      TsplEncoder.prototype.getMarks = function () { return this._marks; };
+
+      // ── CPCL label printer encoder (fallback for QR-380A / CPCL-mode Qirui batches) ──
+      // Uses CG (compressed/uncompressed graphics: MSB-first, 1 = black, 0 = white), continuous feed (no FORM).
+      function CpclEncoder(paperWidth) {
+        this._w = paperWidth || 576;
+        this._buf = [];
+      }
+      CpclEncoder.prototype._str = function (s) {
+        for (var i = 0; i < s.length; i++) {
+          var c = s.charCodeAt(i);
+          this._buf.push(c < 128 ? c : 63);
+        }
+        return this;
+      };
+      CpclEncoder.prototype.encode = function (canvas, feed) {
+        var ctx = canvas.getContext('2d');
+        var W = canvas.width, H = canvas.height;
+        var byteW = Math.ceil(W / 8);
+        var imgData = ctx.getImageData(0, 0, W, H).data;
+        var feedDots = feed > 0 ? Math.min(320, Math.round(feed * 24)) : 0;
+        this._str('! 0 200 200 ' + (H + feedDots) + ' 1\r\n');
+        this._str('PAGE-WIDTH ' + (byteW * 8) + '\r\n');
+        this._str('CG ' + byteW + ' ' + H + ' 0 0 ');
+        for (var y = 0; y < H; y++) {
+          for (var bx = 0; bx < byteW; bx++) {
+            var b = 0;
+            for (var bit = 0; bit < 8; bit++) {
+              var x = bx * 8 + bit;
+              if (x < W) {
+                var idx = (y * W + x) * 4;
+                if (0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2] < 128) {
+                  b |= (0x80 >> bit);
+                }
+              }
+            }
+            this._buf.push(b);
+          }
+        }
+        this._str('\r\nPRINT\r\n');
+        return this;
+      };
+      CpclEncoder.prototype.textLabel = function (name) {
+        var clean = String(name || 'Bluetooth printer').replace(/[\r\n]/g, ' ').replace(/[^\x20-\x7E]/g, '?').slice(0, 32);
+        this._str('! 0 200 200 220 1\r\n');
+        this._str('PAGE-WIDTH ' + (this._w || 576) + '\r\n');
+        this._str('TEXT 4 0 24 24 PHOTOBOOTH4U\r\n');
+        this._str('TEXT 4 0 24 72 CPCL TEST OK\r\n');
+        this._str('TEXT 7 0 24 120 ' + clean + '\r\n');
+        this._str('PRINT\r\n');
+        return this;
+      };
+      CpclEncoder.prototype.getBuffer = function () { return new Uint8Array(this._buf); };
+      CpclEncoder.prototype.getMarks = function () { return []; };
       function CatPrinterEncoder(paperWidth) {
         this._w = 384;
         this._buf = [];
@@ -30775,7 +30925,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         try {
           var j = JSON.parse(localStorage.getItem(BT_PROFILE_KEY) || '{}');
           if (j && (j.speed === 'safe' || j.speed === 'fast')) p.speed = j.speed;
-          if (j && (j.cmd === 'star' || j.cmd === 'cat' || j.cmd === 'luck')) p.cmd = j.cmd;
+          if (j && (j.cmd === 'star' || j.cmd === 'cat' || j.cmd === 'luck' || j.cmd === 'tspl' || j.cmd === 'cpcl' || j.cmd === 'escpos')) p.cmd = j.cmd;
         } catch (_) { }
         return p;
       }
@@ -31060,7 +31210,9 @@ If you want to offset all timestamps of a track such that the first one is zero,
         { namePrefix: 'BlueTooth' }, { namePrefix: 'Inner' }, { namePrefix: 'Qsprinter' },
         { namePrefix: 'VOZY' }, { namePrefix: 'VOXY' }, { namePrefix: 'G80' }, { namePrefix: 'V80' }, { namePrefix: 'P50' },
         { namePrefix: 'TSP' }, { namePrefix: 'P300' },
-        { namePrefix: 'RP' }, { namePrefix: 'Rongta' }, { namePrefix: 'HPRT' }, { namePrefix: 'Gprinter' }, { namePrefix: 'iDPRT' }, { namePrefix: 'ArcticBreeze' }, { namePrefix: 'Arctic' }
+        { namePrefix: 'RP' }, { namePrefix: 'Rongta' }, { namePrefix: 'HPRT' }, { namePrefix: 'Gprinter' }, { namePrefix: 'iDPRT' }, { namePrefix: 'ArcticBreeze' }, { namePrefix: 'Arctic' },
+        { namePrefix: 'QR-' }, { namePrefix: 'QR368' }, { namePrefix: 'IP-368' }, { namePrefix: 'QIRUI' }, { namePrefix: 'QiRui' }, { namePrefix: 'QRPRT' },
+        { namePrefix: 'AiYin' }, { namePrefix: 'AIYIN' }, { namePrefix: 'BY-' }, { namePrefix: 'BEEPRT' }
       ];
 
       function BtThermal(opts) {
@@ -31082,7 +31234,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
 
       BtThermal.prototype.effectiveCmd = function () {
         var prof = btProfile();
-        if (prof.cmd === 'cat' || prof.cmd === 'luck' || prof.cmd === 'star') return prof.cmd;
+        if (prof.cmd === 'escpos') return 'raster';
+        if (prof.cmd === 'cat' || prof.cmd === 'luck' || prof.cmd === 'star' || prof.cmd === 'tspl' || prof.cmd === 'cpcl') return prof.cmd;
+        if (isTsplDevice(this._name, this._proto)) return 'tspl';
+        if (this._proto === 'cpcl') return 'cpcl';
         if (isCatDevice(this._name, this._serviceUuid, this._proto)) return 'cat';
         return 'raster';
       };
@@ -31115,7 +31270,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
             }
             self._mode = 'bridge';
             self._name = (r && r.name) || 'Bluetooth Printer';
-            self._serviceUuid = '';
+            self._serviceUuid = (r && r.service) || '';
             self._proto = (r && r.proto) || '';
             return self._name;
           });
@@ -31152,23 +31307,36 @@ If you want to offset all timestamps of a track such that the first one is zero,
 
       BtThermal.prototype._findWritableChar = function (server) {
         var self = this;
+        var IGNORED_SVC = { '1800': 1, '1801': 1, '180a': 1, '180f': 1 };
+        function isPrefWrite(u) {
+          return u.indexOf('ae01') >= 0 || u.indexOf('ff02') >= 0 || u.indexOf('2af1') >= 0 ||
+            u.indexOf('49535343-8841') >= 0 || u.indexOf('6e400002') >= 0 ||
+            u.indexOf('bef8d6c9') >= 0 || u.indexOf('fff2') >= 0 || u.indexOf('ffe1') >= 0;
+        }
+        function isPrefNotify(u) {
+          return u.indexOf('ae02') >= 0 || u.indexOf('ff01') >= 0 || u.indexOf('ff03') >= 0 ||
+            u.indexOf('2af0') >= 0 || u.indexOf('49535343-1e4d') >= 0 || u.indexOf('6e400003') >= 0 || u.indexOf('fff1') >= 0;
+        }
         function searchService(svc) {
+          var sid = String(svc.uuid || '').toLowerCase();
+          var shortId = (sid.indexOf('0000') === 0 && sid.indexOf('-0000-1000-8000-00805f9b34fb') === 8) ? sid.slice(4, 8) : sid;
+          if (IGNORED_SVC[shortId]) return Promise.resolve(null);
           return svc.getCharacteristics().then(function (chars) {
             var writeChar = null, notifyChar = null;
             for (var i = 0; i < chars.length; i++) {
               var c = chars[i];
               var u = String(c.uuid || '').toLowerCase();
-              if (c.properties && c.properties.notify && (u.indexOf('ae02') >= 0 || u.indexOf('ff01') >= 0 || u.indexOf('ff03') >= 0)) {
+              if (c.properties && c.properties.notify && isPrefNotify(u)) {
                 notifyChar = c;
               }
               if (c.properties && (c.properties.writeWithoutResponse || c.properties.write)) {
-                if (!writeChar || u.indexOf('ae01') >= 0 || u.indexOf('ff02') >= 0) {
+                if (!writeChar || isPrefWrite(u)) {
                   writeChar = c;
                 }
               }
             }
             if (!writeChar) return null;
-            self._serviceUuid = String(svc.uuid || '').toLowerCase();
+            self._serviceUuid = sid;
             if (notifyChar && typeof notifyChar.startNotifications === 'function') {
               return Promise.resolve(notifyChar.startNotifications()).catch(function () { }).then(function () { return writeChar; });
             }
@@ -31176,8 +31344,12 @@ If you want to offset all timestamps of a track such that the first one is zero,
           }).catch(function () { return null; });
         }
 
+        var svcList = isTsplDevice(self._name, self._proto)
+          ? WELL_KNOWN_SERVICES.filter(function (u) { return u.indexOf('ae30') < 0 && u.indexOf('ae00') < 0; })
+            .concat(WELL_KNOWN_SERVICES.filter(function (u) { return u.indexOf('ae30') >= 0 || u.indexOf('ae00') >= 0; }))
+          : WELL_KNOWN_SERVICES;
         var p = Promise.resolve(null);
-        WELL_KNOWN_SERVICES.forEach(function (uuid) {
+        svcList.forEach(function (uuid) {
           p = p.then(function (found) {
             if (found) return found;
             return server.getPrimaryService(uuid)
@@ -31253,7 +31425,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
             return;
           }
           if (ev.type === 'reconnect') {
-            if (ev.ok) { btPrinter._mode = 'bridge'; btPrinter._name = ev.name || btPrinter._name || 'Bluetooth Printer'; btPrinter._serviceUuid = ''; btPrinter._proto = ev.proto || ''; }
+            if (ev.ok) { btPrinter._mode = 'bridge'; btPrinter._name = ev.name || btPrinter._name || 'Bluetooth Printer'; btPrinter._serviceUuid = ev.service || ''; btPrinter._proto = ev.proto || ''; }
             btReconnectWaiters.splice(0).forEach(function (f) { try { f(ev); } catch (_) { } });
           } else if ((ev.type === 'link' || ev.type === 'adapter') && ev.on === false) {
             var dropMsg = ev.type === 'adapter' ? 'Bluetooth was turned off.' : 'Bluetooth printer disconnected.';
@@ -31274,7 +31446,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         if (B && typeof B.connectSaved === 'function') {
           var r;
           try { r = JSON.parse(B.connectSaved() || '{}'); } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
-          if (r.connected) { self._mode = 'bridge'; self._name = r.name || self._name || 'Bluetooth Printer'; self._serviceUuid = ''; self._proto = r.proto || ''; return Promise.resolve(self._name); }
+          if (r.connected) { self._mode = 'bridge'; self._name = r.name || self._name || 'Bluetooth Printer'; self._serviceUuid = r.service || ''; self._proto = r.proto || ''; return Promise.resolve(self._name); }
           if (!r.ok) return Promise.reject(btErr(r.none ? 'No Bluetooth printer chosen yet' : (r.error || 'Could not connect'), { none: !!r.none }));
           return new Promise(function (res, rej) {
             var cb = function (ev) {
@@ -31418,6 +31590,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
         this._paperWidth = effW;
         var pace = opts.pace || btPaceFor(this);   // opts.pace: the smooth-print test strip
         this._paperWidth = origW;
+        if ((cmd === 'tspl' || cmd === 'cpcl') && !opts.pace && prof.speed === 'auto' && !tuneGet('bt:' + (this._name || ''))) {
+          // TSPL/CPCL bitmaps are length-counted: dropping a single BLE packet drops the trailing PRINT command.
+          pace = { chunk: 128, delay: 12, band: 256 };
+        }
         var mono = toReceiptCanvas(canvas, effW, opts.brightness, opts.quality);
         var data, marks;
         if (cmd === 'cat') {
@@ -31425,6 +31601,16 @@ If you want to offset all timestamps of a track such that the first one is zero,
           catEnc.encode(mono, pace.band, feed);
           data = catEnc.getBuffer();
           marks = catEnc.getMarks();
+        } else if (cmd === 'tspl') {
+          var tsplEnc = new TsplEncoder(effW);
+          tsplEnc.encode(mono, cut ? (feed + 2) : feed);
+          data = tsplEnc.getBuffer();
+          marks = [];
+        } else if (cmd === 'cpcl') {
+          var cpclEnc = new CpclEncoder(effW);
+          cpclEnc.encode(mono, cut ? (feed + 2) : feed);
+          data = cpclEnc.getBuffer();
+          marks = [];
         } else {
           var enc = new EscPosEncoder(effW);
           if (cmd === 'luck') {
@@ -31463,6 +31649,12 @@ If you want to offset all timestamps of a track such that the first one is zero,
       BtThermal.prototype.testText = function () {
         if (!this._mode) return Promise.reject(new Error('Printer not connected'));
         var cmd = this.effectiveCmd();
+        if (cmd === 'tspl' || cmd === 'cpcl') {
+          var lblW = this._paperWidth || 576;
+          var lblEnc = cmd === 'tspl' ? new TsplEncoder(lblW) : new CpclEncoder(lblW);
+          lblEnc.textLabel(this._name || 'Bluetooth printer');
+          return this.write(lblEnc.getBuffer(), { chunk: 128, delay: 12, band: 256 });
+        }
         if (cmd === 'cat' || cmd === 'luck') {
           var dotW = 384, cvs = document.createElement('canvas');
           cvs.width = dotW; cvs.height = 96;
@@ -31581,7 +31773,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
         BtThermal: BtThermal,
         EscPosEncoder: EscPosEncoder,
         CatPrinterEncoder: CatPrinterEncoder,
+        TsplEncoder: TsplEncoder,
+        CpclEncoder: CpclEncoder,
         isCatDevice: isCatDevice,
+        isTsplDevice: isTsplDevice,
         isKnown58mmPrinter: isKnown58mmPrinter,
         PAPER_WIDTHS: PAPER_WIDTHS,
         toReceiptCanvas: toReceiptCanvas,
@@ -37491,7 +37686,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
                       </label>
                       <label style="font-size:12px;">Picture mode
                         <select class="mini-select" id="btProfCmd">
-                          <option value="raster">Standard (ESC/POS)</option>
+                          <option value="raster">Standard / Auto (ESC/POS)</option>
+                          <option value="tspl">Label — Qirui QR-368BT (TSPL)</option>
+                          <option value="cpcl">Label — CPCL</option>
+                          <option value="escpos">Force ESC/POS (receipt mode)</option>
                           <option value="star">Compatibility (ESC *)</option>
                           <option value="cat">Pocket / FunPrint (C19)</option>
                           <option value="luck">Pocket / WalkPrint</option>
@@ -79121,7 +79319,7 @@ async function encodeMp4(framesObj, opts) {
           if (btStatus) {
             const btCmd = (window._btThermal && window._btThermal.btPrinter && typeof window._btThermal.btPrinter.effectiveCmd === 'function')
               ? window._btThermal.btPrinter.effectiveCmd() : 'raster';
-            const btModeLabel = btCmd === 'cat' ? 'FunPrint / C19 BLE' : btCmd === 'luck' ? 'WalkPrint BLE' : btCmd === 'star' ? 'ESC * Compatibility' : 'ESC/POS';
+            const btModeLabel = btCmd === 'tspl' ? 'TSPL Label' : btCmd === 'cpcl' ? 'CPCL Label' : btCmd === 'cat' ? 'FunPrint / C19 BLE' : btCmd === 'luck' ? 'WalkPrint BLE' : btCmd === 'star' ? 'ESC * Compatibility' : 'ESC/POS';
             btStatus.textContent = conn
               ? 'Connected: ' + (window._btThermal.btPrinter.name || 'Bluetooth Printer') + ' (' + btModeLabel + ').'
               : (!btEnabled
@@ -119489,7 +119687,7 @@ function gcashMissing() {
       // ---- Voucher ticket helpers (Thermal 80mm / 58mm + A4 sheet) ----
       function isThermalPrinterName(name) {
         if (!name) return false;
-        return /(?:xp[-_ ]?(?:58|80|t80|n160|q\d|c\d|v\d|d\d|\d{3})|xprinter|pos[-_ ]?(?:58|80|printer)|tm[-_ ]?[tmu]\d|thermal|receipt|bixolon|srp[-_ ]?\d|spp[-_ ]?r|star\s*tsp|tsp\d{3}|mc[-_ ]?print|vo[zx]y|rpp?[-_ ]?\d|mp[-_ ]?210|pt[-_ ]?(?:210|280)|mtp[-_ ]?(?:ii|iii|2|3)|gp[-_ ]?(?:58|80|c\d)|gprinter|zj[-_ ]?(?:58|80)|zjiang|rongta|zywell|munbyn|hprt|sewoo|citizen\s*ct|gojprt|mht[-_ ]?p|peripage|phomemo|niimbot|arcticbreeze|(?:58|80)\s*mm|\bp50\b|c19|liotog|cat\s*printer|luck)/i.test(String(name));
+        return /(?:xp[-_ ]?(?:58|80|t80|n160|q\d|c\d|v\d|d\d|\d{3})|xprinter|pos[-_ ]?(?:58|80|printer)|tm[-_ ]?[tmu]\d|thermal|receipt|bixolon|srp[-_ ]?\d|spp[-_ ]?r|star\s*tsp|tsp\d{3}|mc[-_ ]?print|vo[zx]y|rpp?[-_ ]?\d|mp[-_ ]?210|pt[-_ ]?(?:210|280)|mtp[-_ ]?(?:ii|iii|2|3)|gp[-_ ]?(?:58|80|c\d)|gprinter|zj[-_ ]?(?:58|80)|zjiang|rongta|zywell|munbyn|hprt|sewoo|citizen\s*ct|gojprt|mht[-_ ]?p|peripage|phomemo|niimbot|arcticbreeze|qr[-_ ]?(?:368|380|386|488|586|668|888)|qirui|qrprt|by[-_ ]?(?:368|426|480|482)|aiyin|ayin|beeprt|(?:58|80)\s*mm|\bp50\b|c19|liotog|cat\s*printer|luck)/i.test(String(name));
       }
       function voucherEventDateStr() {
         try {

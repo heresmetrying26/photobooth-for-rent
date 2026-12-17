@@ -4,7 +4,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-18 - Diagnostics log: iPad model, memory, and WHY the booth page started (unreleased, branch ipad-diag-restarts)
+## 2026-12-18 - Release Desktop 1.1.195 / Android 1.2.109 / iPad & iPhone 1.1.118 & Website
+
+- Carries two commits: `bb434cb9` (Qirui QR-368BT / AiYin / Beeprt Bluetooth label printers: TSPL2 and CPCL encoders in the booth page and `bt-thermal.mjs`, Picture mode choices TSPL / CPCL / Force ESC/POS, Android `BTBridge.kt`, iPad `BtPrinterBridge.swift`; written by another session, checked by `scripts/test-bt-thermal-tspl.mjs`, not run on a real printer by the release session) and the iPad diagnostics change below. The generated booth bundle conflicted when the two were combined and was regenerated with `npm run build`. Kotlin and Swift in both commits are compiled only by the GitHub workflows.
+- Not in this release: the Roving iOS app (`ios/roving/RovingPrinterManager.swift` also changed in `bb434cb9`; it has its own tag `roving-ios-v*`).
+
+## 2026-12-18 - Diagnostics log: iPad model, memory, and WHY the booth page started
 
 - **Report (Pia, iPad 11th gen, iPad app 1.1.116, iPadOS 18.7):** the diagnostics log held ~80 "Booth page started" lines 8.5 s apart (15:34-15:46) with no "Page hide" before any of them, which also filled the 90-line black box so nothing else survived. It could not say which iPad it was, why the page restarted, or whether memory was short. iOS cannot tell an app which other apps are open, so that question is answered with free memory (`os_proc_available_memory`), memory warnings, heat and Low Power Mode instead.
 - **Page (works on every iPad app version once the website is deployed):** `boxBoot()` in `protected/src/booth.src.html`. A localStorage flag (`pb_page_alive`: time + on screen / hidden) is set while the page is open and cleared by `pagehide`; a flag still there at start-up logs `last=ended on screen, not closed` or `ended in the background` (a page ended from outside: iOS memory, a crash, the app closed). iPad app only, top window only. BOOT lines less than 2 minutes apart fold into one line `Booth page started again [x=N since=HH:MM:SS why=... kills=... run=... load=... up=... avail=... last=...]`, so a restart loop cannot fill the log.

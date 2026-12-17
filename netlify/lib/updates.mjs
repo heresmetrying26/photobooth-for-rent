@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.195', date: '2026-12-18' },
   { version: '1.1.194', date: '2026-12-17' },
   { version: '1.1.193', date: '2026-12-16' },
   { version: '1.1.192', date: '2026-12-16' },
@@ -485,6 +486,13 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-18', title: 'Desktop 1.1.195, Android 1.2.109, iPad & iPhone 1.1.118 & Website: Qirui Bluetooth label printers and clearer iPad support logs', for: ['website', 'app', 'android', 'ipad'], app: '1.1.195', android: '1.2.109', ipad: '1.1.118',
+    items: [
+      '🖨️ Bluetooth label printers: the Qirui QR-368BT, and similar Qirui, AiYin and Beeprt printers, are now supported on the laptop app, the Android tablet and the iPad. If one of them prints a blank paper or strange characters, open Setup, then Printer, and set Picture mode to Label — Qirui QR-368BT. Other Bluetooth printers keep working as before.',
+      '🩺 iPad & iPhone: if the booth screen ever restarts by itself, Send diagnostics log now shows which iPad it is, how much memory it had left and why the booth restarted, so we can find the cause faster. A booth that keeps restarting no longer fills the whole log with the same line.'
+    ]
+  },
   {
     date: '2026-12-17', title: 'iPad & iPhone 1.1.117 & Website: steadier Wi-Fi printing to the Epson L8050', for: ['website', 'ipad'], ipad: '1.1.117',
     items: [

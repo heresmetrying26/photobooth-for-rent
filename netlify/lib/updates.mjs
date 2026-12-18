@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.196', date: '2026-12-18' },
   { version: '1.1.195', date: '2026-12-18' },
   { version: '1.1.194', date: '2026-12-17' },
   { version: '1.1.193', date: '2026-12-16' },
@@ -486,6 +487,14 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-18', title: 'Desktop 1.1.196, Android 1.2.111, iPad & iPhone 1.1.119 & Website: sharper DNP & dye-sublimation prints, Epson L8050 4×6 fix on iPad, and paper sheet counter per event', for: ['website', 'app', 'android', 'ipad'], app: '1.1.196', android: '1.2.111', ipad: '1.1.119',
+    items: [
+      '🖨️ Sharper DNP and dye-sublimation prints (Windows laptop app 1.1.196 & Website): prints sent to DNP, HiTi, Citizen, Mitsubishi and other dye-sublimation photo printers now match the printer’s exact sheet size instead of being stretched a second time by Windows (including tablets printing through a Windows Print Station laptop). On the laptop, those prints also go out at full quality without extra photo compression, and all dye-sublimation prints get a light sharpen made for paper. Digital and QR copies, Canon SELPHY, instax, Epson/Canon inkjet, receipt printers, and older apps keep their current behaviour, and saved Print alignment settings are mapped to stay where prints landed before.',
+      '📱 Epson L8050 over Wi-Fi on iPad (1.1.119): 4×6 photos now go out in the same layout Epson’s own software sends, so the printer is less likely to accept a photo and stay busy without printing. If you need the older format back, open Setup, Printer and change Epson print mode to Simple. Other paper sizes and Android/laptop printing are unchanged. The support log now also records which connection and print mode each Wi-Fi print used.',
+      '📄 Paper printed counter (all platforms): the booth now tracks how many sheets of paper have been printed for the current event name, counting every copy (for example, 3 copies count as 3 sheets). Once you print a sheet, the total shows on the operator toolbar (hidden while locked), in the Print pop-up, and on the Photoman Prints tab. Counts stay across idle time and multi-day events until you tap Restart count and confirm (the previous total stays saved as Before), and prints that fail before sending do not count.'
+    ]
+  },
   {
     date: '2026-12-18', title: 'Android 1.2.110: Epson L8050 USB printing back to direct photo mode', for: ['website', 'android'], android: '1.2.110',
     items: [

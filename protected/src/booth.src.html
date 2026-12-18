@@ -397,7 +397,7 @@
     }
 
     @media (max-width: 860px) {
-      .op-dock.bar .dock-btn span:not(.pstat-txt) {
+      .op-dock.bar .dock-btn span:not(.pstat-txt):not(.sheets-txt) {
         display: none;
       }
 
@@ -750,6 +750,36 @@
       color: var(--ink-dim);
       font-size: 12px;
       margin: 4px 0 10px;
+    }
+
+    /* Paper printed (dock count + its pop-up) */
+    .sheets-pop .sheets-big {
+      margin: 6px 0 0;
+      font: 800 46px/1.05 'Manrope', sans-serif;
+      color: var(--ink);
+    }
+
+    .sheets-pop .sheets-unit {
+      margin: 0 0 8px;
+      font: 700 14px 'Manrope', sans-serif;
+      color: var(--ink);
+    }
+
+    .sheets-pop .gallery-link {
+      margin: 2px 0 6px;
+    }
+
+    .sheets-pop .gallery-link[hidden] {
+      display: none;
+    }
+
+    .sheets-pop .sheets-prev {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    #deskSheetsResetBtn[hidden] {
+      display: none;
     }
 
     /* The apps give guests a Wi-Fi sign (Share & start), not the old All photos sign: that QR is on the booth screen. */
@@ -37139,6 +37169,7 @@
             </label>
             <p class="panel-hint hidden" id="autoPrintHint" style="margin:2px 0 6px;"></p>
             <p class="panel-hint print-limit-hint" id="printLimitHint" hidden></p>
+            <p class="panel-hint" id="sheetsPrintedHint" hidden></p>
             <button class="action-btn primary ps-print" id="printBtn"><svg class="ic" aria-hidden="true">
                 <use href="#i-printer" />
               </svg> Print</button>
@@ -38082,6 +38113,13 @@
           <rect x="4" y="14" width="6" height="6" rx="1.5" />
           <rect x="14" y="14" width="6" height="6" rx="1.5" />
         </svg><span>Tools</span></button>
+      <button type="button" class="dock-btn sheets-fab" id="sheetsFab" hidden aria-label="Paper printed for this event"
+        aria-expanded="false" aria-controls="sheetsPop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M7 9V3h10v6" />
+          <rect x="3" y="9" width="18" height="8" rx="2" />
+          <path d="M7 14h10v7H7z" />
+        </svg><span class="sheets-txt" id="sheetsFabTxt">0 sheets</span></button>
       <button type="button" class="dock-btn" id="lockFab" hidden aria-label="Lock booth"><svg viewBox="0 0 24 24"
           fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
           aria-hidden="true">
@@ -38290,6 +38328,17 @@
     <p class="bp-title">All photos</p><img id="galleryPopQr" alt="All photos gallery QR code"><a class="gallery-link"
       id="galleryPopLink" href="#" target="_blank" rel="noopener">Open event gallery</a>
     <div class="bp-btns"><button type="button" class="action-btn primary" id="galleryPopReprint">&#128424; Browse &amp; Reprint</button><button type="button" class="action-btn" id="galleryPopCopy">Copy link</button></div>
+  </div>
+  <div class="gallery-pop sheets-pop" id="sheetsPop" role="dialog" aria-label="Paper printed" hidden>
+    <button type="button" class="gallery-close" id="sheetsPopClose" aria-label="Close">&#215;</button>
+    <p class="bp-title">Paper printed</p>
+    <p class="sheets-big" id="sheetsPopNum">0</p>
+    <p class="sheets-unit" id="sheetsPopUnit">sheets for this event</p>
+    <p class="gallery-link" id="sheetsPopSince"></p>
+    <p class="gallery-link">Every copy counts: 3 copies = 3 sheets.</p>
+    <p class="gallery-link sheets-prev" id="sheetsPopPrev" hidden></p>
+    <p class="gallery-link">Stays until you tap Restart count. Each event name keeps its own count.</p>
+    <div class="bp-btns"><button type="button" class="action-btn" id="sheetsPopReset">Restart count</button></div>
   </div>
   <div class="gallery-pop" id="wifiPop" role="dialog" aria-label="Booth Wi-Fi" hidden>
     <button type="button" class="gallery-close" id="wifiPopClose" aria-label="Close">&#215;</button>
@@ -39947,9 +39996,12 @@
 
         <!-- SECTION 1B: PRINT QUEUE, MADE PRINTS, REPRINT & PRINTER PICKER -->
         <div class="desk-panel-card" id="deskSecPrints">
-          <div class="spin-card-title">
+          <div class="spin-card-title" style="gap:8px;flex-wrap:wrap;">
             <span>🖨️ Print Queue &amp; Made Prints</span>
-            <span class="spin-pill" id="deskPrintsBadge">0 prints</span>
+            <span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+              <span class="spin-pill" id="deskPrintsBadge">0 prints</span>
+              <button type="button" class="desk-btn" id="deskSheetsResetBtn" hidden style="padding:3px 9px;font-size:11px;">Restart count</button>
+            </span>
           </div>
           <div class="desk-pr-box" id="deskPrPrinterBox">
             <div class="desk-pr-box-head">
@@ -54718,7 +54770,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var chipOn = !!(chip && chip.parentNode && chip.parentNode.id === 'dockChipSlot' && chip.style.display !== 'none');
         return (document.getElementById('scaleFab') && !document.getElementById('scaleFab').hidden) || !document.getElementById('camFab').hidden || !document.getElementById('printFab').hidden || !document.getElementById('pstatFab').hidden || !document.getElementById('backupFab').hidden ||
           !document.getElementById('galleryFab').hidden || !document.getElementById('wifiFab').hidden || !document.getElementById('lockFab').hidden || !document.getElementById('deskFab').hidden || !document.getElementById('spinFab').hidden || !document.getElementById('reqFab').hidden || !document.getElementById('vgFab').hidden ||
-          !document.getElementById('dockPwr').hidden || chipOn;
+          !document.getElementById('dockPwr').hidden || (document.getElementById('sheetsFab') && !document.getElementById('sheetsFab').hidden) || chipOn;
       }
       // Everything guests and the operator need to see or tap in Photo Session.
       function sessionContentRects() {
@@ -68976,13 +69028,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         Promise.resolve(checkHelper(true)).then(function () { try { applyTierPrinters(); } catch (e) { } }, function () { });
         try { schedulePrintThumb(); } catch (e) { }
         try { updateAutoPrintUI(); } catch (e) { }
+        try { sheetsRefreshUI(); } catch (e) { }
       }
       function closePrintModal() { printModal.hidden = true; printModalFromSetup = false; mountPrintInline(); try { updateAutoPrintUI(); } catch (e) { } }
       printFab.addEventListener('click', openPrintModal);
       document.getElementById('printQuickBtn').addEventListener('click', (e) => { e.stopPropagation(); guestPrintTap(); });
       document.getElementById('printModalClose').addEventListener('click', closePrintModal);
       printModal.addEventListener('click', (e) => { if (e.target === printModal) closePrintModal(); });
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !printModal.hidden) { e.stopPropagation(); closePrintModal(); } }, true);
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !printModal.hidden && !(typeof pbChoiceOpen === 'function' && pbChoiceOpen())) { e.stopPropagation(); closePrintModal(); } }, true);
       // "Camera" shortcut in Photo Session: the camera menu lives in Setup → 4 Camera.
       const camFab = document.getElementById('camFab');
       // The Camera card lives in Setup → 4 Camera; in Photo Session it opens in a pop-up
@@ -70556,7 +70609,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // Adds n sheets to the event's count. All or nothing: { ok:false, left } when
       // the limit doesn't allow n. No connection: the guest still gets the print,
       // and the sheets are added once the booth is back online.
-      async function reservePrints(n) {
+      async function reservePrintsOnServer(n) {
         const lim = printLimits();
         if (!isRentalBooth() && !lim.ev) return { ok: true };
         if (!lim.ev) {                       // no limit: just keep count, never wait for it
@@ -70574,6 +70627,161 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (printCount && printCount.left != null) printCount.left = Math.max(0, printCount.left - n);
         return { ok: true, offline: true };
       }
+      // Every print asks here before it goes out (guest Print, auto-print, Photoman, reprints, Rush), so the paper count
+      // below sees every sheet: 3 copies = 3, and a print that takes 2 pages counts 2 for each copy.
+      async function reservePrints(n) {
+        const r = await reservePrintsOnServer(n);
+        if (r && r.ok) { try { sheetsAdd(n); } catch (e) { } }
+        return r;
+      }
+
+      // ---- Paper printed: the operator's sheet count (this device, this event) ----
+      // Client ask 2026-12-18: the booth counted prints, not paper, so 3 copies at once looked like 1 against a 120-print
+      // package. Kept on this device per event name, like the session numbers (no setting, nothing to switch on). Never
+      // resets on its own after idle time (so multi-day events keep one total): the operator taps "Restart count" (with
+      // confirmation) to start again from 0, keeping the previous total as "Before". Shown on the dock once a sheet is out
+      // (its pop-up has Restart count), in the Print pop-up and on the Photoman Prints tab. A print that ends without
+      // sending anything gives its sheets back (printCurrentPhoto, pnRun).
+      var SHEETS_KEY = 'pb_sheets_printed';
+      var sheetsShownN = -1;
+      function sheetsEventKey() { try { return currentFolderKey() || 'default'; } catch (e) { return 'default'; } }
+      function sheetsLoad() {
+        try { const o = JSON.parse(localStorage.getItem(SHEETS_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+      }
+      function sheetsStore(all) {
+        try {
+          const ks = Object.keys(all);
+          if (ks.length > 40) ks.sort((a, b) => ((all[a] && all[a].last) || 0) - ((all[b] && all[b].last) || 0)).slice(0, ks.length - 40).forEach(k => { delete all[k]; });
+          localStorage.setItem(SHEETS_KEY, JSON.stringify(all));
+        } catch (e) { }
+      }
+      function sheetsClean(c) { return c && Number(c.n) > 0 ? { n: Math.floor(Number(c.n)), since: Number(c.since) || 0, last: Number(c.last) || 0 } : null; }
+      // This event's count { n, since, last, prev }; prev = the count before the last manual Restart count.
+      function sheetsNow(all) {
+        const c = (all || sheetsLoad())[sheetsEventKey()] || {};
+        return { n: Math.max(0, Math.floor(Number(c.n) || 0)), since: Number(c.since) || 0, last: Number(c.last) || 0, prev: sheetsClean(c.prev) };
+      }
+      // On screen while this event has a count: a sheet is out, or the operator restarted from 0 (shows "0 sheets").
+      function sheetsShown(s) { return s.n > 0 || s.last > 0; }
+      function sheetsAdd(n) {
+        n = Math.floor(Number(n) || 0); if (n < 1) return;
+        const all = sheetsLoad(), cur = sheetsNow(all), now = Date.now();
+        all[sheetsEventKey()] = { n: cur.n + n, since: cur.since || now, last: now, prev: cur.prev };
+        sheetsStore(all);
+        sheetsRefreshUI();
+      }
+      function sheetsTake(n) {
+        n = Math.floor(Number(n) || 0); if (n < 1) return;
+        const all = sheetsLoad(), cur = sheetsNow(all);
+        if (cur.n < 1) return;
+        const left = Math.max(0, cur.n - n), started = left === 0 && cur.since === cur.last && !cur.prev;     // first print failed: no count left behind
+        all[sheetsEventKey()] = { n: left, since: started ? 0 : cur.since, last: started ? 0 : cur.last, prev: cur.prev };
+        sheetsStore(all);
+        sheetsRefreshUI();
+      }
+      function sheetsReset() {
+        const all = sheetsLoad(), cur = sheetsNow(all), now = Date.now();
+        all[sheetsEventKey()] = { n: 0, since: now, last: now, prev: cur.n > 0 ? sheetsClean(cur) : cur.prev };
+        sheetsStore(all);
+        sheetsRefreshUI();
+      }
+      function sheetsWord(n) { return n === 1 ? 'sheet' : 'sheets'; }
+      function sheetsWhen(t, withDay) {
+        if (!t) return '';
+        try {
+          const d = new Date(t);
+          const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+          return (withDay || d.toDateString() !== new Date().toDateString()) ? d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + time : time;
+        } catch (e) { return ''; }
+      }
+      function sheetsRenderPop(s) {
+        s = s || sheetsNow();
+        const set = (id, v) => { const el = document.getElementById(id); if (el && el.textContent !== v) el.textContent = v; };
+        set('sheetsPopNum', String(s.n));
+        set('sheetsPopUnit', sheetsWord(s.n) + ' for this event');
+        set('sheetsPopSince', s.n > 0 ? 'Since ' + sheetsWhen(s.since) + ' \u00b7 last one at ' + sheetsWhen(s.last) : (s.since ? 'Counting from ' + sheetsWhen(s.since) + '. Nothing printed since.' : 'Nothing printed yet for this event.'));
+        const pv = document.getElementById('sheetsPopPrev');
+        if (pv) {
+          pv.hidden = !s.prev;
+          if (s.prev) pv.textContent = 'Before: ' + s.prev.n + ' ' + sheetsWord(s.prev.n) + ' (last one ' + sheetsWhen(s.prev.last, true) + ')';
+        }
+        const rb = document.getElementById('sheetsPopReset'); if (rb) rb.disabled = !(s.n > 0);
+      }
+      function sheetsClosePop() {
+        const pop = document.getElementById('sheetsPop'); if (!pop || pop.hidden) return;
+        pop.hidden = true;
+        const fab = document.getElementById('sheetsFab'); if (fab) fab.setAttribute('aria-expanded', 'false');
+      }
+      function sheetsOpenPop() {
+        const pop = document.getElementById('sheetsPop'), fab = document.getElementById('sheetsFab');
+        if (!pop || !fab) return;
+        sheetsRenderPop();
+        pop.hidden = false; fab.setAttribute('aria-expanded', 'true');
+        try { anchorDockPop(pop, fab); } catch (e) { }
+      }
+      function sheetsRefreshUI() {
+        const s = sheetsNow();
+        const fab = document.getElementById('sheetsFab');
+        if (fab) {
+          const show = sheetsShown(s), txt = s.n + ' ' + sheetsWord(s.n);
+          const t = document.getElementById('sheetsFabTxt'); if (t && t.textContent !== txt) t.textContent = txt;
+          fab.title = txt + ' of paper printed for this event';
+          if (fab.hidden !== !show) { fab.hidden = !show; if (!show) sheetsClosePop(); try { scheduleDock(); } catch (e) { } }
+        }
+        const pop = document.getElementById('sheetsPop');
+        if (pop && !pop.hidden) sheetsRenderPop(s);
+        const hint = document.getElementById('sheetsPrintedHint');
+        if (hint) {
+          const on = sheetsShown(s);
+          if (hint.hidden !== !on) hint.hidden = !on;
+          const h = on ? 'Paper printed for this event: <b>' + s.n + ' ' + sheetsWord(s.n) + '</b> (every copy counts).' + (s.n > 0 ? ' <a href="#" data-sheets-reset>Restart count</a>' : '') : '';
+          if (hint.innerHTML !== h) hint.innerHTML = h;
+        }
+        const dsr = document.getElementById('deskSheetsResetBtn');
+        if (dsr) dsr.hidden = !(s.n > 0);
+        if (s.n !== sheetsShownN) {
+          sheetsShownN = s.n;
+          try { if (typeof deskPrintsSyncTabBadge === 'function') deskPrintsSyncTabBadge(); } catch (e) { }
+        }
+      }
+      async function sheetsStartOver() {
+        const key = sheetsEventKey(), before = sheetsNow().n;
+        if (before < 1) return;
+        if (typeof pbChoiceOpen === 'function' && pbChoiceOpen()) return;
+        if (typeof pbChoose === 'function') {
+          const pick = await pbChoose({
+            title: 'Restart paper count from 0?',
+            body: 'This event currently shows ' + before + ' ' + sheetsWord(before) + '. It stays saved as \u201cBefore\u201d, and new prints will count from 1.',
+            buttons: [
+              { label: 'Restart count', value: 'yes', kind: 'danger' },
+              { label: 'Cancel', value: null }
+            ]
+          });
+          if (pick !== 'yes' || sheetsEventKey() !== key) return;
+        }
+        const nowBefore = sheetsNow().n;
+        sheetsReset();
+        if (nowBefore > 0) showToast('Counting paper from 0 again. Before: ' + nowBefore + ' ' + sheetsWord(nowBefore) + '.', 4000);
+      }
+      (function () {
+        const fab = document.getElementById('sheetsFab'), pop = document.getElementById('sheetsPop');
+        if (!fab || !pop) return;
+        fab.addEventListener('click', (e) => { e.stopPropagation(); if (pop.hidden) sheetsOpenPop(); else sheetsClosePop(); });
+        pop.addEventListener('click', (e) => e.stopPropagation());
+        document.getElementById('sheetsPopClose').addEventListener('click', sheetsClosePop);
+        document.getElementById('sheetsPopReset').addEventListener('click', sheetsStartOver);
+        document.addEventListener('click', sheetsClosePop);
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') sheetsClosePop(); });
+        window.addEventListener('resize', sheetsClosePop);
+        const hint = document.getElementById('sheetsPrintedHint');
+        if (hint) hint.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('[data-sheets-reset]')) { e.preventDefault(); e.stopPropagation(); sheetsStartOver(); } });
+        const dsr = document.getElementById('deskSheetsResetBtn');
+        if (dsr) dsr.addEventListener('click', (e) => { e.stopPropagation(); sheetsStartOver(); });
+        // Another window of the app printed or restarted the count (Photoman desk), or the event name changed.
+        window.addEventListener('storage', (e) => { if (!e.key || e.key === SHEETS_KEY) sheetsRefreshUI(); });
+        try { ['input', 'change'].forEach(ev => driveFolderKeyInput.addEventListener(ev, () => sheetsRefreshUI())); } catch (e) { }     // a new event name = its own count, at once
+        sheetsRefreshUI();
+      })();
 
       // ---- Guest-facing messages ----
       const printingNote = document.getElementById('printingNote');
@@ -73653,6 +73861,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'printCurrentPhoto start (size=' + printSize + ', copies=' + n + ', auto=' + (auto === true) + ')', { state: 'start', size: printSize, copies: n, auto: auto === true, hasActiveSave: !!_pbActiveSavePromise }, true);
         let espStartedPrint = false, espQueuedPrint = false;
         let printSucceeded = false, printViaAirPrint = false;
+        let sheetsOut = 0;                 // sheets this print added to the paper count: given back when nothing was sent
+        const notSent = () => { if (sheetsOut > 0) { try { if (typeof sheetsTake === 'function') sheetsTake(sheetsOut); } catch (e) { } sheetsOut = 0; } return false; };
         let pages = null, keepPagesForQueue = false;
         const releasePages = () => { if (pages) { pbReleaseCanvasList(pages); pages = null; } };
         try {
@@ -73678,6 +73888,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (!res.ok) { limitReached(); return false; }
           }
           if (!(typeof window !== 'undefined' && window._deskActiveCtx)) sessPrinted += per * n;
+          sheetsOut = per * n;
           espStartedPrint = true;
           if (typeof cashSend === 'function') { try { cashSend('start_print'); } catch (e) { } }
           showPrintingNote(printTxt('txtPrinting'), 4000);
@@ -73716,6 +73927,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             } catch (e) {
               showToast('Couldn’t reach the print station (' + (e.message || e) + '). Try again.', 5500);
               setPendingPrints(0);
+              notSent();
             }
             armAutoPrintAfterFirst(auto === true);
             return true;
@@ -73835,7 +74047,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             sent = useStationCopies ? await printSheets(pages, paper, pname, { copies: n }) : await printSheets(all, paper, pname);
             if (extraJob) await extraJob;
             // The app never falls back to the OS print dialog once a laptop/station printer is chosen: a guest session must not stall behind it.
-            if (!sent && (LAPTOP_PRINT || lanStationActive())) return false;
+            if (!sent && (LAPTOP_PRINT || lanStationActive())) return notSent();
             if (sent) {
               printSucceeded = true;
               showToast(lastHelperPrintQueued
@@ -73848,7 +74060,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (LAPTOP_PRINT || lanStationActive()) {
             // Desktop & Laptop Print Station never fall back to local Wi-Fi printers or OS AirPrint dialogs.
             showToast(lanStationActive() ? lanStationMissingPrinterMsg(paper.name) : ('No printer is chosen for ' + paper.name + '. Open Printer settings and pick one.'), 6500);
-            return false;
+            return notSent();
           }
           // Android tablet app with a Wi-Fi printer picked: the app finds it and prints straight to it.
           const wf = fpWifi || wifiPrinter;
@@ -73889,7 +74101,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               if (iosSkipAirPrintFallback(wf)) {
                 const wm = 'Wi-Fi print failed: ' + (wErr.message || wErr);
                 showToast(wm, 12000);
-                return false;
+                return notSent();
               }
               const wm = 'Wi-Fi print failed: ' + (wErr.message || wErr) + ' Opening the print dialog instead.';
               showToast(wm, wm.length > 160 ? 12000 : 6500);
@@ -73914,11 +74126,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               }
               showToast('Couldn’t open printing: ' + (r.error || 'unknown error'), 5500);
               pdiagSend('print', { dialog: true }, { ok: false, error: 'Android print screen did not open: ' + (r.error || 'unknown error'), paper: { w: paper.w, h: paper.h, name: paper.name } });
-              return false;
+              return notSent();
             } catch (e2) {
               showToast('Couldn’t open printing: ' + (e2.message || e2), 5500);
               pdiagSend('print', { dialog: true }, { ok: false, error: 'Android print screen did not open: ' + (e2.message || e2), paper: { w: paper.w, h: paper.h, name: paper.name } });
-              return false;
+              return notSent();
             }
           }
           const urls = [];
@@ -73949,7 +74161,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           console.error('Print failed:', err);
           if (typeof window.pbDiag === 'function') window.pbDiag('ERR', 'printCurrentPhoto threw: ' + ((err && err.message) || String(err)), { state: 'error' }, true);
           showToast('Couldn’t print. Try again.', 4500);
-          return false;
+          return notSent();
         } finally {
           if (!keepPagesForQueue) releasePages();
           printing = false;
@@ -73987,6 +74199,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         el.hidden = !parts.length;
         el.innerHTML = parts.join(' · ') + (parts.length ? '. Copies count too.' : '');
         el.classList.toggle('out', !!parts.length && printsLeft() < sheetsPerCopy(printSize));
+        try { sheetsRefreshUI(); } catch (e) { }          // paper printed for this event (also follows an event name change)
         printRouteSelect.value = printRoute;
         printRouteSelect.querySelector('option[value="station"]').disabled = !(isRentalBooth() || isTrialBooth());
         refreshLanStationUI();
@@ -87549,7 +87762,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var cnt = document.getElementById('deskPrintsTabCnt');
         if (cnt) { cnt.textContent = String(n); cnt.hidden = n === 0; }
         var bd = document.getElementById('deskPrintsBadge');
-        if (bd) bd.textContent = q > 0 ? (q + ' queued \u00B7 ' + n + ' total') : (n + (n === 1 ? ' print' : ' prints'));
+        if (bd) {
+          var sh = 0; try { sh = sheetsNow().n; } catch (e) { }          // paper printed for this event: every copy counts
+          bd.textContent = (q > 0 ? (q + ' queued \u00B7 ' + n + ' total') : (n + (n === 1 ? ' print' : ' prints'))) + (sh > 0 ? ' \u00B7 ' + sh + (sh === 1 ? ' sheet' : ' sheets') + ' of paper' : '');
+          var sr = document.getElementById('deskSheetsResetBtn');
+          if (sr) sr.hidden = !(sh > 0);
+        }
         try { if (typeof deskBulkSyncUi === 'function') deskBulkSyncUi(); } catch (e) { }
       }
       async function deskPrintsIdbSaveNow(silentBroadcast) {
@@ -92223,7 +92441,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         pnChain = job.catch(function () { });
         return job;
       }
+      // A reprint that ends without sending anything gives its sheets back to the paper count (reprints run one at a time).
+      var pnSheetsOut = 0;
       async function pnRun(cv, opts) {
+        pnSheetsOut = 0;
+        var r;
+        try { r = await pnRunSend(cv, opts); }
+        catch (e) { if (pnSheetsOut > 0) { try { sheetsTake(pnSheetsOut); } catch (e2) { } } pnSheetsOut = 0; throw e; }
+        if (!(r && r.ok) && pnSheetsOut > 0) { try { sheetsTake(pnSheetsOut); } catch (e) { } }
+        pnSheetsOut = 0;
+        return r;
+      }
+      async function pnRunSend(cv, opts) {
         opts = opts || {};
         var hasBoothPrint = !!printSettings();
         var sizeKey = (opts.size && paperFor(opts.size)) ? opts.size : (printSize && paperFor(printSize) ? printSize : '4x6');
@@ -92257,6 +92486,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (hasBoothPrint) {
             var res = await reservePrints(n);
             if (!res.ok) { limitReached(); return { ok: false, error: 'No prints left for this event.' }; }
+            pnSheetsOut = n;
           }
           printSize = sizeKey;
           var singleOpt = (typeof opts.singleStrip === 'boolean') ? opts.singleStrip : !!(printPrefs && printPrefs.singleStrip);
@@ -114287,6 +114517,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               setupLoadedKey = key;
               try { local = JSON.parse(localStorage.getItem(key) || 'null'); localImg = localStorage.getItem(key + '#img'); } catch (e) { }
               if (rawFolderKey()) { clearTimeout(resolveTimer); resolveDriveFolder(); }
+              try { if (typeof sheetsRefreshUI === 'function') sheetsRefreshUI(); } catch (e) { }
             }
             sfOffer = j.startFrame || null;
             slOffer = j.startLogo || null;
@@ -125826,6 +126057,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         note.style.display = note.textContent ? 'block' : 'none';
         resolveDriveFolder();
       })();
+      try { if (typeof sheetsRefreshUI === 'function') sheetsRefreshUI(); } catch (e) { }
       // ---- Start-up for the new features: defaults, then the saved setup ----
       DEFAULT_SETUP = snapshotSetup();
       buildThemeCats();

@@ -37427,8 +37427,15 @@
                         <div class="print-size-row" id="pfChips" role="group" aria-label="Printer profile" hidden></div>
                         <p class="panel-hint" id="colorAdjFor" style="margin:0 0 8px; font-size:11.5px;"></p>
                         <p class="panel-hint" style="margin:0 0 10px; font-size:11.5px; line-height:1.4;">Changes the
-                          printed photo and the print preview only. Guests&rsquo; digital photos stay untouched. If a print
-                          is too dark, raise Lightness (+20 to +40).</p>
+                          printed photo and the print preview only. Guests&rsquo; digital photos stay untouched.</p>
+                        <label id="colorAdjNatRow"
+                          style="display:flex; gap:8px; align-items:flex-start; margin:0 0 10px; padding:8px 10px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; cursor:pointer;">
+                          <input type="checkbox" id="colorAdjNatural" style="margin-top:2px;">
+                          <span style="font-size:12px; line-height:1.4;"><b>Natural colour</b> (recommended)<br><span
+                              id="colorAdjNatHint" class="panel-hint" style="font-size:11.5px;">Faces and backdrop are
+                              corrected separately: colour balance mostly changes skin and white or grey areas, and white
+                              stays white.</span></span>
+                        </label>
                         <div style="display:flex; flex-direction:column; gap:8px;">
                           <div>
                             <div
@@ -37469,7 +37476,7 @@
                           <div>
                             <div
                               style="display:flex; justify-content:space-between; font-size:12px; font-weight:600; margin-bottom:2px;">
-                              <span style="color:#a21caf;">Magenta / Hue shift <span style="font-weight:400;">(+ pushes red
+                              <span style="color:#a21caf;" id="lblAdjHue">Magenta / Hue shift <span style="font-weight:400;">(+ pushes red
                                   toward pink)</span></span><b id="valAdjHue" style="color:#a21caf;">0</b></div><input
                               type="range" id="sliderAdjHue" min="-100" max="100" value="0"
                               style="width:100%; cursor:pointer; accent-color:#a21caf;">
@@ -37481,6 +37488,41 @@
                                 id="valAdjSat">0</b></div><input type="range" id="sliderAdjSat" min="-100" max="100"
                               value="0" style="width:100%; cursor:pointer;">
                           </div>
+                          <div id="colorAdjNatOnly" style="display:flex; flex-direction:column; gap:8px; padding-top:8px; border-top:1px dashed var(--line);">
+                            <div>
+                              <div
+                                style="display:flex; justify-content:space-between; font-size:12px; font-weight:600; margin-bottom:2px;">
+                                <span style="color:#b45309;">Face brightness <span style="font-weight:400;">(skin only, + lighter
+                                    faces)</span></span><b id="valAdjFace" style="color:#b45309;">0</b></div><input
+                                type="range" id="sliderAdjFace" min="-100" max="100" value="0"
+                                style="width:100%; cursor:pointer; accent-color:#b45309;">
+                            </div>
+                            <div>
+                              <div
+                                style="display:flex; justify-content:space-between; font-size:12px; font-weight:600; margin-bottom:2px;">
+                                <span style="color:#c2410c;">Skin warmth <span style="font-weight:400;">(skin only, + golden,
+                                    &minus; cooler)</span></span><b id="valAdjWarm" style="color:#c2410c;">0</b></div><input
+                                type="range" id="sliderAdjWarm" min="-100" max="100" value="0"
+                                style="width:100%; cursor:pointer; accent-color:#c2410c;">
+                            </div>
+                            <p class="panel-hint" style="margin:0; font-size:11.5px; line-height:1.4;">Faces too dark? Raise
+                              Face brightness (+15 to +30) before Lightness. Skin green or yellow? Lower Green a little (&minus;5
+                              to &minus;10).</p>
+                          </div>
+                        </div>
+                        <div id="colorTestRow" style="margin-top:12px; padding-top:10px; border-top:1px dashed var(--line);">
+                          <div style="font-size:12px; font-weight:700; margin-bottom:4px;">Find the best colour with a test print</div>
+                          <p class="panel-hint" style="margin:0 0 6px; font-size:11.5px; line-height:1.4;">Prints the last
+                            guest photo 9 ways on one sheet (brighter faces, warmer skin, less green and so on). Tap the
+                            number that looks most natural and it is saved for this printer. Print again to fine-tune.</p>
+                          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                            <button type="button" class="action-btn" id="btnColorTest" style="width:auto; margin:0;">Print colour
+                              test</button>
+                            <label class="link-btn" style="font-size:12px; color:var(--ink-dim); text-decoration:underline; cursor:pointer;">Use another
+                              photo<input type="file" id="colorTestFile" accept="image/*" hidden></label>
+                          </div>
+                          <div class="print-size-row" id="colorTestPick" hidden style="margin-top:6px;"></div>
+                          <p class="panel-hint" id="colorTestNote" style="margin:4px 0 0; font-size:11.5px;"></p>
                         </div>
                         <div id="colorPresetRow"
                           style="margin-top:12px; padding-top:10px; border-top:1px dashed var(--line);">
@@ -65779,6 +65821,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }, 'image/png');
       });
 
+      /*@include printer/natural-colour.js*/
       /*@include printer/instax.js*/
       /*@include printer/epson-l8050.js*/
       /*@include printer/canon-selphy.js*/
@@ -67747,12 +67790,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           green: Number(a.green) || 0,
           blue: Number(a.blue) || 0,
           hue: Number(a.hue) || 0,
-          sat: Number(a.sat) || 0
+          sat: Number(a.sat) || 0,
+          face: Number(a.face) || 0,
+          warm: Number(a.warm) || 0,
+          engine: pbAdjEngine(a)
         };
       }
       function saveColorForPrinter(name, a) {
         if (!name || typeof colorAdjMap === 'undefined') return;
-        colorAdjMap[name] = Object.assign({ brightness: 0, red: 0, green: 0, blue: 0, hue: 0, sat: 0 }, a || {});
+        const was = colorAdjMap[name];
+        colorAdjMap[name] = Object.assign({ brightness: 0, red: 0, green: 0, blue: 0, hue: 0, sat: 0, face: 0, warm: 0 }, a || {});
+        if (colorAdjMap[name].engine !== 'natural' && colorAdjMap[name].engine !== 'classic') colorAdjMap[name].engine = pbAdjEngine(was);
         if (typeof saveProfileMaps === 'function') saveProfileMaps();
         try { if (typeof window._pfReloadColorIfActive === 'function') window._pfReloadColorIfActive(name); } catch (e) { }
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
@@ -67825,7 +67873,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const c1 = colorOfPrinter(p1Name), c2 = colorOfPrinter(p2Name);
         return o1.fit !== o2.fit || o1.photoSize !== o2.photoSize || o1.singleStrip !== o2.singleStrip || o1.cutLine !== o2.cutLine
           || o1.posterDpi !== o2.posterDpi || JSON.stringify(o1.edges) !== JSON.stringify(o2.edges)
-          || c1.brightness !== c2.brightness || c1.red !== c2.red || c1.green !== c2.green || c1.blue !== c2.blue || c1.hue !== c2.hue || c1.sat !== c2.sat;
+          || c1.brightness !== c2.brightness || c1.red !== c2.red || c1.green !== c2.green || c1.blue !== c2.blue || c1.hue !== c2.hue || c1.sat !== c2.sat
+          || c1.face !== c2.face || c1.warm !== c2.warm || (adjIsSet(c1) || adjIsSet(c2)) && c1.engine !== c2.engine;
       }
       function renderPrinterPagesForIndices(printerName, paper, indices) {
         if (!indices.length) return [];
@@ -67909,17 +67958,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         share: 'Rotates copies/pages across every printer set to Share the work (1 → 2 → 3…), finishing faster.',
         extra: 'Also prints on this printer on the paper size chosen below after every session. Does not count against the print limit.'
       };
-      function colorAdjSummaryText(col) {
-        if (!(col.brightness || col.red || col.green || col.blue || col.hue || col.sat)) return 'No adjustments';
-        const bits = [], sg = n => (n > 0 ? '+' : '') + n;
-        if (col.brightness) bits.push('Light ' + sg(col.brightness));
-        if (col.red) bits.push('R ' + sg(col.red));
-        if (col.green) bits.push('G ' + sg(col.green));
-        if (col.blue) bits.push('B ' + sg(col.blue));
-        if (col.hue) bits.push('Hue ' + sg(col.hue));
-        if (col.sat) bits.push('Sat ' + sg(col.sat));
-        return bits.join(', ');
-      }
+      function colorAdjSummaryText(col) { return adjSummary(col); }
       // Shared option panel renderer for any extra printer card (Printer 2, Printer 3, ..., or 2x6 Split Strips printer).
       function buildPrinterOptionsBody(body, slotIdx, pName, pSize, forceStrip) {
         const paper = pSize ? paperFor(pSize) : null;
@@ -67945,7 +67984,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const stripOnWide = !!(!isReceipt && (forceStrip === true || isStripLayout() || layoutDef().kind === 'receipt') && paper.w / paper.h >= 0.5);
         const isLarge = !!(!isIx && Math.max(paper.w, paper.h) >= 300);
         const adjTxt = colorAdjSummaryText(col);
-        const hasAdj = !!(col.brightness || col.red || col.green || col.blue || col.hue || col.sat);
+        const hasAdj = adjIsSet(col);
         const e = opts.edges || { t: 0, b: 0, l: 0, r: 0 };
         const eSet = edgesAreSet(e);
         const fmtMm = v => (v > 0 ? '+' : v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(1) + ' mm';
@@ -68149,7 +68188,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         cDot.style.cssText = 'width:8px; height:8px; border-radius:50%; background:#d97706; display:inline-block;';
         const cRst = document.createElement('button'); cRst.type = 'button'; cRst.className = 'link-btn'; cRst.textContent = 'Reset';
         cRst.style.cssText = 'font-size:12px; color:var(--ink-dim); text-decoration:underline; cursor:pointer; background:none; border:none; padding:0;';
-        cRst.addEventListener('click', () => { saveColorForPrinter(pName, { brightness: 0, red: 0, green: 0, blue: 0, hue: 0, sat: 0 }); refreshAll(); });
+        cRst.addEventListener('click', () => { saveColorForPrinter(pName, { brightness: 0, red: 0, green: 0, blue: 0, hue: 0, sat: 0, face: 0, warm: 0, engine: 'natural' }); refreshAll(); });
         cHead.append(cTog, cDot, cRst);
 
         const cBody = document.createElement('div'); cBody.hidden = !isColOpen; cBody.style.marginTop = '8px';
@@ -68160,8 +68199,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           cChev.style.transform = extraColorOpen[slotIdx] ? 'rotate(90deg)' : '';
         });
 
+        const colNat = col.engine === 'natural';
+        const natLbl = document.createElement('label');
+        natLbl.style.cssText = 'display:flex; gap:8px; align-items:center; margin:0 0 8px; font-size:12px; cursor:pointer;';
+        const natCb = document.createElement('input'); natCb.type = 'checkbox'; natCb.checked = colNat;
+        const natTx = document.createElement('span'); natTx.innerHTML = '<b>Natural colour</b> (recommended): faces and backdrop corrected separately';
+        natLbl.append(natCb, natTx);
+        natCb.addEventListener('change', () => { saveColorForPrinter(pName, Object.assign(colorOfPrinter(pName), { engine: natCb.checked ? 'natural' : 'classic' })); refreshAll(); });
+        cBody.appendChild(natLbl);
         const cSliders = document.createElement('div'); cSliders.style.cssText = 'display:flex; flex-direction:column; gap:8px;';
-        [['brightness', 'Lightness / Exposure', ''], ['red', 'Red balance', '#b91c1c'], ['green', 'Green balance', '#15803d'], ['blue', 'Blue balance', '#1d4ed8'], ['hue', 'Magenta / Hue shift (+ pushes red toward pink)', '#a21caf'], ['sat', 'Saturation', '']].forEach(([ck, clbl, accent]) => {
+        [['brightness', 'Lightness / Exposure', ''], ['red', 'Red balance', '#b91c1c'], ['green', 'Green balance', '#15803d'], ['blue', 'Blue balance', '#1d4ed8'],
+          ['hue', colNat ? 'Skin hue (+ pinker, \u2212 more golden)' : 'Magenta / Hue shift (+ pushes red toward pink)', '#a21caf'], ['sat', 'Saturation', '']]
+          .concat(colNat ? [['face', 'Face brightness (skin only)', '#b45309'], ['warm', 'Skin warmth (skin only, + golden)', '#c2410c']] : []).forEach(([ck, clbl, accent]) => {
           const wrap = document.createElement('div');
           const row = document.createElement('div'); row.style.cssText = 'display:flex; justify-content:space-between; font-size:12px; font-weight:600; margin-bottom:2px;';
           const ls = document.createElement('span'); ls.textContent = clbl; if (accent) ls.style.color = accent;
@@ -68174,7 +68223,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             cur[ck] = parseInt(rng.value, 10) || 0;
             vs.textContent = (cur[ck] > 0 ? '+' : '') + cur[ck];
             saveColorForPrinter(pName, cur);
-            cDot.hidden = !(cur.brightness || cur.red || cur.green || cur.blue || cur.hue || cur.sat);
+            cDot.hidden = !adjIsSet(cur);
             cSub.textContent = colorAdjSummaryText(cur);
           };
           rng.addEventListener('input', applySlide);
@@ -76003,11 +76052,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       // Colour adjustment (Exposure / Lightness and RGB channels)
       var COLOR_ADJ_KEY = 'pb_color_adj';
-      var colorAdj = { brightness: 0, red: 0, green: 0, blue: 0, hue: 0, sat: 0 };
+      var colorAdj = { brightness: 0, red: 0, green: 0, blue: 0, hue: 0, sat: 0, face: 0, warm: 0 };
       try { colorAdj = Object.assign(colorAdj, JSON.parse(localStorage.getItem(COLOR_ADJ_KEY) || '{}')); } catch (e) { }
       window._colorAdj = colorAdj;
       function hasColorAdj() {
-        return !!(colorAdj.brightness || colorAdj.red || colorAdj.green || colorAdj.blue || colorAdj.hue || colorAdj.sat);
+        return !!(colorAdj.brightness || colorAdj.red || colorAdj.green || colorAdj.blue || colorAdj.hue || colorAdj.sat || colorAdj.face || colorAdj.warm);
       }
       // Hue shift (+ turns red toward pink/purple, up to 30 degrees) and saturation, as one 3x3 colour matrix (luminance kept).
       function pbColorMatrix(a) {
@@ -76504,6 +76553,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var ctx = c.getContext('2d'), w = c.width, h = c.height;
         if (!w || !h) return c;
         var img = ctx.getImageData(0, 0, w, h), d = img.data, i;
+        if (pbAdjEngine(colorAdj) === 'natural') {      // Natural colour: curves, backdrop-safe balance, skin-only face sliders
+          pbNaturalColour(d, colorAdj);
+          ctx.putImageData(img, 0, 0);
+          return c;
+        }
+        if (!(colorAdj.brightness || colorAdj.red || colorAdj.green || colorAdj.blue || colorAdj.hue || colorAdj.sat)) return c;   // face / warm are natural-only
         var bOff = (colorAdj.brightness || 0) * 2.55;
         var rOff = bOff + (colorAdj.red || 0) * 2.55, gOff = bOff + (colorAdj.green || 0) * 2.55, uOff = bOff + (colorAdj.blue || 0) * 2.55;
         var useM = !!(colorAdj.hue || colorAdj.sat), M = useM ? pbColorMatrix(colorAdj) : null, pr, pg, pb;
@@ -76643,18 +76698,21 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
         box.append(save, note);
       }
-      function zeroAdj() { return { brightness: 0, red: 0, green: 0, blue: 0, hue: 0, sat: 0 }; }
-      function adjIsSet(a) { return !!(a && (a.brightness || a.red || a.green || a.blue || a.hue || a.sat)); }
+      // engine is left out on purpose: a saved setting without one is read by pbAdjEngine (old values keep the old formula).
+      function zeroAdj() { return { brightness: 0, red: 0, green: 0, blue: 0, hue: 0, sat: 0, face: 0, warm: 0 }; }
+      function adjIsSet(a) { return !!(a && (a.brightness || a.red || a.green || a.blue || a.hue || a.sat || ((a.face || a.warm) && pbAdjEngine(a) === 'natural'))); }
       function adjSummary(a) {
         if (!adjIsSet(a)) return 'No adjustments';
-        var s = [], sg = function (n) { return (n > 0 ? '+' : '') + n; };
+        var s = [], sg = function (n) { return (n > 0 ? '+' : '') + n; }, nat = pbAdjEngine(a) === 'natural';
         if (a.brightness) s.push('Light ' + sg(a.brightness));
         if (a.red) s.push('R ' + sg(a.red));
         if (a.green) s.push('G ' + sg(a.green));
         if (a.blue) s.push('B ' + sg(a.blue));
-        if (a.hue) s.push('Hue ' + sg(a.hue));
+        if (a.hue) s.push((nat ? 'Skin hue ' : 'Hue ') + sg(a.hue));
         if (a.sat) s.push('Sat ' + sg(a.sat));
-        return s.join(', ');
+        if (nat && a.face) s.push('Face ' + sg(a.face));
+        if (nat && a.warm) s.push('Warmth ' + sg(a.warm));
+        return s.join(', ') + (nat ? '' : ' (old formula)');
       }
 
       // ---- Printer profiles: every printer keeps its own colour correction and photo layout ----
@@ -76776,6 +76834,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         set('sliderAdjBlue', 'valAdjBlue', a.blue);
         set('sliderAdjHue', 'valAdjHue', a.hue);
         set('sliderAdjSat', 'valAdjSat', a.sat);
+        set('sliderAdjFace', 'valAdjFace', a.face);
+        set('sliderAdjWarm', 'valAdjWarm', a.warm);
+        var nat = pbAdjEngine(a) === 'natural';
+        var natCb = document.getElementById('colorAdjNatural'), natOnly = document.getElementById('colorAdjNatOnly');
+        if (natCb) natCb.checked = nat;
+        if (natOnly) natOnly.style.display = nat ? 'flex' : 'none';
+        var natHint = document.getElementById('colorAdjNatHint');
+        if (natHint) natHint.textContent = nat
+          ? 'Faces and backdrop are corrected separately: colour balance mostly changes skin and white or grey areas, and white stays white.'
+          : 'Off: the old formula, which moves every colour at once. Turn on to correct faces without changing the backdrop (the same numbers look gentler, so check a test print).';
+        var hueLbl = document.getElementById('lblAdjHue');
+        if (hueLbl) hueLbl.innerHTML = nat ? 'Skin hue <span style="font-weight:400;">(+ pinker, &minus; more golden)</span>'
+          : 'Magenta / Hue shift <span style="font-weight:400;">(+ pushes red toward pink)</span>';
         var sub = document.getElementById('colorAdjSub'), dot = document.getElementById('colorAdjDot');
         if (sub) sub.textContent = adjSummary(a);
         if (dot) dot.hidden = !adjIsSet(a);
@@ -76806,7 +76877,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
       }
       function commitViewAdj(a) {
+        var was = viewAdj();
         a = Object.assign(zeroAdj(), a);
+        // The formula is saved with the values, so moving a slider never switches a printer between old and natural colour.
+        if (a.engine !== 'natural' && a.engine !== 'classic') a.engine = pbAdjEngine(was);
         colorAdjMap[viewKey()] = Object.assign({}, a);
         if (viewingLive()) {
           colorAdj = a;
@@ -76840,6 +76914,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (!name) { say('Type a name for the preset first.'); return; }
           var a = Object.assign(zeroAdj(), viewAdj());
           if (!adjIsSet(a)) { say('Adjust the colours first, then save.'); return; }
+          a.engine = pbAdjEngine(a);
           var list = loadColorPresets().filter(function (p) { return p.name.toLowerCase() !== name.toLowerCase(); });   // same name = replaced
           list.unshift({ name: name, adj: a }); storeColorPresets(list);
           nameEl.value = ''; renderColorPresets(name); say('Saved preset \u201c' + name + '\u201d.');
@@ -76847,7 +76922,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (sel) sel.addEventListener('change', function () {
           var p = loadColorPresets().filter(function (x) { return x.name === sel.value; })[0];
           if (!p) return;
-          commitViewAdj(p.adj); say('Applied \u201c' + p.name + '\u201d.');
+          // A preset saved before Natural colour existed keeps the old formula it was tuned with.
+          commitViewAdj(Object.assign(zeroAdj(), p.adj, { engine: pbAdjEngine(p.adj) })); say('Applied \u201c' + p.name + '\u201d.');
         });
         var del = document.getElementById('btnDelColorPreset');
         if (del) del.addEventListener('click', function () {
@@ -76856,26 +76932,139 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           renderColorPresets(); say('Deleted \u201c' + gone + '\u201d.');
         });
       }
+      // ---- Colour test print: the last guest photo 9 ways on one sheet; tap the most natural one and it is saved ----
+      // Every printer, ink and paper prints skin a little differently, and the screen cannot show it, so the operator judges
+      // on paper. Each patch is the current setting plus one small step (Natural colour engine). Printing again from the new
+      // setting fine-tunes it.
+      var COLOR_TEST_STEPS = [
+        ['Now', {}], ['Brighter faces', { face: 15 }], ['Darker faces', { face: -15 }],
+        ['Warmer skin', { warm: 15 }], ['Cooler skin', { warm: -15 }], ['Less green', { green: -8 }],
+        ['More green', { green: 8 }], ['Lighter', { brightness: 10 }], ['Softer colours', { sat: -12 }]
+      ];
+      var colorTestSrc = null, colorTestBase = null;
+      function colorTestVariant(base, step) {
+        var a = Object.assign(zeroAdj(), base, { engine: 'natural' });
+        Object.keys(step).forEach(function (k) { a[k] = Math.max(-100, Math.min(100, (Number(a[k]) || 0) + step[k])); });
+        return a;
+      }
+      function colorTestPhoto() {
+        if (colorTestSrc) return colorTestSrc;
+        try { for (var i = 0; i < shotCanvases.length; i++) if (shotCanvases[i] && shotCanvases[i].width) return shotCanvases[i]; } catch (e) { }
+        return null;
+      }
+      function colorTestSheet(paper, src, base) {
+        var c = document.createElement('canvas');
+        c.width = Math.round(paper.w / 25.4 * PRINT_DPI);
+        c.height = Math.round(paper.h / 25.4 * PRINT_DPI);
+        var g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        var cols = c.width / c.height < 0.5 ? 2 : 3, rows = Math.ceil(COLOR_TEST_STEPS.length / cols);
+        var pad = Math.round(c.width * 0.02), lab = Math.max(18, Math.round(c.height / rows * 0.12));
+        var cw = (c.width - pad * (cols + 1)) / cols, ch = (c.height - pad * (rows + 1)) / rows - lab;
+        var sw = src.width, sh = src.height;
+        COLOR_TEST_STEPS.forEach(function (st, i) {
+          var x = Math.round(pad + (i % cols) * (cw + pad)), y = Math.round(pad + Math.floor(i / cols) * (ch + lab + pad));
+          var w = Math.round(cw), h = Math.round(ch);
+          var sc = Math.max(w / sw, h / sh), dw = w / sc, dh = h / sc;      // fill the patch, centred
+          g.drawImage(src, (sw - dw) / 2, (sh - dh) / 2, dw, dh, x, y, w, h);
+          var im = g.getImageData(x, y, w, h);
+          pbNaturalColour(im.data, colorTestVariant(base, st[1]));
+          g.putImageData(im, x, y);
+          g.fillStyle = '#111'; g.textBaseline = 'middle'; g.textAlign = 'left';
+          g.font = '700 ' + Math.round(lab * 0.75) + 'px sans-serif';
+          g.fillText((i + 1) + '  ' + st[0], x, y + h + lab * 0.55, w);
+        });
+        return c;
+      }
+      function renderColorTestPick() {
+        var row = document.getElementById('colorTestPick'); if (!row) return;
+        row.innerHTML = '';
+        COLOR_TEST_STEPS.forEach(function (st, i) {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'print-size-btn'; b.dataset.ct = String(i);
+          b.textContent = (i + 1) + ' ' + st[0]; row.appendChild(b);
+        });
+      }
+      var colorTesting = false;
+      async function runColorTest() {
+        var note = document.getElementById('colorTestNote'), say = function (t) { if (note) note.textContent = t; };
+        if (colorTesting) return;
+        if (!printSize) { say('Choose a paper size first.'); return; }
+        if (!viewingLive()) { say('Tap the printer marked \u201cin use\u201d above first: the test prints on that printer.'); return; }
+        var paper = paperFor(printSize);
+        if (!paper || paper.receipt) { say('The colour test is for photo paper. Thermal rolls have their own darkness test.'); return; }
+        var src = colorTestPhoto();
+        if (!src) { say('Take one photo first, or tap \u201cUse another photo\u201d and pick a photo with people in it.'); return; }
+        colorTesting = true;
+        var btn = document.getElementById('btnColorTest'); if (btn) btn.disabled = true;
+        var cv = null;
+        try {
+          colorTestBase = Object.assign(zeroAdj(), viewAdj());
+          cv = colorTestSheet(paper, src, colorTestBase);
+          var pname = printerFor(printSize), ok = false;
+          if (helperOn && pname) ok = await printViaHelper([cv], paper, pname, { sizeKey: printSize, twoUp: false });
+          else {
+            var wp = wifiForSize(printSize);
+            if (wp && !wp.dialog && wifiNetAvailable()) { await printViaWifi([cv], paper, wp, wifiOpts(wp)); ok = true; }
+            else { say('Connect the photo printer first (Printer settings).'); return; }
+          }
+          if (ok) {
+            renderColorTestPick();
+            document.getElementById('colorTestPick').hidden = false;
+            say('Test sent. Look at the faces and the backdrop, then tap the number that looks most natural.');
+          } else say('The printer did not take the test sheet. Check the printer and try again.');
+        } catch (e) { say('Colour test failed: ' + ((e && e.message) || e)); }
+        finally {
+          try { pbReleaseCanvas(cv); } catch (e) { }
+          colorTesting = false; if (btn) btn.disabled = false;
+        }
+      }
+      function setupColorTestListeners() {
+        var btn = document.getElementById('btnColorTest'), file = document.getElementById('colorTestFile'), pick = document.getElementById('colorTestPick');
+        var note = document.getElementById('colorTestNote'), say = function (t) { if (note) note.textContent = t; };
+        if (btn) btn.addEventListener('click', runColorTest);
+        if (file) file.addEventListener('change', function () {
+          var f = file.files && file.files[0]; if (!f) return;
+          var img = new Image(), url = URL.createObjectURL(f);
+          img.onload = function () { colorTestSrc = img; say('Using ' + f.name + ' for the colour test.'); };
+          img.onerror = function () { URL.revokeObjectURL(url); say('Could not open that photo.'); };
+          img.src = url;
+        });
+        if (pick) pick.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-ct]'); if (!b || !colorTestBase) return;
+          var i = Number(b.dataset.ct) || 0, st = COLOR_TEST_STEPS[i];
+          commitViewAdj(colorTestVariant(colorTestBase, st[1]));
+          [].forEach.call(pick.children, function (x) { x.classList.toggle('active', x === b); });
+          say('Saved ' + (i + 1) + ' (' + st[0] + ') for this printer. Print the test again to fine-tune, or print a guest photo to check.');
+        });
+      }
       function setupColorAdjListeners() {
         setupColorPresetListeners();
+        setupColorTestListeners();
         var sB = document.getElementById('sliderAdjBrightness');
         var sR = document.getElementById('sliderAdjRed');
         var sG = document.getElementById('sliderAdjGreen');
         var sU = document.getElementById('sliderAdjBlue');
         var sH = document.getElementById('sliderAdjHue');
         var sS = document.getElementById('sliderAdjSat');
+        var sF = document.getElementById('sliderAdjFace');
+        var sW = document.getElementById('sliderAdjWarm');
         var onInput = function () {
           commitViewAdj({
             brightness: parseInt(sB.value, 10) || 0, red: parseInt(sR.value, 10) || 0,
             green: parseInt(sG.value, 10) || 0, blue: parseInt(sU.value, 10) || 0,
-            hue: sH ? parseInt(sH.value, 10) || 0 : 0, sat: sS ? parseInt(sS.value, 10) || 0 : 0
+            hue: sH ? parseInt(sH.value, 10) || 0 : 0, sat: sS ? parseInt(sS.value, 10) || 0 : 0,
+            face: sF ? parseInt(sF.value, 10) || 0 : 0, warm: sW ? parseInt(sW.value, 10) || 0 : 0
           });
         };
-        [sB, sR, sG, sU, sH, sS].forEach(function (el) {
+        [sB, sR, sG, sU, sH, sS, sF, sW].forEach(function (el) {
           if (el) { el.addEventListener('input', onInput); el.addEventListener('change', onInput); }
         });
+        var natCb = document.getElementById('colorAdjNatural');
+        if (natCb) natCb.addEventListener('change', function () {
+          commitViewAdj(Object.assign({}, viewAdj(), { engine: natCb.checked ? 'natural' : 'classic' }));
+        });
         var btnReset = document.getElementById('btnResetColorAdj');
-        if (btnReset) btnReset.addEventListener('click', function () { commitViewAdj(zeroAdj()); });
+        if (btnReset) btnReset.addEventListener('click', function () { commitViewAdj(Object.assign(zeroAdj(), { engine: 'natural' })); });
         var tg = document.getElementById('colorAdjToggle');
         if (tg) tg.addEventListener('click', function () {
           var body = document.getElementById('colorAdjBody'), open = body.hidden;
@@ -113267,8 +113456,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               green: Math.max(-100, Math.min(100, Number(s.colorAdj.green) || 0)),
               blue: Math.max(-100, Math.min(100, Number(s.colorAdj.blue) || 0)),
               hue: Math.max(-100, Math.min(100, Number(s.colorAdj.hue) || 0)),
-              sat: Math.max(-100, Math.min(100, Number(s.colorAdj.sat) || 0))
+              sat: Math.max(-100, Math.min(100, Number(s.colorAdj.sat) || 0)),
+              face: Math.max(-100, Math.min(100, Number(s.colorAdj.face) || 0)),
+              warm: Math.max(-100, Math.min(100, Number(s.colorAdj.warm) || 0))
             };
+            if (s.colorAdj.engine === 'natural' || s.colorAdj.engine === 'classic') colorAdj.engine = s.colorAdj.engine;
             window._colorAdj = colorAdj;
             if (typeof updateColorAdjUI === 'function') updateColorAdjUI();
             if (typeof applyLiveFilter === 'function') applyLiveFilter();

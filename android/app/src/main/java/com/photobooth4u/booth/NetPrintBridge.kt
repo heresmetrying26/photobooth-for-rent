@@ -388,7 +388,15 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 }).append("\n")
             }
             if (perm) append("Printer port status: ").append(usbPortStatus(d)).append("\n")
-            append("USB transport: ").append(if (usbEpsonHasEnd4(devId)) "plain bulk (printer lists END4)" else if (devId.isNullOrBlank() || Regex("CMD:[^;]*\\bD4[A-Z0-9]*\\b", RegexOption.IGNORE_CASE).containsMatchIn(devId)) "IEEE-1284.4 CBT, falls back to plain bulk" else "plain bulk").append("\n")
+            append("USB transport: ").append(
+                when {
+                    model == "L8050" -> "plain bulk (Epson L8050 direct ESC/P-R)"
+                    usbEpsonHasEnd4(devId) -> "plain bulk (printer lists END4)"
+                    devId.isNullOrBlank() -> "plain bulk (ID unreadable; CBT skipped)"
+                    Regex("CMD:[^;]*\\bD4[A-Z0-9]*\\b", RegexOption.IGNORE_CASE).containsMatchIn(devId) -> "IEEE-1284.4 CBT, falls back to plain bulk"
+                    else -> "plain bulk"
+                }
+            ).append("\n")
         }
     }
 
@@ -420,11 +428,22 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     }
 
     /** Sends one ESC/P-R job over USB and records the result (bytes, time, error) in the USB report. */
-    private fun usbLoggedSend(tag: String, d: UsbDevice, id: String, stream: ((ByteArray, Int) -> Unit) -> Unit) {
+    private fun usbLoggedSend(
+        tag: String,
+        d: UsbDevice,
+        id: String,
+        rawBulkOnly: Boolean = false,
+        stream: ((ByteArray, Int) -> Unit) -> Unit
+    ) {
         val t0 = System.currentTimeMillis()
         var bytes = 0L
         try {
-            usbSendEscprStream(d, id) { w -> stream { b, n -> bytes += n; w(b, n) } }
+            if (rawBulkOnly) {
+                usbLog("transport: plain bulk (direct ESC/P-R)")
+                usbRawStream(id) { w -> stream { b, n -> bytes += n; w(b, n) } }
+            } else {
+                usbSendEscprStream(d, id) { w -> stream { b, n -> bytes += n; w(b, n) } }
+            }
             usbLog("$tag OK: $bytes bytes in ${System.currentTimeMillis() - t0} ms")
         } catch (ex: Exception) {
             usbLog("$tag FAILED after $bytes bytes, ${System.currentTimeMillis() - t0} ms: ${ex.javaClass.simpleName}: ${ex.message}")
@@ -2090,7 +2109,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         val qStr = optJson.optString("quality", "").lowercase()
         val is4x6 = Math.abs(minOf(widthMm, heightMm) - 101.6) <= 1.5 && Math.abs(maxOf(widthMm, heightMm) - 152.4) <= 1.5
         val blAllowed = EscprJob.epsonBorderlessPaper(widthMm, heightMm) != null
-        val effectiveBl = borderless && blAllowed
+        // Epson L8050 firmware only allows borderless on photo/matte papers; sending borderless with plain paper (0x00) stalls/blinks.
+        val effectiveBl = borderless && blAllowed && mediaCode != EscprJob.MEDIA_PLAIN
         val useDpi = if (qStr == "high720" && is4x6) 720 else 360
         val qualityCode = when (qStr) {
             "draft" -> 0
@@ -2262,7 +2282,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                                         }
                                     }
                                 } else {
-                                    usbSendEscprStream(usbFind(id), id) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, l8050Cfg, writeChunk) }
+                                    val tag = "L8050-escpr ${Math.round(widthMm)}x${Math.round(heightMm)}mm dpi=${l8050Cfg.dpi} bl=${l8050Cfg.borderless} rhv2=${l8050Cfg.rhv2} q=${l8050Cfg.qualityCode} media=0x${Integer.toHexString(l8050Cfg.mediaCode)}"
+                                    usbLoggedSend(tag, usbDev ?: usbFind(id), id, rawBulkOnly = true) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, l8050Cfg, writeChunk) }
                                 }
                             } else if (l3210Cfg != null) {
                                 usbSendEscprStream(usbFind(id), id) { writeChunk -> EpsonL3210RasterJob.stream(bmp, widthMm, heightMm, l3210Cfg, writeChunk) }
@@ -2322,10 +2343,10 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     }
 
     /**
-     * Prints JPEG pages to a hardcoded Epson L-series USB printer via ESC/P-R / ESC/P-R2:
-     *   • Epson L8050  (PID 0x0866) — 6-ink photo printer, streaming ESC/P-R2 RHV2 (`bsnd`, `setq[6]=0x03`, `seti[0]=0x01`) 360/720 dpi + CBT/END4 USB
-     *   • Epson L3210  (PID 0xE671) — 4-ink all-in-one, supports borderless (up to 4R)
-     *   • Epson L3276  (PID 0x445A) — 4-ink Wi-Fi AIO, supports borderless (up to 4R)
+     * Prints JPEG pages to a hardcoded Epson L-series USB printer via ESC/P-R:
+     *   • Epson L8050  (PID 0x1331 / 0x0866) — 6-ink photo printer, streaming 24-bit RGB ESC/P-R (`dsnd`, `setq[6]=0x00`, `seti=0..0`, `chku=01 01`) 360/720 dpi directly over plain bulk USB
+     *   • Epson L3210  (PID 0x1188 / 0xE671) — 4-ink all-in-one, supports borderless (up to 4R)
+     *   • Epson L3276  (PID 0x11C8 / 0x445A) — 4-ink Wi-Fi AIO, supports borderless (up to 4R)
      *
      * The printer is identified by USB VID/PID without reading the IEEE-1284 device ID,
      * so it is available the instant the USB permission is granted.
@@ -2390,7 +2411,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                         for (c in 0 until copyCount) {
                             when {
                                 l8050Cfg != null ->
-                                    usbLoggedSend(jobTag, d, id) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, l8050Cfg, writeChunk) }
+                                    usbLoggedSend(jobTag, d, id, rawBulkOnly = true) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, l8050Cfg, writeChunk) }
                                 l3210Cfg != null ->
                                     usbLoggedSend(jobTag, d, id) { writeChunk -> EpsonL3210RasterJob.stream(bmp, widthMm, heightMm, l3210Cfg, writeChunk) }
                                 escprCfg != null ->
@@ -2698,13 +2719,19 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     /**
      * Sends an Epson ESC/P-R / ESC/P-Raster stream over USB, automatically selecting END4 raw bulk vs
      * IEEE-1284.4 CBT framing (`EPSON-CTRL` / `EPSON-DATA`) based on the printer's IEEE-1284 Device ID.
+     * Epson L8050 and printers whose Device ID cannot be read always use plain bulk USB so an unintended
+     * `@EJL 1284.4` CBT handshake never leaves the printer blinking.
      */
     private fun usbSendEscprStream(d: UsbDevice, id: String, stream: ((ByteArray, Int) -> Unit) -> Unit) {
         val (hasEnd4, hasD4) = synchronized(usbLockFor(id)) {
             usbEnsure(d)
+            if (EpsonLModels.match(d, usbIds[d.deviceName]) == "L8050") {
+                Log.i(TAG, "usbSendEscprStream id=$id model=L8050 -> plain bulk (direct ESC/P-R)")
+                return@synchronized (true to false)
+            }
             val devId = usbIds[d.deviceName] ?: (try { usbDeviceId(d) } catch (_: Exception) { null })?.also { usbIds[d.deviceName] = it }
             val end4 = usbEpsonHasEnd4(devId)
-            val d4 = devId.isNullOrBlank() || Regex("CMD:[^;]*\\bD4[A-Z0-9]*\\b", RegexOption.IGNORE_CASE).containsMatchIn(devId)
+            val d4 = !devId.isNullOrBlank() && Regex("CMD:[^;]*\\bD4[A-Z0-9]*\\b", RegexOption.IGNORE_CASE).containsMatchIn(devId)
             Log.i(TAG, "usbSendEscprStream id=$id hasEnd4=$end4 hasD4=$d4 devId=${devId?.take(120) ?: "(unreadable)"}")
             end4 to d4
         }

@@ -1205,4 +1205,14 @@ test('iPad + Epson L8050 Plan A (pocket router + Offline QR) & Plan B (Cellular 
   }
 });
 
+test('Android Epson L8050 USB (1.2.110): direct plain-bulk ESC/P-R dsnd (no CBT on L8050 or unreadable Device ID) and no borderless on plain paper', () => {
+  const kt = readFileSync(join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'photobooth4u', 'booth', 'NetPrintBridge.kt'), 'utf8');
+  assert.ok(/rawBulkOnly: Boolean = false/.test(kt) && /if \(rawBulkOnly\) \{\s*usbLog\("transport: plain bulk \(direct ESC\/P-R\)"\)\s*usbRawStream\(id\)/.test(kt), 'usbLoggedSend supports direct plain-bulk usbRawStream with logging');
+  assert.ok(/l8050Cfg != null ->\s*usbLoggedSend\(jobTag, d, id, rawBulkOnly = true\)/.test(kt), 'printEpsonL sends L8050 straight over plain bulk USB');
+  assert.ok(/usbLoggedSend\(tag, usbDev \?: usbFind\(id\), id, rawBulkOnly = true\)/.test(kt), 'printEscpr USB L8050 path sends straight over plain bulk USB');
+  assert.ok(/if \(EpsonLModels\.match\(d, usbIds\[d\.deviceName\]\) == "L8050"\)/.test(kt), 'usbSendEscprStream defensively bypasses GET_DEVICE_ID and CBT for L8050');
+  assert.ok(/val d4 = !devId\.isNullOrBlank\(\) && Regex\(/.test(kt), 'usbSendEscprStream never defaults unreadable/blank Device ID to CBT');
+  assert.ok(/val effectiveBl = borderless && blAllowed && mediaCode != EscprJob\.MEDIA_PLAIN/.test(kt), 'l8050EscprConfig disables borderless on plain paper');
+});
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));

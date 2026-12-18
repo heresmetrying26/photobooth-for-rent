@@ -4,6 +4,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-18 - Release Android 1.2.110 (versionCode 312): Epson L8050 USB back to direct plain-bulk ESC/P-R
+
+- **Report (client, Messenger, Android tablet + USB Epson L8050):** Printer stopped at blinking LED with 1 print stuck in queue instead of printing, matching the post-1.2.37 USB regression.
+- **Root cause (`android/app/src/main/java/com/photobooth4u/booth/NetPrintBridge.kt`):** While `1.2.40` (`dd8cc5aa`) reverted L8050 `l8050EscprConfig` `rhv2` back to `false` (plain 24-bit RGB `dsnd`, matching the Nov 24 rainbow-fix build `99b42f47` / Android `1.2.15`), `printEpsonL` and `printEscpr` still routed L8050 USB jobs through `usbSendEscprStream()`. Because PID `0x1331` is hardcoded in `EpsonLModels.MODELS`, `usbIds[d.deviceName]` was unpopulated before the first print, causing `usbSendEscprStream` to run an extra `GET_DEVICE_ID` open/claim/close cycle before streaming — and whenever `usbDeviceId(d)` returned `null` (transient OTG/control-transfer failure), `devId.isNullOrBlank()` forced `d4 = true`, sending `@EJL 1284.4` `epsonPacking` and IEEE-1284.4 CBT framing to an `END4` plain-bulk L8050.
+- **Fix (`NetPrintBridge.kt`):**
+  - Added `rawBulkOnly: Boolean = false` to `usbLoggedSend()` and passed `rawBulkOnly = true` for Epson L8050 in both `printEpsonL()` and `printEscpr()`, streaming pure 24-bit RGB `dsnd` ESC/P-R directly via `usbRawStream()` (exact transport of Android `1.2.15` `99b42f47`) while keeping `usbJobLog` telemetry.
+  - Added a defensive L8050 bypass in `usbSendEscprStream()` and fixed `d4` so an unreadable/blank `devId` defaults to plain bulk (`!devId.isNullOrBlank() && ...`) instead of CBT.
+  - Guarded `l8050EscprConfig()` `effectiveBl` against `MEDIA_PLAIN` (`0x00`), since Epson L8050 firmware rejects borderless on plain paper.
+  - Updated `usbProbeDevice()` transport line and `printEpsonL` KDoc.
+
 ## 2026-12-18 - Release Desktop 1.1.195 / Android 1.2.109 / iPad & iPhone 1.1.118 & Website
 
 - Carries two commits: `bb434cb9` (Qirui QR-368BT / AiYin / Beeprt Bluetooth label printers: TSPL2 and CPCL encoders in the booth page and `bt-thermal.mjs`, Picture mode choices TSPL / CPCL / Force ESC/POS, Android `BTBridge.kt`, iPad `BtPrinterBridge.swift`; written by another session, checked by `scripts/test-bt-thermal-tspl.mjs`, not run on a real printer by the release session) and the iPad diagnostics change below. The generated booth bundle conflicted when the two were combined and was regenerated with `npm run build`. Kotlin and Swift in both commits are compiled only by the GitHub workflows.

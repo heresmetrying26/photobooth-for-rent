@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-18 - Android (unreleased): USB Epson L8050 always ESC/P-R first (Sarah Jane, blinking + "1 print in the queue")
+
+- **Report:** tablet + Epson L8050 on USB, blinking error lights again "like before" (the rainbow-fix time), print stuck at "1 print in the queue".
+- **Checked:** the ESC/P-R (dsnd, 360 dpi default, RHV2 off) L8050 path is unchanged since 1.2.40 (`EscprJob.kt` last touched 2026-11-29, `l8050EscprConfig` rhv2 default false, `epsonRasterBetaAllowed` still blocks the 4-ink raster for L8050). No later commit undid the rainbow fix. One gap found: `usbListInto` / `printFromHelper` check IPP-over-USB (7/1/4) before the hardcoded Epson L list, so an L8050 unit that also offers IPP over USB was listed `ipp: true, epsonL: false` and printed with the IPP JPEG job, never ESC/P-R.
+- **Change:** `usbL8050Escpr(d)` (L8050 by PID/name + a plain 7/1/1-2 printer interface) makes `ipp` false for it, so it goes `epsonL` -> `printEpsonL` (ESC/P-R dsnd). Booth page: a USB L8050 still listed as IPP (older APK) first gets `printEpsonL`; IPP only when `l8050UsbEscprNotStarted(e)` (the job never started).
+- **Not verified:** Kotlin not compiled here; no L8050 here; which way her tablet printed is unknown (Admin > Printer reports `usb-04b8-1331` or Copy log would show it).
+
 ## 2026-12-18 - Release Desktop 1.1.195 / Android 1.2.109 / iPad & iPhone 1.1.118 & Website
 
 - Carries two commits: `bb434cb9` (Qirui QR-368BT / AiYin / Beeprt Bluetooth label printers: TSPL2 and CPCL encoders in the booth page and `bt-thermal.mjs`, Picture mode choices TSPL / CPCL / Force ESC/POS, Android `BTBridge.kt`, iPad `BtPrinterBridge.swift`; written by another session, checked by `scripts/test-bt-thermal-tspl.mjs`, not run on a real printer by the release session) and the iPad diagnostics change below. The generated booth bundle conflicted when the two were combined and was regenerated with `npm run build`. Kotlin and Swift in both commits are compiled only by the GitHub workflows.

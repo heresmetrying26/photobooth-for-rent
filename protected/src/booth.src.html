@@ -37684,6 +37684,8 @@
                   <button type="button" class="print-size-btn" id="wifiOptMatteHigh" style="display:none;margin:6px 0 0;"></button>
                   <label class="sub-label" style="display:block;margin:6px 0 2px;" id="wifiOptCanonModeLbl">Canon print language</label>
                   <select id="wifiOptCanonMode" class="printer-input"></select>
+                  <label class="sub-label" style="display:block;margin:6px 0 2px;" id="wifiOptEpsonModeLbl">Epson print mode</label>
+                  <select id="wifiOptEpsonMode" class="printer-input"></select>
                   <p class="panel-hint" id="wifiOptUpdateHint" style="display:none;margin:4px 0 0;"></p>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -70962,7 +70964,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             const netNote = !r.ok && me ? (' [device=' + me + ']') : '';
             window.pbDiag(
               r.ok ? 'PRINT' : 'ERR',
-              'Wi-Fi print job ' + (r.ok ? ('finished OK (' + ms + 'ms)') : ('FAILED (' + ms + 'ms): ' + String(r.error || 'the printer did not answer').slice(0, 220) + netNote)),
+              'Wi-Fi print job ' + (r.ok ? ('finished OK (' + ms + 'ms)' + (r.route ? ' via ' + String(r.route).slice(0, 240) : '')) : ('FAILED (' + ms + 'ms): ' + String(r.error || 'the printer did not answer').slice(0, 220) + netNote)),
               { state: r.ok ? 'end' : 'error', job: String(r.job || ''), ms: ms },
               !r.ok
             );
@@ -71606,11 +71608,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function photoSheetSize() {
         try { const pp = printSize && paperFor(printSize); return !pp || Math.max(pp.w, pp.h) <= 260; } catch (e) { return true; }
       }
+      // iPad app + Epson L8050 on Wi-Fi (ESC/P-R): the app sends a 4x6 photo laid out the way Epson's own driver writes it. The older,
+      // plain job reached a client's L8050 whole but left it "busy" with nothing printed. Setup > Printer > Epson print mode switches back.
+      function iosEscprDriverJob(p) {
+        return !!(IOS_APP && p && p.escpr && isEpsonL8050(p) && window.__PBNet && typeof window.__PBNet.supportsEscprDriverJob === 'function');
+      }
       function wifiOpts(printer) {
         const p = printer || wifiPrinter, st = wifiOptsFor(p);
         const o = { color: st.color || '', quality: wifiOptEff(p, 'quality'), media: wifiOptEff(p, 'media') };
         if (p && p.escp2 && !o.color) o.color = 'color';   // L120 / L121: colour enabled by default
         if (p && p.canon) o.canonMode = (st.canonMode === 'ivec' || st.canonMode === 'legacy') ? st.canonMode : '';   // Canon G-series page language: '' = automatic
+        if (iosEscprDriverJob(p)) o.escprStyle = st.escprStyle === 'rgb' ? 'rgb' : '';   // iPad + L8050: '' = laid out like Epson's own driver, 'rgb' = the older plain job
         const l3210Native = !!(isEpsonL3210(p) && l3210HiResAvailable(p));
         if (!l3210Native && (!pbDebug() || !epsonRasterBetaAllowed(p)) && /^r(normal|best)$/.test(o.quality)) o.quality = isEpsonL8050(p) ? 'high' : '';         // L3210 beta qualities are debug only on legacy builds and never for 6-ink L8050
         if (o.quality === 'high720' && !l3210Native && (!isEpsonL8050(p) || !l8050HiResAvailable())) o.quality = isEpsonL8050(p) ? 'high' : '';
@@ -71646,6 +71654,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const qs = p.qualities || [];
           if (p.escp2) qualCh = [['normal', 'Normal'], ['draft', 'Draft (fast)']];
           else if (p.canon) qualCh = [['normal', 'Normal'], ['draft', 'Draft (saves ink)'], ['high', 'High (600 dpi, 4×6)'], ['best', 'Best (600 dpi, slowest, 4×6)']];   // High / Best = the streams Canon's own G1010 driver sends at its Standard / High quality (4x6 only; other sizes stay at 300 dpi)
+          else if (iosEscprDriverJob(p) && ost.escprStyle !== 'rgb') {
+            // Epson's own resolutions on 4x6: High and Normal 720 dpi, Draft 360 dpi (a saved "High 720 dpi" prints the same as High).
+            qualCh = [['high', 'High (recommended)'], ['normal', 'Normal'], ['draft', 'Draft (fast)']];
+          }
           else if ((p.epsonL || p.escpr) && isEpsonL8050(p)) {
             qualCh = [['high', 'High (360 dpi \u00b7 recommended)'], ['normal', 'Normal'], ['draft', 'Draft (fast)']];
             if (l8050HiResAvailable()) qualCh.splice(1, 0, ['high720', 'High 720 dpi (L8050 4\u00d76)']);
@@ -71715,6 +71727,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // ignores it, the older one (G1000 family); pick one to skip the other.
         const canonModeCh = (p && p.canon) ? [['', 'Automatic (recommended)'], ['ivec', 'Newer (G3010 style)'], ['legacy', 'Older (G1000 style)']] : [];
         fill('wifiOptCanonMode', 'wifiOptCanonModeLbl', canonModeCh, 'canonMode');
+        // iPad + Epson L8050: the job layout. The first is what Epson's own driver sends; the second is the job iPad apps up to 1.1.118 sent.
+        const epsonModeCh = iosEscprDriverJob(p) ? [['', 'Like Epson\u2019s own driver (recommended)'], ['rgb', 'Simple (older iPad app way)']] : [];
+        fill('wifiOptEpsonMode', 'wifiOptEpsonModeLbl', epsonModeCh, 'escprStyle');
         const updHint = document.getElementById('wifiOptUpdateHint');
         const needsApkUpdate = !!(p && p.usb && !p.epsonL && !p.ipp && (isEpsonL3210(p) || isEpsonL8050(p)));
         if (updHint) {
@@ -72110,7 +72125,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 lines.push('2. Printer (' + (res.ip || p.ip) + '): Reachable \u2713' + (res.model ? ' · ' + res.model : '') + (openPorts.length ? ' (' + openPorts.join(', ') + ')' : ''));
                 if (res.snmpSummary && res.snmpState === 'printing' && !(res.snmpFaults && res.snmpFaults.length) && !printing) {
                   // The booth is not printing, yet the printer says it is: it is usually stuck on a photo that never finished arriving.
-                  lines.push('3. Printer status: \u26a0\ufe0f The printer says it is busy, but the booth is not printing. It is probably stuck on an unfinished photo: turn the printer off and on, wait until it is quiet, then tap Test print and keep this app open until the photo comes out.');
+                  lines.push('3. Printer status: \u26a0\ufe0f The printer says it is busy, but the booth is not printing. It is probably stuck on an unfinished photo: turn the printer off and on, wait until it is quiet, then tap Test print and keep this app open until the photo comes out.' + (iosEscprDriverJob(p) ? ' If every Test print ends like this, change Epson print mode (above) and try again.' : ''));
                 } else if (res.snmpSummary) {
                   lines.push('3. Printer status: ' + (res.snmpFaults && res.snmpFaults.length ? '\u26a0\ufe0f ' : '\u2713 ') + res.snmpSummary);
                 } else {
@@ -72429,10 +72444,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           wifiOptsSet(wifiPrinter, 'quality', wifiMatteHighBtn.dataset.q);
           try { wifiOptsUI(); } catch (e) { }
         });
-        [['wifiOptColor', 'color'], ['wifiOptQuality', 'quality'], ['wifiOptMedia', 'media'], ['wifiOptCanonMode', 'canonMode']].forEach(([id, key]) => {
+        [['wifiOptColor', 'color'], ['wifiOptQuality', 'quality'], ['wifiOptMedia', 'media'], ['wifiOptCanonMode', 'canonMode'], ['wifiOptEpsonMode', 'escprStyle']].forEach(([id, key]) => {
           const el = document.getElementById(id);
           if (el) el.addEventListener('change', () => {
             wifiOptsSet(wifiPrinter, key, el.value);          // saved for this printer only
+            if (key === 'escprStyle') { try { wifiOptsUI(); } catch (e) { } }   // the Quality list differs between the two modes
           });
         });
         // iPad: a few seconds after the app opens, every saved printer that is still a "receipt printer" is asked over IPP / LPD / ESC/P-R whether it is

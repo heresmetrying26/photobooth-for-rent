@@ -37,6 +37,7 @@
     "test:gdrive": "node scripts/test-gdrive-connect.mjs && node scripts/test-gdrive-booth.mjs",
     "test:voice-clips": "node scripts/test-voice-clips.mjs",
     "test:filters": "node scripts/test-filter-colour.mjs",
+    "test:natural-colour": "node scripts/test-natural-colour.mjs",
     "filters:sheet": "node scripts/render-filter-contact-sheet.mjs"
   },
   "dependencies": {

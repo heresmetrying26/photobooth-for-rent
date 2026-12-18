@@ -487,6 +487,13 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-18', title: 'Android 1.2.110: Epson L8050 USB printing back to direct photo mode', for: ['website', 'android'], android: '1.2.110',
+    items: [
+      '🖨️ Epson L8050 over USB: prints now go straight to the printer using the proven direct photo mode from the colour-band fix, skipping the extra USB packet handshake that could make the printer stop and blink without printing.',
+      '📄 Borderless printing is automatically turned off if Plain paper is chosen on the Epson L8050, since the printer only allows borderless prints on photo or matte paper.'
+    ]
+  },
+  {
     date: '2026-12-18', title: 'Desktop 1.1.195, Android 1.2.109, iPad & iPhone 1.1.118 & Website: Qirui Bluetooth label printers and clearer iPad support logs', for: ['website', 'app', 'android', 'ipad'], app: '1.1.195', android: '1.2.109', ipad: '1.1.118',
     items: [
       '🖨️ Bluetooth label printers: the Qirui QR-368BT, and similar Qirui, AiYin and Beeprt printers, are now supported on the laptop app, the Android tablet and the iPad. If one of them prints a blank paper or strange characters, open Setup, then Printer, and set Picture mode to Label — Qirui QR-368BT. Other Bluetooth printers keep working as before.',

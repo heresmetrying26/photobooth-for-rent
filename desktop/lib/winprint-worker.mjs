@@ -828,6 +828,18 @@ function Handle-Print($req) {
                 & $addLog ('info|Epson L8050 borderless 4x6: picture drawn at {0}% across and {1}% along so the driver''s enlargement does not trim the edges' -f [Math]::Round($bw / $page.Width * 100, 1), [Math]::Round($bh / $page.Height * 100, 1))
                 & $drawCrisp ([single](-$hx + $cx - $bw / 2)) ([single](-$hy + $cy - $bh / 2)) $bw $bh
               }
+            } elseif ($DyeSub -and -not $Selphy -and $aw -le 0 -and $edgeScale -ge 1 -and $e.Graphics.DpiX -gt 0 -and $e.Graphics.DpiY -gt 0 -and [Math]::Abs($img.Width - $page.Width * $e.Graphics.DpiX / 100) -le 3 -and [Math]::Abs($img.Height - $page.Height * $e.Graphics.DpiY / 100) -le 3) {
+              # A dye-sub page the booth drew at this sheet's own pixels (DNP, HiTi, Citizen...): one picture pixel on one printer dot,
+              # no second resize (it used to be stretched from 1200x1800 onto the 1239x1845 DNP sheet, which softened every print).
+              $kx = 100.0 / $e.Graphics.DpiX; $ky = 100.0 / $e.Graphics.DpiY
+              $ox = [Math]::Round((-$hx + ($page.Width - $img.Width * $kx) / 2) / $kx) * $kx
+              $oy = [Math]::Round((-$hy + ($page.Height - $img.Height * $ky) / 2) / $ky) * $ky
+              $e.Graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
+              $e.Graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
+              $dst = New-Object System.Drawing.RectangleF ([single]$ox), ([single]$oy), ([single]($img.Width * $kx)), ([single]($img.Height * $ky))
+              $src = New-Object System.Drawing.RectangleF 0, 0, ([single]$img.Width), ([single]$img.Height)
+              $e.Graphics.DrawImage($img, $dst, $src, [System.Drawing.GraphicsUnit]::Pixel)
+              & $addLog ('info|dye-sub page printed pixel for pixel ({0}x{1} at {2} dpi, no resize)' -f $img.Width, $img.Height, [Math]::Round($e.Graphics.DpiX))
             } elseif ($aw -le 0 -and [Math]::Abs(($page.Width / $page.Height) / ($img.Width / $img.Height) - 1) -le 0.04) {
               $bw = [single]($page.Width * $edgeScale); $bh = [single]($page.Height * $edgeScale)
               & $drawCrisp ([single](-$hx + ($page.Width - $bw) / 2)) ([single](-$hy + ($page.Height - $bh) / 2)) $bw $bh

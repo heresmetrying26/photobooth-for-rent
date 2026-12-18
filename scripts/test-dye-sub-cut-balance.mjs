@@ -127,9 +127,9 @@ test('a big source picture (2x the sheet) is stepped down before the final draw 
 test('print code: only a printer that cuts the sheet gets the allowance; the old two-strip drawing and the cut guide stay', () => {
   const bpc = between('function buildPrintCanvas(key)', 'function buildStripPages(key)');
   assert.ok(/const cutsSheet = printerCutsStripSheet\(_hp2x6, _wpDirect \? _wp2x6 : null\);\s*const midCutMm = cutsSheet \? cleanEdges\(printPrefs && printPrefs\.edges\)\.m : 0;\s*const cutLoss = cutsSheet \? Math\.round\(midCutMm \/ 25\.4 \* dpi\) : 0;/.test(bpc), 'allowance only for cutters, the printer\'s Middle cut in pixels at the sheet dpi');
-  assert.ok(bpc.includes('if (!drawTwoUpStripsAroundCut(ctx, src, c.width, c.height, half, cutLoss)) {'), 'new drawing first');
-  assert.ok(/drawFitted\(ctx, src, 0, 0, half, c\.height\);\s*drawFitted\(ctx, src, half, 0, c\.width - half, c\.height\);/.test(bpc), 'old drawing kept as the fallback');
-  assert.ok(bpc.includes('drawStripCutGuide(ctx, c.width, c.height, dpi)'), 'cut guide for printers that do not cut');
+  assert.ok(bpc.includes('if (!drawTwoUpStripsAroundCut(ctx, src, W, H, half, cutLoss)) {'), 'new drawing first');
+  assert.ok(/drawFitted\(ctx, src, 0, 0, half, H\);\s*drawFitted\(ctx, src, half, 0, W - half, H\);/.test(bpc), 'old drawing kept as the fallback');
+  assert.ok(bpc.includes('drawStripCutGuide(ctx, W, H, dpi)'), 'cut guide for printers that do not cut');
 });
 
 // ---- the support log line: a log from the client's laptop shows whether the allowance ran, and why not ----
@@ -169,9 +169,10 @@ test('log line: written to the PRINT log once, the same line again within 20 s i
 
 test('print code: the log line is written right after the strips are drawn, and never stops the print', () => {
   const bpc = between('function buildPrintCanvas(key)', 'function buildStripPages(key)');
-  assert.ok(bpc.includes('let cutApplied = true;') && /cutApplied = false;\s*drawFitted\(ctx, src, 0, 0, half, c\.height\);/.test(bpc), 'the fallback marks the allowance as not applied');
-  assert.ok(bpc.includes("logCutAllowance(cutAllowanceNote(cutLoss, cutApplied, src, half, c.height, _hp2x6 || (_wpDirect && _wp2x6 && _wp2x6.name) || '', cutsSheet ? midCutMm : null));"), 'one log line per two-strip sheet, with the printer name and its Middle cut');
-  assert.ok(bpc.indexOf('logCutAllowance(') > bpc.indexOf('drawFitted(ctx, src, half, 0, c.width - half, c.height);'), 'logged after the drawing');
+  assert.ok(bpc.includes('let cutApplied = true;') && /cutApplied = false;\s*drawFitted\(ctx, src, 0, 0, half, H\);/.test(bpc), 'the fallback marks the allowance as not applied');
+  assert.ok(bpc.includes("logCutAllowance(cutAllowanceNote(cutLoss, cutApplied, src, half, H, _hp2x6 || (_wpDirect && _wp2x6 && _wp2x6.name) || '', cutsSheet ? midCutMm : null));"), 'one log line per two-strip sheet, with the printer name and its Middle cut');
+  const fallbackEnd = bpc.indexOf('drawFitted(ctx, src, half, 0, W - half, H);');
+  assert.ok(fallbackEnd >= 0 && bpc.indexOf('logCutAllowance(') > fallbackEnd, 'logged after the drawing');
   assert.ok(/function logCutAllowance\(msg\) \{\s*try \{/.test(helperSrc) && /\} catch \(e\) \{ \}\s*\}\s*\/\/ Does the left or right edge/.test(helperSrc), 'logging is inside try / catch');
 });
 

@@ -72893,8 +72893,8 @@ async function encodeMp4(framesObj, opts) {
           const r = await helperFetch('/paper?printer=' + encodeURIComponent(name) + '&w=' + paper.w.toFixed(1) + '&h=' + paper.h.toFixed(1) + '&twoUp=' + (allowTwoUp ? '1' : '0'), { cache: 'no-store' });
           const j = r.ok ? await r.json() : null;
           if (!j || !j.ok || !j.known) paperChecks[k] = { state: 'unknown' };
-          else if (j.match) paperChecks[k] = { state: 'ok', name: j.match.name, borderless: j.match.borderless, isDefault: j.match.isDefault, overrodeSplitDefault: !!j.match.overrodeSplitDefault, splitDefaultName: j.match.splitDefaultName || '', def: j.def || '', paperList: Array.isArray(j.paperList) ? j.paperList : [] };
-          else paperChecks[k] = { state: 'none', def: j.def || '', paperList: Array.isArray(j.paperList) ? j.paperList : [] };
+          else if (j.match) paperChecks[k] = { state: 'ok', name: j.match.name, borderless: j.match.borderless, isDefault: j.match.isDefault, overrodeSplitDefault: !!j.match.overrodeSplitDefault, splitDefaultName: j.match.splitDefaultName || '', def: j.def || '', paperList: Array.isArray(j.paperList) ? j.paperList : [], exactSheet: !!j.exactSheet };
+          else paperChecks[k] = { state: 'none', def: j.def || '', paperList: Array.isArray(j.paperList) ? j.paperList : [], exactSheet: !!j.exactSheet };
         } catch (e) { paperChecks[k] = { state: 'unknown' }; }
         renderPrintSteps();
         try { refreshPhotoFitUI(); } catch (e) { }
@@ -74046,12 +74046,15 @@ async function encodeMp4(framesObj, opts) {
           });
           const lanJpegQ = (lanStationActive() && typeof isLowRamIos === 'function' && isLowRamIos()) ? 0.90 : 0.94;
           const selphyLossless = !lanStationActive() && !paper.receipt && typeof isSelphyName === 'function' && isSelphyName(name);
+          // DNP, HiTi, Citizen, Mitsubishi... (dye-sub) go as PNG too: no JPEG step between the page and the printer (LumaBooth 5.4.3:
+          // "no longer rebuilt and recompressed on the way to the printer"). A Print Station over Wi-Fi keeps its lighter JPEG.
+          const dyeSubLossless = !lanStationActive() && !paper.receipt && !isInstaxPrinter(name) && isDyeSubPrinter(name);
           let encodedHelperPages;
           try {
             const seenPageUrls = new Map();
             encodedHelperPages = helperPages.map(c => {
               if (seenPageUrls.has(c)) return seenPageUrls.get(c);
-              const u = (c && c._pbJpeg) ? c.toDataURL('image/jpeg', lanJpegQ) : ((paper.receipt || selphyLossless) ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', lanStationActive() ? lanJpegQ : 0.95));
+              const u = (c && c._pbJpeg) ? c.toDataURL('image/jpeg', lanJpegQ) : ((paper.receipt || selphyLossless || dyeSubLossless) ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', lanStationActive() ? lanJpegQ : 0.95));
               seenPageUrls.set(c, u);
               return u;
             });
@@ -75450,6 +75453,57 @@ async function encodeMp4(framesObj, opts) {
         if (!name || (typeof isThermalPrinterName === 'function' && isThermalPrinterName(name))) return false;
         return /(epson\s*(l|et|xp|wf|sc)[-\s]?\d|canon\s*(selphy|pixma|g\d{3,4}|ts\d{3,4})|selphy|hi-?ti|\bdnp\b|\bds-?(rx1|\d{3})|mitsubishi|sinfonia|kodak|citizen\s*cy)/i.test(String(name));
       }
+      // ---- Dye-sub prints on the driver's own sheet pixels (DNP, HiTi, Citizen, Mitsubishi...; not a Canon SELPHY) ----
+      // A dye-sub driver's 4x6 sheet is a little bigger than 4x6 (DNP "(6x4)": 413 x 615 hundredths of an inch, 1239 x 1845 at 300 dpi;
+      // the printer cuts the extra off). The page used to be drawn at 1200 x 1800 and Windows stretched it onto that sheet: a second soft
+      // resize after the shrink from the finished picture. Measured 2026-12-18 for a DNP DP-QW410 client whose prints looked blurred
+      // (digital copies fine): the finest detail kept fell from 0.71 to 0.63. DNP templates for dslrBooth-style apps are made at the
+      // sheet's own size for this reason. Now the page is drawn straight onto the sheet's pixels and the laptop app prints it pixel for
+      // pixel. The picture lands in the same place: the 4x6 page is stretched onto the sheet in the drawing, exactly as Windows did it.
+      // Returns { w, h } (device pixels, the page's own orientation) or null (draw as before). Only when the helper says it prints such a
+      // page 1:1 (exactSheet: the Windows laptop app 1.1.196+, also through a Print Station laptop), and the driver's sheet for this print is
+      // known from its paper list and has this page's shape. A wrong guess costs nothing: the laptop then stretches the page as before.
+      function dyeSubSheetPx(name, key, sheetPaper, autoTwoUp, tw, th) {
+        try {
+          if (!name || !sheetPaper || sheetPaper.receipt || !(tw > 0) || !(th > 0)) return null;
+          if (!isDyeSubPrinter(name) || (typeof isSelphyName === 'function' && isSelphyName(name)) || isInstaxPrinter(name)) return null;
+          if (!helperOn && !lanStationActive()) return null;
+          if (typeof useStation === 'function' && useStation()) return null;    // the online Print Station prints it elsewhere
+          const twoUp = autoTwoUp ? true : !!(stripTwoUp(key) && !sizedPhoto());
+          const kSheet = paperCheckKey(name, sheetPaper, twoUp);
+          let any = null, match = null;
+          for (const k in paperChecks) {
+            if (k.indexOf(name + '|') !== 0) continue;
+            const c = paperChecks[k];
+            if (!c || !c.exactSheet || !Array.isArray(c.paperList) || !c.paperList.length) continue;
+            if (!any) any = c;
+            if (k === kSheet) match = c;
+          }
+          if (!any) return null;
+          const list = any.paperList;
+          const explicit = autoTwoUp ? driverPaperForCutSheet(name, key) : driverPaperFor(name, key, twoUp);
+          const ss = Math.min(sheetPaper.w, sheetPaper.h), sl = Math.max(sheetPaper.w, sheetPaper.h);
+          const fits = p => {
+            if (!p || !(p.w > 0) || !(p.h > 0)) return false;
+            const s = Math.min(p.w, p.h), l = Math.max(p.w, p.h);
+            return s >= ss - 1 && s <= ss + 8 && l >= sl - 1 && l <= sl + 8 && Math.abs((s / l) / (ss / sl) - 1) <= 0.03;
+          };
+          // Only a driver paper the laptop will really print on: the one picked in Driver paper size / slot, or the one it matched for this
+          // print (paperChecks, same key as the print). Not looked up yet, or no paper matched (the laptop then prints the page at its true
+          // size, not filling the sheet): drawn as before.
+          let ent = null;
+          if (explicit === 'driver') ent = list.find(p => p.name === any.def || p.key === any.def) || null;
+          else if (explicit) ent = list.find(p => p.name === explicit || p.key === explicit) || null;
+          else if (match && match.state === 'ok') ent = list.find(p => p.name === match.name || p.key === match.name) || null;
+          if (!fits(ent)) return null;
+          // The driver's sizes are hundredths of an inch (the helper sends them in mm, rounded to 0.1): back to whole hundredths first.
+          const px = mm => Math.round(Math.round(mm / 0.254) * PRINT_DPI / 100);
+          const ps = px(Math.min(ent.w, ent.h)), pl = px(Math.max(ent.w, ent.h));
+          const w = tw <= th ? ps : pl, h = tw <= th ? pl : ps;
+          if (w === tw && h === th) return null;
+          return { w, h, name: String(ent.name || '') };
+        } catch (e) { return null; }
+      }
       function buildPrintCanvas(key) {
         if (plainResult) return buildPlainPrint(key);          // "Print original" from the roving screen
         const paper = paperFor(key);
@@ -75515,12 +75569,16 @@ async function encodeMp4(framesObj, opts) {
         const dpi = useFastPoster ? 200 : (canonDpiFor(sheetPaper) || l8050DpiFor(sheetPaper) || l3210DpiFor(sheetPaper) || PRINT_DPI);
         const targetW = Math.round(sheetW / 25.4 * dpi);
         const targetH = Math.round(sheetH / 25.4 * dpi);
+        // A dye-sub printer on the laptop: the page is drawn straight onto the driver's own sheet pixels (dyeSubSheetPx). Everything below
+        // still lays the page out in targetW x targetH (the 4x6 page); the canvas transform stretches it onto the sheet, as Windows did.
+        const sheetPx = (!useFastPoster && dpi === PRINT_DPI && !_wpDirect) ? dyeSubSheetPx(_hp2x6, key, sheetPaper, pair2x6 || doubleStripSheet, targetW, targetH) : null;
+        const outW = sheetPx ? sheetPx.w : targetW, outH = sheetPx ? sheetPx.h : targetH;
         // A sideways (landscape) layout on portrait paper prints turned 90°.
         // Cap the rotated intermediate canvas to target sheet resolution (cover scale <= 1) so printing a 2700x1800
         // landscape frame onto 4x6 (1200x1800) doesn't allocate a redundant 19.4 MB 1800x2700 GPU canvas on 3 GB iPads.
         const turned = src.width > src.height !== sheetW > sheetH;
         if (turned) {
-          const rotScale = Math.min(1, Math.max(targetW / Math.max(1, src.height), targetH / Math.max(1, src.width)));
+          const rotScale = Math.min(1, Math.max(outW / Math.max(1, src.height), outH / Math.max(1, src.width)));
           const r = document.createElement('canvas');
           r.width = Math.max(1, Math.round(src.height * rotScale));
           r.height = Math.max(1, Math.round(src.width * rotScale));
@@ -75534,45 +75592,63 @@ async function encodeMp4(framesObj, opts) {
           src = r;
         }
         const c = document.createElement('canvas');
-        c.width = targetW;
-        c.height = targetH;
+        c.width = outW;
+        c.height = outH;
         c._pbDpi = dpi;
         c._pbJpeg = useFastPoster;
         c._pbTurned = turned;           // turned 90° clockwise: the Edges settings follow the picture, not the sheet (Scale / Move follow the sheet)
         if (pair2x6 || doubleStripSheet) c._pbAutoTwoUp4x6 = true;
         if (pair2x6 || epsonSingle2x6On4x6 || doubleStripSheet) c._pbSheet4x6 = true;
+        // The page's own size (W x H) when it is drawn on the driver's sheet pixels: edgeAdjust turns mm into sheet pixels with it.
+        const W = targetW, H = targetH;
+        if (sheetPx) { c._pbLogical = { w: W, h: H }; c._pbDriverSheet = sheetPx.name; }
         const ctx = c.getContext('2d', { willReadFrequently: true });
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, c.width, c.height);
+        if (sheetPx) ctx.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
         ctx.imageSmoothingQuality = 'high';
         if (doubleStripSheet) {
-          drawPhotoOnSheet(ctx, src, c.width, c.height, dpi);
+          drawPhotoOnSheet(ctx, src, W, H, dpi);
         } else if (pair2x6 || (stripTwoUp(key) && !sizedPhoto())) {
           // Classic photo-booth sheet: two identical strips, cut down the middle on an exact integer pixel seam.
-          const half = Math.round(c.width / 2);
+          const half = Math.round(W / 2);
           // A printer that cuts the sheet itself (DNP, HiTi, Mitsubishi...) takes a sliver from the middle: see DYE_SUB_CUT_LOSS_MM.
           // How much: this printer's Middle cut (Print settings, per printer; DYE_SUB_CUT_LOSS_MM unless changed, 0 = none).
           const cutsSheet = printerCutsStripSheet(_hp2x6, _wpDirect ? _wp2x6 : null);
           const midCutMm = cutsSheet ? cleanEdges(printPrefs && printPrefs.edges).m : 0;
           const cutLoss = cutsSheet ? Math.round(midCutMm / 25.4 * dpi) : 0;
           let cutApplied = true;
-          if (!drawTwoUpStripsAroundCut(ctx, src, c.width, c.height, half, cutLoss)) {
+          if (!drawTwoUpStripsAroundCut(ctx, src, W, H, half, cutLoss)) {
             cutApplied = false;
-            drawFitted(ctx, src, 0, 0, half, c.height);
-            drawFitted(ctx, src, half, 0, c.width - half, c.height);
+            drawFitted(ctx, src, 0, 0, half, H);
+            drawFitted(ctx, src, half, 0, W - half, H);
           }
-          logCutAllowance(cutAllowanceNote(cutLoss, cutApplied, src, half, c.height, _hp2x6 || (_wpDirect && _wp2x6 && _wp2x6.name) || '', cutsSheet ? midCutMm : null));
+          logCutAllowance(cutAllowanceNote(cutLoss, cutApplied, src, half, H, _hp2x6 || (_wpDirect && _wp2x6 && _wp2x6.name) || '', cutsSheet ? midCutMm : null));
           // The cut line is for a sheet you cut by hand: not when the printer cuts it (a Canon SELPHY does not, so it gets the line).
-          if (!printerCutsStripSheet(_hp2x6, _wpDirect ? _wp2x6 : null)) drawStripCutGuide(ctx, c.width, c.height, dpi);
+          if (!printerCutsStripSheet(_hp2x6, _wpDirect ? _wp2x6 : null)) drawStripCutGuide(ctx, W, H, dpi);
         } else if (epsonSingle2x6On4x6) {
           // Single 2x6 strip on a physical 4x6 sheet (Epson L-series has no 50.8 mm paper size).
-          const half = Math.round(c.width / 2);
-          drawFitted(ctx, src, Math.round((c.width - half) / 2), 0, half, c.height);
+          const half = Math.round(W / 2);
+          drawFitted(ctx, src, Math.round((W - half) / 2), 0, half, H);
         } else {
-          drawPhotoOnSheet(ctx, src, c.width, c.height, dpi);
+          drawPhotoOnSheet(ctx, src, W, H, dpi);
+        }
+        if (sheetPx) {
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          logDyeSubSheet('Dye-sub page drawn on the driver sheet "' + String(sheetPx.name).slice(0, 40) + '": ' + c.width + 'x' + c.height + ' px (page ' + W + 'x' + H + ') for "' + String(_hp2x6).slice(0, 40) + '"');
         }
         if (src !== previewCanvas) pbReleaseCanvas(src);
         return c;
+      }
+      // One line in the on-device log per print (Setup > Diagnostics): the page went out on the driver's own sheet pixels.
+      var _dyeSheetMsg = '', _dyeSheetAt = 0;
+      function logDyeSubSheet(msg) {
+        try {
+          const now = Date.now();
+          if (msg === _dyeSheetMsg && now - _dyeSheetAt < 20000) return;
+          _dyeSheetMsg = msg; _dyeSheetAt = now;
+          if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', msg, null);
+        } catch (e) { }
       }
       function buildStripPages(key) {
         const paper = paperFor(key);
@@ -83610,8 +83686,11 @@ function renderTabletBridgeSetup(info) {
             (typeof tabletPrinterName === 'function' && sk ? (tabletPrinterName(sk) || '') : '');
         } catch (e) { return ''; }
       }
-      // Print-page output sharpening for Photoman prints and Canon SELPHY dye-sub prints when camQPrintSharpen did not already run.
-      // Matches the crispness of DSLR Photobooth hard copies without touching digital/QR saves or double-sharpening DSLR pages.
+      // Print-page output sharpening for Photoman prints and dye-sub prints (Canon SELPHY, DNP, HiTi, Citizen, Mitsubishi...) when
+      // camQPrintSharpen did not already run. Matches the crispness of DSLR Photobooth hard copies without touching digital/QR saves or
+      // double-sharpening DSLR pages. A dye-sub print softens a picture on paper (and the page is shrunk from the big finished picture):
+      // a DNP DP-QW410 client's prints looked blurred next to the phone copy (2026-12-18). Snappic and Breeze offer the same kind of
+      // print sharpening (Snappic suggests 0.2-0.4 to start).
       function pbPrintOutputSharpen(c) {
         if (!c || c._pbSharp || c._pbToneDone || typeof pbSharpenPage !== 'function') return;
         if (typeof printSize !== 'undefined' && printSize && typeof isReceiptPaper === 'function' && isReceiptPaper(printSize)) return;
@@ -83619,8 +83698,12 @@ function renderTabletBridgeSetup(info) {
         var isPm = (typeof isPhotomanSave === 'function' && isPhotomanSave()) || !!(typeof window !== 'undefined' && window._deskReprintSharpen);
         var targetName = activePrintTargetName(typeof printSize !== 'undefined' ? printSize : '');
         var isSelphy = (typeof isSelphyName === 'function' && isSelphyName(targetName));
-        if (!isPm && !isSelphy) return;
-        var amount = (isPm && isSelphy) ? 0.45 : (isSelphy ? 0.38 : 0.35);
+        var isDyeSub = !isSelphy && typeof isDyeSubPrinter === 'function' && isDyeSubPrinter(targetName) &&
+          !(typeof isInstaxPrinter === 'function' && isInstaxPrinter(targetName));
+        if (!isPm && !isSelphy && !isDyeSub) return;
+        // Dye-sub alone: 0.25, light, because its page now prints pixel for pixel (measured on a 1239 x 1845 DNP sheet: finest detail
+        // 0.91 unsharpened, 1.10 at 0.25, 1.18 at 0.35). Photoman and SELPHY keep their amounts.
+        var amount = (isPm && isSelphy) ? 0.45 : (isSelphy ? 0.38 : (isPm ? 0.35 : 0.25));
         c._pbSharp = true;
         var ctx = c.getContext('2d'), id = ctx.getImageData(0, 0, c.width, c.height);
         pbSharpenPage(id.data, c.width, c.height, amount);
@@ -83660,11 +83743,16 @@ function renderTabletBridgeSetup(info) {
         if (!printSize || isReceiptPaper(printSize)) return c;
         var paper = paperFor(printSize), w = c.width, h = c.height;
         if (!paper || !w || !h) return c;
-        var ppm = Math.max(w, h) / Math.max(paper.w, paper.h);          // page pixels per mm
+        // Page pixels per mm. A dye-sub page drawn on the driver's own sheet pixels (_pbLogical: the 4x6 page's own size, see
+        // dyeSubSheetPx) is that page stretched onto the sheet, so each mm becomes the stretched number of pixels across and down:
+        // the picture lands where it did when Windows stretched the page (Bongalow's Scale 98 % + Vertical +1 mm stays put).
+        var lg = c._pbLogical && c._pbLogical.w > 0 && c._pbLogical.h > 0 ? c._pbLogical : null;
+        var ppm = Math.max(lg ? lg.w : w, lg ? lg.h : h) / Math.max(paper.w, paper.h);
+        var ppmX = lg ? ppm * w / lg.w : ppm, ppmY = lg ? ppm * h / lg.h : ppm;
         // A sideways layout turned 90° clockwise onto the sheet: its top is on the sheet's right, its left on the sheet's top.
         var T = e.t, R = e.r, B = e.b, L = e.l;
         if (c._pbTurned) { T = e.l; R = e.t; B = e.r; L = e.b; }
-        var x = L * ppm, y = T * ppm, dw = w - (L + R) * ppm, dh = h - (T + B) * ppm;
+        var x = L * ppmX, y = T * ppmY, dw = w - (L + R) * ppmX, dh = h - (T + B) * ppmY;
         if (dw < w * 0.5 || dh < h * 0.5) return c;
         if (hasA) {
           var k = e.s / 100, nw = dw * k, nh = dh * k;
@@ -83673,7 +83761,7 @@ function renderTabletBridgeSetup(info) {
           // printer's own offset belongs to the paper, not to the design: Bongalow 2026-12-12 (HiTi P525) set Scale 98 % + Vertical
           // +1 mm and portrait 4R came out right, but landscape layouts (guests pick either at the same event) were off, because
           // the move used to turn with the layout and their +1 mm went sideways on the paper.
-          x += e.x * ppm; y += e.y * ppm;
+          x += e.x * ppmX; y += e.y * ppmY;
           x = Math.round(x); y = Math.round(y); dw = Math.round(dw); dh = Math.round(dh);
         }
         var tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;

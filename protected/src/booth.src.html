@@ -37513,8 +37513,9 @@
                         <div id="colorTestRow" style="margin-top:12px; padding-top:10px; border-top:1px dashed var(--line);">
                           <div style="font-size:12px; font-weight:700; margin-bottom:4px;">Find the best colour with a test print</div>
                           <p class="panel-hint" style="margin:0 0 6px; font-size:11.5px; line-height:1.4;">Prints the last
-                            guest photo 9 ways on one sheet (brighter faces, warmer skin, less green and so on). Tap the
-                            number that looks most natural and it is saved for this printer. Print again to fine-tune.</p>
+                            guest photo 9 ways on one sheet (lighter, darker, less green, warmer skin and so on). Hold it next to
+                            the booth screen, tap the number that looks closest, and it is saved for this printer. Print again
+                            to fine-tune.</p>
                           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                             <button type="button" class="action-btn" id="btnColorTest" style="width:auto; margin:0;">Print colour
                               test</button>
@@ -76896,12 +76897,27 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var COLOR_PRESET_KEY = 'pb_color_presets';
       function loadColorPresets() { try { var a = JSON.parse(localStorage.getItem(COLOR_PRESET_KEY) || '[]'); return Array.isArray(a) ? a.filter(function (p) { return p && p.name && p.adj; }) : []; } catch (e) { return []; } }
       function storeColorPresets(a) { try { localStorage.setItem(COLOR_PRESET_KEY, JSON.stringify(a.slice(0, 30))); } catch (e) { } }
+      // Built-in starting points (cannot be deleted). Epson L8050: prints came out darker, flatter and greener than the booth
+      // screen (closest old-formula print, Dec 2026: Lightness +15, Green -13 to -15, Sat -5, still a bit dark and flat). On the
+      // natural engine the same midtone lift needs a higher Lightness, black stays black (less flat), and Saturation + is vibrance.
+      var BUILTIN_PRESET_PREFIX = 'builtin:';
+      var BUILTIN_COLOR_PRESETS = [
+        { name: 'Epson L8050: match the screen', adj: { brightness: 35, red: 0, green: -20, blue: 0, hue: 0, sat: 10, face: 0, warm: 0, engine: 'natural' } },
+        { name: 'Natural, no correction', adj: { brightness: 0, red: 0, green: 0, blue: 0, hue: 0, sat: 0, face: 0, warm: 0, engine: 'natural' } }
+      ];
       function colorPresetLabel(p) { return p.name + ' (' + adjSummary(Object.assign(zeroAdj(), p.adj)) + ')'; }
       function renderColorPresets(selectName) {
         var sel = document.getElementById('colorPresetSel'); if (!sel) return;
         var list = loadColorPresets(); sel.innerHTML = '';
-        var first = document.createElement('option'); first.value = ''; first.textContent = list.length ? 'Apply a saved preset\u2026' : 'No saved presets yet'; sel.appendChild(first);
-        list.forEach(function (p) { var o = document.createElement('option'); o.value = p.name; o.textContent = colorPresetLabel(p); sel.appendChild(o); });
+        var first = document.createElement('option'); first.value = ''; first.textContent = 'Apply a preset\u2026'; sel.appendChild(first);
+        var grp = document.createElement('optgroup'); grp.label = 'Starting points';
+        BUILTIN_COLOR_PRESETS.forEach(function (p) { var o = document.createElement('option'); o.value = BUILTIN_PRESET_PREFIX + p.name; o.textContent = p.name; grp.appendChild(o); });
+        sel.appendChild(grp);
+        if (list.length) {
+          var mine = document.createElement('optgroup'); mine.label = 'My presets';
+          list.forEach(function (p) { var o = document.createElement('option'); o.value = p.name; o.textContent = colorPresetLabel(p); mine.appendChild(o); });
+          sel.appendChild(mine);
+        }
         if (selectName) sel.value = selectName;
       }
       function setupColorPresetListeners() {
@@ -76920,7 +76936,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           nameEl.value = ''; renderColorPresets(name); say('Saved preset \u201c' + name + '\u201d.');
         });
         if (sel) sel.addEventListener('change', function () {
-          var p = loadColorPresets().filter(function (x) { return x.name === sel.value; })[0];
+          var v = sel.value, p = v.indexOf(BUILTIN_PRESET_PREFIX) === 0
+            ? BUILTIN_COLOR_PRESETS.filter(function (x) { return BUILTIN_PRESET_PREFIX + x.name === v; })[0]
+            : loadColorPresets().filter(function (x) { return x.name === v; })[0];
           if (!p) return;
           // A preset saved before Natural colour existed keeps the old formula it was tuned with.
           commitViewAdj(Object.assign(zeroAdj(), p.adj, { engine: pbAdjEngine(p.adj) })); say('Applied \u201c' + p.name + '\u201d.');
@@ -76928,6 +76946,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var del = document.getElementById('btnDelColorPreset');
         if (del) del.addEventListener('click', function () {
           if (!sel || !sel.value) { say('Pick a preset to delete.'); return; }
+          if (sel.value.indexOf(BUILTIN_PRESET_PREFIX) === 0) { say('Starting points are built in and cannot be deleted.'); return; }
           var gone = sel.value; storeColorPresets(loadColorPresets().filter(function (p) { return p.name !== gone; }));
           renderColorPresets(); say('Deleted \u201c' + gone + '\u201d.');
         });
@@ -76937,9 +76956,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // on paper. Each patch is the current setting plus one small step (Natural colour engine). Printing again from the new
       // setting fine-tunes it.
       var COLOR_TEST_STEPS = [
-        ['Now', {}], ['Brighter faces', { face: 15 }], ['Darker faces', { face: -15 }],
-        ['Warmer skin', { warm: 15 }], ['Cooler skin', { warm: -15 }], ['Less green', { green: -8 }],
-        ['More green', { green: 8 }], ['Lighter', { brightness: 10 }], ['Softer colours', { sat: -12 }]
+        ['Now', {}], ['Lighter', { brightness: 10 }], ['Darker', { brightness: -10 }],
+        ['Brighter faces', { face: 15 }], ['Less green', { green: -8 }], ['More green', { green: 8 }],
+        ['Warmer skin', { warm: 15 }], ['Cooler skin', { warm: -15 }], ['Richer colours', { sat: 12 }]
       ];
       var colorTestSrc = null, colorTestBase = null;
       function colorTestVariant(base, step) {
@@ -77010,7 +77029,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (ok) {
             renderColorTestPick();
             document.getElementById('colorTestPick').hidden = false;
-            say('Test sent. Look at the faces and the backdrop, then tap the number that looks most natural.');
+            say('Test sent. Hold it next to the booth screen and tap the number that looks closest.');
           } else say('The printer did not take the test sheet. Check the printer and try again.');
         } catch (e) { say('Colour test failed: ' + ((e && e.message) || e)); }
         finally {

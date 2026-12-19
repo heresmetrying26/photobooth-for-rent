@@ -488,6 +488,12 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-19', title: 'Android 1.2.112 & Website: Epson L8050 over USB always uses Epson photo mode first', for: ['website', 'android'], android: '1.2.112',
+    items: [
+      '🖨️ Epson L8050 plugged into the tablet by USB: the app now always prints with Epson’s own photo mode first (the one that fixed the colour bands and blinking), even when the printer also offers a second USB print mode. Before, some printers got the other mode, which could leave the printer blinking with the photo stuck in the queue. The other mode is only tried when Epson photo mode cannot start at all.'
+    ]
+  },
+  {
     date: '2026-12-18', title: 'Desktop 1.1.196, Android 1.2.111, iPad & iPhone 1.1.119 & Website: sharper DNP & dye-sublimation prints, Epson L8050 4×6 fix on iPad, and paper sheet counter per event', for: ['website', 'app', 'android', 'ipad'], app: '1.1.196', android: '1.2.111', ipad: '1.1.119',
     items: [
       '🖨️ Sharper DNP and dye-sublimation prints (Windows laptop app 1.1.196 & Website): prints sent to DNP, HiTi, Citizen, Mitsubishi and other dye-sublimation photo printers now match the printer’s exact sheet size instead of being stretched a second time by Windows (including tablets printing through a Windows Print Station laptop). On the laptop, those prints also go out at full quality without extra photo compression, and all dye-sublimation prints get a light sharpen made for paper. Digital and QR copies, Canon SELPHY, instax, Epson/Canon inkjet, receipt printers, and older apps keep their current behaviour, and saved Print alignment settings are mapped to stay where prints landed before.',

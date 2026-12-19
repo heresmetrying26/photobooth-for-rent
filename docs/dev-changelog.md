@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-19 - Android 1.2.113 (versionCode 315): L8050 ESC/P-R job byte-for-byte back to the November rainbow fix
+
+- **Ask (Rhox):** put Android L8050 printing back to the November rainbow fix (Android 1.2.15, `99b42f47`), Android only.
+- **Compared** `printEpsonL` / `printEscpr` / `l8050EscprConfig` / `EscprJob.streamWithConfig` / `usbRawStream` at `99b42f47` vs main. Same: dsnd 24-bit RGB, setq cp 0x00, seti 0..0 + chku 01 01 (borderless), setn 01, 360 dpi High default, plain bulk USB with bulk-IN drain thread. Different: (1) job trailer gained `REMOTE1 LD 00 00` before `JE` in 1.2.37 (`d0e90d7e`) for every ESC/P-R job; (2) borderless now off on plain paper and on sizes outside `epsonBorderlessPaper` (1.2.110 / 1.2.37); (3) stale bulk-IN read before a job; (4) USB L8050 never takes the IPP job (1.2.112).
+- **Change (`EscprJob.kt`):** LD is sent only for RHV2 jobs or non-L8050 configs (`cfg.rhv2 || !cfg.l8050Geo`), so the L8050 dsnd job (USB and Android Wi-Fi) ends `endp endj ESC@ REMOTE1 JE ESC 00 00 00` as in 1.2.15. (2)-(4) kept: they only skip jobs the printer refuses or reads. L3210/L3276 360 dpi and other ESC/P-R models unchanged. iPad unchanged.
+- **Checks:** test-epson-l8050 (same 3 old failures), simulate-ipad-l8050-print, test-ipad-manual-ip-printer, test-ipad-l8050-driver-job, test-updates-notes. Not printed on a real L8050.
+
 ## 2026-12-19 - Android 1.2.112 (versionCode 314) & Website: USB Epson L8050 always ESC/P-R first (Sarah Jane, blinking + "1 print in the queue")
 
 - **Report:** tablet + Epson L8050 on USB, blinking error lights again "like before" (the rainbow-fix time), print stuck at "1 print in the queue".

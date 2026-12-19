@@ -4,6 +4,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-20 - Android 1.2.115 (versionCode 317): L8050 USB ESC/P-R job exactly as the November rainbow fix (Android 1.2.15, `99b42f47`)
+
+- **Ask (Rhox):** follow the November fix exactly (after 1.2.114 = 1.2.110 behaviour). Android only.
+- **Compared** the L8050 USB path (`l8050EscprConfig`, `printEpsonL`, `printEscpr`, the dispatcher in `usbListInto`/print, `EscprJob.streamWithConfig`, `usbRawStream`) at 1.2.15 and main. Same already: dsnd 24-bit RGB, setq cp 0x00, seti 0..0 + chku 01 01, setn 01, 360 dpi default, plain bulk USB with the bulk-IN reader thread, the 4-ink raster blocked, and the IPP-over-USB check (`ipp = usbIppIface(d) != null` was in 1.2.15 too).
+- **Changes (L8050 only):** (1) `EscprJob.kt`: `LD` is sent only for RHV2 jobs or non-L8050 configs, so the L8050 dsnd job ends `endp endj ESC@ REMOTE1 JE ESC 00 00 00` as in 1.2.15. (2) `l8050EscprConfig`: `borderless = borderless` again (1.2.110 had turned borderless off on plain paper); `EscprJob` borderless geometry for a size outside `epsonBorderlessPaper` is back to the 1.2.15 rounding. (3) `usbRawStream(drainStale = false)` for every L8050 call: no stale bulk-IN read before the job. Other printers keep the drain.
+- **Kept (not print bytes):** USB report logging, `usbSession` tolerating a failed `setInterface` on alt 0, other models' paths.
+- **Not undone on purpose:** 1.2.112 (USB L8050 never takes IPP) stays out, as in 1.2.114 and in 1.2.15.
+- **Heads-up:** borderless on plain paper is sent again. 1.2.110 removed it because the L8050 can stall; the November job did send it. If a plain-paper borderless job blinks, put (2) back.
+- **Checks:** assemble-booth, booth-startup, print-alignment, camera-quality, updates-notes, test-epson-l8050 (same 3 old failures). Kotlin not compiled here (CI compiles it); not printed on a real L8050.
+
 ## 2026-12-20 - Android 1.2.114 (versionCode 316) & Website: Epson L8050 USB follows Android 1.2.110 again
 
 - **Ask (Rhox):** follow version 1.2.110 for the L8050 on Android for now (Sarah Jane's tablet).

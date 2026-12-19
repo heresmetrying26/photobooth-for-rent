@@ -71581,6 +71581,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         } catch (e) { return false; }
       }
       // L3210-family 4-ink ESC i raster (720/1440 dpi beta) uses 59-nozzle CMYK offsets and must NEVER run on the 6-ink ESC/P-R L8050/L18050, nor when the APK's native Kotlin L3210 engine is present.
+      // printEpsonL errors raised before any photo data went to the printer (wrong model, no access, no plain printer port).
+      function l8050UsbEscprNotStarted(e) { return /not one of the hardcoded|permission not granted|could not open usb|not a supported printer|no compatible usb printer|could not initialize printer usb|does not support usb host/i.test((e && e.message) || ''); }
       function epsonRasterBetaAllowed(p) {
         return !!(p && p.epsonL && !isEpsonL8050(p) && !(isEpsonL3210(p) && l3210HiResAvailable(p)) && !/\b(L\s?18050|ET-?18100)\b/i.test(String(p.name || '')));
       }
@@ -73215,6 +73217,20 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           return;
         }
         if (!p.ipp) throw new Error(p.name + ' only takes receipts. Pick a photo printer.');
+        // Epson L8050 on a tablet's USB that the app listed as an IPP printer: send Epson's own ESC/P-R job first, the way that
+        // printed after the rainbow fix (the IPP photo job left a client's L8050 blinking with the print stuck in the queue).
+        // The IPP job is only tried when the ESC/P-R job could not start at all.
+        if (p.usb && isEpsonL8050(p) && window.__PBNet && typeof window.__PBNet.printEpsonL === 'function') {
+          try {
+            const packU = wifiPackPages(all, cv => cv.toDataURL('image/jpeg', 0.95));
+            const blU = !!(wo.borderless && EPSON_ESCPR_BORDERLESS.some(([w, h]) => Math.abs(Math.min(paper.w, paper.h) - w) <= 3.5 && Math.abs(Math.max(paper.w, paper.h) - h) <= 4));
+            await wifiJob(id => window.__PBNet.printEpsonL(id, p.ip, paper.w, paper.h, packU.copies, JSON.stringify(packU.pics), JSON.stringify(Object.assign({}, wo, { borderless: blU }))), packU.ms);
+            return;
+          } catch (e) {
+            if (!l8050UsbEscprNotStarted(e)) throw e;
+            try { if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'L8050 USB ESC/P-R did not start (' + ((e && e.message) || e) + '), trying IPP', null, true); } catch (e2) { }
+          }
+        }
         if (p.usb) showToast('Allow USB access on the tablet if it asks.', 3000);
         await wifiPhotoJob(all, paper, p, wo);
       }

@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-19 - Android 1.2.112 (versionCode 314) & Website: USB Epson L8050 always ESC/P-R first (Sarah Jane, blinking + "1 print in the queue")
+
+- **Report:** tablet + Epson L8050 on USB, blinking error lights again "like before" (the rainbow-fix time), print stuck at "1 print in the queue".
+- **Checked:** the ESC/P-R (dsnd, 360 dpi default, RHV2 off) L8050 path is unchanged since 1.2.40 (`EscprJob.kt` last touched 2026-11-29, `l8050EscprConfig` rhv2 default false, `epsonRasterBetaAllowed` still blocks the 4-ink raster for L8050). No later commit undid the rainbow fix. One gap found: `usbListInto` / `printFromHelper` check IPP-over-USB (7/1/4) before the hardcoded Epson L list, so an L8050 unit that also offers IPP over USB was listed `ipp: true, epsonL: false` and printed with the IPP JPEG job, never ESC/P-R.
+- **Change:** `usbL8050Escpr(d)` (L8050 by PID/name + a plain 7/1/1-2 printer interface) makes `ipp` false for it, so it goes `epsonL` -> `printEpsonL` (ESC/P-R dsnd). Booth page: a USB L8050 still listed as IPP (older APK) first gets `printEpsonL`; IPP only when `l8050UsbEscprNotStarted(e)` (the job never started).
+- **Not verified:** Kotlin not compiled here; no L8050 here; which way her tablet printed is unknown (Admin > Printer reports `usb-04b8-1331` or Copy log would show it).
+
 ## 2026-12-18 - Release Desktop 1.1.196 / Android 1.2.111 (versionCode 313) / iPad & iPhone 1.1.119 (build 128) & Website
 
 - **Carries three commits** combined cleanly on `origin/main` (`da1ddb26`) in worktree `C:\pbdyesharp` (branch `release-1.1.196`):

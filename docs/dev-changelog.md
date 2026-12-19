@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-20 - Android 1.2.114 (versionCode 316) & Website: Epson L8050 USB follows Android 1.2.110 again
+
+- **Ask (Rhox):** follow version 1.2.110 for the L8050 on Android for now (Sarah Jane's tablet).
+- **Change:** reverted the two later L8050 changes. `EscprJob.kt` (1.2.113): the `LD` trailer is sent for every job again, as in 1.2.110. `NetPrintBridge.kt` (1.2.112): removed `usbL8050Escpr`, so `usbListInto` and `printEpsonL` use `usbIppIface(d) != null` for `ipp` as before. Booth page (1.2.112, `protected/src/booth.src.html`): removed `l8050UsbEscprNotStarted` and the "USB L8050 listed as IPP tries `printEpsonL` first" block before `wifiPhotoJob`. `git diff android-v1.2.110 -- EscprJob.kt NetPrintBridge.kt` is empty. Kept from 1.2.110: direct plain-bulk dsnd (no CBT), no borderless on plain paper.
+- **Heads-up:** with the IPP rule back, an L8050 that also offers IPP over USB is listed and printed as IPP again (the 1.2.112 report: blinking, "1 print in the queue"). If Sarah's L8050 still blinks on 1.2.114, send Admin > Printer report / Copy log (`usb-04b8-1331`) and re-apply 1.2.112 only.
+- **Checks:** assemble-booth --check, test-booth-startup, test-print-alignment, test-camera-quality, test-updates-notes. Kotlin not compiled here; not printed on a real L8050.
+
 ## 2026-12-19 - Android 1.2.113 (versionCode 315): L8050 ESC/P-R job byte-for-byte back to the November rainbow fix
 
 - **Ask (Rhox):** put Android L8050 printing back to the November rainbow fix (Android 1.2.15, `99b42f47`), Android only.

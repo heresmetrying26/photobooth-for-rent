@@ -632,9 +632,7 @@ object EscprJob {
             trl.put(bytes(0x1B, 0x6A, 0x00, 0x00, 0x00, 0x00), ascii("endj"))
             trl.put(bytes(0x1B, 0x40))
             trl.put(bytes(0x1B, 0x28, 0x52, 0x08, 0x00, 0x00), ascii("REMOTE1"))
-            // LD (Load Default, as libescpr2 SendEndJob & the Windows L8050 driver end a job). The plain RGB (dsnd) L8050 job
-            // ends without it, exactly as the November rainbow-fix job (Android 1.2.15) that printed on clients' L8050s over USB.
-            if (cfg.rhv2 || !cfg.l8050Geo) trl.put(bytes(0x4C, 0x44, 0x00, 0x00))
+            trl.put(bytes(0x4C, 0x44, 0x00, 0x00)) // LD (Load Default — matches libescpr2 SendEndJob & Windows L8050 driver)
             trl.put(bytes(0x4A, 0x45, 0x01, 0x00, 0x00))
             trl.put(bytes(0x1B, 0x00, 0x00, 0x00))
             emit(trl.toByteArray())

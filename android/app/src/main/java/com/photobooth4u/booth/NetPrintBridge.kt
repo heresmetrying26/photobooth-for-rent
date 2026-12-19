@@ -1589,10 +1589,6 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         usbIfaces(d).firstOrNull { it.interfaceClass == 7 && it.interfaceSubclass == 1 && it.interfaceProtocol in 1..2 && hasBulkPair(it) }
             ?: usbIfaces(d).firstOrNull { it.interfaceClass == 7 && it.interfaceSubclass == 1 && it.interfaceProtocol in 1..2 }
 
-    /** A USB Epson L8050 with a plain printer interface: printed with ESC/P-R (dsnd), never the IPP-over-USB photo job. */
-    private fun usbL8050Escpr(d: UsbDevice): Boolean =
-        EpsonLModels.match(d, usbIds[d.deviceName]) == "L8050" && usbRawIface(d) != null
-
     private fun usbProduct(d: UsbDevice): String? =
         if (usb?.hasPermission(d) == true) try { d.productName?.trim()?.takeIf { it.isNotEmpty() } } catch (_: Exception) { null } else null
 
@@ -2512,9 +2508,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             // DNP dye-sub printers are known by vendor + product id, so they need no USB access to be listed.
             val dnpModel = usbDnpModel(d)
             val dnp = dnpModel != null
-            // Epson L8050: always Epson's own ESC/P-R first (the way that printed on real units after the rainbow fix), even when the
-            // printer also offers IPP over USB. The IPP photo job is only used when it has no plain printer interface at all.
-            val ipp = !dnp && !usbL8050Escpr(d) && usbIppIface(d) != null
+            val ipp = !dnp && usbIppIface(d) != null
             val raw = !dnp && !ipp && usbRawIface(d) != null && usbLooksLikeReceipt(d)
             // Hardcoded Epson L-series check first — no USB control transfer required,
             // so the printer appears in the list the moment permission is granted.
@@ -4838,7 +4832,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                     return null
                 }
 
-                val ipp = !usbL8050Escpr(d) && usbIppIface(d) != null
+                val ipp = usbIppIface(d) != null
                 val raw = !ipp && usbRawIface(d) != null && usbLooksLikeReceipt(d)
                 var epsonL = !ipp && !raw && EpsonLModels.isKnown(d, usbIds[d.deviceName])
                 val escpr = !ipp && !raw && !epsonL && usbIsEscpr(d)

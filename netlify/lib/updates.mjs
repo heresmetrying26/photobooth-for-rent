@@ -488,6 +488,12 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-19', title: 'Android 1.2.113: Epson L8050 prints exactly the way it did after the colour-band fix', for: ['android'], android: '1.2.113',
+    items: [
+      '🖨️ Epson L8050 on the Android tablet: each photo is now sent to the printer exactly as it was after last November’s colour-band (rainbow) fix, which printed reliably. A small extra end-of-photo instruction added later has been taken out, as it may leave the printer blinking without printing. Other printers are unchanged.'
+    ]
+  },
+  {
     date: '2026-12-19', title: 'Android 1.2.112 & Website: Epson L8050 over USB always uses Epson photo mode first', for: ['website', 'android'], android: '1.2.112',
     items: [
       '🖨️ Epson L8050 plugged into the tablet by USB: the app now always prints with Epson’s own photo mode first (the one that fixed the colour bands and blinking), even when the printer also offers a second USB print mode. Before, some printers got the other mode, which could leave the printer blinking with the photo stuck in the queue. The other mode is only tried when Epson photo mode cannot start at all.'

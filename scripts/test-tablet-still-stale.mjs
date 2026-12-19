@@ -61,7 +61,7 @@ assert.equal(match(lone, { w: 16, h: 9, g: new Float32Array(144) }), 1, 'differe
 
 // Wiring: the shot path takes the signature before the frame is filtered/rotated and hands it to the upgrade, which checks it.
 const cap = grab(src, 'async function captureShot(index)');
-assert.match(cap, /const live = grabFrameCanvas\(\);[\s\S]*shotSceneSig\(live,[\s\S]*finalizeShotCanvas\(live, index\);[\s\S]*tabletStillStart\(index, liveSig\)/, 'captureShot must sign the live frame before finalize and pass it on');
+assert.match(cap, /const live = grabFrameCanvas\(\);[\s\S]*shotSceneSig\(live,[\s\S]*finalizeShotCanvas\(live, index(, epoch)?\);[\s\S]*tabletStillStart\(index, liveSig\)/, 'captureShot must sign the live frame before finalize and pass it on');
 const up = grab(src, 'async function tabletStillUpgrade(index, inst, shots, liveSig)');
 assert.match(up, /shotSceneMatch\(liveSig, shotSceneSig\(bmp, sx, sy, sw, sh, mirStill, liveSig\.w, liveSig\.h\)\)[\s\S]*SHOT_SCENE_MIN[\s\S]*throw/, 'upgrade must reject a different scene');
 assert.ok(up.indexOf('shotSceneMatch') < up.indexOf('finalizeShotCanvas(c, index)'), 'check must run before the photo replaces the frame');

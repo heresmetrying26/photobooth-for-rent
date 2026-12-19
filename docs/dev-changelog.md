@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-19 - Webcam "Full camera resolution": first photo of a session was the previous session's last photo (website; apps on next release)
+
+- **Report (Shekinah Borbolla, website booth in Chrome):** photo 1 of the next session was the last photo of the previous one; a new tab per session hid it.
+- **Cause:** `webcamMaxShot` (external webcam, `webcamRes.photo === 'max'`, `ImageCapture.takePhoto()` / laptop helper `/uvc/capture?mode=max`) swapped the camera's full-size photo in with no check. A webcam that returns an old buffered photo replaced the correct live frame. The 2026-12-10 scene-match fix (`1f51961`) only covered the Android tablet path (`tabletStillUpgrade`).
+- **Fix (`protected/src/booth.src.html`):** per-session epoch (`pbBeginShotEpoch` in `startSession`, `finalizeShotCanvas(c, index, epoch)` refuses a photo from an earlier session); live frame signed before the full-size photo may replace it (`webcamMaxShot(index, liveSig)`: scene match to the live frame, refused if it matches the previous session's last photo better than the live frame, `pbStillClashesPrevSession`); byte-level repeat detector over the last 8 stills (`pbStillIsRepeat`, also on the tablet path); `webcamFreshFrame` waits for the next real video frame before the first grab. Diagnostics lines: `webcam-max-stale`, `shot-foreign`.
+- **Checks:** `scripts/test-webcam-still-stale.mjs`, `scripts/test-session-no-carryover-sim.mjs` (runs the real functions on git HEAD and on the fix with a misbehaving fake camera; HEAD shows the bug), `test-tablet-still-stale`, `test-camera-quality` (75), `test-booth-startup`, `test-print-alignment`, `assemble-booth --check`. Not run on a real webcam. iPad's native camera path takes a fresh `AVCapturePhotoOutput` photo per shot and was left alone.
+- **Release:** the website gets it on deploy. Desktop, Android and iPad bundle `booth.html`, so they need their next release (Desktop needs the Windows build and `smoke-test.ps1` first; Mac not checkable here).
+
 ## 2026-12-19 - Android 1.2.113 (versionCode 315): L8050 ESC/P-R job byte-for-byte back to the November rainbow fix
 
 - **Ask (Rhox):** put Android L8050 printing back to the November rainbow fix (Android 1.2.15, `99b42f47`), Android only.

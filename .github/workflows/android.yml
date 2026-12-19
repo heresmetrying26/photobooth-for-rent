@@ -1,10 +1,19 @@
 # Builds the photobooth4u Android Kiosk APK (android/) on GitHub Actions.
 # Run it from the repo's Actions tab ("Android app" -> Run workflow), or push a
 # tag like android-v1.0.0 to attach the APK to a GitHub release.
+# Releasing without a computer: Actions -> "Android app" -> Run workflow on branch main, and type the version
+# (for example 1.2.114) in "release_version". It must match versionName in android/app/build.gradle. The run builds
+# the APK, creates the android-v<version> tag and release, and deploys the APK for in-app updates, like a tag push.
 name: Android app
 
 on:
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Release this version (for example 1.2.114). Leave empty to only build the APK. Run on branch main.'
+        required: false
+        default: ''
+        type: string
   push:
     tags: ['android-v*']
 
@@ -21,6 +30,27 @@ jobs:
         working-directory: android
     steps:
       - uses: actions/checkout@v4
+      - name: Work out the release tag (tag push, or Run workflow with a version)
+        working-directory: .
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.release_version }}
+        run: |
+          tag=""
+          if [[ "$GITHUB_REF" == refs/tags/android-v* ]]; then
+            tag="$GITHUB_REF_NAME"
+          elif [ -n "$INPUT_VERSION" ]; then
+            v="${INPUT_VERSION#android-v}"
+            [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::release_version must look like 1.2.114"; exit 1; }
+            [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "::error::Run the release on branch main (this run is on $GITHUB_REF)"; exit 1; }
+            gv=$(sed -n 's/.*versionName "\(.*\)".*/\1/p' android/app/build.gradle | head -n 1)
+            [ "$gv" = "$v" ] || { echo "::error::release_version $v does not match versionName $gv in android/app/build.gradle"; exit 1; }
+            if git ls-remote --exit-code --tags origin "refs/tags/android-v$v" >/dev/null 2>&1; then
+              echo "::error::Tag android-v$v already exists"; exit 1
+            fi
+            tag="android-v$v"
+          fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          echo "Release tag for this run: ${tag:-none (build only)}"
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -109,13 +139,14 @@ jobs:
         with:
           name: photobooth4u-android-apk
           path: android/dist/photobooth4u-kiosk-android.apk
-      - if: startsWith(github.ref, 'refs/tags/android-v')
+      - if: env.RELEASE_TAG != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
           files: android/dist/photobooth4u-kiosk-android.apk
           make_latest: false
-      - if: startsWith(github.ref, 'refs/tags/android-v')
+      - if: env.RELEASE_TAG != ''
         name: Deploy APK to Netlify CDN
         working-directory: .
         run: |
@@ -126,7 +157,7 @@ jobs:
           mkdir -p public/downloads
           cp android/dist/photobooth4u-kiosk-android.apk public/downloads/photobooth4u-kiosk-android.apk
           git add public/downloads/photobooth4u-kiosk-android.apk
-          git commit -m "Deploy Android ${{ github.ref_name }} APK to Netlify CDN for in-app updates" || echo "No changes to commit"
+          git commit -m "Deploy Android ${{ env.RELEASE_TAG }} APK to Netlify CDN for in-app updates" || echo "No changes to commit"
           for i in 1 2 3 4 5; do
             git push origin main && break
             git pull --rebase origin main

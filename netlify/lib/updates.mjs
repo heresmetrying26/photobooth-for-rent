@@ -488,6 +488,12 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-20', title: 'Android 1.2.114 & Website: Epson L8050 over USB back to how it printed in version 1.2.110', for: ['website', 'android'], android: '1.2.114',
+    items: [
+      '🖨️ Epson L8050 plugged into the Android tablet by USB: printing is set back to exactly how it worked in version 1.2.110, while we check a client’s printer that kept blinking. The later changes to this printer (the photo-mode-first rule and the shorter end-of-photo message) have been taken out for now. Other printers are unchanged.'
+    ]
+  },
+  {
     date: '2026-12-19', title: 'Android 1.2.113: Epson L8050 prints exactly the way it did after the colour-band fix', for: ['android'], android: '1.2.113',
     items: [
       '🖨️ Epson L8050 on the Android tablet: each photo is now sent to the printer exactly as it was after last November’s colour-band (rainbow) fix, which printed reliably. A small extra end-of-photo instruction added later has been taken out, as it may leave the printer blinking without printing. Other printers are unchanged.'

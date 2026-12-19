@@ -12,6 +12,10 @@
 //
 // What this can't prove: how the real L8050 firmware reacts to a byte stream (it is closed source). It proves our side sends a
 // complete, well-formed job that ends the way Epson's own drivers end one, on the port we expect, within the time limits.
+//
+// Since 2026-12-18 a 4x6 sheet goes to the L8050 laid out like Epson's own driver job (RHV2 bands, EscprJob.Config.driverJob); that
+// layout is checked byte for byte against the Windows driver in scripts/test-ipad-l8050-driver-job.mjs. The photo rows simulated here
+// are the "Simple" job (Setup > Printer > Epson print mode), the one iPad apps up to 1.1.118 sent. Both go through the same senders.
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -62,6 +66,7 @@ const helpers = {
   ascii: (s) => [...Buffer.from(s, 'utf8')],
   be16: (v) => [(v >> 8) & 0xff, v & 0xff],
   be32: (v) => [(v >>> 24) & 0xff, (v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff],
+  driverJobId: () => [0x00, 0x01, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa],
 };
 function runBlock(js, outName, ctx) {
   const names = Object.keys(ctx);
@@ -69,8 +74,8 @@ function runBlock(js, outName, ctx) {
   return new Function(...names, `${js}\nreturn ${outName};`)(...names.map((k) => ctx[k]));
 }
 
-// L8050 defaults, from EscprNet.l8050EscprConfig with the booth's options for a 4x6 glossy borderless print.
-const L8050_CFG = { dpi: 360, mediaCode: 0x34, qualityCode: 2, borderless: true, l8050Geo: true, sendSetiChku: true, mono: false, sendSetm: false, rhv2: false };
+// EscprNet.l8050EscprConfig for a 4x6 glossy borderless print in the "Simple" Epson print mode ({"escprStyle":"rgb"}).
+const L8050_CFG = { dpi: 360, mediaCode: 0x34, qualityCode: 2, borderless: true, l8050Geo: true, sendSetiChku: true, mono: false, sendSetm: false, rhv2: false, driverJob: false };
 // Geometry of the L8050 4x6 borderless branch of streamWithConfig at 360 dpi.
 const GEO = { useDpi: 360, is4x6: true, paperW: 1440, paperH: 2160, blLeftPx: 38, blTopPx: 11, areaW: 1516, areaH: 2200, useBleed: true };
 GEO.marginTop = -GEO.blTopPx; GEO.marginLeft = -GEO.blLeftPx;
@@ -78,8 +83,8 @@ GEO.marginTop = -GEO.blTopPx; GEO.marginLeft = -GEO.blLeftPx;
 function jobHeader(cfg = L8050_CFG) {
   return Buffer.from(runBlock(hdrJs, 'hdr', { ...helpers, ...GEO, cfg }));
 }
-function jobTrailer(src = trlJs) {
-  return Buffer.from(runBlock(src, 'trl', { ...helpers }));
+function jobTrailer(src = trlJs, cfg = L8050_CFG) {
+  return Buffer.from(runBlock(src, 'trl', { ...helpers, cfg }));
 }
 
 // PackBits by pixel, copied from EscprJob.packBitsInto.
@@ -470,7 +475,8 @@ function guardCopy() {
   const checks = [
     [/let useLpdFirst = \(isL8050 && rawOpenNow\) \? false : \(wantLpd \|\|\s*\n\s*\(savedRawPort == 0 && savedLpdPort > 0\) \|\|\s*\n\s*\(!rawOpenNow && PrinterProbe\.isPortOpen\(ip: host, port: lpdPort, timeout: 1\.2\)\)\)/, VC, 'port choice in sendEscprPrint'],
     [/catch let f as EscprNet\.Failure where f\.unreached \{\s*\n\s*if PrinterProbe\.isPortOpen\(ip: host, port: lpdPort/, VC, 'falls back to LPD only when 9100 was never reached'],
-    [/rhv2: \(opts\["rhv2"\] as\? Bool\) \?\? false/, SWIFT, 'L8050 default is plain RGB rows (rhv2 off)'],
+    [/rhv2: driverJob \? true : \(\(opts\["rhv2"\] as\? Bool\) \?\? false\)/, SWIFT, 'Simple mode is plain RGB rows (rhv2 off); the driver job is RHV2'],
+    [/let driverJob = is4x6 && style != "rgb"/, SWIFT, 'only {"escprStyle":"rgb"} (or a size other than 4x6) sends the Simple job'],
     [/default: mediaCode = EscprJob\.mediaEpsonGlossy/, SWIFT, 'L8050 default paper is Epson glossy'],
     [/dsndHdr\[14\] = useRle \? 1 : 0/, SWIFT, 'photo row header layout'],
     [/dst\[pos\] = UInt8\(\(257 - run\) & 0xFF\)/, SWIFT, 'PackBits run code'],
@@ -507,7 +513,7 @@ async function main() {
   report('iPad job is a complete ESC/P-R job (every row decodes, page and job ended)', v.complete && v.rows === GEO.areaH,
     `${v.rows} rows, ${(v.bytes / 1e6).toFixed(1)} MB, order: ${[...new Set(v.order)].join(' > ')}${v.errors.length ? '; ' + v.errors.join('; ') : ''}`);
   report('Job ends the way Epson\'s own drivers do (endj, ESC @, REMOTE1 LD JE)', v.epsonEnd, 'last remote block: ' + v.remoteEnd);
-  const oldTrl = jobTrailer(trlJs.replace(/^.*0x4C, 0x44, 0x00, 0x00.*$/m, ''));
+  const oldTrl = jobTrailer(trlJs.replace(/^.*0x4C, 0x44, 0x00, 0x00.*$/gm, ''));
   const c2 = new EscprChecker(); c2.feed(wholeJob({ trailer: oldTrl })); const v2 = c2.verdict();
   report('Before this fix (iPad 1.1.116) the job ended without LD, unlike Epson\'s drivers', !v2.epsonEnd, 'old last remote block: ' + v2.remoteEnd);
   const sj = chk.setj;

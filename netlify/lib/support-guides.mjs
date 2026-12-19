@@ -2692,6 +2692,7 @@ export const LIVE_UI_SECTIONS = [
       "▯ Portrait (0)",
       "▭ Landscape (0)",
       "Clear list",
+      "Restart count",
       "↻ Refresh printers",
       "⏳ Unprinted (0)",
       "⏹ Stop",
@@ -2710,8 +2711,7 @@ export const LIVE_UI_SECTIONS = [
       "🔁 Repeat 1 photo",
       "+ New template",
       "🎨 Customize in Template Maker",
-      "📥 Done — Go to Queue →",
-      "Refresh"
+      "📥 Done — Go to Queue →"
     ]
   },
   {

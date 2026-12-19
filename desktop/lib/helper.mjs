@@ -1680,6 +1680,18 @@ $doc.add_PrintPage({
         [Console]::Out.WriteLine(('info|Epson L8050 borderless 4x6: picture drawn at {0}% across and {1}% along so the driver''s enlargement does not trim the edges' -f [Math]::Round($bw / $page.Width * 100, 1), [Math]::Round($bh / $page.Height * 100, 1)))
         & $drawCrisp ([single](-$hx + $cx - $bw / 2)) ([single](-$hy + $cy - $bh / 2)) $bw $bh
         }
+      } elseif ($DyeSub -and -not $Selphy -and $aw -le 0 -and $edgeScale -ge 1 -and $e.Graphics.DpiX -gt 0 -and $e.Graphics.DpiY -gt 0 -and [Math]::Abs($img.Width - $page.Width * $e.Graphics.DpiX / 100) -le 3 -and [Math]::Abs($img.Height - $page.Height * $e.Graphics.DpiY / 100) -le 3) {
+        # A dye-sub page the booth drew at this sheet's own pixels (DNP, HiTi, Citizen...): one picture pixel on one printer dot,
+        # no second resize (same as the print worker, winprint-worker.mjs).
+        $kx = 100.0 / $e.Graphics.DpiX; $ky = 100.0 / $e.Graphics.DpiY
+        $ox = [Math]::Round((-$hx + ($page.Width - $img.Width * $kx) / 2) / $kx) * $kx
+        $oy = [Math]::Round((-$hy + ($page.Height - $img.Height * $ky) / 2) / $ky) * $ky
+        $e.Graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
+        $e.Graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
+        $dst = New-Object System.Drawing.RectangleF ([single]$ox), ([single]$oy), ([single]($img.Width * $kx)), ([single]($img.Height * $ky))
+        $src = New-Object System.Drawing.RectangleF 0, 0, ([single]$img.Width), ([single]$img.Height)
+        $e.Graphics.DrawImage($img, $dst, $src, [System.Drawing.GraphicsUnit]::Pixel)
+        [Console]::Out.WriteLine(('info|dye-sub page printed pixel for pixel ({0}x{1} at {2} dpi, no resize)' -f $img.Width, $img.Height, [Math]::Round($e.Graphics.DpiX)))
       } elseif ($aw -le 0 -and [Math]::Abs(($page.Width / $page.Height) / ($img.Width / $img.Height) - 1) -le 0.04) {
         $bw = [single]($page.Width * $edgeScale); $bh = [single]($page.Height * $edgeScale)
         & $drawCrisp ([single](-$hx + ($page.Width - $bw) / 2)) ([single](-$hy + ($page.Height - $bh) / 2)) $bw $bh
@@ -2668,7 +2680,10 @@ export async function handleHelper(req, path, search) {
     }
     const info = await paperSizes(name), pick = await pickPaper(name, Number(search.get('w')) || 0, Number(search.get('h')) || 0, twoUp);
     const def = info.def && info.sizes.find((x) => x.key === info.def);
-    return json({ ok: true, known: info.sizes.length > 0, match: pick ? { name: pick.name, borderless: !!pick.borderless, isDefault: !!pick.keep, ...(pick.overrodeSplitDefault ? { overrodeSplitDefault: true, splitDefaultName: pick.splitDefaultName || '' } : {}) } : null, def: def ? def.name : (info.def || ''), sizes: info.sizes.slice(0, 40).map((x) => x.name), paperList: info.sizes.slice(0, 80).map((x) => ({ key: x.key, name: x.name, w: Math.round(x.w * 10) / 10, h: Math.round(x.h * 10) / 10, borderless: !!x.borderless })) });
+    // exactSheet: a dye-sub page the booth draws at the driver's own sheet size (its paperList w x h at 300 dpi) is printed pixel for
+    // pixel by the Windows print worker, with no second resize (booth dyeSubSheetPx). Older apps leave it out and the booth draws as before.
+    const exactSheet = IS_WIN && DYE_SUB.test(name) && !IS_SELPHY.test(name);
+    return json({ ok: true, known: info.sizes.length > 0, match: pick ? { name: pick.name, borderless: !!pick.borderless, isDefault: !!pick.keep, ...(pick.overrodeSplitDefault ? { overrodeSplitDefault: true, splitDefaultName: pick.splitDefaultName || '' } : {}) } : null, def: def ? def.name : (info.def || ''), sizes: info.sizes.slice(0, 40).map((x) => x.name), paperList: info.sizes.slice(0, 80).map((x) => ({ key: x.key, name: x.name, w: Math.round(x.w * 10) / 10, h: Math.round(x.h * 10) / 10, borderless: !!x.borderless })), ...(exactSheet ? { exactSheet: true } : {}) });
   }
   if (method === 'POST' && path === '/print') {
     let body;

@@ -4719,7 +4719,7 @@ class RovingBridgeActivity : AppCompatActivity() {
 
             FileInputStream(file).use { input ->
                 conn.outputStream.use { out ->
-                    val buf = ByteArray(16384)
+                    val buf = ByteArray(131072)
                     while (true) {
                         val read = input.read(buf)
                         if (read <= 0) break

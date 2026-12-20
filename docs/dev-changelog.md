@@ -4,6 +4,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-20 - Roving photo send: full quality kept, less waiting (unreleased; target Desktop + Website, then iPad/iPhone and Android roving apps)
+
+- **Report (client, roving photoman, camera phone on the booth Wi-Fi straight to the laptop station):** about 2 minutes for a photo to reach the laptop, getting slower as the event went on.
+- **Cause (read from the code, not measured on a device):** (1) the roving apps send the camera's full-size JPEG as is (cap 80 MB, `ROVE_MAX`); only the cloud `/rove` page shrinks. (2) iOS `uploadFileToLaptop` / `uploadBytesToLaptop` gave up after a fixed 30 s (`lanSession` resource limit 35 s) and restarted from byte 0, so a slow link never finished a big file and the one-at-a-time queue stalled behind it. Android only times out on no progress. (3) `deskIdbBuildPayload` saved the whole desk queue (up to 160 full photos) into one IndexedDB record on every arrival, twice per phone photo, so each new photo cost more than the last.
+- **Change:** quality is NOT reduced. (a) `booth.src.html`: each photo is stored once under `blob:<id>` in the existing `queue` store (no DB version bump, so a stale open window cannot block it); the `active` record (`v: 2`) holds small details only; photos that left the queue are deleted; `deskIdbLoad` reads only photos the window does not already hold and still reads an older save with photos inside the record (moved to their own keys on the next save). (b) iOS: `uploadWaitSeconds(bytes:)` = 30 s + 8 s per MB, max 300 s; `lanSession` resource limit 300 s; the 20 s no-progress limit still ends a dead link quickly. (c) Android: upload write buffer 16 KB to 128 KB.
+- **Checked:** new `scripts/test-desk-queue-persistence.mjs` (mock IndexedDB: one write per new photo, removal, other-window load, older-save migration, missing photo dropped); `assemble-booth.mjs --check` OK; `test-booth-startup` OK; `test-print-alignment` 20; `test-camera-quality` 75; `desktop/test/test-rove-control.mjs` ALL PASS. `npm run build` could not rebuild `rush.mjs` (no `esbuild` in this sandbox), so `netlify/lib/rush.mjs` is unchanged.
+- **Not done:** Swift and Kotlin were not compiled here (no Xcode / Android SDK); no desktop build or smoke test; no `NOTES` entry or version bump (release step); not tried on a real roving phone and laptop. Optional later: a "Send size" choice (Original / Large / Fast) if a venue's Wi-Fi is still too slow.
+
+---
+
 ## 2026-12-20 - Windows laptop app: sharper Epson L8050 prints (unreleased; target next Desktop + Website)
 
 - **Report (client, Surface Pro i7-7660U, app 1.1.196, Epson L8050 Windows driver):** printed 4R looked soft next to the soft copy ("konting sharpen").

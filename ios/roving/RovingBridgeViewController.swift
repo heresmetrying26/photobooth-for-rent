@@ -36,6 +36,14 @@ final class RovingBridgeViewController: UIViewController,
     private static let retryDelaySec: TimeInterval = 2.0
     private static let maxUploadBytes: Int64 = 80 * 1024 * 1024
 
+    /// How long one upload may take in total. Grows with the photo (full-quality DSLR files are 10-30 MB), so a
+    /// slow but moving Wi-Fi link finishes instead of being cut at 30 s and restarted from zero. A dead link is
+    /// still caught within 20 s by the request's no-progress timeout.
+    private static func uploadWaitSeconds(bytes: Int64) -> TimeInterval {
+        let mb = Double(max(bytes, 0)) / 1_048_576.0
+        return min(300.0, 30.0 + mb * 8.0)
+    }
+
     final class SessionPhoto {
         let thumbUrl: URL
         let timeStr: String
@@ -134,7 +142,7 @@ final class RovingBridgeViewController: UIViewController,
         cfg.allowsCellularAccess = false
         cfg.waitsForConnectivity = false
         cfg.timeoutIntervalForRequest = 20
-        cfg.timeoutIntervalForResource = 35
+        cfg.timeoutIntervalForResource = 300
         cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
         cfg.urlCache = nil
         cfg.httpAdditionalHeaders = ["Connection": "close"]
@@ -3165,7 +3173,7 @@ final class RovingBridgeViewController: UIViewController,
         activeTaskLock.unlock()
 
         task.resume()
-        let timedOut = sema.wait(timeout: .now() + 30.0) == .timedOut
+        let timedOut = sema.wait(timeout: .now() + Self.uploadWaitSeconds(bytes: len)) == .timedOut
         if timedOut { task.cancel() }
 
         activeTaskLock.lock()
@@ -3201,7 +3209,7 @@ final class RovingBridgeViewController: UIViewController,
             sema.signal()
         }
         task.resume()
-        if sema.wait(timeout: .now() + 30.0) == .timedOut {
+        if sema.wait(timeout: .now() + Self.uploadWaitSeconds(bytes: Int64(bytes.count))) == .timedOut {
             task.cancel()
             return .retry
         }

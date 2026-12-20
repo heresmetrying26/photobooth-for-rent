@@ -80811,7 +80811,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return _deskIdbPromise;
       }
       var deskIdbSaveTimer = null, deskSyncHold = false;
-      function deskIdbBuildPayload() {
+      // Each photo is stored ONCE under its own key ('blob:<id>'). The 'active' record only holds small details
+      // (names, edits, selection), so a new photo costs one write instead of re-saving every photo in the queue.
+      var deskIdbBlobSaved = {};
+      function deskIdbKeep() {
         var keep = deskQueue;
         if (keep.length > 160) {
           // Always preserve unprinted/pending shots ahead of older printed ones
@@ -80825,13 +80828,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var trimmedSet = typeof Set === 'function' ? new Set(trimmed) : null;
           keep = trimmedSet ? keep.filter(function (x) { return trimmedSet.has(x); }) : keep.slice(-160);
         }
+        return keep;
+      }
+      function deskIdbBuildPayload(keep) {
+        keep = keep || deskIdbKeep();
         return {
+          v: 2,
           seq: deskSeq,
           autoFrom: deskAutoFrom,
           sel: deskSel.slice(),
           items: keep.map(function (it) {
             return {
-              id: it.id, name: it.name, blob: it.blob, used: !!it.used, printed: !!it.printed,
+              id: it.id, name: it.name, used: !!it.used, printed: !!it.printed,
               phone: !!it.phone, adj: it.adj || null, crop: it.crop || null, noAuto: !!it.noAuto, bad: !!it.bad,
               w: Number(it.w) || 0, h: Number(it.h) || 0, orient: it.orient || '',
               createdAt: it.createdAt || Date.now()
@@ -80839,16 +80847,28 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           })
         };
       }
+      // Writes the small record, any photo not saved yet, and removes the photos that left the queue, all in one transaction.
+      function deskIdbWrite(db, onDone) {
+        var keep = deskIdbKeep(), payload = deskIdbBuildPayload(keep);
+        var tx = db.transaction('queue', 'readwrite'), store = tx.objectStore('queue');
+        var wrote = [], gone = [], inKeep = {};
+        keep.forEach(function (it) {
+          inKeep[it.id] = 1;
+          if (it.blob && !deskIdbBlobSaved[it.id]) { store.put(it.blob, 'blob:' + it.id); wrote.push(it.id); }
+        });
+        Object.keys(deskIdbBlobSaved).forEach(function (id) { if (!inKeep[id]) { store.delete('blob:' + id); gone.push(id); } });
+        store.put(payload, 'active');
+        tx.oncomplete = function () {
+          wrote.forEach(function (id) { deskIdbBlobSaved[id] = 1; });
+          gone.forEach(function (id) { delete deskIdbBlobSaved[id]; });
+          if (onDone) onDone(true);
+        };
+        tx.onerror = tx.onabort = function () { if (onDone) onDone(false); };
+      }
       async function deskIdbSaveNow(silentBroadcast) {
         try {
           var db = await deskIdbOpen(); if (!db) return;
-          var payload = deskIdbBuildPayload();
-          await new Promise(function (res) {
-            var tx = db.transaction('queue', 'readwrite');
-            tx.objectStore('queue').put(payload, 'active');
-            tx.oncomplete = function () { res(true); };
-            tx.onerror = function () { res(false); };
-          });
+          await new Promise(function (res) { try { deskIdbWrite(db, res); } catch (e) { res(false); } });
           if (!silentBroadcast) deskBroadcast({ type: 'queue-updated', seq: deskSeq, sel: deskSel });
         } catch (e) { }
       }
@@ -80857,7 +80877,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         clearTimeout(deskIdbSaveTimer);
         deskIdbSaveTimer = null;
         try {
-          if (_deskIdbDb) _deskIdbDb.transaction('queue', 'readwrite').objectStore('queue').put(deskIdbBuildPayload(), 'active');
+          if (_deskIdbDb) deskIdbWrite(_deskIdbDb);
           else deskIdbSaveNow(true);
         } catch (e) { }
       }
@@ -80871,13 +80891,32 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       async function deskIdbLoad() {
         try {
           var db = await deskIdbOpen(); if (!db) return;
+          var prevBlobById = {};
+          deskQueue.forEach(function (it) { if (it && it.blob) prevBlobById[it.id] = it.blob; });
+          // One read: the small record, then only the photos this window does not already hold.
           var data = await new Promise(function (res) {
-            var tx = db.transaction('queue', 'readonly');
-            var r = tx.objectStore('queue').get('active');
-            r.onsuccess = function () { res(r.result || null); };
+            var tx = db.transaction('queue', 'readonly'), store = tx.objectStore('queue');
+            var r = store.get('active');
             r.onerror = function () { res(null); };
+            r.onsuccess = function () {
+              var d = r.result || null;
+              if (!d || !Array.isArray(d.items)) return res(d);
+              var left = 0, done = false;
+              function fin() { if (!done && left === 0) { done = true; res(d); } }
+              d.items.forEach(function (raw) {
+                if (!raw || raw.blob) return;                     // an older save keeps the photo inside the record
+                if (prevBlobById[raw.id]) { raw.blob = prevBlobById[raw.id]; return; }
+                left++;
+                var g = store.get('blob:' + raw.id);
+                g.onsuccess = function () { if (g.result) raw.blob = g.result; left--; fin(); };
+                g.onerror = function () { left--; fin(); };
+              });
+              fin();
+            };
           });
           if (!data || !Array.isArray(data.items)) return;
+          data.items = data.items.filter(function (raw) { return raw && raw.blob; });
+          data.items.forEach(function (raw) { if (data.v === 2) deskIdbBlobSaved[raw.id] = 1; });
           var prevById = {};
           deskQueue.forEach(function (it) { prevById[it.id] = it; });
           deskSyncHold = true;

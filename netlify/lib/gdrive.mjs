@@ -15,7 +15,7 @@ import { hmac, cleanEventName } from './core.mjs';
 export const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const SCOPES = ['openid', 'email', DRIVE_FILE_SCOPE];
 export const ROOT_NAME = 'photobooth4u';
-export const CATS = ['Prints', 'Solo Shots', 'GIFs', '360 Videos', 'Masters'];   // same sub-folders as apps-script/upload.gs
+export const CATS = ['Prints', 'Solo Shots', 'GIFs', '360 Videos', 'Masters', 'OK to post'];   // same sub-folders as apps-script/upload.gs
 export const STATE_MS = 15 * 60000;
 const MAX_FOLDERS = 200;
 const FOLDER_MIME = 'application/vnd.google-apps.folder';

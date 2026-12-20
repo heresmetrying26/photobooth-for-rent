@@ -74,7 +74,7 @@ class PBLocal(private val ctx: Context) {
         val IMG_RE = Regex("\\.(jpe?g|png|webp|gif|mp4|webm|mov|m4v)$", RegexOption.IGNORE_CASE)
         val VIDEO_RE = Regex("\\.(mp4|webm|mov|m4v)$", RegexOption.IGNORE_CASE)
         val SOLO_RE = Regex("_solo_\\d+", RegexOption.IGNORE_CASE)
-        val SUBDIRS = listOf("Prints", "Solo Shots", "GIFs", "360 Videos")
+        val SUBDIRS = listOf("Prints", "Solo Shots", "GIFs", "360 Videos", "OK to post")
 
         @Volatile
         var activeInstance: PBLocal? = null
@@ -119,11 +119,15 @@ class PBLocal(private val ctx: Context) {
         }
 
         private val GIF_TAG_RE = Regex("_gif[._]", RegexOption.IGNORE_CASE)
+        private val OK_POST_RE = Regex("_OK-TO-POST", RegexOption.IGNORE_CASE)
+        private val MASTER_RE = Regex("_master\\.png$", RegexOption.IGNORE_CASE)
 
         fun isGifFile(name: String): Boolean =
             name.endsWith(".gif", ignoreCase = true) || (VIDEO_RE.containsMatchIn(name) && GIF_TAG_RE.containsMatchIn(name))
 
         fun categoryOf(name: String): String {
+            // The guest ticked "OK to post on social media": all of that session's files go in one folder (masters excluded, as on the laptop).
+            if (OK_POST_RE.containsMatchIn(name) && !MASTER_RE.containsMatchIn(name)) return "OK to post"
             if (isGifFile(name) || GIF_TAG_RE.containsMatchIn(name)) return "GIFs"
             if (VIDEO_RE.containsMatchIn(name) || name.startsWith("360_", ignoreCase = true)) return "360 Videos"
             if (SOLO_RE.containsMatchIn(name)) return "Solo Shots"

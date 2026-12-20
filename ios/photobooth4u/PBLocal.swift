@@ -314,6 +314,8 @@ class PBLocal {
 
     private func categoryOf(_ name: String) -> String {
         let lower = name.lowercased()
+        // The guest ticked "OK to post on social media": all of that session's files go in one folder (masters excluded, as on the laptop).
+        if lower.contains("_ok-to-post") && !lower.hasSuffix("_master.png") { return "OK to post" }
         if lower.hasSuffix(".gif") || lower.range(of: "_gif[._]", options: .regularExpression) != nil {
             return "GIFs"
         }
@@ -326,7 +328,7 @@ class PBLocal {
         return "Prints"
     }
 
-    private let subdirs = ["Prints", "Solo Shots", "GIFs", "360 Videos"]
+    private let subdirs = ["Prints", "Solo Shots", "GIFs", "360 Videos", "OK to post"]
 
     private func findInBase(_ baseDir: URL, name: String) -> URL? {
         let direct = baseDir.appendingPathComponent(name)

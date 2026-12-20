@@ -309,11 +309,14 @@ function mailGalleryLink_(folder, rawEmail, rawSite, driveShared) {
 // otherwise an event would look empty and be kept 60 days instead of 7.
 var SORT_INTO_SUBFOLDERS = true;
 // Folders whose files count for session numbering ("Masters" repeats numbers already in Prints, so it is skipped).
-var NUMBERED_FOLDERS = ['Prints', 'Solo Shots', 'GIFs', '360 Videos'];
+var NUMBERED_FOLDERS = ['Prints', 'Solo Shots', 'GIFs', '360 Videos', 'OK to post'];
+// Files the guest said "OK to post on social media" for (the booth adds _OK-TO-POST to their names) go into this one folder instead.
+var CONSENT_FOLDER = 'OK to post';
 
 function fileCategory_(name) {
   var n = String(name || '');
   if (/_master\.png$/i.test(n)) return 'Masters';
+  if (/_OK-TO-POST/i.test(n)) return CONSENT_FOLDER;
   if (/\.gif$/i.test(n) || /_gif[._]/i.test(n)) return 'GIFs';
   if (/\.(mp4|webm|mov|m4v)$/i.test(n) || /^360_|_360\./i.test(n)) return '360 Videos';
   if (/_solo_\d+/i.test(n)) return 'Solo Shots';

@@ -4,6 +4,45 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-20 - Guest list CSV, rating, tablet "OK to post" folder (not released)
+
+- Booth: each session that reaches the photo-ready screen is logged in localStorage (pb4u_sesslog_v1:<event folder>): session number, time, consent (yes/no, only when the consent tick is on), optional rating, file-name prefix. Capped at 3000 lines. Setup > Welcome shows a summary line, "Download guest list (CSV)" (BOM + CRLF for Excel; mobile uses the share sheet like the profile export) and "Clear list". Deleting a session on the result screen removes its line. The flip-book result path logs too; the Desk/Photoman result screen does not (not a guest session).
+- Rating: Setup toggle "Ask guests for a 1-5 rating" (resultRatingOn, saved in both setup save/load paths and in profiles). Five stars above Done on the booth's photo-ready screen; optional, can be changed until Done, hidden by resetForNextGuest. Not shown on the separate guest monitor or tablet guest screen.
+- Android PBLocal.kt and iPad PBLocal.swift: categoryOf returns "OK to post" for _OK-TO-POST names (masters excluded), and the folder is in SUBDIRS/subdirs so listings, lookups and session numbering see it. NOT compiled or run (no Kotlin/Swift toolchain here): needs an Android build and an Xcode build and a test save on a tablet before release.
+- Tests: scripts/test-session-log.mjs (new, runs the real functions). Headless Chrome: tick consent, session, rating 4, CSV content checked.
+
+## 2026-12-19 - Countdown lighter on thin laptops (not released)
+
+- Target: Surface Pro 5 (i7-7660U, 2 cores / 4 threads, shared Intel graphics). It already counts as a light device (pbLowMemDevice: 4 threads or fewer), so the live look preview is 720 px at about 25 frames a second.
+- New pbLightLaptop() (light device, 8 GB laptop, or Safe Graphics). While runCountdown runs on such a device, body.pb-counting switches off every backdrop-filter, so panels over the live video are not re-blurred on each video frame. Removed again when the countdown ends or is cancelled.
+- The ring/number update to the guest screen and tablet bridge is now sent about 12 times a second (and on every number change) instead of every 40 ms. The guest chip text is only rewritten when it changes.
+- Chromium switches in desktop/lib/stability.mjs deliberately untouched (Graphite and forced rasterization hang some Intel/AMD laptops).
+- Checked in headless Chrome (class on for the whole countdown, off after). NOT measured on a real Surface Pro 5.
+
+## 2026-12-19 - Guest email and filters after the photos (not released)
+
+- Guest page /p/<code>: "Email me my photos" button. It posts { to, guestCode } to /api/station-mail. The link in the mail is built on the server from the code (the request's shareUrl is ignored for guest pages). The guest page record counts as authorisation. Limits: 5 mails per code and 5 per address per 24 h (429), plus the existing 40 per 15 min per IP. The address is not stored. These mails use the same Apps Script mail quota as licence emails; there is no global cap yet.
+- Booth: "Let guests choose a look" now also works on single-screen booths. On "Check your photos" a row of look chips (#reviewLooks, same looks as the guest screen) re-filters the shots in place from c._raw. reapplyFiltersToShots also clears c._thumb so the film strip refreshes. resetForNextGuest now always calls restoreGuestLook, so the Setup look is never changed by a guest.
+- Tests: scripts/test-guest-email.mjs (new). Look row checked in headless Chrome (fake camera): chips show, B&W re-filters strip and thumbnails, Save gives a grey result, Setup look unchanged. Not run on a real iPad/Android/laptop.
+
+## 2026-12-19 - Booth page (not released): social-media consent tick on the Welcome screen
+- **Request (client survey):** a way to ask guests "OK to post my photos on social media?" and tell yes from no afterwards.
+- **Setup:** Welcome screen tab, "Ask guests: OK to post my photos on social media?" (`welcomeConsentOn`, wording in `welcomeConsentText`). Off by default. Saved with the welcome settings and with profiles.
+- **Guest side:** a small tick button on the Welcome screen (`#welcomeConsentChip`). Tapping it does not start the session (excluded in `bindReliableTap`); tapping anywhere else starts as private. The tick clears 45 s after it is set so it never carries to the next guest.
+- **Tagging:** `startSession` copies the tick into `sessionConsent` (`captureSessionConsent`). `deviceTag()` appends `_OK-TO-POST` or `_PRIVATE`, so every file of the session (strip, solos, nofilter, GIF, 360, guestbook) carries it. Late lazy saves keep the tag until the next session starts. Feature off = no tag.
+- **Folder sorting ("OK to post" folder):** a file name with `_OK-TO-POST` is filed into one `OK to post` folder of the event instead of Prints / Solo Shots / GIFs / 360 Videos (Masters stay in Masters; `_PRIVATE` and untagged files are unchanged). Same rule in all four sorters: `fileCategory_` + `NUMBERED_FOLDERS` in `apps-script/upload.gs` (Drive script: owner must redeploy it), `categoryOf` + `SUBDIRS` in `desktop/lib/photos.mjs` (laptop app), `CATS` in `netlify/lib/gdrive.mjs` (copy into the renter's own Drive), `fileCategory` / `gdvCat` in `booth.src.html` (backup folder, own-Drive copy). `OK to post` is in the numbering list so session numbers are never reused; gallery, cleanup and guest pages already read every sub-folder.
+- **Not covered:** the iPad / Android on-device saves (`PBLocal.swift`, `PBLocal.kt`) and the `/sort-photos/` tool still sort by type only; the tag is in the file name there. Needs a native build to change.
+- **Tests:** `scripts/test-upload-subfolders.mjs` (section 3d, real Drive script on a fake Drive), `desktop/test/test-consent-folder.mjs`. `scripts/test-sort-photos.mjs` needs a Chrome and cannot run in the Linux sandbox; `desktop/test/test-gallery-reprint.mjs` already failed before this change (pnRun assertion).
+- **Checked:** `npm run build`, assemble --check, test-booth-startup, test-camera-quality (75), test-print-alignment (20), `scripts/test-consent-tag.mjs`, `test-gdrive-connect`. Not looked at on a real screen yet.
+
+## 2026-12-18 - iPad (next build, not released): Wi-Fi Epson print log line shows route and printer status
+
+- **Why:** Pia's L8050 (Globe At Home router, iPad app 1.1.118) still ends up "busy". The diag log only says the job was handed over (`printEscpr returned`), so it cannot show which way the photo went out or what the printer reported. No error is ever logged.
+- **Change (diagnostics only, sending is unchanged):** `sendEscprPrint` in `ios/photobooth4u/ViewController.swift` asks the printer for its SNMP status before sending and again when the job ends, notes the route actually used (`Raw 9100`, `LPD 515`, or the fallback after a refusal), the host and the send time, and passes them to `emitNetResult(..., extra:)`. The booth page (`__PBNetResult` in `protected/src/booth.src.html`) appends `[route=... host=... sent=...ms printer-before=... printer-after=...]` to the `Wi-Fi print job finished OK / FAILED` line. Older app builds send no such fields, so their log line is unchanged. The page part works on every iPad app version once the website is deployed; the values need the next iPad build.
+- **Cost:** up to about 1.2 s before each send when the printer does not answer SNMP (two 0.6 s queries); a printer that answers adds a few milliseconds.
+- **Checked:** `npm run build`, assemble-booth --check, test-booth-startup, test-camera-quality, test-print-alignment, test-ipad-diag, test-ipad-restart-log, test-ipad-manual-ip-printer, simulate-ipad-l8050-print (17/17). `build-rush` could not run here (esbuild not installed), the last Rush bundle was kept. **Swift not compiled** (no Mac; the iPad GitHub workflow compiles it), not run on a real iPad or L8050.
+- **Also found (not changed):** the iPad L8050 config does not stop a borderless job on plain paper, while Android does (`NetPrintBridge.kt` `l8050EscprConfig`: "firmware only allows borderless on photo/matte papers; plain stalls/blinks"). Left for a decision.
+
 ## 2026-12-18 - Release Android 1.2.110 (versionCode 312): Epson L8050 USB back to direct plain-bulk ESC/P-R
 
 - **Report (client, Messenger, Android tablet + USB Epson L8050):** Printer stopped at blinking LED with 1 print stuck in queue instead of printing, matching the post-1.2.37 USB regression.

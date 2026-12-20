@@ -190,6 +190,32 @@ console.log('  OK a retried upload is not saved twice');
 }
 console.log('  OK set-up makes the Prints folder ahead of the first guest (and never breaks set-up)');
 
+// ---------------- 3d. guests who said "OK to post on social media" (_OK-TO-POST in the name) get their own folder ----------------
+{
+  const TC = ticket({ f: 'Consent Event' });
+  const names = ['1_strip_OK-TO-POST.jpg', '1_strip_OK-TO-POST_master.png', '1_strip_solo_1_OK-TO-POST.jpg', '1_gif_OK-TO-POST.gif',
+    '2_strip_PRIVATE.jpg', '2_strip_solo_1_PRIVATE.jpg', '3_strip.jpg', '4_strip_cam2_OK-TO-POST.jpg'];
+  for (const n of names) assert.ok(upload(TC, n, /\.png$/.test(n) ? 'image/png' : /\.gif$/.test(n) ? 'image/gif' : 'image/jpeg').ok, n + ' uploaded');
+  const ce = [...nodes.values()].find((n) => n.name === 'Consent Event' && n.parent === driveRoot);
+  const tree = treeOf(ce);
+  for (const want of ['OK to post/1_strip_OK-TO-POST.jpg', 'OK to post/1_strip_solo_1_OK-TO-POST.jpg', 'OK to post/1_gif_OK-TO-POST.gif', 'OK to post/4_strip_cam2_OK-TO-POST.jpg',
+    'Masters/1_strip_OK-TO-POST_master.png', 'Prints/2_strip_PRIVATE.jpg', 'Solo Shots/2_strip_solo_1_PRIVATE.jpg', 'Prints/3_strip.jpg']) {
+    assert.ok(tree.includes(want), 'filed as ' + want + ' (got ' + JSON.stringify(tree) + ')');
+  }
+  assert.ok(!tree.some((t) => t.startsWith('Prints/') && /OK-TO-POST/.test(t)), 'no OK-TO-POST file is left in Prints');
+  // numbering must see the OK-to-post folder, otherwise number 4 would be handed out again
+  assert.equal(post({ ticket: TC, getNextNumber: true }).nextSessionNumber, 5, 'session numbering counts the OK to post folder');
+  // the online gallery still lists them (it reads every sub-folder)
+  const gl = sandbox.listGallery_(ce.id);
+  assert.ok(gl.ok && gl.files.some((f) => f.name === '4_strip_cam2_OK-TO-POST.jpg'), 'gallery lists OK to post files');
+  // switch off = flat
+  sandbox.SORT_INTO_SUBFOLDERS = false;
+  upload(TC, '5_strip_OK-TO-POST.jpg');
+  assert.ok(ce.children.some((c) => c.kind === 'file' && c.name === '5_strip_OK-TO-POST.jpg'), 'switch off: still flat');
+  sandbox.SORT_INTO_SUBFOLDERS = true;
+}
+console.log('  OK _OK-TO-POST files go into the OK to post folder, numbering and gallery still see them');
+
 // ---------------- 4. cleanup still sees photos inside sub-folders ----------------
 const DAY = 86400000;
 function ageEvent(name, days, opts = {}) {

@@ -4,7 +4,7 @@
 // orange date-stamp removal, 300 DPI headers, Store ZIP output, and UI batch flow.
 // Run: node scripts/test-extract-solos.mjs
 import { strict as assert } from 'node:assert';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -18,15 +18,21 @@ const TOOLS_HTML = readFileSync(join(ROOT, 'tools', 'extract-solo-shots', 'index
 assert.equal(HTML, TOOLS_HTML, 'public/extract-solos/index.html and tools/extract-solo-shots/index.html must match');
 
 function findChrome() {
+  // CHROME_PATH wins; then the usual Windows installs (Chrome, Edge); then Linux and macOS installs.
   const candidates = [
+    process.env.CHROME_PATH,
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
-  ];
-  return candidates.find((p) => {
-    try { readFileSync(p, { flag: 'r' }); return true; } catch { return false; }
-  }) || candidates[0];
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
+  ].filter(Boolean);
+  return candidates.find((p) => existsSync(p)) || candidates[0];
 }
 
 async function startServer() {

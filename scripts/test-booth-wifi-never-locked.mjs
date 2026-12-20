@@ -148,7 +148,7 @@ await check('app wiring: start-up check, check before the booth Wi-Fi starts, ve
   const main = read('desktop', 'main.mjs');
   assert.match(main, /hotspotResume, ensureFirewall \} from '\.\/lib\/hotspot\.mjs'/);
   assert.match(main, /version: VERSION,/);
-  assert.match(main, /if \(!isOnlineMode\(\)\) ensureFirewall\(\{ reason: 'start-up' \}\)/);
+  assert.match(main, /if \(!isOnlineMode\(\)(?: && !IS_WIN_STORE)?\) ensureFirewall\(\{ reason: 'start-up' \}\)/);   // the Store build skips it (it cannot change the firewall)
   const hot = read('desktop', 'lib', 'hotspot.mjs');
   const start = /export async function hotspotStart\(\) \{[\s\S]*?\n\}\n/.exec(hot);
   assert.ok(start, 'hotspotStart found');

@@ -85,7 +85,7 @@ test('Edit photo has a Crop & reframe button and shows whether the photo is crop
   assert.match(ed, /id="deskEdCropBtn"/);
   assert.match(ed, /id="deskEdCropInfo"/);
   assert.match(html, /function deskEdCropInfoSync\(\)/);
-  assert.match(html, /deskEdOv\.hidden = false; deskEdSync\(\); deskEdPaint\(\); deskEdCropInfoSync\(\);/, 'status must refresh when Edit photo opens');
+  assert.match(html, /deskEdOv\.hidden = false; (?:deskEdMaskUi\(true\); )?deskEdSync\(\); deskEdPaint\(\); deskEdCropInfoSync\(\);/, 'status must refresh when Edit photo opens');
 });
 
 test('Crop & Reframe can be opened for one photo from Edit photo and just keeps the crop (no print)', () => {

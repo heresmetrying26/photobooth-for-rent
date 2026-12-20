@@ -773,8 +773,21 @@ function makeMp4Env(overrides = {}) {
     assert(galHtml.includes('GIFs (3)'), 'Gallery must count all 3 GIFs (classic + mp4 + cam2 mp4)');
     assert(galHtml.includes('Videos (1)'), 'Gallery must count only 1 360 video (not MP4 GIFs)');
     assert(galHtml.includes('Guestbook (1)'), 'Gallery must count 1 guestbook video');
-    assert(galHtml.includes('data-kind="gif" style="position:relative"><video preload="metadata" muted playsinline src="/e/' + slug + '/f/1_gif.mp4#t=0.1"></video></a>'),
-      '1_gif.mp4 tile must use <video> inside data-kind="gif" without overlapping play circle');
+    // A video tile shows a still preview (/t/<name>) and swaps in a muted <video> only when no still can be made (the test files are
+    // not real videos, so this also proves that fallback is wired). A GIF video never carries the play circle; a 360 video does.
+    const tileOf = (name) => {
+      const mt = galHtml.match(new RegExp('<a href="/e/' + slug + '/p/' + name.replace(/\./g, '\\.') + '"[^>]*>[\\s\\S]*?</a>'));
+      assert(mt, name + ' must have a gallery tile');
+      return mt[0];
+    };
+    const gifTile = tileOf('1_gif.mp4');
+    assert(gifTile.includes('data-kind="gif" style="position:relative"'), '1_gif.mp4 tile must be data-kind="gif"');
+    assert(gifTile.includes('<img loading="lazy" alt="" src="/e/' + slug + '/t/1_gif.mp4" data-v="/e/' + slug + '/f/1_gif.mp4" onerror="'),
+      '1_gif.mp4 tile must show a still preview that knows its video');
+    assert(gifTile.includes("createElement('video')") && gifTile.includes("'#t=0.1'") && gifTile.includes('muted=true'),
+      '1_gif.mp4 tile must fall back to a muted <video> when no still can be made');
+    assert(!gifTile.includes('&#9654;'), '1_gif.mp4 tile must not overlap a play circle');
+    assert(tileOf('1_360.mp4').includes('&#9654;'), '360 video tile keeps its play circle');
 
     // 13b. Single item page (/e/<slug>/p/1_gif.mp4)
     const pRes = await fetch(base + '/e/' + slug + '/p/1_gif.mp4');

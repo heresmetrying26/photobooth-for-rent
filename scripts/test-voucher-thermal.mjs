@@ -89,6 +89,7 @@ function makeSandbox(overrides = {}) {
     isReceiptPaper: (k) => k === 'receipt80' || k === 'receipt58',
     is58mmPrinterName: (n) => /58|p50|mp210|c19/i.test(String(n || '')),
     printerFor: () => '',
+    printerOptionLabel: (n) => String(n || ''),   // the page adds " (won’t print on paper)" to PDF / XPS style printers; none of the test printers are
     activeExtraPrinters: () => [],
     isBtThermalAvailable: () => false,
     wifiNetAvailable: () => false,

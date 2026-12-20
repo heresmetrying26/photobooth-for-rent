@@ -282,6 +282,7 @@
           <option value="land2">Landscape 2 (title bottom)</option>
           <option value="land2t">Landscape 2 (title top)</option>
           <option value="land3">Landscape 3</option>
+          <option value="land3b">Landscape 3 (bottom right)</option>
           <option value="land4">Landscape 4</option>
           <option value="solo">Solo (1 big shot)</option>
           <option value="strip2up">2-Up Strips on 4R (3+3)</option>
@@ -416,7 +417,7 @@
 
   var KNOWN_LAYOUTS = new Set([
     'strip', 'strip4', 'stripxl', 'grid', 'grid4', 'hero', 'solo', 'duo',
-    'trio', 'feature', 'film6', 'land2', 'land2t', 'land3', 'land4',
+    'trio', 'feature', 'film6', 'land2', 'land2t', 'land3', 'land3b', 'land4',
     'receipt', 'receiptc', 'receipt1', 'receipt1c', 'receipt2', 'receipt2c',
     'receipt4', 'receipt4c', 'card', 'cert', 'myframe', 'framesheet'
   ]);
@@ -652,6 +653,9 @@
       var topH = (ih - g) * 0.55, botH = ih - g - topH, bw = (iw - 2 * g) / 3, lw = (iw - g) * 0.55;
       raw = [{ x: m, y: m, w: lw, h: topH }];
       for (var i = 0; i < 3; i++) raw.push({ x: m + i * (bw + g), y: m + topH + g, w: bw, h: botH });
+    } else if (key === 'land3b') {
+      var cwB = (iw - g) / 2, chB = (ih - g) / 2;
+      raw = [{ x: m, y: m, w: cwB, h: chB }, { x: m + cwB + g, y: m, w: cwB, h: chB }, { x: m, y: m + chB + g, w: cwB, h: chB }];
     } else {
       var cw = (iw - g) / 2, chh = (ih - g) / 2;
       raw = [{ x: m + cw + g, y: m, w: cw, h: chh }, { x: m, y: m + chh + g, w: cw, h: chh }, { x: m + cw + g, y: m + chh + g, w: cw, h: chh }];
@@ -734,7 +738,7 @@
     var keys = [];
     if (layoutKey === 'auto') {
       if (isStrip) keys = aspect < 0.31 ? ['stripxl', 'strip4', 'strip'] : ['strip', 'strip4'];
-      else if (isLandscape) keys = ['land2', 'land2t', 'land3', 'land4', 'grid'];
+      else if (isLandscape) keys = ['land2', 'land2t', 'land3', 'land3b', 'land4', 'grid'];
       else if (isPortrait) keys = ['grid', 'grid4', 'hero', 'feature', 'duo', 'trio', 'film6', 'solo', 'strip2up'];
     } else {
       keys = [layoutKey];
@@ -795,7 +799,7 @@
             pushHyp(k + ':min', makeSheetSlots(k, W, ch, yo, 0, 0));
           });
         });
-      } else if (k === 'land2' || k === 'land2t' || k === 'land3' || k === 'land4') {
+      } else if (k === 'land2' || k === 'land2t' || k === 'land3' || k === 'land3b' || k === 'land4') {
         pushHyp(k + ':classic', makeLandscapeSlots(k, W, H, 'classic'));
         pushHyp(k + ':min', makeLandscapeSlots(k, W, H, 'none'));
       }

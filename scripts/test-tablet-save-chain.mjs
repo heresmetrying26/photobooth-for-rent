@@ -254,7 +254,9 @@ async function runSave(userAgent, bridge) {
     assert.equal(uses, f === 'PBLocal.swift' ? 2 : 0, f + ' uses Documents ' + uses + ' time(s)');
   }
   assert.match(vc, /photosPath: function\(\) \{ return '\\\(PBLocal\.shared\.photosPath\(\)\)'; \}/);
-  assert.match(pb, /"Files › On My \\\(device\) › photobooth4u › Pictures › photobooth4u"/);
+  // The app's own folder in Files carries the app's name (the standalone 360 app is "360 Arm Cam"), falling back to "photobooth4u"
+  assert.match(pb, /object\(forInfoDictionaryKey: "CFBundleDisplayName"\) as\? String\) \?\? "photobooth4u"/);
+  assert.match(pb, /"Files › On My \\\(device\) › \\\(appName\) › Pictures › photobooth4u"/);
   ok('Files app: Documents shared, app files moved to Application Support (event list, guest codes, booth update, 360 files), path text right');
 }
 

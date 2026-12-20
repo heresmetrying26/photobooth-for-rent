@@ -317,11 +317,15 @@ test('L8050 USB/Wi-Fi ESC/P-R: L3210 720/1440dpi beta raster blocked, stale rnor
   assert.ok(/private fun usbEpsonHasEnd4\(/.test(kt) && /private fun usbSendEscprStream\(/.test(kt) && /private fun usbCbtStream\(/.test(kt), 'USB ESC/P-R stream auto-selects END4 raw bulk vs IEEE-1284.4 CBT framing');
   assert.ok(/rpy\[10\]\.toInt\(\) and 0xFF\) shl 8\) or \(rpy\[11\]\.toInt\(\) and 0xFF/.test(kt) && /rpy\[14\]\.toInt\(\) and 0xFF\) shl 8\) or \(rpy\[15\]\.toInt\(\) and 0xFF/.test(kt), 'usbCbtStream parses OpenChannelReply PtSsz at [10..11] and Credit at [14..15]');
   assert.ok(/synchronized\(usbLockFor\(id\)\)\s*\{\s*usbEnsure\(d\)/.test(kt), 'usbSendEscprStream ensures USB permission inside device lock before inspecting GET_DEVICE_ID');
-  assert.ok(/private fun jpegAtDpi\(j: ByteArray, dpi: Int = 300\)/.test(kt) && /jpegAtDpi\(jpegIn, opts\.dpi\)/.test(kt), 'dynamic JFIF DPI writer wired in sendIppJob');
-  assert.ok(/private fun l8050EscprConfig\(/.test(kt) && /qStr == "high720" && is4x6/.test(kt) && /rhv2 = optJson\.optBoolean\("rhv2", false\)/.test(kt) && /EscprJob\.epsonBorderlessPaper\(widthMm, heightMm\) != null/.test(kt), 'l8050EscprConfig enables RHV2, routes high720 to 720 dpi on 4x6, and gates borderless to supported paper sizes');
+  assert.ok(/private fun jpegAtDpi\(j: ByteArray, dpi: Int = 300\)/.test(kt) && /jpegAtDpi\(jpeg(?:In|Src), opts\.dpi\)/.test(kt), 'dynamic JFIF DPI writer wired in sendIppJob');
+  // Since 1.2.116 the L8050 always prints 360 dpi (no "high720" route any more: see the useDpi check above); RHV2 stays opt-in.
+  // The borderless paper-size gate moved into EscprJob.kt: epsonBorderlessPaper() is null for any size Epson does not list as borderless.
+  const ejKt = readFileSync(join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'photobooth4u', 'booth', 'EscprJob.kt'), 'utf8');
+  assert.ok(/private fun l8050EscprConfig\(/.test(kt) && /rhv2 = optJson\.optBoolean\("rhv2", false\)/.test(kt) && !/qStr == "high720" && is4x6/.test(kt), 'l8050EscprConfig is 360 dpi only (no high720 route since 1.2.116) and keeps RHV2 opt-in');
+  assert.ok(/fun epsonBorderlessPaper\(widthMm: Double, heightMm: Double\): Pair<Int, Int>\?/.test(ejKt) && /val ep = if \(cfg\.borderless\) epsonBorderlessPaper\(widthMm, heightMm\) else null/.test(ejKt) && /else -> null/.test(ejKt), 'borderless is gated to the paper sizes Epson lists (epsonBorderlessPaper is null for any other size)');
   assert.ok(/val maxBusyRetries = if \(selphy\) 24 else 8/.test(kt) && /queryPrinterStateReasons\(e, path\)/.test(kt), 'sendIppJob caps non-SELPHY busy retries and queries printer-state-reasons on 0x0507');
   assert.ok(/var writeErr: Exception\? = null/.test(kt) && /val stale = try \{ conn\.bulkTransfer\(inn/.test(kt), 'usbPost drains stale IN bytes and captures early IPP error reply when write fails');
-  const swift = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'ViewController.swift'), 'utf8');
+  const swift = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'IppNetPrint.swift'), 'utf8');   // IppNet's busy-retry loop lives here, not in ViewController.swift
   assert.ok(/let maxBusyTries = selphy \? 24 : 8/.test(swift) && /printerBusyHint\(ip: ip, port: port, path: path\)/.test(swift), 'iOS IppNet caps non-SELPHY busy retries and surfaces printer-state-reasons on 0x0507');
   const streamCalls = (kt.match(/EscprJob\.streamWithConfig\(/g) || []).length;
   assert.ok(streamCalls >= 5, 'EscprJob.streamWithConfig wired into printEscpr (net/usb), printEpsonL, diagPrintSync, and printFromHelper (found ' + streamCalls + ')');
@@ -560,6 +564,7 @@ test('iPad Epson L8050 Wi-Fi Direct LPD :515, ESC/P-R 360/720 dpi, IPP bleed & 6
   const html = assemble().html;
   const escSwift = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'EscprLpdPrint.swift'), 'utf8');
   const vcSwift = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'ViewController.swift'), 'utf8');
+  const ippSwift = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'IppNetPrint.swift'), 'utf8');   // IppNet (the IPP job writer) lives here
   const plist = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'Info.plist'), 'utf8');
   const pbx = readFileSync(join(ROOT, 'ios', 'photobooth4u.xcodeproj', 'project.pbxproj'), 'utf8');
 
@@ -577,7 +582,7 @@ test('iPad Epson L8050 Wi-Fi Direct LPD :515, ESC/P-R 360/720 dpi, IPP bleed & 6
   assert.ok(/supportsL8050HiRes:\s*function\(\)\s*\{\s*return true;\s*\}/.test(vcSwift), 'iOS __PBNet exposes supportsL8050HiRes()');
   assert.ok(/userContent\.add\(self, name: "pbPrintEscpr"\)/.test(vcSwift) && /private func sendEscprPrint\(/.test(vcSwift), 'ViewController handles pbPrintEscpr');
   assert.ok(/private func probeNetworkPrinter\(/.test(vcSwift) && /private func applyEscprOrRawProbe\(/.test(vcSwift), 'addTcpPrinterByIp probes IPP/RAW/LPD');
-  assert.ok(/static func jpegAtDpi\(_ d: Data, dpi: Int = 300\)/.test(vcSwift) && /\(true, (?:true|false), "fill", 300\)/.test(vcSwift) && /marginMm100: at\.marginMm100/.test(vcSwift), 'IppNet writes dynamic JFIF DPI and falls back to 3mm margins');
+  assert.ok(/static func jpegAtDpi\(_ d: Data, dpi: Int = 300\)/.test(ippSwift) && /\(true, (?:true|false), "fill", 300\)/.test(ippSwift) && /marginMm100: at\.marginMm100/.test(ippSwift), 'IppNet writes dynamic JFIF DPI and falls back to 3mm margins');
   assert.ok(plist.includes('<string>_printer._tcp</string>'), 'Info.plist includes _printer._tcp Bonjour service');
   assert.ok(pbx.includes('EscprLpdPrint.swift in Sources') && pbx.includes('path = EscprLpdPrint.swift'), 'EscprLpdPrint.swift registered in Xcode project');
 
@@ -875,6 +880,7 @@ test('Epson L8050 2x6 strip & 4R built-in frame routing: auto-pairs 2x6 onto 4x6
       'printerCutsStripSheet', 'drawTwoUpStripsAroundCut', 'DYE_SUB_CUT_LOSS_MM',      // the dye-sub cut allowance: an Epson never cuts the sheet itself
       'drawStripCutGuide',                                                              // the dotted cut line (was missing here, so this test was failing before)
       'cutAllowanceNote', 'logCutAllowance',                                            // the support-log line about the cut allowance (no-ops here)
+      'isDoubleStripDesign', 'dyeSubSheetPx',                                            // a built-in frame is never a double-strip design here; no dye-sub driver sheet for an Epson
       'var receiptPrintGrey = false, receiptPrint58 = false; ' + html.slice(a, b) + '; return buildPrintCanvas;'
     )(
       false,
@@ -908,7 +914,9 @@ test('Epson L8050 2x6 strip & 4R built-in frame routing: auto-pairs 2x6 onto 4x6
       1.5,
       () => { },
       () => '',
-      () => { }
+      () => { },
+      () => false,
+      () => null
     );
     return { fn, draws };
   };

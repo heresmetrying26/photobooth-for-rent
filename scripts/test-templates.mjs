@@ -142,7 +142,8 @@ function loadTemplateRuntime(sb) {
     'function drawStar(ctx, x, y, r) {}',
     'function drawDecorations() {}',
     extractBlock('function hexToRgb(', 'function drawBackdrop('),
-    extractBlock('function rgbToHsl(', 'function computeDominantColor('),
+    // The page's own rgbToHsl, found by its comment: the camera filter engine has a function of the same name earlier in the file
+    extractBlock('// ---- Dominant color of an uploaded photo (hue + saturation)', 'function computeDominantColor('),
     extractBlock('const STRIP_W = 600', 'function layoutOrder()'),
     'function layoutDef(k) { return LAYOUT_DEFS[k] || LAYOUT_DEFS.strip; }',
     'function isStripLayout(k) { var d = layoutDef(k); return d && d.kind === "strip"; }',

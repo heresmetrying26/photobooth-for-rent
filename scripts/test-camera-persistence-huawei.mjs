@@ -726,7 +726,7 @@ test('Endurance: pbReleaseFlipbookResult shrinks all flipbook canvases and setLa
   const c1 = mkCv(800, 600), c2 = mkCv(800, 600), cov = mkCv(800, 600), bck = mkCv(800, 600);
   const sb = { flipbookResult: { cards: [c1, c2], cover: cov, back: bck } };
   vm.createContext(sb);
-  vm.runInContext(pageFunction('pbReleaseCanvas') + '\n' + pageFunction('pbReleaseFlipbookResult'), sb);
+  vm.runInContext(pageFunction('pbBumpCanvasRev') + '\n' + pageFunction('pbReleaseCanvas') + '\n' + pageFunction('pbReleaseFlipbookResult'), sb);   // pbReleaseCanvas bumps the canvas revision first
   sb.pbReleaseFlipbookResult();
   assert.equal(sb.flipbookResult, null);
   for (const cv of [c1, c2, cov, bck]) {
@@ -765,7 +765,7 @@ test('Android exit/reopen camera teardown, QR kiosk safety, auto-return timer, a
   assert(page.includes('id="resultReviewSelect"') && !page.includes('<select id="resultReviewSelect" hidden>'), 'resultReviewSelect is visibly exposed');
   assert(page.includes("setSelectValue('resultReviewSelect', resultReviewSec)"), 'applySetup restores resultReviewSec');
   assert(page.includes('id="reviewFramingToggle"') && page.includes('id="reviewFramingBar"') && page.includes('function reviewFramingRedraw()'), 'pre-print review framing toggle, bar, and redraw are wired');
-  assert(page.includes('if (targetCanvas === previewCanvas && !BOX_PROBE) shotSlotBoxes = {};'), 'composeCanvas clears stale shotSlotBoxes');
+  assert(page.includes('if ((targetCanvas === previewCanvas || (targetCanvas && targetCanvas._recordSlots)) && !BOX_PROBE) shotSlotBoxes = {};'), 'composeCanvas clears stale shotSlotBoxes (for the preview and for the GIF frame probe canvas)');
   assert(page.includes('recordShotSlotBox(shot._shotIndex, ctx, -drawW / 2, -drawH / 2, drawW, drawH)'), 'drawFrameInto records shotSlotBoxes for masked frames');
   assert(page.includes('cv === previewCanvas && !cv._fastPreview'), 'previewCanvas uses fast 1x redraw during interactive framing');
 });

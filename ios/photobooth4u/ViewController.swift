@@ -2663,9 +2663,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         saveTcpPrinters(list)
     }
 
-    private func emitNetResult(job: String, ok: Bool, error: String? = nil) {
+    private func emitNetResult(job: String, ok: Bool, error: String? = nil, extra: [String: Any]? = nil) {
         var obj: [String: Any] = ["job": job, "ok": ok]
         if let e = error { obj["error"] = e }
+        if let x = extra { for (k, v) in x { obj[k] = v } }
         guard let d = try? JSONSerialization.data(withJSONObject: obj, options: []),
               let json = String(data: d, encoding: .utf8) else { return }
         DispatchQueue.main.async { [weak self] in
@@ -3087,6 +3088,24 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             defer { bg.end() }
             guard let self = self else { return }
             var activeHost = self.ippTarget(ipPort)
+            // Diagnostics only (shown in the booth log line for this job): which way the photo went out and what the printer said
+            // about itself before and after. Nothing here changes how the job is sent.
+            let jobStart = Date()
+            var routeUsed = ""
+            var statusBefore = ""
+            func statusText(_ ip: String) -> String {
+                guard let st = PrinterProbe.snmpPrinterStatus(ip: ip) else { return "no answer" }
+                return st.faults.isEmpty ? st.state : "\(st.state): \(st.summary)"
+            }
+            func diagExtra() -> [String: Any] {
+                return [
+                    "route": routeUsed,
+                    "host": activeHost,
+                    "sentMs": Int(Date().timeIntervalSince(jobStart) * 1000),
+                    "before": statusBefore,
+                    "after": statusText(activeHost)
+                ]
+            }
             do {
                 let pages: [Data] = try autoreleasepool {
                     guard let pd = pagesJson.data(using: .utf8),
@@ -3159,6 +3178,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 }
 
                 activeHost = host
+                statusBefore = statusText(host)
                 let optModel = (opts["epsonModel"] as? String) ?? ""
                 let optName = (opts["printerName"] as? String) ?? ""
                 let savedName = (savedEntry?["name"] as? String) ?? ""
@@ -3196,9 +3216,11 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                         if c > 0 || i > 0 { Thread.sleep(forTimeInterval: 0.4) }
                         if useLpdFirst {
                             do {
+                                routeUsed = "LPD \(lpdPort)"
                                 try EscprNet.netLpdStream(ip: host, port: lpdPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg)
                             } catch let f as EscprNet.Failure where f.unreached {
                                 if PrinterProbe.isPortOpen(ip: host, port: rawPort, timeout: 1.5) {
+                                    routeUsed = "Raw \(rawPort) (after LPD refused)"
                                     try EscprNet.netRawStream(ip: host, port: rawPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg)
                                 } else {
                                     throw f
@@ -3206,9 +3228,11 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                             }
                         } else {
                             do {
+                                routeUsed = "Raw \(rawPort)"
                                 try EscprNet.netRawStream(ip: host, port: rawPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg)
                             } catch let f as EscprNet.Failure where f.unreached {
                                 if PrinterProbe.isPortOpen(ip: host, port: lpdPort, timeout: 1.5) {
+                                    routeUsed = "LPD \(lpdPort) (after Raw refused)"
                                     try EscprNet.netLpdStream(ip: host, port: lpdPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg)
                                 } else {
                                     throw f
@@ -3217,19 +3241,19 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                         }
                     }
                 }
-                self.emitNetResult(job: job, ok: true)
+                self.emitNetResult(job: job, ok: true, extra: diagExtra())
             } catch let f as EscprNet.Failure {
                 var msg = f.localizedDescription
                 if let st = PrinterProbe.snmpPrinterStatus(ip: activeHost), !st.faults.isEmpty {
                     msg += " (\(st.summary).)"
                 }
-                self.emitNetResult(job: job, ok: false, error: msg)
+                self.emitNetResult(job: job, ok: false, error: msg, extra: diagExtra())
             } catch {
                 var msg = error.localizedDescription
                 if let st = PrinterProbe.snmpPrinterStatus(ip: activeHost), !st.faults.isEmpty {
                     msg += " (\(st.summary).)"
                 }
-                self.emitNetResult(job: job, ok: false, error: msg)
+                self.emitNetResult(job: job, ok: false, error: msg, extra: diagExtra())
             }
         }
     }

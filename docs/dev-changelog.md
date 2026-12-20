@@ -4,12 +4,28 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-20 - Android 1.2.115 (versionCode 317): L8050 USB ESC/P-R job exactly as the November rainbow fix (Android 1.2.15, `99b42f47`)
+
+- **Ask (Rhox):** follow the November fix exactly (after 1.2.114 = 1.2.110 behaviour). Android only.
+- **Compared** the L8050 USB path (`l8050EscprConfig`, `printEpsonL`, `printEscpr`, the dispatcher in `usbListInto`/print, `EscprJob.streamWithConfig`, `usbRawStream`) at 1.2.15 and main. Same already: dsnd 24-bit RGB, setq cp 0x00, seti 0..0 + chku 01 01, setn 01, 360 dpi default, plain bulk USB with the bulk-IN reader thread, the 4-ink raster blocked, and the IPP-over-USB check (`ipp = usbIppIface(d) != null` was in 1.2.15 too).
+- **Changes (L8050 only):** (1) `EscprJob.kt`: `LD` is sent only for RHV2 jobs or non-L8050 configs, so the L8050 dsnd job ends `endp endj ESC@ REMOTE1 JE ESC 00 00 00` as in 1.2.15. (2) `l8050EscprConfig`: `borderless = borderless` again (1.2.110 had turned borderless off on plain paper); `EscprJob` borderless geometry for a size outside `epsonBorderlessPaper` is back to the 1.2.15 rounding. (3) `usbRawStream(drainStale = false)` for every L8050 call: no stale bulk-IN read before the job. Other printers keep the drain.
+- **Kept (not print bytes):** USB report logging, `usbSession` tolerating a failed `setInterface` on alt 0, other models' paths.
+- **Not undone on purpose:** 1.2.112 (USB L8050 never takes IPP) stays out, as in 1.2.114 and in 1.2.15.
+- **Heads-up:** borderless on plain paper is sent again. 1.2.110 removed it because the L8050 can stall; the November job did send it. If a plain-paper borderless job blinks, put (2) back.
+- **Checks:** assemble-booth, booth-startup, print-alignment, camera-quality, updates-notes, test-epson-l8050 (same 3 old failures). Kotlin not compiled here (CI compiles it); not printed on a real L8050.
+
+## 2026-12-20 - Android 1.2.114 (versionCode 316) & Website: Epson L8050 USB follows Android 1.2.110 again
+
+- **Ask (Rhox):** follow version 1.2.110 for the L8050 on Android for now (Sarah Jane's tablet).
+- **Change:** reverted the two later L8050 changes. `EscprJob.kt` (1.2.113): the `LD` trailer is sent for every job again, as in 1.2.110. `NetPrintBridge.kt` (1.2.112): removed `usbL8050Escpr`, so `usbListInto` and `printEpsonL` use `usbIppIface(d) != null` for `ipp` as before. Booth page (1.2.112, `protected/src/booth.src.html`): removed `l8050UsbEscprNotStarted` and the "USB L8050 listed as IPP tries `printEpsonL` first" block before `wifiPhotoJob`. `git diff android-v1.2.110 -- EscprJob.kt NetPrintBridge.kt` is empty. Kept from 1.2.110: direct plain-bulk dsnd (no CBT), no borderless on plain paper.
+- **Heads-up:** with the IPP rule back, an L8050 that also offers IPP over USB is listed and printed as IPP again (the 1.2.112 report: blinking, "1 print in the queue"). If Sarah's L8050 still blinks on 1.2.114, send Admin > Printer report / Copy log (`usb-04b8-1331`) and re-apply 1.2.112 only.
+- **Checks:** assemble-booth --check, test-booth-startup, test-print-alignment, test-camera-quality, test-updates-notes. Kotlin not compiled here; not printed on a real L8050.
 ## 2026-12-19 - Webcam "Full camera resolution": first photo of a session was the previous session's last photo (website; apps on next release)
 
 - **Report (Shekinah Borbolla, website booth in Chrome):** photo 1 of the next session was the last photo of the previous one; a new tab per session hid it.
 - **Cause:** `webcamMaxShot` (external webcam, `webcamRes.photo === 'max'`, `ImageCapture.takePhoto()` / laptop helper `/uvc/capture?mode=max`) swapped the camera's full-size photo in with no check. A webcam that returns an old buffered photo replaced the correct live frame. The 2026-12-10 scene-match fix (`1f51961`) only covered the Android tablet path (`tabletStillUpgrade`).
 - **Fix (`protected/src/booth.src.html`):** per-session epoch (`pbBeginShotEpoch` in `startSession`, `finalizeShotCanvas(c, index, epoch)` refuses a photo from an earlier session); live frame signed before the full-size photo may replace it (`webcamMaxShot(index, liveSig)`: scene match to the live frame, refused if it matches the previous session's last photo better than the live frame, `pbStillClashesPrevSession`); byte-level repeat detector over the last 8 stills (`pbStillIsRepeat`, also on the tablet path); `webcamFreshFrame` waits for the next real video frame before the first grab. Diagnostics lines: `webcam-max-stale`, `shot-foreign`.
-- **Checks:** `scripts/test-webcam-still-stale.mjs`, `scripts/test-session-no-carryover-sim.mjs` (runs the real functions on git HEAD and on the fix with a misbehaving fake camera; HEAD shows the bug), `test-tablet-still-stale`, `test-camera-quality` (75), `test-booth-startup`, `test-print-alignment`, `assemble-booth --check`. Not run on a real webcam. iPad's native camera path takes a fresh `AVCapturePhotoOutput` photo per shot and was left alone.
+- **Checks:** `scripts/test-webcam-still-stale.mjs`, `scripts/test-session-no-carryover-sim.mjs` (runs the real functions from a frozen pre-fix fixture and from the fix with a misbehaving fake camera; the pre-fix code shows the bug), `test-tablet-still-stale`, `test-camera-quality` (75), `test-booth-startup`, `test-print-alignment`, `assemble-booth --check`. Not run on a real webcam. iPad's native camera path takes a fresh `AVCapturePhotoOutput` photo per shot and was left alone.
 - **Release:** the website gets it on deploy. Desktop, Android and iPad bundle `booth.html`, so they need their next release (Desktop needs the Windows build and `smoke-test.ps1` first; Mac not checkable here).
 
 ## 2026-12-19 - Android 1.2.113 (versionCode 315): L8050 ESC/P-R job byte-for-byte back to the November rainbow fix

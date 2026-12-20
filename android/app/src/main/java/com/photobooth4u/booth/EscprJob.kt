@@ -256,7 +256,7 @@ object EscprJob {
             marginTop = -blTop
             marginLeft = -blLeft
             useBleed = true
-        } else if (cfg.borderless && (!cfg.l8050Geo || ep != null)) {
+        } else if (cfg.borderless) {
             val baseW = ep?.first ?: Math.round(shortMm / 25.4 * 360).toInt()
             val baseH = ep?.second ?: Math.round(longMm / 25.4 * 360).toInt()
             paperW = baseW * scale

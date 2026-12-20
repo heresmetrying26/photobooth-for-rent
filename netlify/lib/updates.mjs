@@ -488,6 +488,18 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-20', title: 'Android 1.2.115: Epson L8050 over USB prints exactly like the November fix', for: ['android'], android: '1.2.115',
+    items: [
+      '🖨️ Epson L8050 plugged into the Android tablet by USB: the way the photo is sent to the printer is now exactly the same as in the November colour-band fix, which printed on clients’ L8050 printers. Other printers are unchanged.'
+    ]
+  },
+  {
+    date: '2026-12-20', title: 'Android 1.2.114 & Website: Epson L8050 over USB back to how it printed in version 1.2.110', for: ['website', 'android'], android: '1.2.114',
+    items: [
+      '🖨️ Epson L8050 plugged into the Android tablet by USB: printing is set back to exactly how it worked in version 1.2.110, while we check a client’s printer that kept blinking. The later changes to this printer (the photo-mode-first rule and the shorter end-of-photo message) have been taken out for now. Other printers are unchanged.'
+    ]
+  },
+  {
     date: '2026-12-19', title: 'Website: the first photo of a new session no longer shows the guest before', for: ['website'],
     items: [
       '📷 Fixed: on the website booth, the first photo of a new session could show the last photo of the previous guests. The booth now waits for a fresh camera picture before the first photo, and ignores any full-size photo that looks like the last session’s photo or that the camera has already given. You no longer need to open a new tab for each session.',

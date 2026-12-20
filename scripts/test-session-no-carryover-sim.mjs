@@ -5,11 +5,10 @@
 //   C  ... the same photo re-encoded (different bytes, same picture)
 //   D  the <video> still shows the previous guest's last frame when the new session starts
 //   E  the previous guest's last full-size photo arrives late, after the next session has started
-// Every scenario runs on the ORIGINAL code (git HEAD, before the fix) and on the current code. The original must show the bug
+// Every scenario runs on the ORIGINAL code (frozen in scripts/fixtures, from before the fix) and on the current code. The original must show the bug
 // (so the simulation is known to detect it); the current code must put only the new guest's pictures in the new session.
 // Run: node scripts/test-session-no-carryover-sim.mjs   (exit 1 on a problem)
 import { readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -18,8 +17,8 @@ import { dirname, join } from 'node:path';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const NEW_SRC = readFileSync(join(ROOT, 'protected', 'src', 'booth.src.html'), 'utf8');
 function oldSource() {
-  // The booth page as it was before the fix: the commit that last changed it before the working tree did (HEAD).
-  return execFileSync('git', ['-C', ROOT, 'show', 'HEAD:protected/src/booth.src.html'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  // The photo code as it was before the fix, frozen in a fixture so this test keeps working after the fix is merged.
+  return readFileSync(join(ROOT, 'scripts', 'fixtures', 'booth-capture-before-first-photo-fix.txt'), 'utf8');
 }
 function grab(text, header, optional) {
   const at = text.indexOf(header);

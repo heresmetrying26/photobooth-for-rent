@@ -443,6 +443,8 @@ subfolder. Then **Deploy → Manage deployments → Edit → New version** so th
 - **Forgot your code?** (sign-in screen): emails every code registered to that address (same answer for unknown
   addresses; 5 requests/hour per IP, 3 emails/hour per address). Admin has **Add/Change email** and
   **Email code to renter**; Admin search also matches email.
+- **Apps Script relay deploys itself:** once set up (`docs/apps-script-auto-deploy.md`), changes to `apps-script/upload.gs` on
+  `main` are published to the same web app by the "Apps Script relay" GitHub workflow; the manual steps below are only needed before that.
 - **Email is sent by the Apps Script relay** (`apps-script/upload.gs`, MailApp, from the Google account that owns
   the script, ~100/day free). One-time step: paste the new `upload.gs`, **Deploy → Manage deployments → Edit →
   New version → Deploy**, and approve the new "Send email as you" permission.

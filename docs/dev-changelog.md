@@ -5,6 +5,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 ---
 
 
+## 2026-12-21 - Apps Script relay deploys itself from GitHub
+
+- **Why:** every relay change needed a manual paste + Deploy > New version, and it was easy to forget (the "OK to post" folder and the guest-email reserve both wait on it).
+- **`.github/workflows/apps-script.yml`:** on push to main touching `apps-script/upload.gs` (or Run workflow): `node --check`, test-gas-sync / test-guest-email / test-upload-subfolders, `clasp pull` (2.4.2 pinned), `scripts/gas-sync.mjs` replaces only the relay file, `clasp push --force`, `clasp deploy --deploymentId <same id>` (URL unchanged), then GET the web app until it reports the new build. Skips with a notice when the secrets are missing.
+- **`scripts/gas-sync.mjs`:** finds the relay file by the "Drive upload relay" header + `doPost` (refuses if none, two, or another doPost), stamps `RELAY_BUILD`, reads the deployment id from `DRIVE_SCRIPT_URL` in core.mjs (override: repo variable `GAS_DEPLOYMENT_ID`).
+- **`apps-script/upload.gs`:** `var RELAY_BUILD = 'manual'`; `doGet` now also returns `build`.
+- **Setup (owner, once):** Apps Script API on, secrets `CLASPRC_JSON` and `GAS_SCRIPT_ID`. Steps in `docs/apps-script-auto-deploy.md`.
+- **Checked:** `scripts/test-gas-sync.mjs` (6), test-guest-email, test-upload-subfolders, `node --check` on upload.gs, workflow YAML parses. Not run against a real Apps Script project (no Google access from here).
+
 ## 2026-12-21 - Website: guest emails keep a reserve for licence emails; "Email is busy today" on the guest page
 
 - **Why:** guest "Email me my photos" and licence / account emails share one Apps Script MailApp daily quota (100 recipients on a gmail.com account, 1,500 on Workspace). The guest path (`sendMail_` in `apps-script/upload.gs`) only stopped at 0, so a busy event could use up the day and block licence emails.

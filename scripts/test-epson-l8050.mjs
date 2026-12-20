@@ -311,7 +311,8 @@ test('L8050 USB/Wi-Fi ESC/P-R: L3210 720/1440dpi beta raster blocked, stale rnor
 
   // Android NetPrintBridge.kt: capability flag, streaming USB (END4 & CBT) & TCP, high720, dynamic JFIF DPI
   const kt = readFileSync(join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'photobooth4u', 'booth', 'NetPrintBridge.kt'), 'utf8');
-  assert.ok(/@JavascriptInterface\s+fun supportsL8050HiRes\(\): Boolean = true/.test(kt), 'supportsL8050HiRes JS bridge method exposed');
+  assert.ok(/@JavascriptInterface\s+fun supportsL8050HiRes\(\): Boolean = false/.test(kt), 'supportsL8050HiRes JS bridge method exposed, and off on Android since 1.2.116 (the L8050 always prints 360 dpi "Best")');
+  assert.ok(/val useDpi = 360\b/.test(kt), 'l8050EscprConfig always uses 360 dpi');
   assert.ok(/private fun usbRawStream\(/.test(kt) && /private fun netRawStream\(/.test(kt), 'streaming USB & TCP raw writers present');
   assert.ok(/private fun usbEpsonHasEnd4\(/.test(kt) && /private fun usbSendEscprStream\(/.test(kt) && /private fun usbCbtStream\(/.test(kt), 'USB ESC/P-R stream auto-selects END4 raw bulk vs IEEE-1284.4 CBT framing');
   assert.ok(/rpy\[10\]\.toInt\(\) and 0xFF\) shl 8\) or \(rpy\[11\]\.toInt\(\) and 0xFF/.test(kt) && /rpy\[14\]\.toInt\(\) and 0xFF\) shl 8\) or \(rpy\[15\]\.toInt\(\) and 0xFF/.test(kt), 'usbCbtStream parses OpenChannelReply PtSsz at [10..11] and Credit at [14..15]');
@@ -1207,7 +1208,8 @@ test('iPad + Epson L8050 Plan A (pocket router + Offline QR) & Plan B (Cellular 
 
 test('Android Epson L8050 USB (1.2.115 = November 1.2.15): direct plain-bulk ESC/P-R dsnd (no CBT on L8050 or unreadable Device ID), no stale-read before the job, borderless as chosen', () => {
   const kt = readFileSync(join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'photobooth4u', 'booth', 'NetPrintBridge.kt'), 'utf8');
-  assert.ok(/rawBulkOnly: Boolean = false/.test(kt) && /if \(rawBulkOnly\) \{\s*usbLog\("transport: plain bulk \(direct ESC\/P-R\)"\)\s*usbRawStream\(id, drainStale = false\)/.test(kt), 'usbLoggedSend supports direct plain-bulk usbRawStream with logging, without the stale bulk-IN read');
+  assert.ok(/rawBulkOnly: Boolean = false/.test(kt) && /if \(rawBulkOnly\) \{[\s\S]*?usbLog\("transport: plain bulk \(direct ESC\/P-R\)"\)\s*usbRawStream\(id, drainStale = false\)/.test(kt), 'usbLoggedSend supports direct plain-bulk usbRawStream with logging, without the stale bulk-IN read');
+  assert.ok(/printer status before the job: / .test(kt) && /\(Printer reports: \$st\. Bytes sent: \$bytes\.\)/.test(kt), 'usbLoggedSend records the printer status before the job and adds it to a failure message (no resend)');
   assert.ok(/fun usbRawStream\(id: String, drainStale: Boolean = true,/.test(kt) && /if \(drainStale && inn != null\)/.test(kt), 'usbRawStream keeps the stale-read for other printers only');
   assert.ok(/l8050Cfg != null ->\s*usbLoggedSend\(jobTag, d, id, rawBulkOnly = true\)/.test(kt), 'printEpsonL sends L8050 straight over plain bulk USB');
   assert.ok(/usbLoggedSend\(tag, usbDev \?: usbFind\(id\), id, rawBulkOnly = true\)/.test(kt), 'printEscpr USB L8050 path sends straight over plain bulk USB');

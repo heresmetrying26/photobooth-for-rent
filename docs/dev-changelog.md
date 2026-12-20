@@ -4,6 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-20 - Android 1.2.116 (versionCode 318) & Website: L8050 locked to 360 dpi "Best"; printer status on a USB stall
+
+- **Why:** Sarah Jane's L8050 diag (Android 1.2.115, 20 Dec 08:31): USB job at 08:05:41 failed after 60.7 s ("Printer communication timed out", the bulk write stalled) and a Wi-Fi LPD job at 08:07:58 failed after 62 s (connection aborted), so the printer stops taking data on both routes. The booth log has no USB log; the cause is not known.
+- **Ask (Rhox):** do not show 360/720 dpi, call it "Best", keep 360 dpi, paper follows the choice (matte / glossy).
+- **Android (`NetPrintBridge.kt`):** `supportsL8050HiRes()` returns false, so the booth never offers or sends `high720` (an old saved value is lowered to `high`); `l8050EscprConfig` uses `useDpi = 360` always. Quality code stays draft 0 / normal 1 / else 2 (Best). Media mapping is unchanged (plain 0x00, matte 0x05, semi-gloss 0x0C, premium glossy 0x0B, Epson glossy 0x34 as default).
+- **Status on a stall:** `usbLoggedSend` (L8050 direct bulk path) logs `usbPortStatus` before the job and, if the job fails, after it. The error shown now ends with "(Printer reports: ... Bytes sent: N.)". No resend: a repeated part of a half-sent job prints as text, so there is no automatic retry.
+- **Page (`booth.src.html`):** the L8050 quality label is "Best (recommended)" when the 720 option is not available (Android now); iPad keeps its labels.
+- **Checks:** assemble-booth, booth-startup, print-alignment, camera-quality, updates-notes, test-epson-l8050. Kotlin is compiled by CI only; not printed on a real L8050.
+
 ## 2026-12-20 - Android 1.2.115 (versionCode 317): L8050 USB ESC/P-R job exactly as the November rainbow fix (Android 1.2.15, `99b42f47`)
 
 - **Ask (Rhox):** follow the November fix exactly (after 1.2.114 = 1.2.110 behaviour). Android only.

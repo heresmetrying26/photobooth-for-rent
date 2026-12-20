@@ -77310,7 +77310,7 @@ async function encodeMp4(framesObj, opts) {
             qualCh = [['high', 'High (recommended)'], ['normal', 'Normal'], ['draft', 'Draft (fast)']];
           }
           else if ((p.epsonL || p.escpr) && isEpsonL8050(p)) {
-            qualCh = [['high', 'High (360 dpi \u00b7 recommended)'], ['normal', 'Normal'], ['draft', 'Draft (fast)']];
+            qualCh = [['high', l8050HiResAvailable() ? 'High (360 dpi \u00b7 recommended)' : 'Best (recommended)'], ['normal', 'Normal'], ['draft', 'Draft (fast)']];
             if (l8050HiResAvailable()) qualCh.splice(1, 0, ['high720', 'High 720 dpi (L8050 4\u00d76)']);
           }
           else if (p.epsonL && isEpsonL3210(p) && l3210HiResAvailable(p)) {

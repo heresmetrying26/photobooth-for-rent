@@ -240,8 +240,9 @@ check('A saved "High 720 dpi" choice sends the driver\'s High job', firstDiff(jo
 // 6. The app and the page.
 check('iPad app tells the page it can send the driver job', /supportsEscprDriverJob: function\(\) \{ return true; \}/.test(VC));
 check('iPad app reports how each print went out (port, job, bytes, how the printer ended)',
-  /if let r = route, !r\.isEmpty \{ obj\["route"\] = r \}/.test(VC) && /routes\.append\(try EscprNet\.netRawStream\(ip: host, port: rawPort/.test(VC) &&
-  /self\.emitNetResult\(job: job, ok: true, route: route\)/.test(VC) &&
+  // Sent as "routeNote" next to the short route / host diagnostics (merge 2026-12-21).
+  /if let r = route, !r\.isEmpty \{ obj\["routeNote"\] = r \}/.test(VC) && /routes\.append\(try EscprNet\.netRawStream\(ip: host, port: rawPort/.test(VC) &&
+  /self\.emitNetResult\(job: job, ok: true, route: route, extra: diagExtra\(\)\)/.test(VC) &&
   /@discardableResult\s*\n\s*static func netRawStream\([^)]*\) throws -> String/.test(SWIFT) && /@discardableResult\s*\n\s*func drainQuietly/.test(SWIFT));
 check('LPD log says whether the printer answered "received" or just closed', /printer answered OK" : "queue \\\(queue\), printer closed without an answer"/.test(SWIFT));
 check('Roving app still calls the senders as before (results may be ignored)', /try EscprNet\.netRawStream\(ip: ip, port: 9100/.test(ROVING) && /@discardableResult\s*\n\s*static func netLpdStream\(/.test(SWIFT));
@@ -249,7 +250,8 @@ for (const [label, page] of [['source', SRC], ['built booth.html', HTML]]) {
   check(`Page (${label}): Epson print mode choice for iPad + L8050`, page.includes('id="wifiOptEpsonMode"') && page.includes("['', 'Like Epson\\u2019s own driver (recommended)'], ['rgb', 'Simple (older iPad app way)']") &&
     /function iosEscprDriverJob\(p\) \{\s*return !!\(IOS_APP && p && p\.escpr && isEpsonL8050\(p\) && window\.__PBNet && typeof window\.__PBNet\.supportsEscprDriverJob === 'function'\);/.test(page));
   check(`Page (${label}): the choice is saved per printer and sent with the photo`, page.includes("['wifiOptEpsonMode', 'escprStyle']") && page.includes("if (iosEscprDriverJob(p)) o.escprStyle = st.escprStyle === 'rgb' ? 'rgb' : '';"));
-  check(`Page (${label}): print log shows the route`, page.includes("(r.route ? ' via ' + String(r.route).slice(0, 240) : '')"));
+  // The log keeps ~150 characters a line, so the route note goes on its own "Job sent:" lines (1.1.119's long route too).
+  check(`Page (${label}): print log shows the route`, page.includes("const sentNote = String(r.routeNote || (r.route && !r.host ? r.route : '') || '');") && page.includes("extraLines.push('Job sent: ' + sentNote.slice(0, 136));"));
 }
 
 console.log(`\n${count - fails}/${count} checks passed.`);

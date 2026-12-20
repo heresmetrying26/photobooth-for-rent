@@ -208,7 +208,7 @@ function dirOf(slug) {
   registerPhotomanDir(f);
   return dirOfFolder(f);
 }
-const SUBDIRS = ['Prints', 'Solo Shots', 'GIFs', '360 Videos'];
+const SUBDIRS = ['Prints', 'Solo Shots', 'GIFs', '360 Videos', 'OK to post'];
 
 const GB_ZIP_JS = String.raw`function gbSave(blob, name) {
   var a = document.createElement('a');
@@ -274,6 +274,7 @@ const MASTER_RE = /_master\.png$/i;
 function categoryOf(name) {
   const n = String(name || '');
   if (MASTER_RE.test(n)) return 'Masters';
+  if (/_OK-TO-POST/i.test(n)) return 'OK to post';   // the guest ticked "OK to post on social media": all of that session's files go in one folder
   if (isGifFile(n) || /_gif[._]/i.test(n)) return 'GIFs';
   if (VIDEO_RE.test(n) || /^360_|_360\./i.test(n)) return '360 Videos';
   if (/_solo_\d+/i.test(n)) return 'Solo Shots';

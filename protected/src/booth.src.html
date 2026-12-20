@@ -14384,6 +14384,19 @@
       scrollbar-width: thin;
     }
 
+    /* "Check your photos": the guest can switch the look of the photos they just took (Setup > Filter > Let guests choose a look) */
+    .review-looks {
+      display: flex; gap: 8px; overflow-x: auto; max-width: 100%; justify-content: center;
+      padding: 2px 4px 8px; scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+    }
+    .review-looks[hidden] { display: none; }
+    .review-looks .rl-chip {
+      flex: none; min-height: 40px; padding: 8px 18px; border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, .85); background: rgba(18, 17, 22, .72); color: #fff;
+      font: 700 14px/1 'Manrope', sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .review-looks .rl-chip.on { background: var(--brand, #c93d27); border-color: #fff; }
+
     .sc-filter {
       flex: none;
       display: flex;
@@ -15332,6 +15345,29 @@
       display: none;
     }
     .wel-last-thumb.on { display: block; }
+    /* Optional 1-5 rating on the photo-ready screen (Setup > Welcome > Ask guests for a rating) */
+    .res-rating { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 2px; flex-wrap: wrap; }
+    .res-rating[hidden] { display: none; }
+    .res-rating .rr-lbl { font: 700 14px/1.2 'Manrope', sans-serif; opacity: .9; }
+    .res-rating .rr-stars { display: inline-flex; gap: 2px; }
+    .res-rating .rr-stars button { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 30px; line-height: 1; color: rgba(128, 128, 128, .55); cursor: pointer; -webkit-tap-highlight-color: transparent; padding: 0; }
+    .res-rating .rr-stars button.on { color: #f5b301; }
+
+    /* Optional "OK to post on social media" tick on the Welcome screen (off by default; owner turns it on in Setup) */
+    .wel-consent {
+      position: absolute; left: 50%; transform: translateX(-50%);
+      bottom: max(10px, 2%); z-index: 10; max-width: 86%;
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 10px 18px 10px 12px; border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, .92); background: rgba(18, 17, 22, .78); color: #fff;
+      font: 700 clamp(13px, 2.4vw, 18px)/1.2 system-ui, sans-serif; cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, .42); -webkit-tap-highlight-color: transparent;
+    }
+    .wel-consent[hidden] { display: none; }
+    .wel-consent i { flex: none; width: 1.5em; height: 1.5em; border-radius: 50%; border: 2px solid #fff; display: inline-block; position: relative; }
+    .wel-consent.on { background: #1f8a4c; border-color: #fff; }
+    .wel-consent.on i { background: #fff; }
+    .wel-consent.on i::after { content: ''; position: absolute; left: 32%; top: 12%; width: 28%; height: 52%; border: solid #1f8a4c; border-width: 0 3px 3px 0; transform: rotate(40deg); }
     .wel-last-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .wel-last-thumb.is-pv {
       width: 13%;
@@ -26546,6 +26582,12 @@
       visibility: hidden !important;
     }
 
+    /* Thin laptops (Surface Pro class): no blur behind panels while the countdown runs (JS adds body.pb-counting only on those). */
+    body.pb-counting *, body.pb-counting *::before, body.pb-counting *::after {
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
+
     /* Countdown on a full-screen booth: big, at the top (in the free band above the live view when there is one, otherwise over the top
        of the picture). It never moves or shrinks the live view. layoutCountdownTop() turns .cd-top on and sets --cd-d (ring size)
        and --cd-top (see cdTopPlan). */
@@ -33922,8 +33964,8 @@
                   id="softSkinToggle"></label>
               <label class="switch-row" id="dateStampRow"><span>Date stamp (orange date on each photo)</span><input
                   type="checkbox" id="dateStampToggle" autocomplete="off"></label>
-              <label class="switch-row" id="guestLooksRow" hidden><span>Let guests choose a look on guest
-                  screen</span><input type="checkbox" id="guestLooksToggle"></label>
+              <label class="switch-row" id="guestLooksRow"><span>Let guests choose a look (on the guest screen, or after their photos on
+                  the Check your photos screen)</span><input type="checkbox" id="guestLooksToggle"></label>
             </div>
 
             <div id="guestLooksPick" class="fb-card" style="margin-top:10px;" hidden>
@@ -34297,6 +34339,7 @@
               <div class="desk-row" style="align-items:center; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="action-btn primary" id="diagMailSend" style="width:auto; margin:0;">Send diagnostics log</button>
                 <button type="button" class="action-btn" id="diagMailCopy" style="width:auto; margin:0;">Copy log</button>
+                <button type="button" class="action-btn" id="diagShareJob" style="width:auto; margin:0;" hidden>Share last print file</button>
               </div>
               <p class="panel-hint" id="diagMailStatus" style="margin:6px 0 10px;"></p>
               <p class="panel-hint" id="hangDiagText" style="margin:4px 0 8px;"><b>Live hang trace:</b> turn on only when debugging a freeze with support (sends step timings only, never photos).</p>
@@ -36268,6 +36311,27 @@
                   <input type="checkbox" id="welcomeLastThumbToggle">
                 </label>
                 <p class="panel-hint" style="margin:3px 0 0; font-size:11.5px;">Tap the corner thumbnail on the Welcome screen to open the gallery and reprint past sessions.</p>
+                <label class="switch-row" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--line);">
+                  <span>Ask guests: OK to post my photos on social media?</span>
+                  <input type="checkbox" id="welcomeConsentToggle">
+                </label>
+                <div id="welcomeConsentRow" style="display:none; margin-top:6px;">
+                  <input type="text" class="label-input" id="welcomeConsentText" maxlength="60" placeholder="OK to post my photos on social media">
+                  <p class="panel-hint" style="margin:4px 0 0; font-size:11.5px;">Shows a small tick button on the Welcome screen. Guests who tick it get <b>_OK-TO-POST</b> added to every file name of that session. Everyone else gets <b>_PRIVATE</b>. Search your Drive or laptop folder for those words to sort photos. Guests who just tap to start count as private.</p>
+                </div>
+                <label class="switch-row" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--line);">
+                  <span>Ask guests for a 1–5 rating on the photo-ready screen</span>
+                  <input type="checkbox" id="resultRatingToggle">
+                </label>
+                <p class="panel-hint" style="margin:3px 0 0; font-size:11.5px;">One tap, optional: guests can ignore it and press Done as usual.</p>
+                <div id="sessLogRow" style="margin-top:8px;">
+                  <p class="panel-hint" id="sessLogSummary" style="margin:0 0 6px; font-size:12px;"></p>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="action-btn" id="sessLogDownloadBtn" style="width:auto; min-height:38px; padding:8px 16px; margin:0;">Download guest list (CSV)</button>
+                    <button type="button" class="action-btn" id="sessLogClearBtn" style="width:auto; min-height:38px; padding:8px 16px; margin:0;">Clear list</button>
+                  </div>
+                  <p class="panel-hint" style="margin:4px 0 0; font-size:11.5px;">Lists each session with its consent answer and rating. It is kept on this booth for this event folder.</p>
+                </div>
                 <div id="welcomeBtnStyleRow" style="margin-top:10px;">
                   <p class="sub-label" style="margin:0 0 6px;">Button style</p>
                   <div class="chip-row" id="welcomeBtnStyleChips">
@@ -36805,6 +36869,7 @@
               <button type="button" class="welcome-cta-btn" id="welcomeCtaBtn">Tap to start</button>
             </div>
             <button type="button" class="wel-last-thumb" id="welcomeLastThumb" aria-label="View and reprint past sessions"><img alt="" id="welcomeLastThumbImg"></button>
+            <button type="button" class="wel-consent" id="welcomeConsentChip" aria-pressed="false" hidden><i aria-hidden="true"></i><span id="welcomeConsentLbl">OK to post my photos on social media</span></button>
             <span class="welcome-pulse" id="welcomePulse" aria-hidden="true"></span>
           </div>
           <div class="pick-overlay" id="pickOverlay" aria-label="Choose your layout">
@@ -37078,6 +37143,7 @@
             <button type="button" class="sc-frame-btn sc-frame-reset" id="rfReset" aria-label="Reset shot framing">&#8634; Reset</button>
             <span class="sc-frame-tip">Drag photo to move &middot; pinch or +/&minus; to zoom</span>
           </div>
+          <div class="review-looks" id="reviewLooks" role="group" aria-label="Choose a look for your photos" hidden></div>
           <div class="sc-row">
             <button type="button" class="sc-btn sc-danger" id="cancelSessionBtn" hidden>&#10005; Cancel</button>
             <button type="button" class="sc-btn" id="restartSessionBtn" hidden>&#10005; Cancel photos</button>
@@ -37144,6 +37210,10 @@
             </div>
           </div>
           <div class="actions" id="shareSlot" style="margin-top:10px;"></div>
+          <div class="res-rating" id="resRating" role="group" aria-label="Rate your photo booth experience" hidden>
+            <span class="rr-lbl" id="resRatingLbl">How was it?</span>
+            <span class="rr-stars"><button type="button" data-r="1" aria-label="1 star">★</button><button type="button" data-r="2" aria-label="2 stars">★</button><button type="button" data-r="3" aria-label="3 stars">★</button><button type="button" data-r="4" aria-label="4 stars">★</button><button type="button" data-r="5" aria-label="5 stars">★</button></span>
+          </div>
           <div class="result-actions" id="resultActions">
             <button type="button" class="rb-tilebtn" id="resScanTileBtn" hidden></button>
             <button type="button" class="rb-tilebtn" id="resDeleteSessBtn" aria-label="Delete session"><span class="rb-tile"><svg viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></span></button>
@@ -42095,7 +42165,7 @@
       // devices at the same event never write "5_strip.jpg" twice.
       function deviceTag() {
         const pb = window.__PB;
-        return (pb && pb.multiDevice) ? '_cam' + (pb.deviceNo || 1) : '';
+        return ((pb && pb.multiDevice) ? '_cam' + (pb.deviceNo || 1) : '') + (typeof consentTag === 'function' ? consentTag() : '');
       }
 
       // Bonus codes: photos go into a subfolder of the event folder (e.g.
@@ -42356,6 +42426,14 @@
           var m = Number(navigator.deviceMemory) || 0, cores = Number(navigator.hardwareConcurrency) || 0;
           if (/iPhone|iPad/i.test(navigator.userAgent || '')) return false;   // iPads: only the app's own low-RAM flag (above)
           return (m > 0 && m <= 3) || (cores > 0 && cores <= 4);
+        } catch (e) { return false; }
+      }
+      // Thin laptops (Surface Pro class: 2 cores / 4 threads, shared graphics) and 8 GB laptops: lighter drawing while a countdown runs.
+      function pbLightLaptop() {
+        try {
+          if (pbLowMemDevice()) return true;
+          var d = window.__PB && window.__PB.desktop;
+          return !!(d && (d.safeGraphics || (typeof d.ramMB === 'number' && d.ramMB > 0 && d.ramMB <= 9000)));
         } catch (e) { return false; }
       }
       // Serialize heavy result-screen jobs (QR flat encode, print, GIF/MP4 encode) and bound caches on low-memory devices,
@@ -45098,6 +45176,7 @@
       }
       function fileCategory(filename) {
         var n = String(filename || '');
+        if (/_OK-TO-POST/i.test(n) && !/_master\.png$/i.test(n)) return 'OK to post';
         if (/\.gif$/i.test(n) || /_gif[._]/i.test(n)) return 'GIFs';
         if (/\.(mp4|mov|webm|m4v)$/i.test(n) || /^360_|_360\./i.test(n)) return '360 Videos';
         if (/_solo_\d+/i.test(n)) return 'Solo Shots';
@@ -45525,6 +45604,7 @@
       function gdvCat(name) {
         var n = String(name || '');
         if (/_master\.png$/i.test(n)) return 'Masters';
+        if (/_OK-TO-POST/i.test(n)) return 'OK to post';
         if (/\.gif$/i.test(n) || /_gif[._]/i.test(n)) return 'GIFs';
         if (/\.(mp4|webm|mov|m4v)$/i.test(n) || /^360_|_360\./i.test(n)) return '360 Videos';
         if (/_solo_\d+/i.test(n)) return 'Solo Shots';
@@ -57105,12 +57185,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const cap = Math.max(1, Math.floor(totalSec));
         const start = performance.now();
         let pausedMs = 0, pauseBeganAt = 0;
-        let shown = null, voiced = null, early = !(earlyMs > 0 && onEarly), held = !(earlyMs > 0 && onHold);
+        let shown = null, shown_g = null, voiced = null, early = !(earlyMs > 0 && onEarly), held = !(earlyMs > 0 && onHold);
         let introFired = !(voicePlan && voicePlan.intro);
         let midFired = !(voicePlan && voicePlan.mid);
         let preThreeFired = !(voicePlan && voicePlan.preThree);
         cdShot.textContent = '';   // just the number: a "Shot 2 of 3" label next to it covered the guest's face
-        return new Promise(resolve => {
+        // Blur panels over the live picture are re-blurred on every video frame: off during the countdown on thin laptops (see body.pb-counting).
+        const lightCd = (function () { try { return pbLightLaptop(); } catch (e) { return false; } })();
+        if (lightCd) document.body.classList.add('pb-counting');
+        let lastGuestTick = 0;
+        return new Promise(resolveCd => {
+          const resolve = function () { if (lightCd) document.body.classList.remove('pb-counting'); resolveCd(); };
           const step = () => {
             if (sess && sess.cancelled) { clearInterval(timer); try { voiceStop(); } catch (e) { } resolve(); return; }
             if (sess && sess.cancelAskOpen) {
@@ -57147,7 +57232,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               try { if (window.pb4u && window.pb4u.setWallCue) window.pb4u.setWallCue('countdown', String(n), 1200); } catch (e) { }
               if (n >= 1 && n <= 3 && typeof cashSend === 'function') { try { cashSend('countdown_' + n); } catch (e) { } }
             }
-            guestCall('tick', String(n), false, frac, cdShot.textContent);
+            // The guest screen gets the ring about 12 times a second (was 25): the same look, half the cross-window / tablet traffic.
+            var nowT = performance.now();
+            if (left <= 0 || nowT - lastGuestTick >= 80 || n !== shown_g) { lastGuestTick = nowT; shown_g = n; guestCall('tick', String(n), false, frac, cdShot.textContent); }
             if (left <= 0) { clearInterval(timer); resolve(); }
           };
           const timer = setInterval(step, 40);
@@ -58013,6 +58100,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               ? (isReceiptLayoutNow() ? '\u2713 Print Receipt \u2192' : '\u2713 Print Photo \u2192')
               : '\u2713 Save Photo \u2192');
           updateFilmTrack();
+          try { renderReviewLooks(); } catch (e) { }
           var tick = null;
           // Continue from final review after the configured photo pause when the guest is idle.
           // Guest input restarts the timer so active framing or retaking is not interrupted.
@@ -58056,6 +58144,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             sess.reviewEnd = null; sess.reviewHold = null; sess.reviewResume = null; sess.reviewing = false;
             if (framing) { try { renderComposite(); } catch (e) { } }
             retakeBtn.hidden = true; doneBtn.hidden = true; reviewHint.hidden = true;
+            try { renderReviewLooks(); } catch (e) { }       // sess.reviewing is false now: hides the row
             video.style.display = 'block'; previewCanvas.style.display = 'none';
             try { applyStageAspect(); } catch (e) { }
             try { if (typeof usbSyncStageCanvases === 'function') usbSyncStageCanvases(); } catch (e) { }
@@ -59538,6 +59627,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
       async function startSession(skipReady, opts) {
         if (state === 'capturing') return;
+        try { captureSessionConsent(); } catch (e) { }
         deskResultActive = false;
         if (typeof window.pbDiag === 'function') window.pbDiag('STEP', 'startSession (layout=' + currentLayout + ', printSize=' + (printSize || 'none') + ', autoPrint=' + !!autoPrint + ')', { state: 'start', layout: currentLayout, printSize: printSize || '', autoPrint: !!autoPrint }, true);
         closeGalleryPop();
@@ -59717,6 +59807,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
         state = 'result';
         sessionNumber = nextSessionNumber();
+        try { sessLogStart(sessionNumber); renderResultRating(); } catch (e) { }
         // Review already rendered the completed output. Reuse that large canvas for standard
         // layouts instead of rebuilding it at the result transition; cards and receipts include
         // the session number/time, so they still need a fresh composition. With no final preview nothing was rendered yet
@@ -59920,6 +60011,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (delYes) delYes.addEventListener('click', function (e) {
           e.stopPropagation();
           closeRbDeleteModal(false);
+          try { sessLogDrop(sessionNumber); } catch (er) { }
           try { qrGeneration++; } catch (er) { }
           lastSessionThumbUrl = '';
           try { if (typeof syncWelcomeLastThumb === 'function') syncWelcomeLastThumb(); } catch (er) { }
@@ -70293,6 +70385,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       // Android / iPad app with L8050 hi-res support (streaming 720 dpi ESC/P-R + dynamic JFIF DPI for 600 dpi IPP).
       // Older APKs / IPAs lack supportsL8050HiRes(), so keep them at 300 dpi until updated.
+      // The opt-in 720 dpi mode is not proven on an iPad with a real L8050 (a client's prints came out streaked in it), so the iPad app
+      // only offers it in debug mode: everything else stays on High 360 dpi. Android and the laptop are unchanged.
+      function l8050Offer720() {
+        try { return l8050HiResAvailable() && !(typeof IOS_APP !== 'undefined' && IOS_APP && !pbDebug()); } catch (e) { return false; }
+      }
       function l8050HiResAvailable() {
         try {
           return !!(window.__PBNet && typeof window.__PBNet.supportsL8050HiRes === 'function' && window.__PBNet.supportsL8050HiRes());
@@ -71397,16 +71494,81 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             const ms = j.t0 ? Math.round(Date.now() - j.t0) : 0;
             const me = (typeof deviceWifiIpNow === 'function' ? deviceWifiIpNow() : '') || '';
             const netNote = !r.ok && me ? (' [device=' + me + ']') : '';
+            // iPad app 1.1.119+: how the photo went out and what the printer said before / after (Epson Wi-Fi jobs only).
+            // The log keeps about 150 characters a line, so these details go on short lines of their own after the result.
+            const extraLines = [];
+            // How the job went out (port, job layout, bytes, how the printer ended): "routeNote" from iPad 1.1.120+,
+            // "route" from 1.1.119 (which sends no host). Up to two log lines.
+            const sentNote = String(r.routeNote || (r.route && !r.host ? r.route : '') || '');
+            if (sentNote) {
+              extraLines.push('Job sent: ' + sentNote.slice(0, 136));
+              if (sentNote.length > 136) extraLines.push('Job sent (cont.): ' + sentNote.slice(136, 266));
+            }
+            if (r.route && r.host) {
+              extraLines.push('Wi-Fi print route: ' + String(r.route).slice(0, 40) + ' to ' + String(r.host || '?').slice(0, 40) + ', sent in ' + (Number(r.sentMs) || 0) + 'ms');
+              extraLines.push('Printer before: ' + String(r.before || '?').slice(0, 60) + ' | after: ' + String(r.after || '?').slice(0, 60));
+            }
+            // iPad app 1.1.120+: what the Epson job contained and what the printer sent back.
+            try {
+              const ji = r.jobInfo && typeof r.jobInfo === 'object' ? r.jobInfo : null;
+              const yn = function (v) { return v ? 'yes' : 'no'; };
+              if (ji) {
+                extraLines.push('Epson job: ' + String(ji.media || '?') + ', ' + String(ji.quality || '?') + ', ' + (ji.dpi || '?') + ' dpi, ' + String(ji.format || '?') + ', borderless ' + yn(ji.borderless) + (ji.mono ? ', mono' : '') + (ji.colourAdj ? ', adj ' + String(ji.colourAdj).slice(0, 30) : ''));
+                extraLines.push('Epson job sizes: picture ' + String(ji.picture || '?') + ' (decoded ' + String(ji.decoded || '?') + ') into ' + String(ji.printArea || '?') + ', paper ' + String(ji.paper || '?') + (ji.rotated ? ', rotated' : '') + (ji.enlarged ? ', ENLARGED' : ''));
+                extraLines.push('Epson job data: ' + (ji.bands != null ? (ji.bands + ' bands') : ((ji.rows || 0) + ' rows, ' + (ji.whiteRows || 0) + ' white skipped, ' + (ji.packedRows || 0) + ' packed')) + ', ' + Math.round((Number(ji.bytes) || 0) / 1024) + ' KB' + (r.printerModel ? ', model ' + String(r.printerModel).slice(0, 40) : ''));
+              } else if (r.printerModel) {
+                extraLines.push('Printer model: ' + String(r.printerModel).slice(0, 60));
+              }
+              if (ji && ji.sendMs != null) {
+                const lpd = /^LPD/.test(String(r.route || ''));
+                extraLines.push('Epson job timing' + (lpd ? ' (LPD: built to a file first)' : '') + ': ' + (Number(ji.sendMs) || 0) + 'ms, first data ' + (Number(ji.firstDataMs) || 0) + 'ms, ' + (Number(ji.kbPerSec) || 0) + ' KB/s, ' + (Number(ji.writes) || 0) + ' chunks, printer wait ' + (Number(ji.writeWaitMs) || 0) + 'ms (longest ' + (Number(ji.maxWriteMs) || 0) + 'ms)');
+                extraLines.push('Epson job pauses: longest ' + (Number(ji.maxGapMs) || 0) + 'ms with no data, ' + (Number(ji.gapsOver500ms) || 0) + ' over 0.5s, ' + (Number(ji.gapsOver2s) || 0) + ' over 2s' + (ji.darkPct != null ? '; picture ' + ji.darkPct + '% dark, ' + ji.blackPct + '% pure black' : ''));
+              }
+              if (r.ink) extraLines.push('Ink: ' + String(r.ink).slice(0, 130));
+              if (r.printerReply) extraLines.push('Printer reply: ' + String(r.printerReply).slice(0, 130));
+              if (r.jobFileKb) extraLines.push('Print file kept (' + r.jobFileKb + ' KB): Setup > Diagnostics > Share last print file');
+              // Plain-English hints for whoever reads the log. They point at what to check; they do not prove a cause.
+              const hints = [];
+              if (ji) {
+                const lpd = /^LPD/.test(String(r.route || ''));
+                if (!lpd && (Number(ji.gapsOver500ms) || 0) > 0) hints.push('the data paused ' + ji.gapsOver500ms + ' time(s) mid-page (longest ' + (Math.round((Number(ji.maxGapMs) || 0) / 100) / 10) + 's); the printer may stop and leave a line');
+                if (ji.enlarged) hints.push('the picture was smaller than the print and got stretched (soft, not streaks)');
+                if (ji.quality && ji.quality !== 'high') hints.push('quality was ' + ji.quality + '; High lays ink in more passes (fewer lines)');
+                if (/^plain/.test(String(ji.media || ''))) hints.push('paper setting was Plain; on photo paper choose the photo setting');
+              }
+              if (r.ink) {
+                const low = String(r.ink).split(',').map(function (x) { return x.trim(); }).filter(function (x) { const m = /(\d+)%$/.exec(x); return m && Number(m[1]) <= 10; });
+                if (low.length) hints.push('low ink: ' + low.join(', '));
+              }
+              if (/error|jam|ink|paper|cover|service/i.test(String(r.after || ''))) hints.push('printer reported: ' + String(r.after).slice(0, 60));
+              hints.forEach(function (h) { extraLines.push('Hint: ' + h); });
+            } catch (e) { }
             window.pbDiag(
               r.ok ? 'PRINT' : 'ERR',
-              'Wi-Fi print job ' + (r.ok ? ('finished OK (' + ms + 'ms)' + (r.route ? ' via ' + String(r.route).slice(0, 240) : '')) : ('FAILED (' + ms + 'ms): ' + String(r.error || 'the printer did not answer').slice(0, 220) + netNote)),
+              'Wi-Fi print job ' + (r.ok ? ('finished OK (' + ms + 'ms)') : ('FAILED (' + ms + 'ms): ' + String(r.error || 'the printer did not answer').slice(0, 220) + netNote)),
               { state: r.ok ? 'end' : 'error', job: String(r.job || ''), ms: ms },
               !r.ok
             );
+            extraLines.forEach(function (line) { window.pbDiag('PRINT', line.slice(0, 148), { job: String(r.job || '') }, !r.ok); });
           }
         } catch (e) { }
         if (r.ok && r.waitWarning) { try { showToast('Printer needs attention (' + r.waitWarning + ') — showing QR now.', 8000); } catch (e) { } }
         if (r.ok) j.res(r); else j.rej(new Error(r.error || 'The printer did not answer.'));
+      };
+      // iPad app 1.1.120+: printer model and ink levels, sent a moment after the print result (reading them takes a few seconds).
+      window.__PBNetDiag = function (d) {
+        try {
+          if (!d || typeof window.pbDiag !== 'function') return;
+          const job = String(d.job || '');
+          if (d.printerModel) window.pbDiag('PRINT', ('Printer model: ' + String(d.printerModel)).slice(0, 148), { job: job });
+          if (d.ink) {
+            window.pbDiag('PRINT', ('Ink: ' + String(d.ink)).slice(0, 148), { job: job });
+            const low = String(d.ink).split(',').map(function (x) { return x.trim(); }).filter(function (x) { const m = /(\d+)%$/.exec(x); return m && Number(m[1]) <= 10; });
+            if (low.length) window.pbDiag('PRINT', ('Hint: low ink: ' + low.join(', ')).slice(0, 148), { job: job });
+          } else {
+            window.pbDiag('PRINT', 'Ink: the printer did not report ink levels', { job: job });
+          }
+        } catch (e) { }
       };
       function wifiNetAvailable() { return !!(window.__PBNet && typeof window.__PBNet.scan === 'function'); }
       // Epson ink-tank photo printers (L805, L3250, L8050, L18050...) take the same ESC/P-R job over Wi-Fi (port 9100) that the app
@@ -72033,6 +72195,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const l3210Native = !!(isEpsonL3210(p) && l3210HiResAvailable(p));
         if (key === 'quality' && /^r(normal|best)$/.test(v) && !l3210Native && (!pbDebug() || !epsonRasterBetaAllowed(p))) v = '';
         if (key === 'quality' && v === 'rnormal' && l3210Native) v = 'high720';
+        if (key === 'quality' && v === 'high720' && !l3210Native && isEpsonL8050(p) && !l8050Offer720()) v = 'high';   // an old saved 720 choice on an iPad goes back to 360
         if (key === 'media' && v === 'photol382' && !l3210L382Available(p)) v = 'photo';
         if (v) return v;
         const own = (p && (wifiOptsMap[wifiPKey(p)] || wifiOptsMap[p.ip])) || {};
@@ -72056,7 +72219,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (iosEscprDriverJob(p)) o.escprStyle = st.escprStyle === 'rgb' ? 'rgb' : '';   // iPad + L8050: '' = laid out like Epson's own driver, 'rgb' = the older plain job
         const l3210Native = !!(isEpsonL3210(p) && l3210HiResAvailable(p));
         if (!l3210Native && (!pbDebug() || !epsonRasterBetaAllowed(p)) && /^r(normal|best)$/.test(o.quality)) o.quality = isEpsonL8050(p) ? 'high' : '';         // L3210 beta qualities are debug only on legacy builds and never for 6-ink L8050
-        if (o.quality === 'high720' && !l3210Native && (!isEpsonL8050(p) || !l8050HiResAvailable())) o.quality = isEpsonL8050(p) ? 'high' : '';
+        if (o.quality === 'high720' && !l3210Native && (!isEpsonL8050(p) || !l8050Offer720())) o.quality = isEpsonL8050(p) ? 'high' : '';
         o.thermalQuality = (printPrefs && printPrefs.thermalQuality) || 'best';   // for receipt printers on Wi-Fi / USB
         o.cal = wifiCal;
         o.borderless = !!(printPrefs && printPrefs.borderless && window.__PBNet) && !(epsonLBorderlessModel(p) && !epsonLBorderlessOk(printSize));   // not on paper this Epson cannot print borderless
@@ -72095,7 +72258,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
           else if ((p.epsonL || p.escpr) && isEpsonL8050(p)) {
             qualCh = [['high', l8050HiResAvailable() ? 'High (360 dpi \u00b7 recommended)' : 'Best (recommended)'], ['normal', 'Normal'], ['draft', 'Draft (fast)']];
-            if (l8050HiResAvailable()) qualCh.splice(1, 0, ['high720', 'High 720 dpi (L8050 4\u00d76)']);
+            if (l8050Offer720()) qualCh.splice(1, 0, ['high720', 'High 720 dpi (L8050 4\u00d76)']);
           }
           else if (p.epsonL && isEpsonL3210(p) && l3210HiResAvailable(p)) {
             qualCh = [
@@ -72111,7 +72274,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
           else if (epsonLUsbIpp(p)) {
             qualCh = [['high', 'High (best)'], ['normal', 'Normal'], ['draft', 'Draft (fast)']];
-            if (l8050HiResAvailable() && epsonLNetPrinter(p) && window.__PBNet && typeof window.__PBNet.printEscpr === 'function') {
+            if (l8050Offer720() && epsonLNetPrinter(p) && window.__PBNet && typeof window.__PBNet.printEscpr === 'function') {
               qualCh.splice(1, 0, ['high720', 'High 720 dpi (L8050 4\u00d76)']);
             }
           }
@@ -72146,7 +72309,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const mh = document.getElementById('wifiOptMatteHigh');
           if (mh) {
             const hasMatte = mediaCh.some(c => c[0] === 'matte');
-            const bestQ = ['rbest', 'high720', 'high'].find(q => qualCh.some(c => c[0] === q)) || '';
+            const bestQ = (p && isEpsonL8050(p) ? ['rbest', 'high', 'high720'] : ['rbest', 'high720', 'high']).find(q => qualCh.some(c => c[0] === q)) || '';
             const epsonMh = !!(p && (p.epsonL || (p.escpr && isEpsonL8050(p))));
             const on = epsonMh && hasMatte && !!bestQ;
             mh.style.display = on ? '' : 'none';
@@ -73478,7 +73641,25 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           g.font = Math.round(u * 5) + 'px sans-serif';
           g.fillText(wifiPrinter.name, cv.width / 2, cv.height * 0.54);
           g.fillText(paper.name + ' (' + paper.w + ' x ' + hMm + ' mm)', cv.width / 2, cv.height * 0.64);
-          g.fillText('Check the border is not cut off', cv.width / 2, cv.height * 0.74);
+          // The settings this page was printed with, so a photo of the print says what was used (media, quality, resolution, borderless, app).
+          try {
+            const o = wifiOpts(wifiPrinter) || {};
+            const mNames = { photo: 'Photo glossy', photopg: 'Photo premium glossy', photosg: 'Photo semi-gloss', matte: 'Matte', plain: 'Plain paper', photol382: 'Photo glossy (L382)', inkjet: 'Inkjet paper', bp71: 'Brother BP71' };
+            const qNames = { high720: 'High 720 dpi', high: 'High', normal: 'Normal', draft: 'Draft', best: 'Best', rbest: 'Best 1440', rnormal: 'Normal 720' };
+            const eff = (k) => { try { return wifiOptEff(wifiPrinter, k) || ''; } catch (e) { return ''; } };
+            const med = o.media || eff('media'), qua = o.quality || eff('quality');
+            // iPad + L8050 on 4x6 sends Epson's own driver job (unless "older plain job" is chosen): Draft 360 dpi, Normal and High 720 dpi.
+            const is4x6 = Math.abs(Math.min(paper.w, hMm) - 101.6) <= 1.5 && Math.abs(Math.max(paper.w, hMm) - 152.4) <= 1.5;
+            const drvJob = iosEscprDriverJob(wifiPrinter) && o.escprStyle !== 'rgb' && is4x6;
+            const dpiTxt = drvJob ? (qua === 'draft' ? '360' : '720') + ' (Epson driver job)' : (isEpsonL8050(wifiPrinter) || (wifiPrinter && wifiPrinter.epsonL)) ? (qua === 'high720' ? '720' : '360') : String(dpi);
+            const ver = (window.__PB && window.__PB.desktop && window.__PB.desktop.v) ? String(window.__PB.desktop.v) : '';
+            const dev = (typeof IOS_APP !== 'undefined' && IOS_APP) ? 'iPad app' : (/Android/i.test(navigator.userAgent) ? 'Android app' : 'laptop');
+            g.font = Math.round(u * 3.4) + 'px sans-serif';
+            g.fillText('Paper setting: ' + (mNames[med] || med || 'printer default') + ' \u00b7 Quality: ' + (qNames[qua] || qua || 'printer default') + ' \u00b7 ' + dpiTxt + ' dpi', cv.width / 2, cv.height * 0.685);
+            g.fillText('Borderless: ' + (o.borderless ? 'on' : 'off') + ' \u00b7 Colour: ' + (o.color === 'mono' ? 'B&W' : 'colour') + ' \u00b7 ' + dev + (ver ? ' ' + ver : ''), cv.width / 2, cv.height * 0.725);
+            g.font = Math.round(u * 5) + 'px sans-serif';
+          } catch (e) { }
+          g.fillText('Check the border is not cut off', cv.width / 2, cv.height * 0.77);
           // colour squares: cyan, magenta, yellow, red, green, blue (they print grey on a black-and-white setting)
           const sq = ['#00ffff', '#ff00ff', '#ffff00', '#ff0000', '#00ff00', '#0000ff'], sw = (cv.width * 0.8) / sq.length;
           sq.forEach((col, i) => { g.fillStyle = col; g.fillRect(cv.width * 0.1 + i * sw, cv.height * 0.8, sw * 0.9, cv.height * 0.1); });
@@ -75281,7 +75462,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (G.num.textContent !== a) G.num.textContent = a;
             G.num.classList.toggle('word', !!b);
             G.bar.style.strokeDashoffset = String(100 * (1 - c));
-            G.chip.textContent = d || 'Smile!';
+            var chipT = d || 'Smile!'; if (G.chip.textContent !== chipT) G.chip.textContent = chipT;
           } else if (what === 'flash') {
             G.flash.classList.add('on');
             G.cd.style.display = 'none';   // no "Pose" circle over the photo after the shot
@@ -76177,6 +76358,132 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var camWin = { x: 10, y: 10, w: 80, h: 45, r: 4 };   // percent of the screen (r = corner radius, % of width)
       var filmAlwaysOn = false;             // keep numbered shot strip [1][2][3] visible during live countdown
       var welcomeLastThumbOn = false;       // dslrBooth-style last-session quick-reprint thumbnail on Welcome corner
+      // Social-media consent tick on the Welcome screen. The guest's choice is copied into sessionConsent when the session starts and
+      // stays until the NEXT session starts (late saves of the same session still use it). Not ticked = private. Feature off = no tag.
+      var welcomeConsentOn = false;
+      var welcomeConsentText = '';
+      var consentChipOn = false;            // what the guest has ticked on the Welcome screen right now
+      var sessionConsent = false;           // what the session in progress (or the last one) was started with
+      var consentChipTimer = null;
+      function consentTag() {
+        if (!welcomeConsentOn) return '';
+        return sessionConsent ? '_OK-TO-POST' : '_PRIVATE';
+      }
+      function syncConsentChip() {
+        var chip = document.getElementById('welcomeConsentChip');
+        var lbl = document.getElementById('welcomeConsentLbl');
+        if (lbl) lbl.textContent = (welcomeConsentText || '').trim() || 'OK to post my photos on social media';
+        if (chip) {
+          chip.hidden = !welcomeConsentOn;
+          chip.classList.toggle('on', !!consentChipOn);
+          chip.setAttribute('aria-pressed', consentChipOn ? 'true' : 'false');
+        }
+        var tog = document.getElementById('welcomeConsentToggle');
+        if (tog) tog.checked = !!welcomeConsentOn;
+        var row = document.getElementById('welcomeConsentRow');
+        if (row) row.style.display = welcomeConsentOn ? '' : 'none';
+        var inp = document.getElementById('welcomeConsentText');
+        if (inp && document.activeElement !== inp) inp.value = welcomeConsentText || '';
+      }
+      function resetConsentChip() {
+        consentChipOn = false;
+        if (consentChipTimer) { clearTimeout(consentChipTimer); consentChipTimer = null; }
+        try { syncConsentChip(); } catch (e) { }
+      }
+      // Called at the start of every session: take the guest's tick, then clear the tick for the next guest.
+      function captureSessionConsent() {
+        sessionConsent = !!(welcomeConsentOn && consentChipOn);
+        resetConsentChip();
+      }
+      // Guest list: one line per session (consent answer + optional 1-5 rating), kept in this booth's storage per event folder, downloadable as CSV.
+      var resultRatingOn = false;
+      function sessLogKey() { try { return 'pb4u_sesslog_v1:' + currentFolderKey(); } catch (e) { return 'pb4u_sesslog_v1'; } }
+      function sessLogRead() {
+        try { var a = JSON.parse(localStorage.getItem(sessLogKey()) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+      }
+      function sessLogWrite(a) { try { localStorage.setItem(sessLogKey(), JSON.stringify(a.slice(-3000))); } catch (e) { } }
+      function sessLogNote(n, patch) {
+        n = Number(n) || 0; if (!n) return;
+        var a = sessLogRead(), e = null;
+        for (var i = a.length - 1; i >= 0; i--) { if (a[i] && a[i].n === n) { e = a[i]; break; } }
+        if (!e) { e = { n: n, t: new Date().toISOString(), p: (typeof filePrefix === 'function' ? filePrefix() : '') }; a.push(e); }
+        for (var k in patch) { if (Object.prototype.hasOwnProperty.call(patch, k)) e[k] = patch[k]; }
+        sessLogWrite(a);
+        try { syncSessLogUI(); } catch (er) { }
+      }
+      function sessLogDrop(n) {
+        n = Number(n) || 0; if (!n) return;
+        sessLogWrite(sessLogRead().filter(function (e) { return !(e && e.n === n); }));
+        try { syncSessLogUI(); } catch (er) { }
+      }
+      // Called when a session reaches the photo-ready screen.
+      function sessLogStart(n) {
+        if (!welcomeConsentOn && !resultRatingOn) return;
+        sessLogNote(n, { consent: welcomeConsentOn ? (sessionConsent ? 'yes' : 'no') : '' });
+      }
+      function syncSessLogUI() {
+        var sum = document.getElementById('sessLogSummary');
+        var tog = document.getElementById('resultRatingToggle');
+        if (tog) tog.checked = !!resultRatingOn;
+        var row = document.getElementById('sessLogRow');
+        if (row) row.style.display = (welcomeConsentOn || resultRatingOn) ? '' : 'none';
+        if (!sum) return;
+        var a = sessLogRead(), yes = 0, no = 0, rated = 0, tot = 0;
+        a.forEach(function (e) { if (e.consent === 'yes') yes++; else if (e.consent === 'no') no++; if (e.rating) { rated++; tot += e.rating; } });
+        var parts = [a.length + (a.length === 1 ? ' session' : ' sessions')];
+        if (welcomeConsentOn || yes || no) parts.push(yes + ' OK to post, ' + no + ' private');
+        if (resultRatingOn || rated) parts.push(rated ? rated + ' rated, average ' + (tot / rated).toFixed(1) : 'no ratings yet');
+        sum.textContent = parts.join(' · ');
+      }
+      function sessLogCsv() {
+        function q(v) { v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+        var rows = [['Session', 'Time', 'OK to post', 'Rating', 'File names start with']];
+        sessLogRead().forEach(function (e) {
+          var when = ''; try { var d = new Date(e.t); when = isNaN(d) ? '' : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); } catch (er) { }
+          rows.push([e.n, when, e.consent === 'yes' ? 'Yes' : e.consent === 'no' ? 'No (private)' : '', e.rating || '', (e.p || '') + e.n + '_']);
+        });
+        return '\ufeff' + rows.map(function (r) { return r.map(q).join(','); }).join('\r\n') + '\r\n';
+      }
+      async function sessLogDownload() {
+        if (!sessLogRead().length) { showToast('Nothing to download yet.', 3000); return; }
+        var ev = '';
+        try { ev = String(currentFolderKey() || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30); } catch (e) { }
+        var file = 'photobooth-guests-' + (ev ? ev + '-' : '') + new Date().toISOString().slice(0, 10) + '.csv';
+        var blob = new Blob([sessLogCsv()], { type: 'text/csv' });
+        try {
+          var f = new File([blob], file, { type: 'text/csv' });
+          if (isMobileOS() && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Photo booth guest list' }); return; }
+        } catch (e) { if (e && e.name === 'AbortError') return; }
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+        showToast('Guest list saved ✓');
+      }
+      // 1-5 rating on the photo-ready screen.
+      function renderResultRating() {
+        var box = document.getElementById('resRating');
+        if (!box) return;
+        if (!resultRatingOn || state !== 'result') { box.hidden = true; return; }
+        box.hidden = false;
+        box.querySelectorAll('button[data-r]').forEach(function (b) { b.classList.remove('on'); });
+        var l = document.getElementById('resRatingLbl'); if (l) l.textContent = 'How was it?';
+      }
+      function hideResultRating() { var box = document.getElementById('resRating'); if (box) box.hidden = true; }
+      function wireResultRating() {
+        var box = document.getElementById('resRating');
+        if (!box || box._wired) return;
+        box._wired = true;
+        ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown'].forEach(function (ev) { box.addEventListener(ev, function (e) { e.stopPropagation(); }); });
+        box.addEventListener('click', function (e) {
+          var b = e.target && e.target.closest ? e.target.closest('button[data-r]') : null;
+          if (!b) return;
+          e.stopPropagation();
+          var r = parseInt(b.getAttribute('data-r'), 10) || 0;
+          if (r < 1 || r > 5) return;
+          box.querySelectorAll('button[data-r]').forEach(function (x) { x.classList.toggle('on', (parseInt(x.getAttribute('data-r'), 10) || 0) <= r); });
+          var l = document.getElementById('resRatingLbl'); if (l) l.textContent = 'Thank you!';
+          sessLogNote(sessionNumber || 0, { rating: r });
+        });
+      }
       var lastSessionThumbUrl = '';         // compact thumbnail of most recent completed session
       // Optional pre-welcome idle video / playlist BEFORE the Live camera welcome screen
       var camPreWelcomeOn = false;
@@ -77156,6 +77463,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           ctx.drawImage(c._raw, 0, 0);
           applyFilterToCanvas(c);
           pbClearShotTileCache(c);   // photo-quality tiles were made from the old pixels
+          c._thumb = null;           // the small picture in the film strip must show the new look too
         });
         if (state === 'result') {
           renderComposite();
@@ -77906,7 +78214,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return keys;
       }
       function refreshGuestLooksUI() {
-        guestLooksRow.hidden = !isTraditional();
+        guestLooksRow.hidden = false;      // every booth: the guest screen (two-screen booth) or the Check your photos screen (all others)
         guestLooksToggle.checked = guestLooksOn;
         guestLooksPick.hidden = !guestLooksOn;
         guestLookMax = clampGuestLookMax(guestLookMax);
@@ -77915,7 +78223,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var glc = document.getElementById('guestLooksCountBadge');
         if (glc) glc.textContent = guestLookSet.length + ' / ' + guestLookMax;
         var glh = document.getElementById('guestLooksHint');
-        if (glh) glh.textContent = 'Pick up to ' + guestLookMax + ' look' + (guestLookMax === 1 ? '' : 's') + ' guests can switch between. Each next guest resets to your chosen look above.';
+        if (glh) glh.textContent = 'Pick up to ' + guestLookMax + ' look' + (guestLookMax === 1 ? '' : 's') + ' guests can switch between. Each next guest resets to your chosen look above.' + (isTraditional() ? '' : ' Guests pick one after their photos, before they press Done.');
         guestLooksChips.innerHTML = '';
         var allKeys = Object.keys(FILTERS).concat(customLuts.map(function (l) { return l.id; }));
         allKeys.forEach(function (k) {
@@ -77974,6 +78282,31 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         clearTimeout(guestLookIdle); guestLookIdle = setTimeout(function () { if (state === 'idle') restoreGuestLook(); }, 90000);
         guestRender();
       }
+      // "Check your photos" on a normal (single-screen) booth: one row of looks over Retake / Done. Same choices, same per-guest
+      // behaviour as the two-screen guest looks: the photos already taken get the new look, the Setup look comes back for the next guest.
+      function renderReviewLooks() {
+        var row = document.getElementById('reviewLooks'); if (!row) return;
+        var keys = (guestLooksOn && !isTraditional() && sess && sess.reviewing && !sess.decorating) ? guestLookKeys() : [];
+        if (keys.length < 2) { row.hidden = true; row.innerHTML = ''; return; }
+        row.innerHTML = '';
+        keys.forEach(function (k) {
+          var b = document.createElement('button'); b.type = 'button'; b.dataset.look = k;
+          b.className = 'rl-chip' + (k === filterKey ? ' on' : '');
+          b.textContent = filterLabel(k);
+          row.appendChild(b);
+        });
+        row.hidden = false;
+      }
+      (function wireReviewLooks() {
+        var row = document.getElementById('reviewLooks'); if (!row) return;
+        row.addEventListener('click', function (e) {
+          var c = e.target.closest('[data-look]'); if (!c) return;
+          e.stopPropagation();
+          if (c.dataset.look === filterKey) return;
+          guestPickLook(c.dataset.look);       // re-filters the shots and redraws the review picture
+          renderReviewLooks();
+        });
+      })();
       function guestLooksRender() {
         if (!guestOpen()) return;
         if (typeof tabletBridgeSync === 'function') tabletBridgeSync();
@@ -78639,6 +78972,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function resetForNextGuest(keepCamAwake, opts) {
         var prevState = state;
+        try { hideResultRating(); } catch (e) { }
         _pbAutoPrintPendingUntil = 0;
         try {
           if (typeof pbClearResultAnimations === 'function') pbClearResultAnimations();
@@ -79786,6 +80120,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         countingDown = false; cancelSessionBtn.hidden = true; sess = null;
         state = 'result';
         sessionNumber = nextSessionNumber();
+        try { sessLogStart(sessionNumber); renderResultRating(); } catch (e) { }
         renderComposite(); updateUI();
         showQRForCurrentGIF();
         var flipWillPrint = willAutoPrint();
@@ -82912,7 +83247,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           deskKeepFrame = undefined;
         }
         if (deskLast) { deskLast.live = false; deskRemoteMark(); }
-        if (wasResult) restoreGuestLook();
+        restoreGuestLook();      // a guest's look (picked on the guest screen or after their photos) never carries to the next guest
         if (back === 'req') openReq();
         else if (back === 'spin') openSpin();
         else if (back && !(deskAutoOn && deskAutoHasReady())) openDesk();
@@ -100863,6 +101198,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             welcome360Btn: !!(typeof welcome360Btn !== 'undefined' && welcome360Btn),
             welcomeOutPick: !!(typeof welcomeOutPick !== 'undefined' && welcomeOutPick),
             welcomeLastThumbOn: !!welcomeLastThumbOn,
+            welcomeConsentOn: !!welcomeConsentOn,
+            welcomeConsentText: String(welcomeConsentText || ''),
+            resultRatingOn: !!resultRatingOn,
             pvOrient: typeof pvOrient === 'string' ? pvOrient : 'auto',
             camOverlayFit: typeof camOverlayFit === 'string' ? camOverlayFit : 'cover',
             camOverlayName: typeof camOverlayName === 'string' ? camOverlayName : '',
@@ -100937,6 +101275,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { if (typeof syncWelcomeShortcutsUI === 'function') syncWelcomeShortcutsUI(); } catch (e) { }
         }
         if (typeof w.welcomeLastThumbOn === 'boolean') welcomeLastThumbOn = w.welcomeLastThumbOn;
+        if (typeof w.welcomeConsentOn === 'boolean') welcomeConsentOn = w.welcomeConsentOn;
+        if (typeof w.welcomeConsentText === 'string') welcomeConsentText = w.welcomeConsentText.slice(0, 60);
+        if (typeof w.resultRatingOn === 'boolean') resultRatingOn = w.resultRatingOn;
+        try { syncSessLogUI(); } catch (e) { }
+        try { syncConsentChip(); } catch (e) { }
         if ((w.pvOrient === 'auto' || w.pvOrient === 'landscape' || w.pvOrient === 'portrait') && typeof setPreviewOrient === 'function') {
           setPreviewOrient(w.pvOrient, false);
         }
@@ -101358,6 +101701,60 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
           });
         }
+        var consentTog = document.getElementById('welcomeConsentToggle');
+        if (consentTog) {
+          consentTog.addEventListener('change', function () {
+            welcomeConsentOn = !!consentTog.checked;
+            if (!welcomeConsentOn) resetConsentChip();
+            syncConsentChip();
+            try { syncSessLogUI(); } catch (er) { }
+            if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          });
+        }
+        var ratingTog = document.getElementById('resultRatingToggle');
+        if (ratingTog) {
+          ratingTog.addEventListener('change', function () {
+            resultRatingOn = !!ratingTog.checked;
+            syncSessLogUI();
+            if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          });
+        }
+        var sessDl = document.getElementById('sessLogDownloadBtn');
+        if (sessDl) sessDl.addEventListener('click', function () { sessLogDownload(); });
+        var sessClr = document.getElementById('sessLogClearBtn');
+        if (sessClr) sessClr.addEventListener('click', function () {
+          var n = sessLogRead().length;
+          if (!n) return;
+          if (!window.confirm('Clear the guest list (' + n + ' sessions)? Download it first if you need it. Photos are not touched.')) return;
+          sessLogWrite([]); syncSessLogUI();
+        });
+        wireResultRating();
+        syncSessLogUI();
+        var consentTxt = document.getElementById('welcomeConsentText');
+        if (consentTxt) {
+          consentTxt.addEventListener('input', function () {
+            welcomeConsentText = consentTxt.value.slice(0, 60);
+            var l = document.getElementById('welcomeConsentLbl');
+            if (l) l.textContent = welcomeConsentText.trim() || 'OK to post my photos on social media';
+            if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          });
+        }
+        var consentChip = document.getElementById('welcomeConsentChip');
+        if (consentChip) {
+          ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'keydown'].forEach(function (ev) {
+            consentChip.addEventListener(ev, function (e) { e.stopPropagation(); });
+          });
+          consentChip.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            consentChipOn = !consentChipOn;
+            if (consentChipTimer) { clearTimeout(consentChipTimer); consentChipTimer = null; }
+            // A guest who ticks and walks away must not pass the tick on to the next guest.
+            if (consentChipOn) consentChipTimer = setTimeout(resetConsentChip, 45000);
+            syncConsentChip();
+          });
+        }
+        try { syncConsentChip(); } catch (e) { }
         var liveThumb = document.getElementById('welcomeLastThumb');
         if (liveThumb) {
           liveThumb.addEventListener('click', function (e) {
@@ -106133,7 +106530,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
         }, 200);
       }
-      bindReliableTap(welcomeOverlay, triggerWelcomeTap, '#welcomeIconDock');
+      bindReliableTap(welcomeOverlay, triggerWelcomeTap, '#welcomeIconDock, #welcomeConsentChip');
       welcomeOverlay.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') triggerWelcomeTap(e); });
       var ctaBtnEl = document.getElementById('welcomeCtaBtn');
       if (ctaBtnEl) bindReliableTap(ctaBtnEl, triggerWelcomeTap);
@@ -113749,6 +114146,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           welcome360Btn: !!welcome360Btn,
           welcomeOutPick: !!welcomeOutPick,
           welcomeLastThumbOn: !!welcomeLastThumbOn,
+          welcomeConsentOn: !!welcomeConsentOn,
+          welcomeConsentText: String(welcomeConsentText || ''),
+          resultRatingOn: !!resultRatingOn,
           guestWelcomeStyle: guestWelcomeStyle,
           attractPosterId: attractPosterId || '',
           attractPosterUrl: attractPosterUrl && !attractPosterId ? attractPosterUrl : '',
@@ -114175,6 +114575,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { if (typeof syncWelTileUI === 'function') syncWelTileUI(); } catch (e) { }
           if (typeof setWelcomeShortcutsUI === 'function') setWelcomeShortcutsUI({ vg: !!s.welcomeVgBtn, spin360: !!s.welcome360Btn, outPick: !!s.welcomeOutPick });
           welcomeLastThumbOn = !!s.welcomeLastThumbOn;
+          welcomeConsentOn = !!s.welcomeConsentOn;
+          welcomeConsentText = typeof s.welcomeConsentText === 'string' ? s.welcomeConsentText.slice(0, 60) : '';
+          resultRatingOn = !!s.resultRatingOn;
+          try { syncSessLogUI(); } catch (e) { }
+          try { if (typeof syncConsentChip === 'function') syncConsentChip(); } catch (e) { }
           try { if (typeof syncWelcomeLastThumb === 'function') syncWelcomeLastThumb(); } catch (e) { }
           if (typeof setGuestStyleUI === 'function') setGuestStyleUI(s.guestWelcomeStyle);
 
@@ -129669,6 +130074,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var bCopy = document.getElementById('diagMailCopy');
       if (bMail) bMail.addEventListener('click', sendDiagLog);
       if (bCopy) bCopy.addEventListener('click', copyDiagLog);
+      // iPad app: the exact Epson print file it last sent, for support to check print quality (shown only when the app can share it).
+      var bJob = document.getElementById('diagShareJob');
+      function syncShareJobBtn() {
+        if (bJob) bJob.hidden = !(window.__PBNet && typeof window.__PBNet.shareLastJob === 'function');
+      }
+      if (bJob) bJob.addEventListener('click', function () {
+        var r = {};
+        try { r = JSON.parse(window.__PBNet.shareLastJob() || '{}') || {}; } catch (e) { r = {}; }
+        mailStatus(r.ok ? ('Print file ready (' + (r.kb || 0) + ' KB). Send it to support from the share sheet.') : (r.error || 'Could not share the print file.'));
+        pbDiag('PRINT', r.ok ? ('Shared last print file (' + (r.kb || 0) + ' KB)') : ('Share print file failed: ' + String(r.error || '?').slice(0, 80)));
+      });
+      syncShareJobBtn();
+      setTimeout(syncShareJobBtn, 2000);
 
       boxInit();
       wrapPrintBridgesLite();

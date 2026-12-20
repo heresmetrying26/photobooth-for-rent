@@ -108,6 +108,11 @@
     #vVid{max-width:100%;max-height:100%;border-radius:10px;background:#000;object-fit:contain}
     .qrsheet p{margin:0 0 14px;color:var(--muted);font-size:14px;font-weight:600;line-height:1.45}
     .qrsheet .btn{width:100%}
+    .mailsheet input[type=email]{width:100%;box-sizing:border-box;min-height:48px;padding:10px 14px;margin:0 0 10px;border-radius:14px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:16px;font-weight:600}
+    .mailsheet input[type=email]:focus{outline:none;border-color:var(--red)}
+    .mailsheet .mailmsg{min-height:20px;margin:0 0 10px;font-size:13.5px;font-weight:700}
+    .mailsheet .mailmsg.err{color:#C0392B} .mailsheet .mailmsg.ok{color:#1F8A4C}
+    .mailsheet .btn+.btn{margin-top:8px}
     .pmodal{position:fixed;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(12,10,14,.74)}
     .psheet{width:min(440px,100%);background:var(--card);color:var(--ink);border-radius:22px;padding:20px;text-align:left;box-shadow:0 24px 60px rgba(0,0,0,.4)}
     .phead{display:flex;align-items:center;gap:8px;margin-bottom:12px}
@@ -158,6 +163,9 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>QR</button>
         <a class="btn hidden" id="othersBtn" href="#">Show photos with other guests</a>
         <a class="btn hidden" id="mineBtn" href="#">Show only my photos</a>
+        <button class="btn hidden" id="emailBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Email me my photos
+        </button>
         <button class="btn hidden" id="shareBtn" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 3v13"/><path d="m7 8 5-5 5 5"/></svg>Share</button>
         <button class="btn primary hidden" id="dlAllBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span id="dlAllLabel">Download all files</span></button>
@@ -207,6 +215,16 @@
       <a class="btn primary" id="vDownload" href="#" rel="noopener noreferrer">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Download</a>
     </div>
+  </div>
+  <div class="qrmodal hidden" id="mailModal" role="dialog" aria-modal="true" aria-labelledby="mailTitle">
+    <form class="qrsheet mailsheet" id="mailForm" novalidate>
+      <h2 id="mailTitle">Email me my photos</h2>
+      <p>We will send a link to your photos. We do not keep your email address.</p>
+      <input type="email" id="mailTo" inputmode="email" autocomplete="email" maxlength="120" placeholder="name@example.com" aria-label="Your email address">
+      <p class="mailmsg" id="mailMsg" role="status"></p>
+      <button class="btn primary" id="mailSend" type="submit">Send</button>
+      <button class="btn" id="mailClose" type="button">Close</button>
+    </form>
   </div>
   <div class="qrmodal hidden" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
     <div class="qrsheet">
@@ -427,6 +445,7 @@
       document.title = 'Your photos | ' + j.name;
     }
     if(navigator.share) $('shareBtn').classList.remove('hidden');
+    if(CODE && !SESSION && j.files && j.files.length) $('emailBtn').classList.remove('hidden');      // a guest's own page can be emailed to them
     var videoCount = j.files.filter(isVideo).length, gifCount = j.files.filter(isGif).length, soloCount = j.files.filter(isSolo).length;
     var photoCount = j.files.length - videoCount - gifCount - soloCount;
     var bits = [];
@@ -698,6 +717,31 @@
     var svg = qrSvg(); if(!svg){ document.body.classList.remove('has-qr'); return; }
     $('qrSmall').innerHTML = svg; $('qrBig').innerHTML = svg; qrDone = true;
   }
+  // Email the link to this page (the server builds the link from the page's code and limits how often one page or address is mailed).
+  function openMail(){ $('mailMsg').textContent = ''; $('mailMsg').className = 'mailmsg'; $('mailModal').classList.remove('hidden'); $('mailTo').focus(); }
+  function closeMail(){ $('mailModal').classList.add('hidden'); }
+  $('emailBtn').addEventListener('click', openMail);
+  $('mailClose').addEventListener('click', closeMail);
+  $('mailModal').addEventListener('click', function(e){ if(e.target === this) closeMail(); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !$('mailModal').classList.contains('hidden')) closeMail(); });
+  $('mailForm').addEventListener('submit', async function(e){
+    e.preventDefault();
+    var to = $('mailTo').value.trim(), msg = $('mailMsg'), btn = $('mailSend');
+    if(!/^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[A-Za-z]{2,24}$/.test(to)){ msg.textContent = 'Please enter a valid email address.'; msg.className = 'mailmsg err'; return; }
+    btn.disabled = true; msg.textContent = 'Sending…'; msg.className = 'mailmsg';
+    try{
+      var r = await fetch('/api/station-mail', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: to, guestCode: CODE }) });
+      var j = await r.json().catch(function(){ return {}; });
+      if(r.ok && j.ok){ msg.textContent = 'Sent! Check your inbox (and spam).'; msg.className = 'mailmsg ok'; $('mailTo').value = ''; setTimeout(closeMail, 2600); }
+      else if(j.quotaReached){
+        // Today's emails are used up: say so once and hide the button for this visit, so guests save or scan instead.
+        msg.textContent = j.error || 'Email is busy today. Scan the QR code or save your photos from this page.'; msg.className = 'mailmsg err';
+        setTimeout(function(){ closeMail(); $('emailBtn').style.display = 'none'; }, 4500);
+      }
+      else { msg.textContent = j.error || 'Could not send. Please try again.'; msg.className = 'mailmsg err'; }
+    }catch(err){ msg.textContent = 'No connection. Please try again.'; msg.className = 'mailmsg err'; }
+    btn.disabled = false;
+  });
   function openQr(){ $('qrModal').classList.remove('hidden'); $('qrClose').focus(); }
   function closeQr(){ $('qrModal').classList.add('hidden'); }
   $('qrCard').addEventListener('click', openQr);

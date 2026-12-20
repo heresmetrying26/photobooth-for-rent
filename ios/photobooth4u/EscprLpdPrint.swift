@@ -31,6 +31,21 @@ enum EscprJob {
     private static let blExtraH = 112
     private static let streamStripH = 64
 
+    // Diagnostics only: what the last job contained (paper and quality bytes, sizes, rows). Read by the iPad print log line.
+    // Nothing here changes the bytes that are sent.
+    private static let infoLock = NSLock()
+    private static var lastInfo: [String: Any] = [:]
+    static func lastJobInfo() -> [String: Any] {
+        infoLock.lock(); defer { infoLock.unlock() }
+        return lastInfo
+    }
+    static func resetJobInfo() {
+        infoLock.lock(); lastInfo = [:]; infoLock.unlock()
+    }
+    fileprivate static func setJobInfo(_ d: [String: Any]) {
+        infoLock.lock(); lastInfo = d; infoLock.unlock()
+    }
+
     struct Config {
         var dpi: Int = 360
         var mediaCode: Int = EscprJob.mediaEpsonGlossy
@@ -174,6 +189,13 @@ enum EscprJob {
         }
         guard areaW > 0 && areaH > 0 else { throw Failure.sheetTooSmall }
 
+        // Size of the picture the booth page sent (diagnostics only).
+        var origW = 0, origH = 0
+        if let src0 = CGImageSourceCreateWithData(jpegData as CFData, nil),
+           let props = CGImageSourceCopyPropertiesAtIndex(src0, 0, nil) as? [CFString: Any] {
+            origW = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue ?? 0
+            origH = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue ?? 0
+        }
         // Decode with ImageIO subsampling capped to the target print area so low-RAM iPads never allocate oversized bitmaps.
         let srcCG: CGImage = try autoreleasepool {
             let maxPx = max(areaW, areaH)
@@ -206,13 +228,39 @@ enum EscprJob {
         let srcH = srcCG.height
         let needsRotate = (srcW > srcH) != (areaW > areaH)
 
+        var rowsSent = 0, rowsWhite = 0, rowsPacked = 0, bandsSent = 0
+        // Diagnostics only: every 4th pixel of every row that is sent: dark (r+g+b < 120) and pure black (all under 10).
+        var pxSampled = 0, pxDark = 0, pxBlack = 0
+        // Diagnostics only: send timing. A gap is the time the printer got no data while the iPad drew the next rows; a write is
+        // the time the printer (or Wi-Fi) took to accept a chunk. Long gaps in the middle of a page can make the head stop and
+        // leave lines.
+        let jobT0 = CFAbsoluteTimeGetCurrent()
+        var lastWriteEnd = 0.0
+        var writes = 0, gapsOver500 = 0, gapsOver2000 = 0
+        var maxGap = 0.0, maxWrite = 0.0, writeTotal = 0.0
+        var firstDataAt = 0.0
         var chunk = [UInt8](repeating: 0, count: 65536)
         var chunkPos = 0
         var totalBytes: Int64 = 0
 
         func flushChunk() throws {
             if chunkPos > 0 {
+                let ws = CFAbsoluteTimeGetCurrent()
+                if lastWriteEnd > 0 {
+                    let gap = ws - lastWriteEnd
+                    if gap > maxGap { maxGap = gap }
+                    if gap > 0.5 { gapsOver500 += 1 }
+                    if gap > 2.0 { gapsOver2000 += 1 }
+                } else {
+                    firstDataAt = ws - jobT0
+                }
                 try writeChunk(chunk, chunkPos)
+                let we = CFAbsoluteTimeGetCurrent()
+                let w = we - ws
+                writeTotal += w
+                if w > maxWrite { maxWrite = w }
+                writes += 1
+                lastWriteEnd = we
                 totalBytes += Int64(chunkPos)
                 chunkPos = 0
             }
@@ -517,6 +565,7 @@ enum EscprJob {
                         }
                         putBe32(28, lenR); putBe32(32, lenG); putBe32(36, lenB); putBe32(40, lenX)
                         try emit(bsndHdr, 44)
+                        bandsSent += 1
                         try emit(compR, lenR); if pR > lenR { try emit(zeroPad, pR - lenR) }
                         try emit(compG, lenG); if pG > lenG { try emit(zeroPad, pG - lenG) }
                         try emit(compB, lenB); if pB > lenB { try emit(zeroPad, pB - lenB) }
@@ -543,6 +592,11 @@ enum EscprJob {
                             r = max(0, min(255, r + rOff))
                             g = max(0, min(255, g + gOff))
                             b = max(0, min(255, b + bOff2))
+                        }
+                        if x & 3 == 0 {
+                            pxSampled += 1
+                            if r + g + b < 120 { pxDark += 1 }
+                            if r < 10 && g < 10 && b < 10 { pxBlack += 1 }
                         }
                         bandR[rowOff + x] = UInt8(r)
                         bandG[rowOff + x] = UInt8(g)
@@ -618,15 +672,22 @@ enum EscprJob {
                             g = max(0, min(255, g + gOff))
                             b = max(0, min(255, b + bOff2))
                         }
+                        if x & 3 == 0 {
+                            pxSampled += 1
+                            if r + g + b < 120 { pxDark += 1 }
+                            if r < 10 && g < 10 && b < 10 { pxBlack += 1 }
+                        }
                         let o = x * 3
                         rowRgb[o] = UInt8(r)
                         rowRgb[o + 1] = UInt8(g)
                         rowRgb[o + 2] = UInt8(b)
                         if r != 0xFF || g != 0xFF || b != 0xFF { white = false }
                     }
-                    if white { return }
+                    if white { rowsWhite += 1; return }
                     let rleLen = packBitsInto(rowRgb, bpp: 3, dst: &rleBuf)
                     let useRle = rleLen > 0 && rleLen < rowRgb.count
+                    rowsSent += 1
+                    if useRle { rowsPacked += 1 }
                     let dataLen = useRle ? rleLen : rowRgb.count
                     let len = 7 + dataLen
                     dsndHdr[2] = UInt8(len & 0xFF)
@@ -703,6 +764,53 @@ enum EscprJob {
         trl.append(contentsOf: [0x1B, 0x00, 0x00, 0x00])
         try emit(trl)
         try flushChunk()
+        let mediaName: String
+        switch cfg.mediaCode {
+        case mediaPlain: mediaName = "plain"
+        case mediaMatte: mediaName = "matte"
+        case mediaPremiumGlossy: mediaName = "premium glossy"
+        case mediaSemiGloss: mediaName = "semi-gloss"
+        case mediaEpsonGlossy: mediaName = "photo glossy"
+        default: mediaName = "other"
+        }
+        var info: [String: Any] = [
+            "media": String(format: "%@ 0x%02X", mediaName, cfg.mediaCode),
+            "quality": ["draft", "normal", "high"][max(0, min(2, cfg.qualityCode))],
+            "dpi": useDpi,
+            "format": cfg.rhv2 ? "rhv2 bands" : "rgb rows",
+            "borderless": useBleed,
+            "mono": cfg.mono,
+            "picture": "\(origW)x\(origH)",
+            "decoded": "\(srcW)x\(srcH)",
+            "printArea": "\(areaW)x\(areaH)",
+            "paper": "\(paperW)x\(paperH)",
+            "rotated": needsRotate,
+            "bytes": Int(totalBytes)
+        ]
+        // Smaller than the print area: the iPad had to enlarge it (softer print).
+        let needW = needsRotate ? dstH : dstW, needH = needsRotate ? dstW : dstH
+        if origW > 0 && (origW < needW * 9 / 10 || origH < needH * 9 / 10) { info["enlarged"] = true }
+        if cfg.rhv2 { info["bands"] = bandsSent } else {
+            info["rows"] = rowsSent; info["whiteRows"] = rowsWhite; info["packedRows"] = rowsPacked
+        }
+        if cfg.brightness != 0 || cfg.red != 0 || cfg.green != 0 || cfg.blue != 0 {
+            info["colourAdj"] = "b\(cfg.brightness) r\(cfg.red) g\(cfg.green) b\(cfg.blue)"
+        }
+        if pxSampled > 0 {
+            info["darkPct"] = Double(pxDark * 1000 / pxSampled) / 10.0
+            info["blackPct"] = Double(pxBlack * 1000 / pxSampled) / 10.0
+        }
+        let totalS = CFAbsoluteTimeGetCurrent() - jobT0
+        info["sendMs"] = Int(totalS * 1000)
+        info["firstDataMs"] = Int(firstDataAt * 1000)
+        info["writes"] = writes
+        info["writeWaitMs"] = Int(writeTotal * 1000)
+        info["maxWriteMs"] = Int(maxWrite * 1000)
+        info["maxGapMs"] = Int(maxGap * 1000)
+        info["gapsOver500ms"] = gapsOver500
+        info["gapsOver2s"] = gapsOver2000
+        if totalS > 0 { info["kbPerSec"] = Int(Double(totalBytes) / 1024.0 / totalS) }
+        setJobInfo(info)
         return totalBytes
     }
 
@@ -1216,10 +1324,11 @@ private final class SyncTcpConn {
         return out
     }
 
-    /// Reads (and drops) whatever the printer says after the job, until it closes the connection or goes quiet. Returns how it ended,
+    /// Reads whatever the printer says after the job, until it closes the connection or goes quiet. Returns how it ended,
     /// for the print log: "closed" (the printer hung up, as one that took the job does), "quiet", "reset", or "talking".
+    /// Up to `keep` reply bytes go to `kept` (diagnostics only).
     @discardableResult
-    func drainQuietly(idleTimeout: TimeInterval, maxTotal: TimeInterval) -> String {
+    func drainQuietly(idleTimeout: TimeInterval, maxTotal: TimeInterval, keep: Int = 0, kept: ((UInt8) -> Void)? = nil) -> String {
         let until = Date().addingTimeInterval(maxTotal)
         var got = 0
         var how = "talking"
@@ -1227,6 +1336,7 @@ private final class SyncTcpConn {
             do {
                 let b = try readByte(timeout: idleTimeout)
                 if b < 0 { how = "closed"; break }
+                if got < keep { kept?(UInt8(b)) }
                 got += 1
             } catch ConnError.timedOut {
                 how = "quiet"
@@ -1500,6 +1610,38 @@ enum PrinterProbe {
 
     /// Queries RFC 2790/3805 hrPrinterStatus.1 & hrPrinterDetectedErrorState.1 over SNMP (UDP :161).
     /// Returns nil when the printer does not answer SNMP.
+    /// Diagnostics only: ink levels from the standard Printer MIB (prtMarkerSupplies), e.g. "Black 62%, Cyan 40%".
+    /// Empty when the printer does not answer. -3 means "some ink left" and -2 "unknown" in the MIB.
+    static func snmpInkLevels(ip: String) -> String {
+        func intVal(_ v: (tag: UInt8, bytes: [UInt8])) -> Int? {
+            guard v.tag == 0x02, !v.bytes.isEmpty, v.bytes.count <= 8 else { return nil }
+            var n = (v.bytes[0] & 0x80) != 0 ? -1 : 0
+            for b in v.bytes { n = (n << 8) | Int(b) }
+            return n
+        }
+        func get(_ oid: [Int], _ id: Int) -> (tag: UInt8, bytes: [UInt8])? {
+            guard let pkt = udpRoundTrip(ip: ip, port: 161, payload: snmpBuildGet(oid: oid, reqId: id), timeout: 0.6) else { return nil }
+            return snmpParseFirstValue(pkt)
+        }
+        var parts: [String] = []
+        for i in 1...8 {
+            guard let d = get([1, 3, 6, 1, 2, 1, 43, 11, 1, 1, 6, 1, i], 40 + i), d.tag == 0x04, !d.bytes.isEmpty else { break }
+            var name = String(decoding: d.bytes.filter { $0 >= 0x20 && $0 < 0x7F }, as: UTF8.self)
+            for w in [" ink bottle", " Ink Bottle", " Ink bottle", " ink", " Ink"] {
+                name = name.replacingOccurrences(of: w, with: "")
+            }
+            name = String(name.prefix(16))
+            let lvl = get([1, 3, 6, 1, 2, 1, 43, 11, 1, 1, 9, 1, i], 50 + i).flatMap(intVal)
+            let mx = get([1, 3, 6, 1, 2, 1, 43, 11, 1, 1, 8, 1, i], 60 + i).flatMap(intVal)
+            let txt: String
+            if let l = lvl, let m = mx, l >= 0, m > 0 { txt = "\(min(100, l * 100 / m))%" }
+            else if lvl == -3 { txt = "some left" }
+            else { txt = "?" }
+            parts.append("\(name) \(txt)")
+        }
+        return parts.joined(separator: ", ")
+    }
+
     static func snmpPrinterStatus(ip: String) -> SnmpStatus? {
         var answered = false
         var state = "unknown"
@@ -2031,7 +2173,9 @@ enum EscprNet {
         let style = ((opts["escprStyle"] as? String) ?? "").lowercased()
         let driverJob = is4x6 && style != "rgb"
         let useDpi = driverJob ? (qualityCode == 0 ? 360 : 720) : ((qStr == "high720" && is4x6) ? 720 : 360)
-        let effectiveBl = borderless && (EscprJob.epsonBorderlessPaper(widthMm: widthMm, heightMm: heightMm) != nil)
+        // Same as the Android app: the L8050 firmware only allows borderless on photo / matte paper; a borderless job with the plain-paper
+        // setting stalls or blinks. Plain paper therefore prints with margins.
+        let effectiveBl = borderless && (EscprJob.epsonBorderlessPaper(widthMm: widthMm, heightMm: heightMm) != nil) && mediaCode != EscprJob.mediaPlain
         return EscprJob.Config(
             dpi: useDpi,
             mediaCode: mediaCode,
@@ -2094,17 +2238,58 @@ enum EscprNet {
             throw Failure.message("Could not reach printer at \(ip) on port \(port): \(error.localizedDescription)", unreached: true)
         }
         defer { conn.close() }
+        let copy = JobCopy()
+        defer { copy.close() }
         let sent: Int64
         do {
             sent = try EscprJob.streamWithConfig(jpegData: jpegData, widthMm: widthMm, heightMm: heightMm, cfg: cfg) { buf, len in
                 try conn.sendBytes(buf, count: len, timeout: EscprNet.dataStallTimeout)
+                copy.write(buf, len)
             }
             conn.finishOutput(timeout: 10.0)
         } catch {
             throw Failure.message("Printer at \(ip) stopped answering while receiving photo (\(error.localizedDescription)). \(EscprNet.stallHint)", unreached: false)
         }
-        let end = conn.drainQuietly(idleTimeout: 3.0, maxTotal: 20.0)
+        var replyBytes: [UInt8] = []
+        let end = conn.drainQuietly(idleTimeout: 3.0, maxTotal: 20.0, keep: 120) { replyBytes.append($0) }
+        lastPrinterReply = describeReply(replyBytes)
         return "port \(port), \(jobStyleNote(cfg)), \(sent) bytes, printer \(end)"
+    }
+
+    // Diagnostics only: a copy of the last job exactly as it was sent, so support can open it ("Share last print file").
+    // Overwritten by every job; failures here never stop a print.
+    static var lastJobFileUrl: URL {
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
+        return dir.appendingPathComponent("pb4u-last-print-job.prn")
+    }
+    final class JobCopy {
+        private var fh: FileHandle?
+        init() {
+            let u = EscprNet.lastJobFileUrl
+            try? FileManager.default.removeItem(at: u)
+            if FileManager.default.createFile(atPath: u.path, contents: nil, attributes: nil) {
+                fh = try? FileHandle(forWritingTo: u)
+            }
+        }
+        func write(_ buf: [UInt8], _ len: Int) {
+            guard let f = fh, len > 0 else { return }
+            do { try f.write(contentsOf: Data(buf.prefix(len))) } catch { try? f.close(); fh = nil }
+        }
+        func close() { try? fh?.close(); fh = nil }
+    }
+
+    // Diagnostics only: what the printer sent back on port 9100 after the last job (most printers send nothing).
+    private static let replyLock = NSLock()
+    private static var _lastReply = ""
+    static var lastPrinterReply: String {
+        get { replyLock.lock(); defer { replyLock.unlock() }; return _lastReply }
+        set { replyLock.lock(); _lastReply = newValue; replyLock.unlock() }
+    }
+    static func describeReply(_ b: [UInt8]) -> String {
+        if b.isEmpty { return "none" }
+        let text = String(b.map { ($0 >= 0x20 && $0 < 0x7F) ? Character(UnicodeScalar($0)) : "." })
+        let hex = b.prefix(24).map { String(format: "%02X", $0) }.joined(separator: " ")
+        return "\(b.count) bytes: \(text.prefix(60)) [\(hex)]"
     }
 
     /// Spools ESC/P-R chunks into a temp file (to obtain exact RFC 1179 byte count) and streams over LPD port 515.
@@ -2151,6 +2336,9 @@ enum EscprNet {
         guard totalBytes > 0 else {
             throw Failure.message("Empty print job (0 bytes).", unreached: true)
         }
+        // Diagnostics copy (the LPD job is already a whole file).
+        try? FileManager.default.removeItem(at: lastJobFileUrl)
+        try? FileManager.default.copyItem(at: tmpUrl, to: lastJobFileUrl)
         let how = try sendLpdFile(ip: ip, port: port, queueOverride: queueOverride, fileUrl: tmpUrl, dataLen: totalBytes)
         return "LPD port \(port), \(jobStyleNote(cfg)), \(totalBytes) bytes, \(how)"
     }

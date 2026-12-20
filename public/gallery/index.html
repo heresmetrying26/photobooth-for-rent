@@ -733,6 +733,11 @@
       var r = await fetch('/api/station-mail', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: to, guestCode: CODE }) });
       var j = await r.json().catch(function(){ return {}; });
       if(r.ok && j.ok){ msg.textContent = 'Sent! Check your inbox (and spam).'; msg.className = 'mailmsg ok'; $('mailTo').value = ''; setTimeout(closeMail, 2600); }
+      else if(j.quotaReached){
+        // Today's emails are used up: say so once and hide the button for this visit, so guests save or scan instead.
+        msg.textContent = j.error || 'Email is busy today. Scan the QR code or save your photos from this page.'; msg.className = 'mailmsg err';
+        setTimeout(function(){ closeMail(); $('emailBtn').style.display = 'none'; }, 4500);
+      }
       else { msg.textContent = j.error || 'Could not send. Please try again.'; msg.className = 'mailmsg err'; }
     }catch(err){ msg.textContent = 'No connection. Please try again.'; msg.className = 'mailmsg err'; }
     btn.disabled = false;

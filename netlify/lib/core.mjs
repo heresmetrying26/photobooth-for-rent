@@ -304,9 +304,13 @@ export const TICKET_MS = 12 * 3600000;
 
 // ---------- email (sent by the Apps Script relay with MailApp, from the photobooth4u Google account) ----------
 export const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[A-Za-z]{2,24}$/;
-export async function sendMail({ to, subject, text, html }) {
+// lowPriority (guest emails): the relay refuses it once the account's daily quota is down to its reserve (MAIL_RESERVE in
+// apps-script/upload.gs), so licence and account emails still go out. The flag is inside the signed ticket.
+export async function sendMail({ to, subject, text, html, lowPriority = false }) {
   if (!EMAIL_RE.test(String(to || ''))) throw new Error('Bad email address');
-  const ticket = signTicket({ m: 'mail', to: String(to), s: String(subject).slice(0, 150), b: String(text).slice(0, 5000), h: String(html || '').slice(0, 20000), exp: Date.now() + 2 * 60000, n: randomBytes(4).toString('hex') });
+  const t = { m: 'mail', to: String(to), s: String(subject).slice(0, 150), b: String(text).slice(0, 5000), h: String(html || '').slice(0, 20000), exp: Date.now() + 2 * 60000, n: randomBytes(4).toString('hex') };
+  if (lowPriority) t.lo = 1;
+  const ticket = signTicket(t);
   const r = await fetch(DRIVE_SCRIPT_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ mail: ticket }), redirect: 'follow', signal: AbortSignal.timeout(20000) });
   const j = await r.json().catch(() => ({}));
   if (!j.ok) throw new Error(j.error || 'The email could not be sent (update the Apps Script relay?)');

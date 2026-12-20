@@ -136,11 +136,14 @@ export default safe(async (req) => {
   `.trim();
 
   try {
-    await sendMail({ to, subject, text, html });
+    await sendMail({ to, subject, text, html, lowPriority: !!guestDoc });
     return json({ ok: true });
   } catch (err) {
     const msg = err?.message || 'Could not send email.';
     const quotaReached = /daily email limit/i.test(msg);
+    if (quotaReached && guestDoc) {
+      return json({ ok: false, quotaReached: true, error: 'Email is busy today. Scan the QR code or save your photos from this page.' }, 503);
+    }
     return json({ ok: false, error: msg, quotaReached }, 502);
   }
 });

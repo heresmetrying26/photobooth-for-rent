@@ -5,6 +5,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 ---
 
 
+## 2026-12-21 - Website: guest emails keep a reserve for licence emails; "Email is busy today" on the guest page
+
+- **Why:** guest "Email me my photos" and licence / account emails share one Apps Script MailApp daily quota (100 recipients on a gmail.com account, 1,500 on Workspace). The guest path (`sendMail_` in `apps-script/upload.gs`) only stopped at 0, so a busy event could use up the day and block licence emails.
+- **Relay (`apps-script/upload.gs` `sendMail_`):** a ticket with `lo` is refused once `MailApp.getRemainingDailyQuota() <= MAIL_RESERVE` (20, the same reserve the Drive gallery email already keeps). **Needs Deploy > New version** of the Apps Script; until then the old relay sends guest emails down to 0 as before.
+- **`netlify/lib/core.mjs` `sendMail({ lowPriority })`:** sets `lo: 1` inside the signed ticket (cannot be added or removed by a caller). Only `/api/station-mail` with a `guestCode` sets it.
+- **`/api/station-mail` guest path:** on "Daily email limit" (new or old relay wording) answers 503 `{ quotaReached: true, error: "Email is busy today. Scan the QR code or save your photos from this page." }`.
+- **Guest page (`public/gallery/index.html`):** shows that message, then closes the box and hides the Email button for the rest of the visit.
+- **Checked:** `scripts/test-guest-email.mjs` (adds: `lo` on guest tickets only, 503 message for both relay wordings, the real `sendMail_` run with a fake MailApp at, above and below the reserve, the page hides the button), plus test-share-email, test-gdrive-booth, test-upload-subfolders, test-delete-event-photos, test-payments-backup-agreement, test-gallery-download, desktop sharing-station / diag-forward / photoman-folders.
+
 ## 2026-12-21 - Merge main into consent-choice (iPad L8050 driver job + diagnostics)
 
 - **Driver job kept:** main's `EscprJob.Config.driverJob` (iPad 1.1.119: 4x6 laid out like Epson's Windows driver, RHV2 bands, Draft 360 / Normal + High 720 dpi) is what goes out. consent-choice's "High 360 dpi default, 720 hidden on iPad" only affects the older plain job (Setup > Printer > Epson print mode).

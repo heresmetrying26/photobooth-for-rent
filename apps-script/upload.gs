@@ -107,7 +107,10 @@ function saveBackup_(t, content) {
   return { ok: true, name: t.n, kept: Math.min(files.length, 12) };
 }
 function sendMail_(t) {
-  if (MailApp.getRemainingDailyQuota() < 1) return { ok: false, error: 'Daily email limit reached. Try again tomorrow.' };
+  var left = MailApp.getRemainingDailyQuota();
+  if (left < 1) return { ok: false, error: 'Daily email limit reached. Try again tomorrow.' };
+  // Guest emails (signed "lo") leave the last MAIL_RESERVE sends of the day for licence and account emails.
+  if (t.lo && left <= MAIL_RESERVE) return { ok: false, error: 'Daily email limit reached for guest emails. Try again tomorrow.' };
   MailApp.sendEmail({ to: String(t.to), subject: String(t.s || 'photobooth4u'), body: String(t.b || ''), htmlBody: t.h ? String(t.h) : undefined, name: 'photobooth4u' });
   return { ok: true };
 }

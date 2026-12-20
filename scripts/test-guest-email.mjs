@@ -20,11 +20,16 @@ process.env.URL = 'https://photobooth4u.netlify.app';
 
 // fake mail relay: sendMail() posts { mail: <signed ticket> } to the Drive script
 const sent = [];
+let relayAnswer = { ok: true };   // what the fake relay says (set to a quota error in check 6)
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (u, init) => {
   if (String(u).includes('script.google.com')) {
     const body = JSON.parse(init.body);
-    if (body.mail) { sent.push(JSON.parse(Buffer.from(body.mail.split('.')[0], 'base64url').toString('utf8'))); return new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json' } }); }
+    if (body.mail) {
+      const t = JSON.parse(Buffer.from(body.mail.split('.')[0], 'base64url').toString('utf8'));
+      if (relayAnswer.ok) sent.push(t);
+      return new Response(JSON.stringify(relayAnswer), { headers: { 'content-type': 'application/json' } });
+    }
   }
   return realFetch(u, init);
 };
@@ -84,6 +89,49 @@ console.log('  OK 5 emails per page and 5 per address per day');
 r = await call({ to: 'a@example.com', shareUrl: 'https://photobooth4u.netlify.app/g/FOLDERID1234567890' });
 assert.equal(r.status, 403, 'station path without authorisation still refused: ' + JSON.stringify(r));
 console.log('  OK the Sharing Station path is unchanged');
+
+// 6. guest emails are low priority: the signed ticket says so, and a used-up quota gives guests a plain message
+assert.ok(sent.slice(0, 2).every((t) => t.lo === 1), 'guest email tickets carry lo=1');
+const before6 = sent.length;
+await core.sendMail({ to: 'owner@example.com', subject: 'Licence', text: 'x' });
+assert.equal(sent[before6].lo, undefined, 'licence / account emails are not low priority');
+const C6 = 'QuotaPage00000000000';
+await store.setJSON('c:' + C6, { name: 'Quota', folder: 'FOLDERID1234567890', files: [{ id: 'FILEID12345678', name: '1_strip.jpg', mime: 'image/jpeg', t: 1 }], exp: Date.now() + 86400000 });
+relayAnswer = { ok: false, error: 'Daily email limit reached for guest emails. Try again tomorrow.' };
+r = await call({ to: 'late@example.com', guestCode: C6 });
+assert.equal(r.status, 503, JSON.stringify(r));
+assert.equal(r.quotaReached, true);
+assert.equal(r.error, 'Email is busy today. Scan the QR code or save your photos from this page.');
+relayAnswer = { ok: false, error: 'Daily email limit reached. Try again tomorrow.' };   // an older relay (not redeployed yet) says this
+r = await call({ to: 'late2@example.com', guestCode: C6 });
+assert.ok(r.status === 503 && r.quotaReached, 'older relay wording also gives the guest message');
+relayAnswer = { ok: true };
+console.log('  OK guest emails are low priority; a used-up quota shows "Email is busy today"');
+
+// 7. the relay keeps the last MAIL_RESERVE sends for licence emails (runs the real sendMail_ from apps-script/upload.gs)
+{
+  const fs = await import('node:fs');
+  const vm = await import('node:vm');
+  const gs = fs.readFileSync(join(ROOT, 'apps-script/upload.gs'), 'utf8');
+  const fn = gs.slice(gs.indexOf('function sendMail_(t) {'), gs.indexOf('function safeEqual_('));
+  const reserve = /var MAIL_RESERVE = (\d+);/.exec(gs)[1];
+  const mailed = [];
+  let left = 0;
+  const ctx = { MailApp: { getRemainingDailyQuota: () => left, sendEmail: (o) => mailed.push(o.to) }, String };
+  vm.createContext(ctx);
+  vm.runInContext('var MAIL_RESERVE = ' + reserve + ';\n' + fn, ctx);
+  left = Number(reserve);
+  assert.equal(ctx.sendMail_({ to: 'g@example.com', lo: 1 }).ok, false, 'guest email refused at the reserve');
+  assert.equal(ctx.sendMail_({ to: 'owner@example.com' }).ok, true, 'licence email still sent at the reserve');
+  left = Number(reserve) + 1;
+  assert.equal(ctx.sendMail_({ to: 'g@example.com', lo: 1 }).ok, true, 'guest email sent above the reserve');
+  left = 0;
+  assert.equal(ctx.sendMail_({ to: 'owner@example.com' }).ok, false, 'nothing sent at zero');
+  assert.deepEqual(mailed, ['owner@example.com', 'g@example.com']);
+  const page = fs.readFileSync(join(ROOT, 'public/gallery/index.html'), 'utf8');
+  assert.ok(/else if\(j\.quotaReached\)\{/.test(page) && /\$\('emailBtn'\)\.style\.display = 'none'/.test(page), 'guest page hides the email button when today\'s emails are used up');
+  console.log('  OK the relay keeps ' + reserve + ' sends a day for licence emails; the guest page hides Email when they run out');
+}
 
 await server.stop();
 console.log('guest email: all checks passed');

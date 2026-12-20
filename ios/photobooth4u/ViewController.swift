@@ -55,7 +55,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     private var isGuestBridgeOpen = false
     private var isLanQrOpen = false
     private var airPrintBusy = false
-    private var airPrintQueue: [(jobName: String, ptW: Double, ptH: Double, pdfUrl: URL)] = []
+    private var airPrintQueue: [(jobName: String, ptW: Double, ptH: Double, pdfUrl: URL, pages: Int)] = []
     // Photo saves run here, one at a time and off the main thread, so the camera picture and the screen keep moving.
     private let saveQueue = DispatchQueue(label: "com.photobooth4u.save", qos: .userInitiated)
     // Print jobs (AirPrint PDF rendering, IPP, ESC/P-R) run serially off the main thread so concurrent jobs never spike RAM.
@@ -2168,12 +2168,13 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         let pdfKb = ((try? FileManager.default.attributesOfItem(atPath: pdfUrl.path)[.size] as? NSNumber)?.intValue ?? 0) / 1024
         pbNote("AirPrint: PDF ready (\(drawnCount) page(s), \(pdfKb) KB, page \(String(format: "%.1f", widthMm))x\(String(format: "%.1f", heightMm)) mm = \(Int(ptW.rounded()))x\(Int(ptH.rounded())) pt), opening printer", state: "end")
 
+        let pageCount = drawnCount
         DispatchQueue.main.async { [weak self] in
             guard let self = self else {
                 try? FileManager.default.removeItem(at: pdfUrl)
                 return
             }
-            self.airPrintQueue.append((jobName: jobName, ptW: ptW, ptH: ptH, pdfUrl: pdfUrl))
+            self.airPrintQueue.append((jobName: jobName, ptW: ptW, ptH: ptH, pdfUrl: pdfUrl, pages: pageCount))
             self.drainAirPrintQueue()
         }
     }
@@ -2230,12 +2231,16 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 self.drainAirPrintQueue()
             }
         }
+        // 60 s for the first page, plus 25 s for each further page (a 4-copy job is one 4-page PDF the printer has to take in), capped at 5 minutes.
+        // A flat 60 s used to give up on a long multi-copy job while the printer was still receiving it: the booth was told it failed, the
+        // PDF was deleted under the print, and the next queued job started on top of it.
+        let guardSecs = min(300.0, 60.0 + 25.0 * Double(max(0, next.pages - 1)))
         let guardWork = DispatchWorkItem { [weak self] in
-            self?.pbNote("AirPrint: no answer from the printer after 60 s, giving up on this sheet")
+            self?.pbNote("AirPrint: no answer from the printer after \(Int(guardSecs)) s, giving up on this job (\(next.pages) page(s))")
             finishJob(false, "AirPrint timed out")
         }
         timeoutItem = guardWork
-        DispatchQueue.main.asyncAfter(deadline: .now() + 60.0, execute: guardWork)
+        DispatchQueue.main.asyncAfter(deadline: .now() + guardSecs, execute: guardWork)
 
         let cancelGuardOnInteractiveShow: () -> Void = {
             timeoutItem?.cancel()

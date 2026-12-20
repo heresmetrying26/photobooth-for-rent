@@ -2015,7 +2015,7 @@ export const LIVE_UI_SECTIONS = [
       "Send a print automatically after each session",
       "Laptop Print Station (Wi-Fi · Offline USB printer)",
       "Print directly with Print Helper (skip dialog)",
-      "1 strip per sheet (full size, don’t pair 2 side-by-side)",
+      "1 strip per sheet (full size). Leave off to print 2 side by side: half the paper and ribbon.",
       "Borderless, no trimming",
       "Bluetooth thermal receipt printer"
     ],

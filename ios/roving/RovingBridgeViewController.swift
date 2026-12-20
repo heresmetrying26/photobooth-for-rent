@@ -25,6 +25,7 @@ final class RovingBridgeViewController: UIViewController,
         static let vibrate = "pb4u_roving_vibrate_on_send"
         static let saveToCard = "pb4u_roving_save_to_card"
         static let pickToSend = "pb4u_roving_pick_to_send"
+        static let keepStudioCopy = "pb4u_roving_keep_studio_copy"
     }
 
     private enum UploadOutcome {
@@ -103,6 +104,7 @@ final class RovingBridgeViewController: UIViewController,
     private var vibrateOnSend: Bool = true
     private var saveToCardEnabled: Bool = false
     private var pickToSendMode: Bool = false
+    private var keepStudioCopyEnabled: Bool = true
     private var sentPhotosCount: Int = 0
     private var sessionPhotos: [SessionPhoto] = []
     private var previewingPhoto: SessionPhoto?
@@ -179,6 +181,7 @@ final class RovingBridgeViewController: UIViewController,
     private let cameraModeHintLabel = UILabel()
     private let studioPrinterStatusLabel = UILabel()
     private let saveToCardSwitch = UISwitch()
+    private let keepCopySwitch = UISwitch()
 
     private let laptopInput = UITextField()
     private let connectionStatusLabel = UILabel()
@@ -366,11 +369,13 @@ final class RovingBridgeViewController: UIViewController,
         let vib = ud.object(forKey: Keys.vibrate) as? Bool ?? true
         let saveCard = ud.object(forKey: Keys.saveToCard) as? Bool ?? false
         let pickMode = ud.object(forKey: Keys.pickToSend) as? Bool ?? false
+        let keepCopy = ud.object(forKey: Keys.keepStudioCopy) as? Bool ?? true
         stateLock.lock()
         targetUrl = savedUrl
         vibrateOnSend = vib
         saveToCardEnabled = saveCard
         pickToSendMode = pickMode
+        keepStudioCopyEnabled = keepCopy
         stateLock.unlock()
     }
 
@@ -380,12 +385,14 @@ final class RovingBridgeViewController: UIViewController,
         let vib = vibrateOnSend
         let saveCard = saveToCardEnabled
         let pickMode = pickToSendMode
+        let keepCopy = keepStudioCopyEnabled
         stateLock.unlock()
         let ud = UserDefaults.standard
         ud.set(url.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Keys.targetUrl)
         ud.set(vib, forKey: Keys.vibrate)
         ud.set(saveCard, forKey: Keys.saveToCard)
         ud.set(pickMode, forKey: Keys.pickToSend)
+        ud.set(keepCopy, forKey: Keys.keepStudioCopy)
     }
 
     private func currentPickToSend() -> Bool {
@@ -408,6 +415,21 @@ final class RovingBridgeViewController: UIViewController,
         let v = saveToCardEnabled
         stateLock.unlock()
         return v
+    }
+
+    private func currentKeepStudioCopy() -> Bool {
+        stateLock.lock()
+        let v = keepStudioCopyEnabled
+        stateLock.unlock()
+        return v
+    }
+
+    @objc private func keepStudioCopyChanged(_ sender: UISwitch) {
+        let on = sender.isOn
+        stateLock.lock()
+        keepStudioCopyEnabled = on
+        stateLock.unlock()
+        savePrefs()
     }
 
     @objc private func saveToCardChanged(_ sender: UISwitch) {
@@ -800,6 +822,41 @@ final class RovingBridgeViewController: UIViewController,
         stack.setCustomSpacing(10, after: cameraSubLabel)
         stack.addArrangedSubview(div)
         stack.addArrangedSubview(sdRow)
+
+        let keepRow = UIStackView()
+        keepRow.axis = .horizontal
+        keepRow.alignment = .center
+        keepRow.spacing = 10
+
+        let keepCol = UIStackView()
+        keepCol.axis = .vertical
+        keepCol.spacing = 2
+
+        let keepTitle = UILabel()
+        keepTitle.text = "Keep full-size copy on this phone"
+        keepTitle.font = .boldSystemFont(ofSize: 13)
+        keepTitle.textColor = UIColor(hex: "#F4F2F8")
+
+        let keepHint = UILabel()
+        keepHint.text = "On: shots stay on this phone for the Studio editor and printing here. Off: each photo goes straight to the laptop and no full copy is kept."
+        keepHint.font = .systemFont(ofSize: 11.5)
+        keepHint.textColor = UIColor(hex: "#9B97A8")
+        keepHint.numberOfLines = 0
+
+        keepCol.addArrangedSubview(keepTitle)
+        keepCol.addArrangedSubview(keepHint)
+
+        keepCopySwitch.isOn = currentKeepStudioCopy()
+        keepCopySwitch.onTintColor = UIColor(hex: "#D9462F")
+        keepCopySwitch.setContentHuggingPriority(.required, for: .horizontal)
+        keepCopySwitch.setContentCompressionResistancePriority(.required, for: .horizontal)
+        keepCopySwitch.addTarget(self, action: #selector(keepStudioCopyChanged(_:)), for: .valueChanged)
+
+        keepRow.addArrangedSubview(keepCol)
+        keepRow.addArrangedSubview(keepCopySwitch)
+
+        stack.setCustomSpacing(10, after: sdRow)
+        stack.addArrangedSubview(keepRow)
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 16),
@@ -2820,8 +2877,13 @@ final class RovingBridgeViewController: UIViewController,
         let currentTarget = currentTargetUrl()
         let orient = orientForData(bytes)
 
-        // Always persist full-res copy for Photoman Studio (swipe viewer, Lightroom editor, Make-a-Print & Auto-Print!)
-        let shotUrl = saveStudioShotFile(bytes)
+        // Full-res copy for Photoman Studio (swipe viewer, Lightroom editor, Make-a-Print & Auto-Print). With "Keep full-size copy on this
+        // phone" switched off, a photo that is only being sent to the laptop skips it and goes straight to the upload queue.
+        let directPrinterNow = (printerManager.activeTarget != nil && printerManager.activeTarget?.kind != .laptopDesk)
+        let studioShowingNow = (studioOverlay?.isStudioVisible() == true)
+        var needStudioCopy = currentKeepStudioCopy() || currentTarget.isEmpty
+        if currentPickToSend() || directPrinterNow || studioShowingNow { needStudioCopy = true }
+        let shotUrl: URL? = needStudioCopy ? saveStudioShotFile(bytes) : nil
         if let su = shotUrl {
             studioOverlay?.onNewPhotoCaptured(url: su, defaultBrightness: 0)
         }

@@ -99,6 +99,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         private const val KEY_PICK_TO_SEND = "pick_to_send_mode"
         private const val KEY_BRIGHTNESS = "brightness_adjust"
         private const val KEY_SAVE_TO_CARD = "save_to_card_backup"
+        private const val KEY_KEEP_STUDIO_COPY = "keep_studio_copy"
         private const val BRIGHTNESS_MIN = -30
         private const val BRIGHTNESS_MAX = 40
         private const val BRIGHTNESS_RANGE = BRIGHTNESS_MAX - BRIGHTNESS_MIN
@@ -161,6 +162,7 @@ class RovingBridgeActivity : AppCompatActivity() {
     @Volatile private var pickToSendMode: Boolean = false
     @Volatile private var defaultBrightness: Int = 0
     @Volatile private var saveToCardEnabled: Boolean = false
+    @Volatile private var keepStudioCopyEnabled: Boolean = true
     private var sentPhotosCount: Int = 0
 
     // UI elements
@@ -546,6 +548,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         pickToSendMode = p.getBoolean(KEY_PICK_TO_SEND, false)
         defaultBrightness = p.getInt(KEY_BRIGHTNESS, 0).coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
         saveToCardEnabled = p.getBoolean(KEY_SAVE_TO_CARD, false)
+        keepStudioCopyEnabled = p.getBoolean(KEY_KEEP_STUDIO_COPY, true)
     }
 
     private fun savePrefs() {
@@ -555,6 +558,7 @@ class RovingBridgeActivity : AppCompatActivity() {
             .putBoolean(KEY_PICK_TO_SEND, pickToSendMode)
             .putInt(KEY_BRIGHTNESS, defaultBrightness.coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX))
             .putBoolean(KEY_SAVE_TO_CARD, saveToCardEnabled)
+            .putBoolean(KEY_KEEP_STUDIO_COPY, keepStudioCopyEnabled)
             .apply()
     }
 
@@ -1389,6 +1393,42 @@ class RovingBridgeActivity : AppCompatActivity() {
         sdRow.addView(sdTextCol)
         sdRow.addView(saveToCardSwitch)
         modeCard.addView(sdRow)
+
+        val keepRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(12)
+            }
+        }
+        val keepTextCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                rightMargin = dp(10)
+            }
+        }
+        keepTextCol.addView(TextView(this).apply {
+            text = "Keep full-size copy on this phone"
+            textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(inkPrimary)
+        })
+        keepTextCol.addView(TextView(this).apply {
+            text = "On: shots stay on this phone for the Studio editor and printing here. Off: each photo goes straight to the laptop and no full copy is kept."
+            textSize = 11.5f
+            setTextColor(inkDim)
+        })
+        @SuppressLint("UseSwitchCompatOrMaterialCode")
+        val keepCopySwitch = Switch(this).apply {
+            isChecked = keepStudioCopyEnabled
+            setOnCheckedChangeListener { _, isChecked ->
+                keepStudioCopyEnabled = isChecked
+                savePrefs()
+            }
+        }
+        keepRow.addView(keepTextCol)
+        keepRow.addView(keepCopySwitch)
+        modeCard.addView(keepRow)
 
         content.addView(modeCard)
         refreshSendModeUi()
@@ -4355,8 +4395,14 @@ class RovingBridgeActivity : AppCompatActivity() {
         val isPickMode = pickToSendMode
         val adjBrightness = defaultBrightness.coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
 
-        // Always persist a full-res copy for Photoman Studio (swipe viewer, Make-a-Print sheet & Auto-Print!)
-        val studioShotFile = saveStudioShotFile(bytes)
+        // Full-res copy for Photoman Studio (swipe viewer, Make-a-Print sheet & Auto-Print). With "Keep full-size copy on this phone"
+        // switched off, a photo that is only being sent to the laptop skips it and goes straight to the upload queue.
+        val directPrinterNow = ::printerManager.isInitialized &&
+            printerManager.activeTarget != null &&
+            printerManager.activeTarget?.kind != RovingPrinterManager.TargetKind.LAPTOP_DESK
+        val studioOpenNow = ::studioController.isInitialized && studioController.isVisible()
+        val needStudioCopy = keepStudioCopyEnabled || currentTarget.isEmpty() || isPickMode || directPrinterNow || studioOpenNow
+        val studioShotFile = if (needStudioCopy) saveStudioShotFile(bytes) else null
         val studioOrientHint = try {
             val exif = readExifOrientation(bytes)
             val bo = BitmapFactory.Options().apply { inJustDecodeBounds = true }

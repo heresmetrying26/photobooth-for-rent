@@ -68855,7 +68855,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             const seenPageUrls = new Map();
             encodedHelperPages = helperPages.map(c => {
               if (seenPageUrls.has(c)) return seenPageUrls.get(c);
-              const u = (c && c._pbJpeg) ? c.toDataURL('image/jpeg', lanJpegQ) : ((paper.receipt || selphyLossless || dyeSubLossless) ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', lanStationActive() ? lanJpegQ : 0.95));
+              const u = (c && c._pbJpeg) ? c.toDataURL('image/jpeg', lanJpegQ) : ((c && c._pbWinL8050) ? c.toDataURL('image/png') : ((paper.receipt || selphyLossless || dyeSubLossless) ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', lanStationActive() ? lanJpegQ : 0.95)));
               seenPageUrls.set(c, u);
               return u;
             });
@@ -70201,6 +70201,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           return 0;
         } catch (e) { return 0; }
       }
+      // Windows laptop app, Epson L8050 through its Windows driver queue, 4x6 sheet (2026-12-20, a client's prints were softer than the
+      // phone copy): the page used to be built at 300 dpi (1200 x 1800) and then resized twice more, once by the app (drawn 1 / 1.0528
+      // smaller so the driver's borderless enlargement does not trim the edges) and once by the driver (720 dpi, 2.4x more dots than
+      // page pixels). The finished picture is 2.5x bigger than that page, so the detail was thrown away at the first step. Build the
+      // page at 600 dpi (2400 x 3600) instead: the driver only has to enlarge it 1.2x. The Android / iPad apps and the direct USB and
+      // Wi-Fi ways of printing have their own rules above and are left as they are.
+      function winL8050DpiFor(paper, printerName) {
+        try {
+          if (!DESKTOP || !paper || paper.receipt || !printerName) return 0;
+          if (!/Windows/i.test(navigator.userAgent || '')) return 0;
+          if (typeof lanStationActive === 'function' && lanStationActive()) return 0;
+          if (!isEpsonL8050({ name: printerName })) return 0;
+          if (Math.abs(Math.min(paper.w, paper.h) - 101.6) > 1.5 || Math.abs(Math.max(paper.w, paper.h) - 152.4) > 1.5) return 0;
+          return 600;
+        } catch (e) { return 0; }
+      }
       // Epson L3210 on Android (hardcoded streaming ESC/P-Raster from the Windows L3210 driver):
       //   - High 720 dpi / Best 1440 dpi / default: render 1:1 at 720 dpi on photo sizes <= 5x7 (<= 190 mm),
       //     and cap A4/larger sheets at 360 dpi canvas so WebView stays fast while Kotlin streams 720 dpi bands.
@@ -70368,7 +70384,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const sheetW = (pair2x6 || epsonSingle2x6On4x6 || doubleStripSheet) ? 101.6 : paper.w;
         const sheetH = (pair2x6 || epsonSingle2x6On4x6 || doubleStripSheet) ? 152.4 : paper.h;
         const sheetPaper = (sheetW !== paper.w || sheetH !== paper.h) ? Object.assign({}, paper, { w: sheetW, h: sheetH }) : paper;
-        const dpi = useFastPoster ? 200 : (canonDpiFor(sheetPaper) || l8050DpiFor(sheetPaper) || l3210DpiFor(sheetPaper) || PRINT_DPI);
+        const winL8050Dpi = (!useFastPoster && !_wpDirect && typeof winL8050DpiFor === 'function') ? winL8050DpiFor(sheetPaper, _hp2x6) : 0;
+        const dpi = useFastPoster ? 200 : (winL8050Dpi || canonDpiFor(sheetPaper) || l8050DpiFor(sheetPaper) || l3210DpiFor(sheetPaper) || PRINT_DPI);   // winL8050Dpi is 0 wherever the others apply
         const targetW = Math.round(sheetW / 25.4 * dpi);
         const targetH = Math.round(sheetH / 25.4 * dpi);
         // A dye-sub printer on the laptop: the page is drawn straight onto the driver's own sheet pixels (dyeSubSheetPx). Everything below
@@ -70398,6 +70415,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         c.height = outH;
         c._pbDpi = dpi;
         c._pbJpeg = useFastPoster;
+        c._pbWinL8050 = !!winL8050Dpi && dpi === winL8050Dpi;   // an L8050 page built for its Windows driver: PNG + light sharpen (see pbPrintOutputSharpen)
         c._pbTurned = turned;           // turned 90° clockwise: the Edges settings follow the picture, not the sheet (Scale / Move follow the sheet)
         if (pair2x6 || doubleStripSheet) c._pbAutoTwoUp4x6 = true;
         if (pair2x6 || epsonSingle2x6On4x6 || doubleStripSheet) c._pbSheet4x6 = true;
@@ -76891,10 +76909,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var isSelphy = (typeof isSelphyName === 'function' && isSelphyName(targetName));
         var isDyeSub = !isSelphy && typeof isDyeSubPrinter === 'function' && isDyeSubPrinter(targetName) &&
           !(typeof isInstaxPrinter === 'function' && isInstaxPrinter(targetName));
-        if (!isPm && !isSelphy && !isDyeSub) return;
+        var isWinL8050 = !!c._pbWinL8050;
+        if (!isPm && !isSelphy && !isDyeSub && !isWinL8050) return;
         // Dye-sub alone: 0.25, light, because its page now prints pixel for pixel (measured on a 1239 x 1845 DNP sheet: finest detail
         // 0.91 unsharpened, 1.10 at 0.25, 1.18 at 0.35). Photoman and SELPHY keep their amounts.
-        var amount = (isPm && isSelphy) ? 0.45 : (isSelphy ? 0.38 : (isPm ? 0.35 : 0.25));
+        // Epson L8050 on the Windows laptop app (600 dpi page): 0.3, a touch more than dye-sub because ink spreads on glossy paper.
+        var amount = (isPm && isSelphy) ? 0.45 : (isSelphy ? 0.38 : (isPm ? 0.35 : (isDyeSub ? 0.25 : 0.3)));
         c._pbSharp = true;
         var ctx = c.getContext('2d'), id = ctx.getImageData(0, 0, c.width, c.height);
         pbSharpenPage(id.data, c.width, c.height, amount);

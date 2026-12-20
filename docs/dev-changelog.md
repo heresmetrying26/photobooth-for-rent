@@ -4,6 +4,19 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-20 - Windows laptop app: sharper Epson L8050 prints (unreleased; target next Desktop + Website)
+
+- **Report (client, Surface Pro i7-7660U, app 1.1.196, Epson L8050 Windows driver):** printed 4R looked soft next to the soft copy ("konting sharpen").
+- **Cause (read from the code, not yet tried on a real L8050):** the Windows driver-queue path built the 4x6 page at 300 dpi (1200 x 1800) from a ~3000 x 4500 finished picture, then resized twice more: the app draws it 1 / 1.0528 smaller (`WIN_EPSON_L8050_4X6`, so the driver's borderless enlargement does not trim the edges) and the driver enlarges 5.28% and prints 720 dpi (2.4x more dots than page pixels). Inkjets got no print sharpen and the page went as JPEG 0.95.
+- **Change (`protected/src/booth.src.html`):** `winL8050DpiFor(paper, printerName)` returns 600 for the laptop app on Windows, an L8050 driver queue, 4x6 (either way up), no Print Station. The page builder uses it only when `!_wpDirect` (a direct USB / Wi-Fi printer keeps its own rules: Android / iPad, IPP, ESC/P-R) and sets `c._pbWinL8050`. That page goes to the helper as lossless PNG and `pbPrintOutputSharpen` sharpens it at 0.3 (dye-sub stays 0.25, Photoman / SELPHY unchanged). The existing dpi chain string is untouched (`winL8050Dpi || canonDpiFor(...) || ... || PRINT_DPI`). `edgeAdjust` scales from the canvas size, so saved Print alignment (Bongalow HiTi) does not move.
+- **Cost:** 2400 x 3600 page (8.6 MP) is sharpened in JS on the main thread, about 1-2 s on a thin Surface just before the job is sent.
+- **Not changed:** direct USB ESC/P-R from the laptop (page still 300 dpi, resized to 360 in `escprusb.mjs`), Mac, tablets.
+- **Client tips given:** Epson Photo Paper Glossy + High/Photo quality in the driver, Borderless > Settings > Auto Expand with the slider on Min (the app reads it), High Speed Printing off in Maintenance > Speed & Progress, Send diagnostics to see which quality was applied.
+- **Checked:** new `scripts/test-win-l8050-sharp.mjs`; `assemble-booth.mjs --check` OK; `test-camera-quality` 75; `test-booth-startup` OK; `test-print-alignment` 20; `test-dye-sub-sheet-print` 35; `test-hiti-double-strip` 15/15 (harness stub `winL8050DpiFor` added, as was `desktop/test/test-receipt-color-print.mjs`); `test-updates-notes` OK; `test-camera-worker-start` OK. `test-epson-l8050` (23 passed) and `test-ipad-low-ram-print` (17 passed) report failures identically on clean main. `npm run build` could not rebuild `rush.mjs` here (no `esbuild` installed in this sandbox), so the committed `netlify/lib/rush.mjs` is unchanged.
+- **Not done:** no desktop build / smoke test (`dist:win`, `smoke-test.ps1`) and no `NOTES` entry in `netlify/lib/updates.mjs`; both belong to the release step.
+
+---
+
 ## 2026-12-20 - Android 1.2.116 (versionCode 318) & Website: L8050 locked to 360 dpi "Best"; printer status on a USB stall
 
 - **Why:** Sarah Jane's L8050 diag (Android 1.2.115, 20 Dec 08:31): USB job at 08:05:41 failed after 60.7 s ("Printer communication timed out", the bulk write stalled) and a Wi-Fi LPD job at 08:07:58 failed after 62 s (connection aborted), so the printer stops taking data on both routes. The booth log has no USB log; the cause is not known.

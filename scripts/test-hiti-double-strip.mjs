@@ -98,7 +98,7 @@ function makeScope(over = {}) {
     canReusePreviewCanvas: () => false, btPrintCanvas: (c) => c, pbReleaseCanvas: () => {},
     renderCompositeToCanvas: (k, c) => { c.width = 1200; c.height = 1800; c.rendered = k; },
     wifiForSize: () => null, sizedPhoto: () => false, isEpsonL8050: () => false, isSelphyName: (n) => /selphy/i.test(n || ''),
-    canonDpiFor: () => 0, l8050DpiFor: () => 0, l3210DpiFor: () => 0, frameManual: () => false,
+    canonDpiFor: () => 0, l8050DpiFor: () => 0, winL8050DpiFor: () => 0, l3210DpiFor: () => 0, frameManual: () => false,
     drawFitted: (ctx, src, x, y, w, h) => ctx.calls.push(['drawFitted', x, y, w, h]),
     drawPhotoOnSheet: (ctx, src, w, h, dpi) => ctx.calls.push(['drawPhotoOnSheet', w, h, dpi]),
     drawStripCutGuide: (ctx) => ctx.calls.push(['drawStripCutGuide']),

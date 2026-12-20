@@ -488,6 +488,13 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-20', title: 'Android 1.2.116 & Website: Epson L8050 prints at its best quality, with clearer errors', for: ['website', 'android'], android: '1.2.116',
+    items: [
+      '🖨️ Epson L8050 on the Android tablet: the quality choice now simply says "Best (recommended)". Photos always print at the best quality for a 4x6 print, and the paper you pick (glossy, semi-gloss, premium glossy or matte) is still used.',
+      '🖨️ If the Epson L8050 stops taking the photo over USB, the message now also says what the printer reports, such as paper out or an error light, so the problem is easier to find. Nothing is sent a second time.'
+    ]
+  },
+  {
     date: '2026-12-20', title: 'Android 1.2.115: Epson L8050 over USB prints exactly like the November fix', for: ['android'], android: '1.2.115',
     items: [
       '🖨️ Epson L8050 plugged into the Android tablet by USB: the way the photo is sent to the printer is now exactly the same as in the November colour-band fix, which printed on clients’ L8050 printers. Other printers are unchanged.'

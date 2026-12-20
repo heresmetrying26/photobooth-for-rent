@@ -162,7 +162,7 @@ class RovingBridgeActivity : AppCompatActivity() {
     @Volatile private var pickToSendMode: Boolean = false
     @Volatile private var defaultBrightness: Int = 0
     @Volatile private var saveToCardEnabled: Boolean = false
-    @Volatile private var keepStudioCopyEnabled: Boolean = true
+    @Volatile private var keepStudioCopyEnabled: Boolean = false
     private var sentPhotosCount: Int = 0
 
     // UI elements
@@ -548,7 +548,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         pickToSendMode = p.getBoolean(KEY_PICK_TO_SEND, false)
         defaultBrightness = p.getInt(KEY_BRIGHTNESS, 0).coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
         saveToCardEnabled = p.getBoolean(KEY_SAVE_TO_CARD, false)
-        keepStudioCopyEnabled = p.getBoolean(KEY_KEEP_STUDIO_COPY, true)
+        keepStudioCopyEnabled = p.getBoolean(KEY_KEEP_STUDIO_COPY, false)
     }
 
     private fun savePrefs() {

@@ -104,7 +104,7 @@ final class RovingBridgeViewController: UIViewController,
     private var vibrateOnSend: Bool = true
     private var saveToCardEnabled: Bool = false
     private var pickToSendMode: Bool = false
-    private var keepStudioCopyEnabled: Bool = true
+    private var keepStudioCopyEnabled: Bool = false
     private var sentPhotosCount: Int = 0
     private var sessionPhotos: [SessionPhoto] = []
     private var previewingPhoto: SessionPhoto?
@@ -369,7 +369,7 @@ final class RovingBridgeViewController: UIViewController,
         let vib = ud.object(forKey: Keys.vibrate) as? Bool ?? true
         let saveCard = ud.object(forKey: Keys.saveToCard) as? Bool ?? false
         let pickMode = ud.object(forKey: Keys.pickToSend) as? Bool ?? false
-        let keepCopy = ud.object(forKey: Keys.keepStudioCopy) as? Bool ?? true
+        let keepCopy = ud.object(forKey: Keys.keepStudioCopy) as? Bool ?? false
         stateLock.lock()
         targetUrl = savedUrl
         vibrateOnSend = vib

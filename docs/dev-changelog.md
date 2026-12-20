@@ -4,6 +4,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-21 - L8050 job comparison, test page shows its settings, iPad plain-paper guard (not released)
+
+- Compared the iPad (EscprLpdPrint.swift) job with the Android one (EscprJob.kt, proven on a real L8050 after the Nov-24 rainbow fix): header commands (setq / seti / chku / setj / sttp / setn), the dsnd row command (17-byte header, row number, RLE flag, length), skipping all-white rows and the PackBits run-length code are identical byte for byte. No defect found in the job data. Not checked: how CoreGraphics (iPad) vs Android Canvas scale the picture into the rows, and the real firmware (closed). Epson's own driver source could not be fetched here (GitHub blocked), so the Android job was the reference.
+- One difference found and fixed: Android refuses a borderless job on the plain-paper setting (firmware stalls/blinks), the iPad did not. The iPad now does the same (plain paper prints with margins). Swift not compiled here.
+- Test print page now prints its own settings under the paper size: paper setting, quality, dpi, borderless, colour, device and app version, so a photo of the print shows what was used. Rendered once in headless Chrome to check the layout.
+
 ## 2026-12-20 - iPad + Epson L8050: stay on High 360 dpi (not released)
 
 - A client's iPad prints were streaked with a blank band at the bottom; the diagnostics showed every job going out in the opt-in 720 dpi mode (the "Matte + best" shortcut picks it first). New l8050Offer720(): on the iPad app the 720 dpi choice is only offered in debug mode, a saved 720 choice falls back to High 360 dpi, and on the L8050 the shortcut now prefers 360. Android and the laptop are unchanged.

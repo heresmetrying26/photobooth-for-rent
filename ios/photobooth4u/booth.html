@@ -78398,7 +78398,22 @@ async function encodeMp4(framesObj, opts) {
           g.font = Math.round(u * 5) + 'px sans-serif';
           g.fillText(wifiPrinter.name, cv.width / 2, cv.height * 0.54);
           g.fillText(paper.name + ' (' + paper.w + ' x ' + hMm + ' mm)', cv.width / 2, cv.height * 0.64);
-          g.fillText('Check the border is not cut off', cv.width / 2, cv.height * 0.74);
+          // The settings this page was printed with, so a photo of the print says what was used (media, quality, resolution, borderless, app).
+          try {
+            const o = wifiOpts(wifiPrinter) || {};
+            const mNames = { photo: 'Photo glossy', photopg: 'Photo premium glossy', photosg: 'Photo semi-gloss', matte: 'Matte', plain: 'Plain paper', photol382: 'Photo glossy (L382)', inkjet: 'Inkjet paper', bp71: 'Brother BP71' };
+            const qNames = { high720: 'High 720 dpi', high: 'High', normal: 'Normal', draft: 'Draft', best: 'Best', rbest: 'Best 1440', rnormal: 'Normal 720' };
+            const eff = (k) => { try { return wifiOptEff(wifiPrinter, k) || ''; } catch (e) { return ''; } };
+            const med = o.media || eff('media'), qua = o.quality || eff('quality');
+            const dpiTxt = (isEpsonL8050(wifiPrinter) || (wifiPrinter && wifiPrinter.epsonL)) ? (qua === 'high720' ? '720' : '360') : String(dpi);
+            const ver = (window.__PB && window.__PB.desktop && window.__PB.desktop.v) ? String(window.__PB.desktop.v) : '';
+            const dev = (typeof IOS_APP !== 'undefined' && IOS_APP) ? 'iPad app' : (/Android/i.test(navigator.userAgent) ? 'Android app' : 'laptop');
+            g.font = Math.round(u * 3.4) + 'px sans-serif';
+            g.fillText('Paper setting: ' + (mNames[med] || med || 'printer default') + ' \u00b7 Quality: ' + (qNames[qua] || qua || 'printer default') + ' \u00b7 ' + dpiTxt + ' dpi', cv.width / 2, cv.height * 0.685);
+            g.fillText('Borderless: ' + (o.borderless ? 'on' : 'off') + ' \u00b7 Colour: ' + (o.color === 'mono' ? 'B&W' : 'colour') + ' \u00b7 ' + dev + (ver ? ' ' + ver : ''), cv.width / 2, cv.height * 0.725);
+            g.font = Math.round(u * 5) + 'px sans-serif';
+          } catch (e) { }
+          g.fillText('Check the border is not cut off', cv.width / 2, cv.height * 0.77);
           // colour squares: cyan, magenta, yellow, red, green, blue (they print grey on a black-and-white setting)
           const sq = ['#00ffff', '#ff00ff', '#ffff00', '#ff0000', '#00ff00', '#0000ff'], sw = (cv.width * 0.8) / sq.length;
           sq.forEach((col, i) => { g.fillStyle = col; g.fillRect(cv.width * 0.1 + i * sw, cv.height * 0.8, sw * 0.9, cv.height * 0.1); });

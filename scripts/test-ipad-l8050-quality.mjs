@@ -12,4 +12,7 @@ ok(mk(false, false, false)() === false, 'no hi-res support: not offered');
 ok((src.match(/l8050Offer720\(\)/g) || []).length >= 5, '720 option, saved-quality fallback and wifiOpts all use l8050Offer720');
 ok(/isEpsonL8050\(p\) \? \['rbest', 'high', 'high720'\]/.test(src), '"Matte + best" shortcut prefers 360 dpi on the L8050');
 ok(/v === 'high720' && !l3210Native && isEpsonL8050\(p\) && !l8050Offer720\(\)\) v = 'high'/.test(src), 'an old saved 720 choice falls back to 360 on the iPad');
+const swift = readFileSync(new URL('../ios/photobooth4u/EscprLpdPrint.swift', import.meta.url), 'utf8');
+ok(/let effectiveBl = borderless && \(EscprJob\.epsonBorderlessPaper\(widthMm: widthMm, heightMm: heightMm\) != nil\) && mediaCode != EscprJob\.mediaPlain/.test(swift), 'iPad: no borderless job on the plain-paper setting (same as Android)');
+ok(/Paper setting: /.test(src) && /Borderless: /.test(src), 'Test print page prints its own paper / quality / dpi / borderless settings');
 process.exit(fails ? 1 : 0);

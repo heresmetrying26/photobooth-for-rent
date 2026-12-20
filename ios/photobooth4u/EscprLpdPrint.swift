@@ -1925,7 +1925,9 @@ enum EscprNet {
         case "normal": qualityCode = 1
         default: qualityCode = 2
         }
-        let effectiveBl = borderless && (EscprJob.epsonBorderlessPaper(widthMm: widthMm, heightMm: heightMm) != nil)
+        // Same as the Android app: the L8050 firmware only allows borderless on photo / matte paper; a borderless job with the plain-paper
+        // setting stalls or blinks. Plain paper therefore prints with margins.
+        let effectiveBl = borderless && (EscprJob.epsonBorderlessPaper(widthMm: widthMm, heightMm: heightMm) != nil) && mediaCode != EscprJob.mediaPlain
         return EscprJob.Config(
             dpi: useDpi,
             mediaCode: mediaCode,

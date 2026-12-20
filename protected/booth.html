@@ -34315,6 +34315,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
               <div class="desk-row" style="align-items:center; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="action-btn primary" id="diagMailSend" style="width:auto; margin:0;">Send diagnostics log</button>
                 <button type="button" class="action-btn" id="diagMailCopy" style="width:auto; margin:0;">Copy log</button>
+                <button type="button" class="action-btn" id="diagShareJob" style="width:auto; margin:0;" hidden>Share last print file</button>
               </div>
               <p class="panel-hint" id="diagMailStatus" style="margin:6px 0 10px;"></p>
               <p class="panel-hint" id="hangDiagText" style="margin:4px 0 8px;"><b>Live hang trace:</b> turn on only when debugging a freeze with support (sends step timings only, never photos).</p>
@@ -76329,17 +76330,73 @@ async function encodeMp4(framesObj, opts) {
             const me = (typeof deviceWifiIpNow === 'function' ? deviceWifiIpNow() : '') || '';
             const netNote = !r.ok && me ? (' [device=' + me + ']') : '';
             // iPad app 1.1.119+: how the photo went out and what the printer said before / after (Epson Wi-Fi jobs only).
-            const routeNote = r.route ? (' [route=' + String(r.route).slice(0, 40) + ' host=' + String(r.host || '').slice(0, 40) + ' sent=' + (Number(r.sentMs) || 0) + 'ms printer-before=' + String(r.before || '').slice(0, 70) + ' printer-after=' + String(r.after || '').slice(0, 70) + ']') : '';
+            // The log keeps about 150 characters a line, so these details go on short lines of their own after the result.
+            const extraLines = [];
+            if (r.route) {
+              extraLines.push('Wi-Fi print route: ' + String(r.route).slice(0, 40) + ' to ' + String(r.host || '?').slice(0, 40) + ', sent in ' + (Number(r.sentMs) || 0) + 'ms');
+              extraLines.push('Printer before: ' + String(r.before || '?').slice(0, 60) + ' | after: ' + String(r.after || '?').slice(0, 60));
+            }
+            // iPad app 1.1.120+: what the Epson job contained and what the printer sent back.
+            try {
+              const ji = r.jobInfo && typeof r.jobInfo === 'object' ? r.jobInfo : null;
+              const yn = function (v) { return v ? 'yes' : 'no'; };
+              if (ji) {
+                extraLines.push('Epson job: ' + String(ji.media || '?') + ', ' + String(ji.quality || '?') + ', ' + (ji.dpi || '?') + ' dpi, ' + String(ji.format || '?') + ', borderless ' + yn(ji.borderless) + (ji.mono ? ', mono' : '') + (ji.colourAdj ? ', adj ' + String(ji.colourAdj).slice(0, 30) : ''));
+                extraLines.push('Epson job sizes: picture ' + String(ji.picture || '?') + ' (decoded ' + String(ji.decoded || '?') + ') into ' + String(ji.printArea || '?') + ', paper ' + String(ji.paper || '?') + (ji.rotated ? ', rotated' : '') + (ji.enlarged ? ', ENLARGED' : ''));
+                extraLines.push('Epson job data: ' + (ji.bands != null ? (ji.bands + ' bands') : ((ji.rows || 0) + ' rows, ' + (ji.whiteRows || 0) + ' white skipped, ' + (ji.packedRows || 0) + ' packed')) + ', ' + Math.round((Number(ji.bytes) || 0) / 1024) + ' KB' + (r.printerModel ? ', model ' + String(r.printerModel).slice(0, 40) : ''));
+              } else if (r.printerModel) {
+                extraLines.push('Printer model: ' + String(r.printerModel).slice(0, 60));
+              }
+              if (ji && ji.sendMs != null) {
+                const lpd = /^LPD/.test(String(r.route || ''));
+                extraLines.push('Epson job timing' + (lpd ? ' (LPD: built to a file first)' : '') + ': ' + (Number(ji.sendMs) || 0) + 'ms, first data ' + (Number(ji.firstDataMs) || 0) + 'ms, ' + (Number(ji.kbPerSec) || 0) + ' KB/s, ' + (Number(ji.writes) || 0) + ' chunks, printer wait ' + (Number(ji.writeWaitMs) || 0) + 'ms (longest ' + (Number(ji.maxWriteMs) || 0) + 'ms)');
+                extraLines.push('Epson job pauses: longest ' + (Number(ji.maxGapMs) || 0) + 'ms with no data, ' + (Number(ji.gapsOver500ms) || 0) + ' over 0.5s, ' + (Number(ji.gapsOver2s) || 0) + ' over 2s' + (ji.darkPct != null ? '; picture ' + ji.darkPct + '% dark, ' + ji.blackPct + '% pure black' : ''));
+              }
+              if (r.ink) extraLines.push('Ink: ' + String(r.ink).slice(0, 130));
+              if (r.printerReply) extraLines.push('Printer reply: ' + String(r.printerReply).slice(0, 130));
+              if (r.jobFileKb) extraLines.push('Print file kept (' + r.jobFileKb + ' KB): Setup > Diagnostics > Share last print file');
+              // Plain-English hints for whoever reads the log. They point at what to check; they do not prove a cause.
+              const hints = [];
+              if (ji) {
+                const lpd = /^LPD/.test(String(r.route || ''));
+                if (!lpd && (Number(ji.gapsOver500ms) || 0) > 0) hints.push('the data paused ' + ji.gapsOver500ms + ' time(s) mid-page (longest ' + (Math.round((Number(ji.maxGapMs) || 0) / 100) / 10) + 's); the printer may stop and leave a line');
+                if (ji.enlarged) hints.push('the picture was smaller than the print and got stretched (soft, not streaks)');
+                if (ji.quality && ji.quality !== 'high') hints.push('quality was ' + ji.quality + '; High lays ink in more passes (fewer lines)');
+                if (/^plain/.test(String(ji.media || ''))) hints.push('paper setting was Plain; on photo paper choose the photo setting');
+              }
+              if (r.ink) {
+                const low = String(r.ink).split(',').map(function (x) { return x.trim(); }).filter(function (x) { const m = /(\d+)%$/.exec(x); return m && Number(m[1]) <= 10; });
+                if (low.length) hints.push('low ink: ' + low.join(', '));
+              }
+              if (/error|jam|ink|paper|cover|service/i.test(String(r.after || ''))) hints.push('printer reported: ' + String(r.after).slice(0, 60));
+              hints.forEach(function (h) { extraLines.push('Hint: ' + h); });
+            } catch (e) { }
             window.pbDiag(
               r.ok ? 'PRINT' : 'ERR',
-              'Wi-Fi print job ' + (r.ok ? ('finished OK (' + ms + 'ms)' + routeNote) : ('FAILED (' + ms + 'ms): ' + String(r.error || 'the printer did not answer').slice(0, 220) + netNote + routeNote)),
+              'Wi-Fi print job ' + (r.ok ? ('finished OK (' + ms + 'ms)') : ('FAILED (' + ms + 'ms): ' + String(r.error || 'the printer did not answer').slice(0, 220) + netNote)),
               { state: r.ok ? 'end' : 'error', job: String(r.job || ''), ms: ms },
               !r.ok
             );
+            extraLines.forEach(function (line) { window.pbDiag('PRINT', line.slice(0, 148), { job: String(r.job || '') }, !r.ok); });
           }
         } catch (e) { }
         if (r.ok && r.waitWarning) { try { showToast('Printer needs attention (' + r.waitWarning + ') — showing QR now.', 8000); } catch (e) { } }
         if (r.ok) j.res(r); else j.rej(new Error(r.error || 'The printer did not answer.'));
+      };
+      // iPad app 1.1.120+: printer model and ink levels, sent a moment after the print result (reading them takes a few seconds).
+      window.__PBNetDiag = function (d) {
+        try {
+          if (!d || typeof window.pbDiag !== 'function') return;
+          const job = String(d.job || '');
+          if (d.printerModel) window.pbDiag('PRINT', ('Printer model: ' + String(d.printerModel)).slice(0, 148), { job: job });
+          if (d.ink) {
+            window.pbDiag('PRINT', ('Ink: ' + String(d.ink)).slice(0, 148), { job: job });
+            const low = String(d.ink).split(',').map(function (x) { return x.trim(); }).filter(function (x) { const m = /(\d+)%$/.exec(x); return m && Number(m[1]) <= 10; });
+            if (low.length) window.pbDiag('PRINT', ('Hint: low ink: ' + low.join(', ')).slice(0, 148), { job: job });
+          } else {
+            window.pbDiag('PRINT', 'Ink: the printer did not report ink levels', { job: job });
+          }
+        } catch (e) { }
       };
       function wifiNetAvailable() { return !!(window.__PBNet && typeof window.__PBNet.scan === 'function'); }
       // Epson ink-tank photo printers (L805, L3250, L8050, L18050...) take the same ESC/P-R job over Wi-Fi (port 9100) that the app
@@ -145383,6 +145440,19 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
       var bCopy = document.getElementById('diagMailCopy');
       if (bMail) bMail.addEventListener('click', sendDiagLog);
       if (bCopy) bCopy.addEventListener('click', copyDiagLog);
+      // iPad app: the exact Epson print file it last sent, for support to check print quality (shown only when the app can share it).
+      var bJob = document.getElementById('diagShareJob');
+      function syncShareJobBtn() {
+        if (bJob) bJob.hidden = !(window.__PBNet && typeof window.__PBNet.shareLastJob === 'function');
+      }
+      if (bJob) bJob.addEventListener('click', function () {
+        var r = {};
+        try { r = JSON.parse(window.__PBNet.shareLastJob() || '{}') || {}; } catch (e) { r = {}; }
+        mailStatus(r.ok ? ('Print file ready (' + (r.kb || 0) + ' KB). Send it to support from the share sheet.') : (r.error || 'Could not share the print file.'));
+        pbDiag('PRINT', r.ok ? ('Shared last print file (' + (r.kb || 0) + ' KB)') : ('Share print file failed: ' + String(r.error || '?').slice(0, 80)));
+      });
+      syncShareJobBtn();
+      setTimeout(syncShareJobBtn, 2000);
 
       boxInit();
       wrapPrintBridgesLite();

@@ -2235,6 +2235,7 @@ export const LIVE_UI_SECTIONS = [
       "Check for updates",
       "Send diagnostics log",
       "Copy log",
+      "Share last print file",
       "Start live hang trace",
       "Stop trace",
       "Mark lag here"

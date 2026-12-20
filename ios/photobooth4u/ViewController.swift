@@ -591,6 +591,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
               try { prompt('__PBNet_forget_sync__', String(ip || '')); } catch (e) {}
               delete window.__pbIosNetList;
             },
+            // Shares the exact Epson job file the iPad last sent (support / print-quality checks).
+            shareLastJob: function() {
+              try { return prompt('__PBNet_shareLastJob_sync__', '') || '{"ok":false}'; } catch (e) { return '{"ok":false}'; }
+            },
             printRaw: function(jobId, ip, b64) {
               try {
                 window.webkit.messageHandlers.pbPrintRawTcp.postMessage({
@@ -3097,15 +3101,26 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 guard let st = PrinterProbe.snmpPrinterStatus(ip: ip) else { return "no answer" }
                 return st.faults.isEmpty ? st.state : "\(st.state): \(st.summary)"
             }
+            var printerModel = ""
             func diagExtra() -> [String: Any] {
-                return [
+                var d: [String: Any] = [
                     "route": routeUsed,
                     "host": activeHost,
                     "sentMs": Int(Date().timeIntervalSince(jobStart) * 1000),
                     "before": statusBefore,
                     "after": statusText(activeHost)
                 ]
+                // What the job contained (paper and quality bytes, picture and print sizes, rows), the printer's model and its reply.
+                let info = EscprJob.lastJobInfo()
+                if !info.isEmpty { d["jobInfo"] = info }
+                if routeUsed.hasPrefix("Raw") { d["printerReply"] = EscprNet.lastPrinterReply }
+                if let sz = (try? FileManager.default.attributesOfItem(atPath: EscprNet.lastJobFileUrl.path))?[.size] as? NSNumber, sz.intValue > 0 {
+                    d["jobFileKb"] = sz.intValue / 1024
+                }
+                return d
             }
+            EscprJob.resetJobInfo()
+            EscprNet.lastPrinterReply = ""
             do {
                 let pages: [Data] = try autoreleasepool {
                     guard let pd = pagesJson.data(using: .utf8),
@@ -3190,6 +3205,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                    !PrinterProbe.isL8050Name(savedName) {
                     probedModel = PrinterProbe.fetchWebModel(ip: host).model
                 }
+                printerModel = probedModel
                 let isL8050 = optModel.caseInsensitiveCompare("L8050") == .orderedSame ||
                     savedModel.caseInsensitiveCompare("L8050") == .orderedSame ||
                     PrinterProbe.isL8050Name(optName) ||
@@ -3242,18 +3258,37 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                     }
                 }
                 self.emitNetResult(job: job, ok: true, extra: diagExtra())
+                self.emitPrinterExtras(job: job, host: activeHost, knownModel: printerModel)
             } catch let f as EscprNet.Failure {
                 var msg = f.localizedDescription
                 if let st = PrinterProbe.snmpPrinterStatus(ip: activeHost), !st.faults.isEmpty {
                     msg += " (\(st.summary).)"
                 }
                 self.emitNetResult(job: job, ok: false, error: msg, extra: diagExtra())
+                self.emitPrinterExtras(job: job, host: activeHost, knownModel: printerModel)
             } catch {
                 var msg = error.localizedDescription
                 if let st = PrinterProbe.snmpPrinterStatus(ip: activeHost), !st.faults.isEmpty {
                     msg += " (\(st.summary).)"
                 }
                 self.emitNetResult(job: job, ok: false, error: msg, extra: diagExtra())
+                self.emitPrinterExtras(job: job, host: activeHost, knownModel: printerModel)
+            }
+        }
+    }
+
+    /// Diagnostics only, after the result has gone to the booth (so the guest is never kept waiting): the printer's model
+    /// and ink levels, read over SNMP / its web page, logged by window.__PBNetDiag.
+    private func emitPrinterExtras(job: String, host: String, knownModel: String) {
+        guard !host.isEmpty else { return }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let model = knownModel.isEmpty ? PrinterProbe.fetchWebModel(ip: host).model : knownModel
+            let ink = PrinterProbe.snmpInkLevels(ip: host)
+            let obj: [String: Any] = ["job": job, "printerModel": model, "ink": ink]
+            guard let d = try? JSONSerialization.data(withJSONObject: obj, options: []),
+                  let json = String(data: d, encoding: .utf8) else { return }
+            DispatchQueue.main.async { [weak self] in
+                self?.webView?.evaluateJavaScript("window.__PBNetDiag&&window.__PBNetDiag(\(json));", completionHandler: nil)
             }
         }
     }
@@ -3527,6 +3562,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         case "__PBNet_forget_sync__":
             forgetTcpPrinter(defaultText ?? "")
             completionHandler("ok")
+        case "__PBNet_shareLastJob_sync__":
+            completionHandler(shareLastPrintJob())
         default:
             var done = false
             let finish: (String?) -> Void = { val in
@@ -3696,6 +3733,28 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         let alert = UIAlertController(title: "Could not save the file", message: "The file could not be downloaded. Please try again.", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
         topAlertPresenter()?.present(alert, animated: true)
+    }
+
+    /// Setup > "Share last print file": hands the exact Epson job the iPad last sent (Caches/pb4u-last-print-job.prn) to the
+    /// share sheet, so it can be emailed to support and opened with scripts/decode-escpr-job.mjs. Answers {"ok":…,"kb":…}.
+    private func shareLastPrintJob() -> String {
+        let src = EscprNet.lastJobFileUrl
+        guard let sz = (try? FileManager.default.attributesOfItem(atPath: src.path))?[.size] as? NSNumber, sz.intValue > 0 else {
+            return "{\"ok\":false,\"error\":\"No print file yet. Print a test page first.\"}"
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pb4u-share-\(UUID().uuidString)", isDirectory: true)
+        let fmt = DateFormatter()
+        fmt.dateFormat = "yyyyMMdd-HHmm"
+        let mtime = ((try? FileManager.default.attributesOfItem(atPath: src.path))?[.modificationDate] as? Date) ?? Date()
+        let dst = folder.appendingPathComponent("photobooth4u-print-job-\(fmt.string(from: mtime)).prn")
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: src, to: dst)
+        } catch {
+            return "{\"ok\":false,\"error\":\"Could not copy the print file.\"}"
+        }
+        DispatchQueue.main.async { [weak self] in self?.presentShareSheet(for: dst) }
+        return "{\"ok\":true,\"kb\":\(sz.intValue / 1024)}"
     }
 
     private func presentShareSheet(for file: URL, attempt: Int = 0) {

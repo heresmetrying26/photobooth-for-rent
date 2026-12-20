@@ -4,6 +4,18 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+
+## 2026-12-21 - iPad (next build): Epson Wi-Fi print log built for print-quality checks
+
+- **Why:** the client's L8050 prints cleanly from Epson Smart Panel on the same iPad but streaks from ours. The log now records the exact job, how it was sent, the printer's state and a copy of the file, so one test print tells us whether the streaks are in our data, in how we feed the printer, or in the settings.
+- **Job contents (`EscprLpdPrint.swift`, `EscprJob.lastJobInfo()`):** media name + byte, quality, dpi, format (rgb rows / rhv2 bands), borderless, mono, colour adjust, picture size sent, decoded size, print area, paper, rotated, `enlarged` (picture under 90% of print size), rows sent / white skipped / PackBits (or bands), bytes, and dark / pure-black share (every 4th pixel).
+- **Send timing:** total ms, time to first data, KB/s, chunk count, time waiting for the printer, longest gap with no data and counts of gaps over 0.5 s and 2 s (the iPad drawing rows while the printer waits; a long mid-page gap can stop the head and leave a line). LPD timing is the spool to file, labelled so.
+- **Printer side:** Raw 9100 keeps up to 120 bytes the printer sends back (was discarded); `PrinterProbe.snmpInkLevels` reads Printer-MIB prtMarkerSupplies; model + ink go through a new `window.__PBNetDiag` after the result (`emitPrinterExtras`), so the guest is never held up.
+- **Copy of the job:** every job is kept in Caches as `pb4u-last-print-job.prn` (Raw: tee while sending, failures ignored; LPD: copy of the spool). Setup > Diagnostics > "Share last print file" (iPad only, `__PBNet.shareLastJob`, prompt `__PBNet_shareLastJob_sync__`) opens the share sheet.
+- **`scripts/decode-escpr-job.mjs <file.prn> [out.png]`:** prints paper/quality/page/commands, whether the job is complete, and row-to-row brightness jumps in our data (streaks we sent), and writes a PNG of the rows exactly as sent.
+- **Booth (`__PBNetResult`):** the log keeps ~150 characters a line, so the old one-line route note was mostly cut off. Route, printer status, job, sizes, data, timing, pauses, reply and file lines now go on short `PRINT` lines, plus `Hint:` lines (pauses mid-page, stretched picture, quality not High, Plain paper setting, low ink, printer fault).
+- **No job byte changes.** Checked: test-ipad-print-joblog (7), test-decode-escpr-job (5, includes a job built from the Swift header via the simulation), assemble-booth --check, test-booth-startup, test-camera-quality, test-print-alignment, test-ipad-diag, simulate-ipad-l8050-print, test-ipad-l8050-quality, test-printer-routing, test-updates-notes, test-diagmail. **Swift not compiled** (no Mac here); ink OIDs not tried on a real L8050.
+
 ## 2026-12-21 - L8050 job comparison, test page shows its settings, iPad plain-paper guard (not released)
 
 - Compared the iPad (EscprLpdPrint.swift) job with the Android one (EscprJob.kt, proven on a real L8050 after the Nov-24 rainbow fix): header commands (setq / seti / chku / setj / sttp / setn), the dsnd row command (17-byte header, row number, RLE flag, length), skipping all-white rows and the PackBits run-length code are identical byte for byte. No defect found in the job data. Not checked: how CoreGraphics (iPad) vs Android Canvas scale the picture into the rows, and the real firmware (closed). Epson's own driver source could not be fetched here (GitHub blocked), so the Android job was the reference.

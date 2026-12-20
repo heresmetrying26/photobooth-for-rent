@@ -87,6 +87,17 @@ test('older iPad app (no job info) logs only the result and route lines', () => 
   assert(L.some((l) => l.msg.startsWith('Wi-Fi print route: LPD 515')));
 });
 
+test('route note: "Job sent:" lines from the new app (routeNote) and from 1.1.119 (long route, no host); result line stays short', () => {
+  const note = 'L8050 at 192.168.1.50: port 9100, Epson driver job, 720 dpi, q2, media 52, borderless, 6815744 bytes, printer closed (+1 more)';
+  let L = run(Object.assign({}, full, { routeNote: note }));
+  assert(L.some((l) => l.msg === 'Job sent: ' + note.slice(0, 136)));
+  assert(/^Wi-Fi print job finished OK \(\d+ms\)$/.test(L[0].msg), L[0].msg);
+  L = run({ ok: true, route: note });
+  assert.equal(L.length, 2);
+  assert.equal(L[1].msg, 'Job sent: ' + note.slice(0, 136));
+  assert(!L.some((l) => /Wi-Fi print route/.test(l.msg)));
+});
+
 test('non-Epson result (no route) logs one line', () => {
   assert.equal(run({ ok: true }).length, 1);
 });

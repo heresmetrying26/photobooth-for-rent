@@ -617,6 +617,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             },
             // Epson L-series ESC/P-R (LPD :515 / Raw :9100), including L8050 Wi-Fi Direct (192.168.223.1).
             supportsL8050HiRes: function() { return true; },
+            // L8050 4x6 sent the way Epson's own driver lays the job out; {"escprStyle":"rgb"} goes back to the plain RGB job.
+            supportsEscprDriverJob: function() { return true; },
             printEscpr: function(jobId, ip, widthMm, heightMm, copies, pagesJson, optionsJson) {
               try {
                 window.webkit.messageHandlers.pbPrintEscpr.postMessage({
@@ -2168,7 +2170,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             return
         }
         let pdfKb = ((try? FileManager.default.attributesOfItem(atPath: pdfUrl.path)[.size] as? NSNumber)?.intValue ?? 0) / 1024
-        pbNote("AirPrint: PDF ready (\(drawnCount) page(s), \(pdfKb) KB), opening printer", state: "end")
+        pbNote("AirPrint: PDF ready (\(drawnCount) page(s), \(pdfKb) KB, page \(String(format: "%.1f", widthMm))x\(String(format: "%.1f", heightMm)) mm = \(Int(ptW.rounded()))x\(Int(ptH.rounded())) pt), opening printer", state: "end")
 
         DispatchQueue.main.async { [weak self] in
             guard let self = self else {
@@ -2667,10 +2669,12 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         saveTcpPrinters(list)
     }
 
-    private func emitNetResult(job: String, ok: Bool, error: String? = nil, extra: [String: Any]? = nil) {
+    private func emitNetResult(job: String, ok: Bool, error: String? = nil, route: String? = nil, extra: [String: Any]? = nil) {
         var obj: [String: Any] = ["job": job, "ok": ok]
         if let e = error { obj["error"] = e }
         if let x = extra { for (k, v) in x { obj[k] = v } }
+        // Main's one-line route note (port, job layout, bytes, how the printer ended) is "routeNote" next to the short "route".
+        if let r = route, !r.isEmpty { obj["routeNote"] = r }
         guard let d = try? JSONSerialization.data(withJSONObject: obj, options: []),
               let json = String(data: d, encoding: .utf8) else { return }
         DispatchQueue.main.async { [weak self] in
@@ -3227,17 +3231,19 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                     (!rawOpenNow && PrinterProbe.isPortOpen(ip: host, port: lpdPort, timeout: 1.2)))
 
                 let sets = max(1, min(copies, 20))
+                // How each page went out (port, job layout, bytes, how the printer ended), for the page's print log.
+                var routes: [String] = []
                 for c in 0..<sets {
                     for (i, jpeg) in pages.enumerated() {
                         if c > 0 || i > 0 { Thread.sleep(forTimeInterval: 0.4) }
                         if useLpdFirst {
                             do {
                                 routeUsed = "LPD \(lpdPort)"
-                                try EscprNet.netLpdStream(ip: host, port: lpdPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg)
+                                routes.append(try EscprNet.netLpdStream(ip: host, port: lpdPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg))
                             } catch let f as EscprNet.Failure where f.unreached {
                                 if PrinterProbe.isPortOpen(ip: host, port: rawPort, timeout: 1.5) {
                                     routeUsed = "Raw \(rawPort) (after LPD refused)"
-                                    try EscprNet.netRawStream(ip: host, port: rawPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg)
+                                    routes.append(try EscprNet.netRawStream(ip: host, port: rawPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg))
                                 } else {
                                     throw f
                                 }
@@ -3245,11 +3251,11 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                         } else {
                             do {
                                 routeUsed = "Raw \(rawPort)"
-                                try EscprNet.netRawStream(ip: host, port: rawPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg)
+                                routes.append(try EscprNet.netRawStream(ip: host, port: rawPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg))
                             } catch let f as EscprNet.Failure where f.unreached {
                                 if PrinterProbe.isPortOpen(ip: host, port: lpdPort, timeout: 1.5) {
                                     routeUsed = "LPD \(lpdPort) (after Raw refused)"
-                                    try EscprNet.netLpdStream(ip: host, port: lpdPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg)
+                                    routes.append(try EscprNet.netLpdStream(ip: host, port: lpdPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg))
                                 } else {
                                     throw f
                                 }
@@ -3257,7 +3263,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                         }
                     }
                 }
-                self.emitNetResult(job: job, ok: true, extra: diagExtra())
+                var route = routes.first ?? ""
+                if routes.count > 1 { route += " (+\(routes.count - 1) more)" }
+                if isL8050 { route = "L8050 at \(host): " + route }
+                self.emitNetResult(job: job, ok: true, route: route, extra: diagExtra())
                 self.emitPrinterExtras(job: job, host: activeHost, knownModel: printerModel)
             } catch let f as EscprNet.Failure {
                 var msg = f.localizedDescription

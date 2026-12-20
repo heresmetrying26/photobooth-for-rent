@@ -34,14 +34,28 @@ export function decodeJob(buf, { wantPixels = true } = {}) {
       if (!/^[A-Z]{2}$/.test(name) || !need(4 + len)) { err('bad remote command at byte ' + off); break; }
       out.remote.push(name); off += 4 + len; continue;
     }
+    // The Epson driver job (iPad 1.1.119+ on 4x6) leaves packet mode a second time half-way through.
+    if (need(5) && buf.subarray(off, off + 5).equals(pre)) {
+      off += 5; out.commands.push('exit-packet');
+      while (need(4) && buf.toString('latin1', off, off + 4) === '@EJL') { const nl = buf.indexOf(0x0a, off); if (nl < 0) break; off = nl + 1; }
+      continue;
+    }
     if (buf[off] !== 0x1b) { err('stray byte 0x' + buf[off].toString(16) + ' at ' + off); break; }
     if (!need(2)) break;
     if (buf[off + 1] === 0x40) { out.commands.push('ESC @'); off += 2; continue; }
     if (buf[off + 1] === 0x28) {
       if (!need(5)) break;
-      const len = buf.readUInt16LE(off + 3); const name = buf.toString('latin1', off + 6, off + 5 + len);
-      off += 5 + len; out.commands.push(name);
-      if (name === 'REMOTE1') mode = 'remote';
+      const letter = String.fromCharCode(buf[off + 2]);
+      const len = buf.readUInt16LE(off + 3);
+      if (!need(5 + len)) { err('ESC ( ' + letter + ' runs past the end of the file'); break; }
+      if (letter === 'R') {
+        const name = buf.toString('latin1', off + 6, off + 5 + len);
+        out.commands.push(name);
+        if (name === 'REMOTE1') mode = 'remote';
+      } else {
+        out.commands.push('ESC(' + letter + (letter === 'd' ? ' ' + len + ' padding' : '') + ')');   // driver job: ESC ( d padding, ESC ( A
+      }
+      off += 5 + len;
       continue;
     }
     if (!need(10)) { err('file ends inside a command'); break; }
@@ -51,6 +65,7 @@ export function decodeJob(buf, { wantPixels = true } = {}) {
     if (name === 'dsnd') { row(p); continue; }
     if (name === 'bsnd') { out.bands++; continue; }
     out.commands.push(name);
+    if (name === 'setq' && out.setq && len !== 9) { out.pageSetq = [...p].map((b) => b.toString(16).padStart(2, '0')).join(' '); continue; }
     if (name === 'setq' && !out.setq) out.setq = { media: p[0], quality: p[1], mono: p[2], colorPlane: p[6], raw: [...p].map((b) => b.toString(16).padStart(2, '0')).join(' ') };
     if (name === 'setj') {
       out.setj = { paperW: p.readUInt32BE(0), paperH: p.readUInt32BE(4), top: p.readInt16BE(8), left: p.readInt16BE(10), areaW: p.readUInt32BE(12), areaH: p.readUInt32BE(16), dpi: p[20] === 1 ? 720 : 360 };
@@ -83,6 +98,7 @@ export function decodeJob(buf, { wantPixels = true } = {}) {
     if (out.pixels) line.copy(out.pixels, y * W * 3);
     out.rows++;
   }
+  out.driverJob = out.commands.some((c) => c.startsWith('ESC(d'));
   out.complete = out.remote.includes('JE') && !out.errors.length;
   return out;
 }
@@ -116,9 +132,11 @@ export function summary(j) {
   if (j.setq) L.push('Paper setting: ' + (MEDIA[j.setq.media] || 'unknown') + ' (0x' + j.setq.media.toString(16).padStart(2, '0') + '), quality ' + (QUALITY[j.setq.quality] || j.setq.quality) + (j.setq.mono ? ', black and white' : '') + ', format ' + (j.setq.colorPlane === 3 ? 'RHV2 bands' : 'RGB rows') + '  [setq ' + j.setq.raw + ']');
   if (j.setj) L.push('Page: ' + j.setj.dpi + ' dpi, paper ' + j.setj.paperW + 'x' + j.setj.paperH + ', print area ' + j.setj.areaW + 'x' + j.setj.areaH + ' at top ' + j.setj.top + ' left ' + j.setj.left + (j.setj.top < 0 ? ' (borderless)' : ''));
   L.push('Data: ' + j.rows + ' rows (' + j.packedRows + ' packed)' + (j.bands ? ', ' + j.bands + ' RHV2 bands' : '') + (j.setj ? ', ' + (j.setj.areaH - j.rows) + ' blank rows skipped' : ''));
+  if (j.driverJob) L.push('Layout: Epson driver job (two-part set-up with padding)' + (j.pageSetq ? ', page setq ' + j.pageSetq : ''));
+  if (j.bands && !j.rows) L.push('RHV2 bands are counted but not drawn by this script yet (no picture for this job).');
   L.push('Commands: ' + j.commands.join(' ') + ' | remote: ' + j.remote.join(' '));
   L.push(j.complete ? 'Job is complete (ends with JE).' : 'Job is NOT complete: ' + (j.errors.join('; ') || 'no JE at the end'));
-  if (j.rowMeans) {
+  if (j.rowMeans && j.rows) {
     const jumps = findRowJumps(j.rowMeans);
     L.push(jumps.length ? ('Row jumps in our data (possible streaks we sent): ' + jumps.length + ', first at rows ' + jumps.slice(0, 12).map((x) => x.y + ' (' + x.delta + ')').join(', ')) : 'No row-to-row jumps in our data: the rows we sent are smooth.');
   }

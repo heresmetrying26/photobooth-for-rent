@@ -60,6 +60,10 @@ enum EscprJob {
         var blue: Int = 0
         var sendSetm: Bool = false
         var rhv2: Bool = false                     // ESC/P-R2 RHV2 compression (setq[6]=0x03, seti[0]=0x01, setn=0x00, 16-row bsnd bands)
+        // The whole job laid out the way Epson's own Windows L8050 driver writes it (tools/epson-l8050, file-port captures 2026-11-29):
+        // a status set-up + 64 KB of padding, then the job set-up (DP SN US DR PP, paper source 0), ESC ( A, the ESC/P-R2 header,
+        // RHV2 bands, and LD twice at the end. Needs rhv2. The plain RGB (dsnd) job never printed on a client's L8050 over Wi-Fi.
+        var driverJob: Bool = false
     }
 
     enum Failure: LocalizedError {
@@ -282,26 +286,80 @@ enum EscprJob {
 
         // ── job start header ──
         var hdr: [UInt8] = []
-        hdr.reserveCapacity(256)
-        hdr.append(contentsOf: [0x00, 0x00, 0x00, 0x1B, 0x01])
-        hdr.append(contentsOf: ascii("@EJL 1284.4\n@EJL     \n"))
-        hdr.append(contentsOf: [0x1B, 0x40])
-        hdr.append(contentsOf: [0x1B, 0x28, 0x52, 0x08, 0x00, 0x00])
-        hdr.append(contentsOf: ascii("REMOTE1"))
-        let dc = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: Date())
-        hdr.append(contentsOf: [0x54, 0x49, 0x08, 0x00, 0x00])
-        hdr.append(contentsOf: be16(dc.year ?? 2026))
-        hdr.append(UInt8(dc.month ?? 1))
-        hdr.append(UInt8(dc.day ?? 1))
-        hdr.append(UInt8(dc.hour ?? 0))
-        hdr.append(UInt8(dc.minute ?? 0))
-        hdr.append(UInt8(dc.second ?? 0))
-        hdr.append(contentsOf: [0x4A, 0x53, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00])
-        hdr.append(contentsOf: [0x4A, 0x48, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
-        hdr.append(contentsOf: ascii("ESCPRLib"))
-        hdr.append(contentsOf: [0x48, 0x44, 0x03, 0x00, 0x00, 0x03, 0x04])
-        hdr.append(contentsOf: [0x50, 0x50, 0x03, 0x00, 0x00, 0x01, 0xFF])
-        hdr.append(contentsOf: [0x1B, 0x00, 0x00, 0x00])
+        hdr.reserveCapacity(cfg.driverJob ? 65_900 : 256)
+        let dc = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day, .hour, .minute, .second], from: Date())
+        if cfg.driverJob {
+            // Part 1, as the Windows driver starts every L8050 job: leave packet mode, reset, a short remote set-up
+            // (TI US JS JH HD), then two ESC ( d blocks of 32767 zero bytes (64 KB of padding).
+            hdr.append(contentsOf: [0x00, 0x00, 0x00, 0x1B, 0x01])
+            hdr.append(contentsOf: ascii("@EJL 1284.4\n@EJL     \n"))
+            hdr.append(contentsOf: [0x1B, 0x40, 0x1B, 0x40])
+            hdr.append(contentsOf: [0x1B, 0x28, 0x52, 0x08, 0x00, 0x00])
+            hdr.append(contentsOf: ascii("REMOTE1"))
+            hdr.append(contentsOf: [0x54, 0x49, 0x08, 0x00, 0x00])
+            hdr.append(contentsOf: be16(dc.year ?? 2026))
+            hdr.append(UInt8(dc.month ?? 1))
+            hdr.append(UInt8(dc.day ?? 1))
+            hdr.append(UInt8(dc.hour ?? 0))
+            hdr.append(UInt8(dc.minute ?? 0))
+            hdr.append(UInt8(dc.second ?? 0))
+            hdr.append(contentsOf: [0x55, 0x53, 0x03, 0x00, 0x00, 0x08, 0x00])
+            hdr.append(contentsOf: [0x4A, 0x53, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00])
+            hdr.append(contentsOf: [0x4A, 0x48, 0x0C, 0x00])
+            hdr.append(contentsOf: driverJobId())
+            hdr.append(contentsOf: [0x48, 0x44, 0x03, 0x00, 0x00, 0x03, 0x02])
+            hdr.append(contentsOf: [0x1B, 0x00, 0x00, 0x00])
+            hdr.append(contentsOf: [0x1B, 0x28, 0x64, 0xFF, 0x7F])
+            hdr.append(contentsOf: [UInt8](repeating: 0, count: 32767))
+            hdr.append(contentsOf: [0x1B, 0x28, 0x64, 0xFF, 0x7F])
+            hdr.append(contentsOf: [UInt8](repeating: 0, count: 32767))
+            // Part 2, the job itself: leave packet mode, reset, remote set-up TI DP SN US x6 DR PP (US 00 00 02 = borderless,
+            // 01 = with margins; PP 00 01 00 = paper source 0, where the old job asked for "any" with FF), then ESC ( A.
+            hdr.append(contentsOf: [0x00, 0x00, 0x00, 0x1B, 0x01])
+            hdr.append(contentsOf: ascii("@EJL 1284.4\n@EJL     \n"))
+            hdr.append(contentsOf: [0x1B, 0x40, 0x1B, 0x40])
+            hdr.append(contentsOf: [0x1B, 0x28, 0x52, 0x08, 0x00, 0x00])
+            hdr.append(contentsOf: ascii("REMOTE1"))
+            hdr.append(contentsOf: [0x54, 0x49, 0x08, 0x00, 0x00])
+            hdr.append(contentsOf: be16(dc.year ?? 2026))
+            hdr.append(UInt8(dc.month ?? 1))
+            hdr.append(UInt8(dc.day ?? 1))
+            hdr.append(UInt8(dc.hour ?? 0))
+            hdr.append(UInt8(dc.minute ?? 0))
+            hdr.append(UInt8(dc.second ?? 0))
+            hdr.append(contentsOf: [0x44, 0x50, 0x02, 0x00, 0x00, 0x00])
+            hdr.append(contentsOf: [0x53, 0x4E, 0x01, 0x00, 0x00])
+            hdr.append(contentsOf: [0x55, 0x53, 0x03, 0x00, 0x00, 0x00, useBleed ? 0x02 : 0x01])
+            hdr.append(contentsOf: [0x55, 0x53, 0x03, 0x00, 0x00, 0x01, 0x00])
+            hdr.append(contentsOf: [0x55, 0x53, 0x03, 0x00, 0x00, 0x02, 0x00])
+            hdr.append(contentsOf: [0x55, 0x53, 0x03, 0x00, 0x00, 0x07, 0x00])
+            hdr.append(contentsOf: [0x55, 0x53, 0x03, 0x00, 0x00, 0x08, 0x00])
+            hdr.append(contentsOf: [0x55, 0x53, 0x03, 0x00, 0x00, 0x0A, 0x00])
+            hdr.append(contentsOf: [0x44, 0x52, 0x04, 0x00, 0x00, 0x42, 0x00, 0x00])
+            hdr.append(contentsOf: [0x50, 0x50, 0x03, 0x00, 0x00, 0x01, 0x00])
+            hdr.append(contentsOf: [0x1B, 0x00, 0x00, 0x00])
+            hdr.append(contentsOf: [0x1B, 0x28, 0x41, 0x09, 0x00])
+            hdr.append(contentsOf: [UInt8](repeating: 0, count: 9))
+        } else {
+            hdr.append(contentsOf: [0x00, 0x00, 0x00, 0x1B, 0x01])
+            hdr.append(contentsOf: ascii("@EJL 1284.4\n@EJL     \n"))
+            hdr.append(contentsOf: [0x1B, 0x40])
+            hdr.append(contentsOf: [0x1B, 0x28, 0x52, 0x08, 0x00, 0x00])
+            hdr.append(contentsOf: ascii("REMOTE1"))
+            hdr.append(contentsOf: [0x54, 0x49, 0x08, 0x00, 0x00])
+            hdr.append(contentsOf: be16(dc.year ?? 2026))
+            hdr.append(UInt8(dc.month ?? 1))
+            hdr.append(UInt8(dc.day ?? 1))
+            hdr.append(UInt8(dc.hour ?? 0))
+            hdr.append(UInt8(dc.minute ?? 0))
+            hdr.append(UInt8(dc.second ?? 0))
+            hdr.append(contentsOf: [0x4A, 0x53, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00])
+            hdr.append(contentsOf: [0x4A, 0x48, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+            hdr.append(contentsOf: ascii("ESCPRLib"))
+            hdr.append(contentsOf: [0x48, 0x44, 0x03, 0x00, 0x00, 0x03, 0x04])
+            hdr.append(contentsOf: [0x50, 0x50, 0x03, 0x00, 0x00, 0x01, 0xFF])
+            hdr.append(contentsOf: [0x1B, 0x00, 0x00, 0x00])
+        }
         hdr.append(contentsOf: [0x1B, 0x28, 0x52, 0x06, 0x00, 0x00])
         hdr.append(contentsOf: ascii("ESCPR"))
 
@@ -312,13 +370,23 @@ enum EscprJob {
         hdr.append(contentsOf: ascii("setq"))
         hdr.append(contentsOf: [media, quality, (!cfg.rhv2 && cfg.mono) ? 1 : 0, 0, 0, 0, cfg.rhv2 ? 0x03 : 0x00, 0x00, 0x00])
         if cfg.rhv2 {
-            // ESC/P-R2 (libescpr2 clsPrvCmdSeti): seti[0]=0x01 is always sent for RHV2 jobs.
+            // ESC/P-R2 (libescpr2 clsPrvCmdSeti): seti[0]=0x01 is always sent for RHV2 jobs. Then, as the Windows L8050 driver
+            // writes it for every paper type (same as Android EscprJob.kt): seti(6d)=00, setm(0A, borderless, 00, 63, 00, 00, 00)
+            // on a 4x6 sheet, and chku 01 00.
             hdr.append(contentsOf: [0x1B, 0x71, 0x0A, 0x00, 0x00, 0x00])
             hdr.append(contentsOf: ascii("seti"))
             hdr.append(contentsOf: [0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+            if is4x6 {
+                hdr.append(contentsOf: [0x1B, 0x6D, 0x01, 0x00, 0x00, 0x00])
+                hdr.append(contentsOf: ascii("seti"))
+                hdr.append(0x00)
+                hdr.append(contentsOf: [0x1B, 0x6D, 0x07, 0x00, 0x00, 0x00])
+                hdr.append(contentsOf: ascii("setm"))
+                hdr.append(contentsOf: [0x0A, useBleed ? 0x01 : 0x00, 0x00, 0x63, 0x00, 0x00, 0x00])
+            }
             hdr.append(contentsOf: [0x1B, 0x75, 0x02, 0x00, 0x00, 0x00])
             hdr.append(contentsOf: ascii("chku"))
-            hdr.append(contentsOf: [0x01, useBleed ? 0x01 : 0x00])
+            hdr.append(contentsOf: [0x01, 0x00])
         } else if cfg.borderless && cfg.sendSetiChku {
             hdr.append(contentsOf: [0x1B, 0x71, 0x0A, 0x00, 0x00, 0x00])
             hdr.append(contentsOf: ascii("seti"))
@@ -327,7 +395,7 @@ enum EscprJob {
             hdr.append(contentsOf: ascii("chku"))
             hdr.append(contentsOf: [0x01, 0x01])
         }
-        if cfg.sendSetm && is4x6 {
+        if cfg.sendSetm && is4x6 && !cfg.rhv2 {
             hdr.append(contentsOf: [0x1B, 0x6D, 0x01, 0x00, 0x00, 0x00])
             hdr.append(contentsOf: ascii("seti"))
             hdr.append(0x00)
@@ -347,6 +415,12 @@ enum EscprJob {
         hdr.append(contentsOf: [resByte, 0x00])
         hdr.append(contentsOf: [0x1B, 0x70, 0x00, 0x00, 0x00, 0x00])
         hdr.append(contentsOf: ascii("sttp"))
+        if cfg.rhv2 {
+            // Page-level setq the Windows L8050 driver sends after sttp (byte 2: 0x13 plain paper, 0x06 every photo paper).
+            hdr.append(contentsOf: [0x1B, 0x70, 0x0C, 0x00, 0x00, 0x00])
+            hdr.append(contentsOf: ascii("setq"))
+            hdr.append(contentsOf: [0x00, 0x03, media == 0x00 ? 0x13 : 0x06, 0x00, 0xDC, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+        }
         hdr.append(contentsOf: [0x1B, 0x70, 0x01, 0x00, 0x00, 0x00])
         hdr.append(contentsOf: ascii("setn"))
         hdr.append(cfg.rhv2 ? 0x00 : 0x01)
@@ -675,6 +749,14 @@ enum EscprJob {
         trl.append(contentsOf: [0x1B, 0x40])
         trl.append(contentsOf: [0x1B, 0x28, 0x52, 0x08, 0x00, 0x00])
         trl.append(contentsOf: ascii("REMOTE1"))
+        if cfg.driverJob {
+            // The Windows L8050 driver ends with LD on its own first, then reset + LD + JE.
+            trl.append(contentsOf: [0x4C, 0x44, 0x00, 0x00])
+            trl.append(contentsOf: [0x1B, 0x00, 0x00, 0x00])
+            trl.append(contentsOf: [0x1B, 0x40])
+            trl.append(contentsOf: [0x1B, 0x28, 0x52, 0x08, 0x00, 0x00])
+            trl.append(contentsOf: ascii("REMOTE1"))
+        }
         // LD (load defaults) before JE, as Epson's own drivers end a job (libescpr SendEndJob, the Windows L8050 driver capture) and
         // as the Android app has sent since 1.2.37. The iPad job ended without it.
         trl.append(contentsOf: [0x4C, 0x44, 0x00, 0x00])
@@ -730,6 +812,13 @@ enum EscprJob {
         if totalS > 0 { info["kbPerSec"] = Int(Double(totalBytes) / 1024.0 / totalS) }
         setJobInfo(info)
         return totalBytes
+    }
+
+    /// JH (job header) the way the Windows L8050 driver writes it: 00 01, then 10 bytes that differ from job to job.
+    static func driverJobId() -> [UInt8] {
+        var b: [UInt8] = [0x00, 0x01]
+        for _ in 0..<10 { b.append(UInt8.random(in: 0...255)) }
+        return b
     }
 
     // Huffman length and code tables extracted from Epson libescpr2 RHV2Comp (.rodata).
@@ -1235,20 +1324,29 @@ private final class SyncTcpConn {
         return out
     }
 
+    /// Reads whatever the printer says after the job, until it closes the connection or goes quiet. Returns how it ended,
+    /// for the print log: "closed" (the printer hung up, as one that took the job does), "quiet", "reset", or "talking".
+    /// Up to `keep` reply bytes go to `kept` (diagnostics only).
     @discardableResult
-    func drainQuietly(idleTimeout: TimeInterval, maxTotal: TimeInterval, keep: Int = 0) -> [UInt8] {
+    func drainQuietly(idleTimeout: TimeInterval, maxTotal: TimeInterval, keep: Int = 0, kept: ((UInt8) -> Void)? = nil) -> String {
         let until = Date().addingTimeInterval(maxTotal)
-        var kept: [UInt8] = []
+        var got = 0
+        var how = "talking"
         while Date() < until {
             do {
                 let b = try readByte(timeout: idleTimeout)
-                if b < 0 { break }
-                if kept.count < keep { kept.append(UInt8(b)) }
+                if b < 0 { how = "closed"; break }
+                if got < keep { kept?(UInt8(b)) }
+                got += 1
+            } catch ConnError.timedOut {
+                how = "quiet"
+                break
             } catch {
+                how = "reset"
                 break
             }
         }
-        return kept
+        return got > 0 ? "\(how), \(got) reply bytes" : how
     }
 
     func close() {
@@ -2062,13 +2160,19 @@ enum EscprNet {
         }
         let qStr = ((opts["quality"] as? String) ?? "").lowercased()
         let is4x6 = abs(min(widthMm, heightMm) - 101.6) <= 1.5 && abs(max(widthMm, heightMm) - 152.4) <= 1.5
-        let useDpi = (qStr == "high720" && is4x6) ? 720 : 360
         let qualityCode: Int
         switch qStr {
         case "draft": qualityCode = 0
         case "normal": qualityCode = 1
         default: qualityCode = 2
         }
+        // A 4x6 sheet goes out as the job Epson's own driver writes (EscprJob.Config.driverJob), with the driver's resolution for each
+        // quality: Draft 360 dpi, Normal (driver "Standard") and High 720 dpi. The plain RGB job (dsnd, 360 dpi High) printed on an
+        // L8050 over USB from Android but left a client's L8050 "busy" with nothing printed every time over Wi-Fi from the iPad.
+        // The booth sends {"escprStyle":"rgb"} (Setup > Printer > Epson print mode) to go back to it; other sheet sizes keep it.
+        let style = ((opts["escprStyle"] as? String) ?? "").lowercased()
+        let driverJob = is4x6 && style != "rgb"
+        let useDpi = driverJob ? (qualityCode == 0 ? 360 : 720) : ((qStr == "high720" && is4x6) ? 720 : 360)
         // Same as the Android app: the L8050 firmware only allows borderless on photo / matte paper; a borderless job with the plain-paper
         // setting stalls or blinks. Plain paper therefore prints with margins.
         let effectiveBl = borderless && (EscprJob.epsonBorderlessPaper(widthMm: widthMm, heightMm: heightMm) != nil) && mediaCode != EscprJob.mediaPlain
@@ -2085,8 +2189,9 @@ enum EscprNet {
             green: (opts["green"] as? NSNumber)?.intValue ?? 0,
             blue: (opts["blue"] as? NSNumber)?.intValue ?? 0,
             sendSetm: false,
-            // Default OFF: plain RGB (dsnd) printed on a real L8050, while RHV2 (bsnd) stalled. Opt-in via {"rhv2":true}.
-            rhv2: (opts["rhv2"] as? Bool) ?? false
+            // RGB job: plain rows (dsnd) unless {"rhv2":true}. Driver job: always RHV2 bands (bsnd), as the driver sends them.
+            rhv2: driverJob ? true : ((opts["rhv2"] as? Bool) ?? false),
+            driverJob: driverJob
         )
     }
 
@@ -2116,8 +2221,16 @@ enum EscprNet {
     static let dataStallTimeout: TimeInterval = 300.0
     static let stallHint = "If the printer was humming or cleaning its print head, wait until it is quiet, turn it off and on to clear the half-sent photo, then print again."
 
+    /// One line for the print log: which job layout went out, e.g. "Epson driver job, 720 dpi, RHV2" or "RGB rows, 360 dpi".
+    static func jobStyleNote(_ cfg: EscprJob.Config) -> String {
+        let style = cfg.driverJob ? "Epson driver job" : (cfg.rhv2 ? "RHV2 bands" : "RGB rows")
+        return "\(style), \(cfg.dpi) dpi, q\(cfg.qualityCode), media \(cfg.mediaCode)\(cfg.borderless ? ", borderless" : "")"
+    }
+
     /// Streams one ESC/P-R job directly over TCP port 9100 without holding the whole page in RAM.
-    static func netRawStream(ip: String, port: UInt16 = 9100, jpegData: Data, widthMm: Double, heightMm: Double, cfg: EscprJob.Config) throws {
+    /// Returns a short note for the print log: port, job layout, bytes sent and how the printer ended the connection.
+    @discardableResult
+    static func netRawStream(ip: String, port: UInt16 = 9100, jpegData: Data, widthMm: Double, heightMm: Double, cfg: EscprJob.Config) throws -> String {
         let conn: SyncTcpConn
         do {
             conn = try SyncTcpConn.connect(host: ip, port: port, timeout: 6.0)
@@ -2127,8 +2240,9 @@ enum EscprNet {
         defer { conn.close() }
         let copy = JobCopy()
         defer { copy.close() }
+        let sent: Int64
         do {
-            _ = try EscprJob.streamWithConfig(jpegData: jpegData, widthMm: widthMm, heightMm: heightMm, cfg: cfg) { buf, len in
+            sent = try EscprJob.streamWithConfig(jpegData: jpegData, widthMm: widthMm, heightMm: heightMm, cfg: cfg) { buf, len in
                 try conn.sendBytes(buf, count: len, timeout: EscprNet.dataStallTimeout)
                 copy.write(buf, len)
             }
@@ -2136,8 +2250,10 @@ enum EscprNet {
         } catch {
             throw Failure.message("Printer at \(ip) stopped answering while receiving photo (\(error.localizedDescription)). \(EscprNet.stallHint)", unreached: false)
         }
-        let reply = conn.drainQuietly(idleTimeout: 3.0, maxTotal: 20.0, keep: 120)
-        lastPrinterReply = describeReply(reply)
+        var replyBytes: [UInt8] = []
+        let end = conn.drainQuietly(idleTimeout: 3.0, maxTotal: 20.0, keep: 120) { replyBytes.append($0) }
+        lastPrinterReply = describeReply(replyBytes)
+        return "port \(port), \(jobStyleNote(cfg)), \(sent) bytes, printer \(end)"
     }
 
     // Diagnostics only: a copy of the last job exactly as it was sent, so support can open it ("Share last print file").
@@ -2223,7 +2339,8 @@ enum EscprNet {
         // Diagnostics copy (the LPD job is already a whole file).
         try? FileManager.default.removeItem(at: lastJobFileUrl)
         try? FileManager.default.copyItem(at: tmpUrl, to: lastJobFileUrl)
-        return try sendLpdFile(ip: ip, port: port, queueOverride: queueOverride, fileUrl: tmpUrl, dataLen: totalBytes)
+        let how = try sendLpdFile(ip: ip, port: port, queueOverride: queueOverride, fileUrl: tmpUrl, dataLen: totalBytes)
+        return "LPD port \(port), \(jobStyleNote(cfg)), \(totalBytes) bytes, \(how)"
     }
 
     private static func sendLpdFile(
@@ -2330,7 +2447,8 @@ enum EscprNet {
                     if dfAck > 0 {
                         throw Failure.message("Printer at \(ip) rejected LPD print data on queue \(queue) (code \(dfAck)).", unreached: false)
                     }
-                    return queue
+                    // 0 = the printer said "received"; -1 = it closed the connection without saying so (counted as sent, as before).
+                    return dfAck == 0 ? "queue \(queue), printer answered OK" : "queue \(queue), printer closed without an answer"
                 } catch let f as Failure {
                     if stage == 1 {
                         lastQueueErr = "queue=\(queue) (\(f.localizedDescription))"

@@ -80,9 +80,20 @@ test('PNG output has a valid signature and size header', () => {
   const cutAt = sim.indexOf('function wholeJob');
   const endAt = sim.indexOf('\n', cutAt);
   const tmp = 'scripts/_decode_test_sim_' + process.pid + '.mjs';
-  fs.writeFileSync(tmp, sim.slice(0, endAt + 1) + 'export { wholeJob };\n');
+  fs.writeFileSync(tmp, sim.slice(0, endAt + 1) + 'export { wholeJob, jobHeader, jobTrailer, L8050_CFG };\n');
   try {
-    const { wholeJob } = await import('./' + tmp.replace('scripts/', ''));
+    const { wholeJob, jobHeader, jobTrailer, L8050_CFG } = await import('./' + tmp.replace('scripts/', ''));
+    test('reads the Epson driver job layout (iPad 1.1.119+ on 4x6): second set-up, padding, settings, complete', () => {
+      const cfg = { ...L8050_CFG, driverJob: true, rhv2: true, dpi: 720 };
+      const band = Buffer.alloc(10 + 4); band[0] = 0x1b; band[1] = 0x64; band.writeUInt32LE(4, 2); band.write('bsnd', 6, 'latin1');
+      const j = decodeJob(Buffer.concat([jobHeader(cfg), band, band, jobTrailer()]));
+      assert.equal(j.driverJob, true);
+      assert.equal(j.setq.media, 0x34); assert.equal(j.setq.colorPlane, 3);
+      assert.ok(j.setj); assert.equal(j.bands, 2);   // the simulation's page geometry is fixed at 360 dpi
+      assert.equal(j.complete, true, j.errors.join('; '));
+      const s = summary(j);
+      assert(/Epson driver job/.test(s) && /RHV2 bands are counted but not drawn/.test(s), s);
+    });
     test('decodes a job built from the real iPad (Swift) header and trailer', () => {
       const j = decodeJob(wholeJob());
       assert.equal(j.complete, true, j.errors.join('; '));

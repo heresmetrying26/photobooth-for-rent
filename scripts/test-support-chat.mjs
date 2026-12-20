@@ -600,6 +600,18 @@ await test('formatAiErrorRecord redacts API keys and summaryOfSession exposes la
   assert.equal(summaryOfSession(session).lastAiError.status, 429);
 });
 
+await test('Phoebe gives Canon R100-specific connection steps (no Choose USB connection app, no USB to tablets)', async () => {
+  const { buildSystemInstruction } = await import('../netlify/lib/support-kb.mjs');
+  const prompt = buildSystemInstruction({ queryText: 'canon r100 connect to tablet or ipad as camera' });
+  assert.match(prompt, /Canon EOS R100/);
+  assert.match(prompt, /no "Choose USB connection app" menu item/);
+  assert.match(prompt, /does \*\*not\*\* support connecting to a mobile device with a USB cable/);
+  assert.match(prompt, /Camera Connect/);
+  assert.match(prompt, /Remote control \(EOS Utility\)/);
+  const roving = fs.readFileSync('public/how-to-install-roving-bridge/index.html', 'utf8');
+  assert.doesNotMatch(roving, /\(R50, R10, R100/, 'R100 must not share the R50 "Choose USB connection app" row');
+});
+
 if (!process.exitCode) {
   console.log(`\nOK: All ${passed} AI Support Chatbot tests passed.`);
 }

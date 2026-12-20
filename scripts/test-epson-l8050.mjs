@@ -293,7 +293,7 @@ test('L8050 USB/Wi-Fi ESC/P-R: L3210 720/1440dpi beta raster blocked, stale rnor
   assert.ok(/bytes\(0x1B, 0x71, 0x0A, 0x00, 0x00, 0x00\), ascii\("seti"\), ByteArray\(10\)/.test(escKt) && /bytes\(0x1B, 0x75, 0x02, 0x00, 0x00, 0x00\), ascii\("chku"\), bytes\(0x01, 0x01\)/.test(escKt), 'EscprJob preserves standard dsnd seti(0..0) + chku(01 01) borderless handshake');
   assert.ok(/bytes\(if \(cfg\.rhv2\) 0x00 else 0x01\)/.test(escKt), 'EscprJob emits setn=0x00 for RHV2 and 0x01 for dsnd');
   assert.ok(/internal fun rhv2CompressChannel\(/.test(escKt) && /bsndHdr\[6\] = 'b'\.code\.toByte\(\)/.test(escKt), 'EscprJob implements 16-row RHV2 bsnd band compressor');
-  assert.ok(/bytes\(0x4C, 0x44, 0x00, 0x00\)/.test(escKt), 'EscprJob emits REMOTE1 LD before JE in job trailer');
+  assert.ok(/if \(cfg\.rhv2 \|\| !cfg\.l8050Geo\) trl\.put\(bytes\(0x4C, 0x44, 0x00, 0x00\)\)/.test(escKt), 'EscprJob emits REMOTE1 LD before JE only for RHV2 / non-L8050 jobs; the L8050 dsnd job ends as in 1.2.15');
   assert.ok(/if \(cfg\.sendSetm && !cfg\.rhv2 && is4x6\)/.test(escKt) && /bytes\(0x1B, 0x6D, 0x07, 0x00, 0x00, 0x00\), ascii\("setm"\)/.test(escKt), 'optional setm is gated to 4x6 only');
 
   // Header captured from the real Windows 'EPSON L8050 Series' driver (4x6 borderless, 5 paper types, 360+720 dpi): setm + page-level setq
@@ -311,7 +311,8 @@ test('L8050 USB/Wi-Fi ESC/P-R: L3210 720/1440dpi beta raster blocked, stale rnor
 
   // Android NetPrintBridge.kt: capability flag, streaming USB (END4 & CBT) & TCP, high720, dynamic JFIF DPI
   const kt = readFileSync(join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'photobooth4u', 'booth', 'NetPrintBridge.kt'), 'utf8');
-  assert.ok(/@JavascriptInterface\s+fun supportsL8050HiRes\(\): Boolean = true/.test(kt), 'supportsL8050HiRes JS bridge method exposed');
+  assert.ok(/@JavascriptInterface\s+fun supportsL8050HiRes\(\): Boolean = false/.test(kt), 'supportsL8050HiRes JS bridge method exposed, and off on Android since 1.2.116 (the L8050 always prints 360 dpi "Best")');
+  assert.ok(/val useDpi = 360\b/.test(kt), 'l8050EscprConfig always uses 360 dpi');
   assert.ok(/private fun usbRawStream\(/.test(kt) && /private fun netRawStream\(/.test(kt), 'streaming USB & TCP raw writers present');
   assert.ok(/private fun usbEpsonHasEnd4\(/.test(kt) && /private fun usbSendEscprStream\(/.test(kt) && /private fun usbCbtStream\(/.test(kt), 'USB ESC/P-R stream auto-selects END4 raw bulk vs IEEE-1284.4 CBT framing');
   assert.ok(/rpy\[10\]\.toInt\(\) and 0xFF\) shl 8\) or \(rpy\[11\]\.toInt\(\) and 0xFF/.test(kt) && /rpy\[14\]\.toInt\(\) and 0xFF\) shl 8\) or \(rpy\[15\]\.toInt\(\) and 0xFF/.test(kt), 'usbCbtStream parses OpenChannelReply PtSsz at [10..11] and Credit at [14..15]');
@@ -1205,14 +1206,16 @@ test('iPad + Epson L8050 Plan A (pocket router + Offline QR) & Plan B (Cellular 
   }
 });
 
-test('Android Epson L8050 USB (1.2.110): direct plain-bulk ESC/P-R dsnd (no CBT on L8050 or unreadable Device ID) and no borderless on plain paper', () => {
+test('Android Epson L8050 USB (1.2.115 = November 1.2.15): direct plain-bulk ESC/P-R dsnd (no CBT on L8050 or unreadable Device ID), no stale-read before the job, borderless as chosen', () => {
   const kt = readFileSync(join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'photobooth4u', 'booth', 'NetPrintBridge.kt'), 'utf8');
-  assert.ok(/rawBulkOnly: Boolean = false/.test(kt) && /if \(rawBulkOnly\) \{\s*usbLog\("transport: plain bulk \(direct ESC\/P-R\)"\)\s*usbRawStream\(id\)/.test(kt), 'usbLoggedSend supports direct plain-bulk usbRawStream with logging');
+  assert.ok(/rawBulkOnly: Boolean = false/.test(kt) && /if \(rawBulkOnly\) \{[\s\S]*?usbLog\("transport: plain bulk \(direct ESC\/P-R\)"\)\s*usbRawStream\(id, drainStale = false\)/.test(kt), 'usbLoggedSend supports direct plain-bulk usbRawStream with logging, without the stale bulk-IN read');
+  assert.ok(/printer status before the job: / .test(kt) && /\(Printer reports: \$st\. Bytes sent: \$bytes\.\)/.test(kt), 'usbLoggedSend records the printer status before the job and adds it to a failure message (no resend)');
+  assert.ok(/fun usbRawStream\(id: String, drainStale: Boolean = true,/.test(kt) && /if \(drainStale && inn != null\)/.test(kt), 'usbRawStream keeps the stale-read for other printers only');
   assert.ok(/l8050Cfg != null ->\s*usbLoggedSend\(jobTag, d, id, rawBulkOnly = true\)/.test(kt), 'printEpsonL sends L8050 straight over plain bulk USB');
   assert.ok(/usbLoggedSend\(tag, usbDev \?: usbFind\(id\), id, rawBulkOnly = true\)/.test(kt), 'printEscpr USB L8050 path sends straight over plain bulk USB');
   assert.ok(/if \(EpsonLModels\.match\(d, usbIds\[d\.deviceName\]\) == "L8050"\)/.test(kt), 'usbSendEscprStream defensively bypasses GET_DEVICE_ID and CBT for L8050');
   assert.ok(/val d4 = !devId\.isNullOrBlank\(\) && Regex\(/.test(kt), 'usbSendEscprStream never defaults unreadable/blank Device ID to CBT');
-  assert.ok(/val effectiveBl = borderless && blAllowed && mediaCode != EscprJob\.MEDIA_PLAIN/.test(kt), 'l8050EscprConfig disables borderless on plain paper');
+  assert.ok(/qualityCode = qualityCode,\s*borderless = borderless,\s*l8050Geo = true,/.test(kt), 'l8050EscprConfig passes borderless as chosen (as in 1.2.15), not turned off on plain paper');
 });
 
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));

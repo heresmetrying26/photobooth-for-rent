@@ -159,7 +159,7 @@ await test('Concern 1: pbPrintOutputSharpen sharpens Photoman & SELPHY pages, sk
 
   // Local SELPHY lossless PNG wiring present in printViaHelper
   assert.ok(/const selphyLossless = !lanStationActive\(\) && !paper\.receipt && typeof isSelphyName === 'function' && isSelphyName\(name\);/.test(html), 'printViaHelper enables lossless PNG for local Canon SELPHY');
-  assert.ok(/\(paper\.receipt \|\| selphyLossless\) \? c\.toDataURL\('image\/png'\)/.test(html), 'printViaHelper encodes local SELPHY pages as PNG');
+  assert.ok(/\(paper\.receipt \|\| selphyLossless \|\| dyeSubLossless\) \? c\.toDataURL\('image\/png'\)/.test(html), 'printViaHelper encodes local SELPHY (and other dye-sub) pages as PNG');
 });
 
 // ── 2. Photoman copies selector & duplicate-print prevention ─────────────────

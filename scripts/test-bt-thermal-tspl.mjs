@@ -111,11 +111,11 @@ function loadBt(source) {
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
-  return { api: sandbox._btThermal, store, writes };
+  return { api: sandbox._btThermal, store, writes, sandbox };
 }
 
 for (const [label, src] of [['booth.html', btInline], ['bt-thermal.mjs', btMjs]]) {
-  const { api, store, writes } = loadBt(src);
+  const { api, store, writes, sandbox } = loadBt(src);
 
   // 1. Model detection
   for (const name of ['QR-368BT', 'QR-368BT_9A8D', 'QR-368BT_EA12', 'QR368BT', 'QR-368', 'IP-368BT', 'QIRUI-368', 'QRPRT', 'AiYin_1234', 'BY-368BT', 'BY-480BT_7B05', 'BEEPRT-368']) {
@@ -240,6 +240,28 @@ for (const [label, src] of [['booth.html', btInline], ['bt-thermal.mjs', btMjs]]
     const badName = new api.TsplEncoder(576).textLabel('QR"368\r\nBT\u00e9').getBuffer();
     const badStr = Buffer.from(badName).toString('latin1');
     assert.ok(badStr.includes('"QR 368  BT?"'), 'TSPL textLabel must sanitize quotes/newlines/non-ASCII');
+
+    // 7b. Paper length check: three short strips, one per print language, in the order TSPL -> CPCL -> ESC/POS (A, B, C),
+    // each one a normal print job, and the saved Picture mode is not changed by it.
+    sandbox.setTimeout = (fn) => setTimeout(fn, 0);           // skip the 9 s wait between strips
+    const mkCreate = sandbox.document.createElement;
+    sandbox.document.createElement = (t) => {
+      const c = mkCreate(t), g = c.getContext;
+      c.getContext = () => Object.assign(g(), { strokeRect() { }, fillText() { }, beginPath() { }, moveTo() { }, lineTo() { }, fill() { }, stroke() { } });
+      return c;
+    };
+    writes.length = 0;
+    const before = api.btPrinter.effectiveCmd();
+    const steps = [];
+    await api.btPrinter.testPaperLength((l, i, n) => steps.push(l.tag + ':' + l.name + ':' + i + '/' + n));
+    assert.deepEqual(steps, ['A:TSPL:1/3', 'B:CPCL:2/3', 'C:ESC/POS:3/3'], 'paper length check must run A (TSPL), B (CPCL), C (ESC/POS)');
+    assert.equal(writes.length, 3, 'paper length check must send exactly three jobs');
+    const w = writes.map((x) => x.buf);
+    assert.ok(w[0].toString('latin1').startsWith('SIZE 72 mm,40 mm\r\n') && w[0].toString('latin1').includes('GAP 0 mm,0 mm') && w[0].toString('latin1').includes('PRINT 1,1'), 'strip A must be a TSPL job of 72 x 40 mm');
+    assert.ok(w[1].toString('latin1').startsWith('! 0 200 200 '), 'strip B must be a CPCL job');
+    assert.ok(w[2][0] === 0x1B && w[2][1] === 0x40 && !w[2].toString('latin1').includes('SIZE '), 'strip C must be a plain ESC/POS job');
+    assert.equal(api.btPrinter.effectiveCmd(), before, 'paper length check must not change the saved Picture mode');
+    sandbox.document.createElement = mkCreate;
   }
 }
 

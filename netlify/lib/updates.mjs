@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.196', date: '2026-12-18' },
   { version: '1.1.195', date: '2026-12-18' },
   { version: '1.1.194', date: '2026-12-17' },
   { version: '1.1.193', date: '2026-12-16' },
@@ -486,6 +487,52 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-20', title: 'Android 1.2.116 & Website: Epson L8050 prints at its best quality, with clearer errors', for: ['website', 'android'], android: '1.2.116',
+    items: [
+      '🖨️ Epson L8050 on the Android tablet: the quality choice now simply says "Best (recommended)". Photos always print at the best quality for a 4x6 print, and the paper you pick (glossy, semi-gloss, premium glossy or matte) is still used.',
+      '🖨️ If the Epson L8050 stops taking the photo over USB, the message now also says what the printer reports, such as paper out or an error light, so the problem is easier to find. Nothing is sent a second time.'
+    ]
+  },
+  {
+    date: '2026-12-20', title: 'Android 1.2.115: Epson L8050 over USB prints exactly like the November fix', for: ['android'], android: '1.2.115',
+    items: [
+      '🖨️ Epson L8050 plugged into the Android tablet by USB: the way the photo is sent to the printer is now exactly the same as in the November colour-band fix, which printed on clients’ L8050 printers. Other printers are unchanged.'
+    ]
+  },
+  {
+    date: '2026-12-20', title: 'Android 1.2.114 & Website: Epson L8050 over USB back to how it printed in version 1.2.110', for: ['website', 'android'], android: '1.2.114',
+    items: [
+      '🖨️ Epson L8050 plugged into the Android tablet by USB: printing is set back to exactly how it worked in version 1.2.110, while we check a client’s printer that kept blinking. The later changes to this printer (the photo-mode-first rule and the shorter end-of-photo message) have been taken out for now. Other printers are unchanged.'
+    ]
+  },
+  {
+    date: '2026-12-19', title: 'Website: the first photo of a new session no longer shows the guest before', for: ['website'],
+    items: [
+      '📷 Fixed: on the website booth, the first photo of a new session could show the last photo of the previous guests. The booth now waits for a fresh camera picture before the first photo, and ignores any full-size photo that looks like the last session’s photo or that the camera has already given. You no longer need to open a new tab for each session.',
+      '🛟 If the camera ever does give an old photo, the booth keeps the live picture the guests posed for, and the Diagnostics log notes it so support can see what happened. The laptop, Android and iPad apps get the same fix in their next update.'
+    ]
+  },
+  {
+    date: '2026-12-19', title: 'Android 1.2.113: Epson L8050 prints exactly the way it did after the colour-band fix', for: ['android'], android: '1.2.113',
+    items: [
+      '🖨️ Epson L8050 on the Android tablet: each photo is now sent to the printer exactly as it was after last November’s colour-band (rainbow) fix, which printed reliably. A small extra end-of-photo instruction added later has been taken out, as it may leave the printer blinking without printing. Other printers are unchanged.'
+    ]
+  },
+  {
+    date: '2026-12-19', title: 'Android 1.2.112 & Website: Epson L8050 over USB always uses Epson photo mode first', for: ['website', 'android'], android: '1.2.112',
+    items: [
+      '🖨️ Epson L8050 plugged into the tablet by USB: the app now always prints with Epson’s own photo mode first (the one that fixed the colour bands and blinking), even when the printer also offers a second USB print mode. Before, some printers got the other mode, which could leave the printer blinking with the photo stuck in the queue. The other mode is only tried when Epson photo mode cannot start at all.'
+    ]
+  },
+  {
+    date: '2026-12-18', title: 'Desktop 1.1.196, Android 1.2.111, iPad & iPhone 1.1.119 & Website: sharper DNP & dye-sublimation prints, Epson L8050 4×6 fix on iPad, and paper sheet counter per event', for: ['website', 'app', 'android', 'ipad'], app: '1.1.196', android: '1.2.111', ipad: '1.1.119',
+    items: [
+      '🖨️ Sharper DNP and dye-sublimation prints (Windows laptop app 1.1.196 & Website): prints sent to DNP, HiTi, Citizen, Mitsubishi and other dye-sublimation photo printers now match the printer’s exact sheet size instead of being stretched a second time by Windows (including tablets printing through a Windows Print Station laptop). On the laptop, those prints also go out at full quality without extra photo compression, and all dye-sublimation prints get a light sharpen made for paper. Digital and QR copies, Canon SELPHY, instax, Epson/Canon inkjet, receipt printers, and older apps keep their current behaviour, and saved Print alignment settings are mapped to stay where prints landed before.',
+      '📱 Epson L8050 over Wi-Fi on iPad (1.1.119): 4×6 photos now go out in the same layout Epson’s own software sends, so the printer is less likely to accept a photo and stay busy without printing. If you need the older format back, open Setup, Printer and change Epson print mode to Simple. Other paper sizes and Android/laptop printing are unchanged. The support log now also records which connection and print mode each Wi-Fi print used.',
+      '📄 Paper printed counter (all platforms): the booth now tracks how many sheets of paper have been printed for the current event name, counting every copy (for example, 3 copies count as 3 sheets). Once you print a sheet, the total shows on the operator toolbar (hidden while locked), in the Print pop-up, and on the Photoman Prints tab. Counts stay across idle time and multi-day events until you tap Restart count and confirm (the previous total stays saved as Before), and prints that fail before sending do not count.'
+    ]
+  },
   {
     date: '2026-12-18', title: 'Android 1.2.110: Epson L8050 USB printing back to direct photo mode', for: ['website', 'android'], android: '1.2.110',
     items: [

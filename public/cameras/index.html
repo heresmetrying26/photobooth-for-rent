@@ -1528,6 +1528,11 @@
           description: 'A capture card is not required for the listed USB connection. Canon restricts remote shutter control on this body.',
           requirements: ['If a Wi-Fi connection is active, disconnect it before wired USB; Canon notes that Wi-Fi can block USB communication on this model.', 'Connect a data-capable USB cable directly to the computer and use still-photo mode.', 'In Roving mode, the physical shutter works. A capture card can provide HDMI video but does not remove the remote-shutter restriction.']
         };
+        if (/^R100$/i.test(model)) return {
+          title: 'Canon EOS ' + model, route: 'USB to laptop · Wi-Fi to phone', tone: 'usb',
+          description: 'The R100 has no Choose USB connection app setting. It connects to a laptop by USB cable or Wi-Fi, and to a phone by Wi-Fi only; Canon does not support USB to a tablet, iPad or phone.',
+          requirements: ['Laptop by USB: plug a data-capable USB cable straight into the laptop and turn the camera on in still-photo mode. No menu setting is needed. Close EOS Utility and any other camera app.', 'Laptop by Wi-Fi: on the camera open Wi-Fi/Bluetooth connection → Remote control (EOS Utility), then in EOS Utility choose Pairing over Wi-Fi/LAN. Live view is slower than the cable.', 'Phone: use Wi-Fi with Canon Camera Connect (Wi-Fi/Bluetooth connection → Connect to smartphone). Canon says USB or adapter connections to phones, tablets and iPads are not supported.', 'Use JPEG or RAW+JPEG and keep a formatted memory card inserted.']
+        };
         if (series.includes('eos r')) return {
           title: 'Canon EOS ' + model, route: 'USB tethering — no HDMI card', tone: 'usb',
           description: 'EOS R bodies use USB for camera control. Choose the computer/remote-control USB app before connecting.',

@@ -98,19 +98,20 @@ function makeScope(over = {}) {
     canReusePreviewCanvas: () => false, btPrintCanvas: (c) => c, pbReleaseCanvas: () => {},
     renderCompositeToCanvas: (k, c) => { c.width = 1200; c.height = 1800; c.rendered = k; },
     wifiForSize: () => null, sizedPhoto: () => false, isEpsonL8050: () => false, isSelphyName: (n) => /selphy/i.test(n || ''),
-    canonDpiFor: () => 0, l8050DpiFor: () => 0, l3210DpiFor: () => 0, frameManual: () => false,
+    canonDpiFor: () => 0, l8050DpiFor: () => 0, winL8050DpiFor: () => 0, l3210DpiFor: () => 0, frameManual: () => false,
     drawFitted: (ctx, src, x, y, w, h) => ctx.calls.push(['drawFitted', x, y, w, h]),
     drawPhotoOnSheet: (ctx, src, w, h, dpi) => ctx.calls.push(['drawPhotoOnSheet', w, h, dpi]),
     drawStripCutGuide: (ctx) => ctx.calls.push(['drawStripCutGuide']),
     drawTwoUpStripsAroundCut: (ctx, src, w, h, half) => { ctx.calls.push(['drawTwoUpStripsAroundCut', w, h, half]); return true; },
     logCutAllowance: () => {},   // print log line only (camera.log); nothing to check here
+    isInstaxPrinter: () => false, lanStationActive: () => false, useStation: () => false, logDyeSubSheet: () => {},
     document: { createElement: () => makeCanvas() },
     ...over
   };
   return S;
 }
 const GLOBALS = new Set(['Math', 'JSON', 'Object', 'Array', 'String', 'Number', 'Boolean', 'Date', 'Map', 'Set', 'Promise', 'RegExp', 'Error', 'console', 'undefined', 'NaN', 'Infinity', 'isFinite', 'parseInt', 'parseFloat', 'setTimeout', 'Symbol']);
-const NAMES = ['isStripLayout', 'isDoubleStripDesign', 'frameIsDoubleStrip', 'framePairsGeom', 'spotsKey', 'frameById', 'activeFrame', 'printerKey', 'isCutQueueName', 'wholePrinterFor', 'printerFor', 'isDyeSubPrinter', 'printerCutsStripSheet', 'stripTwoUp', 'cutAllowanceNote', 'buildPrintCanvas',
+const NAMES = ['isStripLayout', 'isDoubleStripDesign', 'frameIsDoubleStrip', 'framePairsGeom', 'spotsKey', 'frameById', 'activeFrame', 'printerKey', 'isCutQueueName', 'wholePrinterFor', 'printerFor', 'isDyeSubPrinter', 'printerCutsStripSheet', 'stripTwoUp', 'cutAllowanceNote', 'dyeSubSheetPx', 'buildPrintCanvas',
   'driverPaperKey', 'driverPaperSaved', 'isHitiPrinter', 'driverPaperFor', 'driverPaperShown', 'driverPaperAutoValue', 'driverPaperForCutSheet', 'paperCheckKey', 'hitiPaperAdvice'];
 const SRC = NAMES.map(fnSource).join('\n') + '\nconst DYE_SUB_PRINTER_RE = ' + valueOf('DYE_SUB_PRINTER_RE') + ';\nvar DYE_SUB_CUT_LOSS_MM = ' + valueOf('DYE_SUB_CUT_LOSS_MM') + ';';
 function booth(over) {

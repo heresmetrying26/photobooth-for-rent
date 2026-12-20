@@ -123,9 +123,12 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     @JavascriptInterface
     fun isAvailable(): Boolean = true
 
-    /** Advertises that this APK supports streaming L8050 720 dpi ESC/P-R (with setm) and dynamic JFIF DPI over IPP. */
+    /**
+     * Whether the booth may offer the L8050 720 dpi option. Off on Android since 1.2.116: the L8050 always prints at 360 dpi
+     * with the best quality setting (a 4x6 at 360 dpi is already sharper than the tablet photos), and the booth just says "Best".
+     */
     @JavascriptInterface
-    fun supportsL8050HiRes(): Boolean = true
+    fun supportsL8050HiRes(): Boolean = false
 
     /** Advertises that this APK supports native streaming L3210 720/1440 dpi ESC/P-Raster and streaming 360 dpi ESC/P-R. */
     @JavascriptInterface
@@ -439,14 +442,20 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         var bytes = 0L
         try {
             if (rawBulkOnly) {
+                // Record what the printer says about itself (paper out, error) before the job, to explain a later stall.
+                usbLog("printer status before the job: " + (try { usbPortStatus(d) } catch (_: Exception) { "could not read" }))
                 usbLog("transport: plain bulk (direct ESC/P-R)")
-                usbRawStream(id) { w -> stream { b, n -> bytes += n; w(b, n) } }
+                usbRawStream(id, drainStale = false) { w -> stream { b, n -> bytes += n; w(b, n) } }
             } else {
                 usbSendEscprStream(d, id) { w -> stream { b, n -> bytes += n; w(b, n) } }
             }
             usbLog("$tag OK: $bytes bytes in ${System.currentTimeMillis() - t0} ms")
         } catch (ex: Exception) {
-            usbLog("$tag FAILED after $bytes bytes, ${System.currentTimeMillis() - t0} ms: ${ex.javaClass.simpleName}: ${ex.message}")
+            // After a stall, ask the printer what it reports so the booth and the USB report can say why (nothing is resent: a repeated
+            // piece of a half-sent job would print as text).
+            val st = if (rawBulkOnly) (try { usbPortStatus(d) } catch (_: Exception) { "could not read" }) else null
+            usbLog("$tag FAILED after $bytes bytes, ${System.currentTimeMillis() - t0} ms: ${ex.javaClass.simpleName}: ${ex.message}" + (if (st != null) " | printer status now: $st" else ""))
+            if (st != null && ex is IllegalStateException) throw IllegalStateException("${ex.message} (Printer reports: $st. Bytes sent: $bytes.)", ex)
             throw ex
         }
     }
@@ -2108,10 +2117,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         }
         val qStr = optJson.optString("quality", "").lowercase()
         val is4x6 = Math.abs(minOf(widthMm, heightMm) - 101.6) <= 1.5 && Math.abs(maxOf(widthMm, heightMm) - 152.4) <= 1.5
-        val blAllowed = EscprJob.epsonBorderlessPaper(widthMm, heightMm) != null
-        // Epson L8050 firmware only allows borderless on photo/matte papers; sending borderless with plain paper (0x00) stalls/blinks.
-        val effectiveBl = borderless && blAllowed && mediaCode != EscprJob.MEDIA_PLAIN
-        val useDpi = if (qStr == "high720" && is4x6) 720 else 360
+        // Always 360 dpi for the L8050 over ESC/P-R (1.2.116): no 720 dpi, whatever an older saved setting says.
+        val useDpi = 360
         val qualityCode = when (qStr) {
             "draft" -> 0
             "normal" -> 1
@@ -2121,7 +2128,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             dpi = useDpi,
             mediaCode = mediaCode,
             qualityCode = qualityCode,
-            borderless = effectiveBl,
+            borderless = borderless,
             l8050Geo = true,
             sendSetiChku = true,
             mono = mono,
@@ -2737,7 +2744,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         }
         if (hasEnd4 || !hasD4) {
             usbLog("transport: plain bulk (END4=$hasEnd4, D4=$hasD4)")
-            usbRawStream(id, stream)
+            usbRawStream(id, stream = stream)
             return
         }
         usbLog("transport: IEEE-1284.4 CBT")
@@ -2746,7 +2753,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         } catch (ex: CbtUnavailableException) {
             usbLog("CBT unavailable (${ex.message}); fell back to plain bulk")
             Log.w(TAG, "CBT handshake unavailable ($id): ${ex.message}; falling back to raw bulk")
-            usbRawStream(id, stream)
+            usbRawStream(id, stream = stream)
         }
     }
 
@@ -2941,15 +2948,15 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     }
 
     /** Streams one whole photo job straight to USB bulk-OUT without buffering the full page in RAM. */
-    private fun usbRawStream(id: String, stream: ((ByteArray, Int) -> Unit) -> Unit) {
+    private fun usbRawStream(id: String, drainStale: Boolean = true, stream: ((ByteArray, Int) -> Unit) -> Unit) {
         synchronized(usbLockFor(id)) {
             val d = usbFind(id)
             usbEnsure(d)
             val iface = usbRawIface(d) ?: usbIfaces(d).firstOrNull { it.interfaceClass == 7 }
                 ?: throw IllegalStateException("Connected USB device is not a supported printer.")
             usbSession(d, iface) { conn, out, inn ->
-                // Drain any leftover bytes on bulk-IN from an earlier job before streaming.
-                if (inn != null) {
+                // Drain any leftover bytes on bulk-IN from an earlier job before streaming (not for the L8050: it goes out as in 1.2.15).
+                if (drainStale && inn != null) {
                     val drain = ByteArray(1024)
                     for (i in 0 until 4) {
                         val stale = try { conn.bulkTransfer(inn, drain, drain.size, 30) } catch (_: Exception) { -1 }
@@ -4865,7 +4872,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                             try {
                                 when {
                                     l8050Cfg != null ->
-                                        usbRawStream(id) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, l8050Cfg, writeChunk) }
+                                        usbRawStream(id, drainStale = false) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, l8050Cfg, writeChunk) }
                                     l3210Cfg != null ->
                                         usbRawStream(id) { writeChunk -> EpsonL3210RasterJob.stream(bmp, widthMm, heightMm, l3210Cfg, writeChunk) }
                                     escprCfg != null ->

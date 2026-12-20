@@ -828,6 +828,7 @@ test('FULL PIXEL-LEVEL PRINT SIMULATION: all receipt styles, templates, printers
     stripPagesMode: () => false,
     canonDpiFor: () => 0,
     l8050DpiFor: () => 0,
+    winL8050DpiFor: () => 0,
     l3210DpiFor: () => 0,
     isEpsonL8050: () => false,
     epsonRasterBetaAllowed: () => false,

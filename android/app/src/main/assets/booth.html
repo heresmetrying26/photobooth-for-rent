@@ -31614,7 +31614,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         var feed = opts.feed != null ? opts.feed : 3;
         if (!this._mode) return Promise.reject(new Error('Printer not connected'));
 
-        var prof = btProfile(), cmd = this.effectiveCmd();
+        var prof = btProfile(), cmd = opts.cmd || this.effectiveCmd();          // opts.cmd: one-off print language (paper length check)
         var effW = (cmd === 'cat' || cmd === 'luck' || isKnown58mmPrinter(this._name)) ? 384 : this._paperWidth;
         var origW = this._paperWidth;
         this._paperWidth = effW;
@@ -31675,6 +31675,32 @@ If you want to offset all timestamps of a track such that the first one is zero,
         return nextBand();
       };
 
+      // Diagnostics only: every Bluetooth page leaves a line in the diagnostics (printer, language, size in dots and mm, time to
+      // send, or the error). Before this a Bluetooth print wrote nothing there, so a receipt that came out too long could not be traced.
+      (function () {
+        var rawPrintCanvas = BtThermal.prototype.printCanvas;
+        BtThermal.prototype.printCanvas = function (canvas, opts) {
+          var d = function (msg, data, urgent) { try { if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', msg, data, urgent); } catch (e) { } };
+          var info = null, t0 = Date.now(), p;
+          try {
+            var o = opts || {}, cmdName = o.cmd || this.effectiveCmd(), w58 = (cmdName === 'cat' || cmdName === 'luck' || isKnown58mmPrinter(this._name));
+            var dotW = w58 ? 384 : this._paperWidth, ratio = canvas.width ? dotW / canvas.width : 1;
+            var dotH = Math.round(canvas.height * ratio);
+            info = { printer: this._name || '', cmd: cmdName, mode: this._mode, srcW: canvas.width, srcH: canvas.height, dotW: dotW, dotH: dotH, mmW: Math.round(dotW / 8), mmH: Math.round(dotH / 8), feed: o.feed != null ? o.feed : 3, cut: o.cut !== false };
+          } catch (e) { info = null; }
+          if (info) d('bluetooth print start (' + info.cmd + ', ' + info.dotW + 'x' + info.dotH + ' dots = ' + info.mmW + 'x' + info.mmH + ' mm, feed ' + info.feed + ')', Object.assign({ state: 'start' }, info), true);
+          try { p = rawPrintCanvas.call(this, canvas, opts); } catch (e) { p = Promise.reject(e); }
+          return Promise.resolve(p).then(function (r) {
+            if (info) d('bluetooth print sent (' + (Date.now() - t0) + 'ms)', { state: 'end', ms: Date.now() - t0, cmd: info.cmd }, true);
+            return r;
+          }, function (err) {
+            d('bluetooth print FAILED: ' + ((err && err.message) || String(err)), { state: 'error', ms: Date.now() - t0 }, true);
+            try { if (info && (info.cmd === 'tspl' || info.cmd === 'cpcl') && typeof window.__pbBtLabelHint === 'function') setTimeout(function () { window.__pbBtLabelHint('failed'); }, 4500); } catch (e) { }
+            throw err;
+          });
+        };
+      })();
+
       // Step 1 of the printer check: plain text only. If this prints, the link and the printer are fine.
       BtThermal.prototype.testText = function () {
         if (!this._mode) return Promise.reject(new Error('Printer not connected'));
@@ -31720,6 +31746,50 @@ If you want to offset all timestamps of a track such that the first one is zero,
         ctx.fillStyle = '#000000'; ctx.textAlign = 'center'; ctx.font = 'bold 20px sans-serif';
         ctx.fillText('SMALL PICTURE OK', dotW / 2, 40);
         return this.printCanvas(cvs, { feed: 3, cut: true, quality: 'normal' });
+      };
+
+      // Paper length check for label printers on a plain receipt roll: three short 40 mm strips, one per print language
+      // (A TSPL, B CPCL, C ESC/POS), each with a ruler and an END line. The strip that stops right after its END line, with only a
+      // small blank, is the language this printer obeys. Each strip is sent the way a real print is (same feed and cut).
+      BtThermal.prototype.testPaperLength = function (onStep) {
+        var self = this;
+        if (!this._mode) return Promise.reject(new Error('Printer not connected'));
+        var dotW = isKnown58mmPrinter(this._name) ? 384 : (this._paperWidth || 576), dotH = 320;
+        var langs = [{ cmd: 'tspl', tag: 'A', name: 'TSPL' }, { cmd: 'cpcl', tag: 'B', name: 'CPCL' }, { cmd: 'raster', tag: 'C', name: 'ESC/POS' }];
+        function strip(l) {
+          var cvs = document.createElement('canvas');
+          cvs.width = dotW; cvs.height = dotH;
+          var ctx = cvs.getContext('2d');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, dotW, dotH);
+          ctx.fillStyle = '#000000'; ctx.strokeStyle = '#000000'; ctx.lineWidth = 3;
+          ctx.strokeRect(2, 2, dotW - 4, dotH - 4);
+          ctx.textAlign = 'center';
+          ctx.font = 'bold 40px sans-serif'; ctx.fillText('STRIP ' + l.tag + ' · ' + l.name, dotW / 2, 62);
+          ctx.font = '20px sans-serif'; ctx.fillText('photobooth4u paper length check', dotW / 2, 100);
+          ctx.fillText('The print is 40 mm long', dotW / 2, 130);
+          ctx.textAlign = 'left'; ctx.font = '16px sans-serif';
+          for (var mm = 10; mm < 40; mm += 10) { var y = mm * 8; ctx.fillRect(0, y, 40, 2); ctx.fillText(mm + ' mm', 46, y + 6); }
+          ctx.fillRect(0, dotH - 44, dotW, 6);
+          ctx.textAlign = 'center'; ctx.font = 'bold 22px sans-serif'; ctx.fillText('END of print (40 mm)', dotW / 2, dotH - 14);
+          return cvs;
+        }
+        try { if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'paper length check start (' + (this._name || '') + ')', { state: 'start', printer: this._name || '' }, true); } catch (e) { }
+        var i = 0;
+        function next() {
+          if (i >= langs.length) return Promise.resolve();
+          var l = langs[i++];
+          if (onStep) { try { onStep(l, i, langs.length); } catch (e) { } }
+          return self.printCanvas(strip(l), { cmd: l.cmd, quality: 'normal' }).then(function () {
+            // Give the printer time to finish (and stop) before the next language arrives, so two languages never mix.
+            return i < langs.length ? new Promise(function (r) { setTimeout(r, 9000); }).then(next) : null;
+          });
+        }
+        return next().then(function () {
+          try { if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'paper length check sent (3 strips)', { state: 'end' }, true); } catch (e) { }
+        }, function (err) {
+          try { if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'paper length check stopped: ' + ((err && err.message) || String(err)), { state: 'error' }, true); } catch (e) { }
+          throw err;
+        });
       };
 
       BtThermal.prototype.testPrint = function (paper) {
@@ -37692,6 +37762,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
                     Reconnect
                     automatically when the printer is switched back on</label>
                   <p class="panel-hint" id="btAutoNote" style="margin:0 0 6px;"></p>
+                  <p class="panel-hint" id="btLabelHint" hidden style="margin:0 0 6px;"><b>Label printer tip:</b> load the roll,
+                    then hold <b>FEED</b> until it beeps once so the printer learns the paper. A red light with paper loaded means
+                    it has not learned it yet. Paper still comes out too long? Open "Prints gibberish, strange text or gaps?" below
+                    and tap <b>4 · Paper length check</b>.</p>
                   <details id="btThermalFixBox" style="margin:2px 0 6px;">
                     <summary style="cursor:pointer;font-weight:700;font-size:12.5px;">Prints gibberish, strange text or gaps?
                     </summary>
@@ -37704,6 +37778,14 @@ If you want to offset all timestamps of a track such that the first one is zero,
                         picture</button>
                       <button type="button" class="action-btn" id="btCheckFull" style="width:auto;margin:0;">3 · Full test
                         strip</button>
+                    </div>
+                    <p class="panel-hint" style="margin:8px 0 4px;"><b>Label printer</b> (Qirui, AiYin, Beeprt) feeding too much
+                      paper, or showing a red light with paper loaded? Tap this: it prints three short strips (A, B, C). Keep the
+                      strip that stops right after its END line, then set <b>Picture mode</b> below to match (A = TSPL, B = CPCL,
+                      C = Force ESC/POS). It takes about 30 seconds.</p>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                      <button type="button" class="action-btn" id="btCheckLength" style="width:auto;margin:0;">4 · Paper length
+                        check</button>
                     </div>
                     <p class="panel-hint" style="margin:6px 0 2px;">Text fine but the picture garbles? Pick <b>Slow and
                         safe</b> (58 mm paper only) and <b>Compatibility</b> below, then check again.</p>
@@ -46293,6 +46375,8 @@ If you want to offset all timestamps of a track such that the first one is zero,
       let _pbActiveSavePromise = null;
       var _pbFlatBusyPromise = null;
       var _pbLastPrintSentAt = 0;
+      // A second tap on Print for the same guest within 10 s of one that went to the printer is held (see printCurrentPhoto).
+      var _pbDupGuardUntil = 0, _pbDupGuardKey = '';
       var _pbAutoPrintPendingUntil = 0;
       async function showQRForCurrentPhoto() {
         if (!shotCanvases.every(Boolean)) return;
@@ -72764,6 +72848,24 @@ async function encodeMp4(framesObj, opts) {
       const btThermalTestBtn = document.getElementById('btThermalTestBtn');
       const btThermalDisconnectBtn = document.getElementById('btThermalDisconnectBtn');
 
+      // Label printers (Qirui / AiYin / Beeprt) treat a plain roll as labels until they have learned the paper. The booth cannot fix that
+      // from here, so it says what to do: once when such a printer first connects, and after a failed print on one.
+      let _btLabelHintAt = 0;
+      window.__pbBtLabelHint = function (why, name) {
+        try {
+          const P = window._btThermal && window._btThermal.btPrinter;
+          const c = P && P.effectiveCmd();
+          if (c !== 'tspl' && c !== 'cpcl') return;
+          if (why === 'first') {
+            const k = 'pb_bt_label_hint:' + String(name || '');
+            if (localStorage.getItem(k)) return;
+            localStorage.setItem(k, '1');
+          } else if (Date.now() - _btLabelHintAt < 60000) return;
+          _btLabelHintAt = Date.now();
+          showToast('Label printer tip: load the roll, then hold FEED until it beeps once so it learns the paper. A red light with paper loaded means it has not learned it yet. Still too long? Run 4 · Paper length check in Printer setup.', why === 'first' ? 14000 : 10000);
+        } catch (e) { }
+      };
+
       if (btThermalSettingsBtn) {
         btThermalSettingsBtn.addEventListener('click', function () {
           if (window._btThermal && typeof window._btThermal.openBtSettings === 'function') {
@@ -72808,6 +72910,7 @@ async function encodeMp4(framesObj, opts) {
             setBtThermalOn(true);
             try { pwSet('bt', 'ready'); pwFlush('bt'); } catch (e) { }
             showToast('Connected to ' + (name || 'Bluetooth printer') + '!');
+            setTimeout(function () { window.__pbBtLabelHint('first', name); }, 3500);
           } catch (err) {
             var msg = String((err && err.message) || err || '');
             if (/turned off/i.test(msg) || /enable bluetooth/i.test(msg)) {
@@ -72865,6 +72968,17 @@ async function encodeMp4(framesObj, opts) {
         if (t1) t1.addEventListener('click', () => run(t1, 'Text check', b => b.testText()));
         if (t2) t2.addEventListener('click', () => run(t2, 'Small picture check', b => b.testSmall()));
         if (t3) t3.addEventListener('click', () => run(t3, 'Test strip', b => b.testPrint((printSize && paperFor(printSize).w <= 55) ? '58mm' : '80mm')));
+        const t4 = document.getElementById('btCheckLength');
+        if (t4) t4.addEventListener('click', async () => {
+          if (!btp() || !btp().connected) { showToast('Connect the Bluetooth printer first.', 3500); return; }
+          const old = t4.textContent; t4.disabled = true; t4.textContent = 'Printing 3 strips…';
+          try {
+            setWidth();
+            await btp().testPaperLength((l, i, n) => showToast('Strip ' + l.tag + ' of ' + n + ' (' + l.name + ') is printing. Wait for it to stop.', 6000));
+            showToast('All 3 strips sent. Keep the one that stops right after its END line, then set Picture mode to match.', 12000);
+          } catch (err) { showToast('Paper length check failed: ' + (err.message || err), 6000); }
+          finally { t4.disabled = false; t4.textContent = old; }
+        });
         const sp = document.getElementById('btProfSpeed'), cm = document.getElementById('btProfCmd');
         const bp = window._btThermal && window._btThermal.btProfile ? window._btThermal.btProfile() : { speed: 'auto', cmd: 'raster' };
         if (sp) { sp.value = bp.speed; }
@@ -79212,6 +79326,13 @@ async function encodeMp4(framesObj, opts) {
           note.textContent = !btThermalOn ? '' : P && P.connected ? 'Linked' + (pw.bt.last ? ' · last connected ' + pwAgo(pw.bt.last) : '') :
             pw.bt.state === 'reconnecting' ? 'Reconnecting…' : pwBtCan() ? 'Not linked now' + (pwAuto ? ' · the booth keeps trying' : '') + (pw.bt.last ? ' · last connected ' + pwAgo(pw.bt.last) : '') : '';
         }
+        const lh = document.getElementById('btLabelHint');
+        if (lh) {
+          let isLabel = false;
+          try { const P2 = pwBt(); const c2 = P2 && P2.connected && P2.effectiveCmd(); isLabel = c2 === 'tspl' || c2 === 'cpcl'; } catch (e) { }
+          const showLh = !!(btThermalOn && isLabel);
+          if (lh.hidden === showLh) lh.hidden = !showLh;
+        }
         const auto = document.getElementById('btAutoReconnect');
         if (auto) auto.checked = pwAuto;
       }
@@ -79301,6 +79422,14 @@ async function encodeMp4(framesObj, opts) {
         try { wifiRelink(); wifiSyncForSize(); } catch (e) { }
         try { if (window._syncColorAdjToPrinter) window._syncColorAdjToPrinter(); } catch (e) { }
         if (printing || !printSize || !(state === 'result' && shotCanvases.every(Boolean))) return bailPrintFirst();
+        // Double-tap guard: the same guest's Print tapped again within 10 s of a print that went straight to the printer (Bluetooth, Wi-Fi,
+        // laptop). A slow label or receipt printer gets a second long job on top of the first. Auto-print is never held, and a print that
+        // opened the iPad / Android print screen is not counted (cancelling that screen and trying again is normal).
+        if (auto !== true && _pbDupGuardUntil > Date.now() && _pbDupGuardKey === (qrGeneration + ':' + (sessionNumber || 1))) {
+          if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'second print tap held (' + Math.round((_pbDupGuardUntil - Date.now()) / 1000) + 's left)', { state: 'done', held: true }, true);
+          showToast('Already sent to the printer. Check the printer first, then tap Print again in a few seconds if it did not print.', 5500);
+          return false;
+        }
         // Laptop app (offline): this guest's files still being written? The print waits for them once its pages are built (below).
         const filesGate = (_pbGuestFilesGate && !_pbGuestFilesGate.done && _pbGuestFilesGate.gen === qrGeneration && _pbGuestFilesGate.session === (sessionNumber || 1)) ? _pbGuestFilesGate : null;
         const curPaper = paperFor(printSize);
@@ -79317,13 +79446,14 @@ async function encodeMp4(framesObj, opts) {
         if (needsPrintPreview(auto === true)) { _pbAutoPrintPendingUntil = 0; showPrintPreview(auto, n); return bailPrintFirst(); }        // nothing is counted or sent until the operator has seen the page
         _pbAutoPrintPendingUntil = 0;
         printing = true;
+        _pbDupGuardUntil = Date.now() + 10000; _pbDupGuardKey = qrGeneration + ':' + (sessionNumber || 1);
         refreshPrintUI();
         const _dgPrT0 = performance.now();
         if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'printCurrentPhoto start (size=' + printSize + ', copies=' + n + ', auto=' + (auto === true) + ')', { state: 'start', size: printSize, copies: n, auto: auto === true, hasActiveSave: !!_pbActiveSavePromise }, true);
         let espStartedPrint = false, espQueuedPrint = false;
         let printSucceeded = false, printViaAirPrint = false;
         let sheetsOut = 0;                 // sheets this print added to the paper count: given back when nothing was sent
-        const notSent = () => { if (sheetsOut > 0) { try { if (typeof sheetsTake === 'function') sheetsTake(sheetsOut); } catch (e) { } sheetsOut = 0; } return false; };
+        const notSent = () => { _pbDupGuardUntil = 0; if (sheetsOut > 0) { try { if (typeof sheetsTake === 'function') sheetsTake(sheetsOut); } catch (e) { } sheetsOut = 0; } return false; };
         let pages = null, keepPagesForQueue = false;
         const releasePages = () => { if (pages) { pbReleaseCanvasList(pages); pages = null; } };
         try {
@@ -79343,7 +79473,7 @@ async function encodeMp4(framesObj, opts) {
           let res = await reservePrints(per * n);
           if (!res.ok) {
             const fit = Math.floor((res.left || 0) / per);
-            if (fit < 1) { limitReached(); return false; }
+            if (fit < 1) { _pbDupGuardUntil = 0; limitReached(); return false; }
             n = Math.min(n, fit);
             res = await reservePrints(per * n);
             if (!res.ok) { limitReached(); return false; }
@@ -79361,7 +79491,7 @@ async function encodeMp4(framesObj, opts) {
           let paper = paperFor(printSize);
           const _dgPg0 = performance.now();
           pages = printAdjustAll(flipbookResult ? buildFlipbookPages(paper) : keychainMode(printSize) ? buildKeychainSheets(printSize) : stripPagesMode(printSize) ? buildStripPages(printSize) : [buildPrintCanvas(printSize)]);
-          if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'print pages built (' + pages.length + 'p, ' + (pages[0] ? (pages[0].width + 'x' + pages[0].height) : '0x0') + ' in ' + Math.round(performance.now() - _dgPg0) + 'ms)', { state: 'start', pages: pages.length, w: pages[0] ? pages[0].width : 0, h: pages[0] ? pages[0].height : 0, ms: Math.round(performance.now() - _dgPg0) }, true);
+          if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'print pages built (' + pages.length + 'p, ' + (pages[0] ? (pages[0].width + 'x' + pages[0].height) : '0x0') + ' in ' + Math.round(performance.now() - _dgPg0) + 'ms' + (paper.receipt && pages[0] ? ', about ' + (Math.round(pages[0].width / RECEIPT_DPI * 254) / 10) + 'x' + (Math.round(pages[0].height / RECEIPT_DPI * 254) / 10) + ' mm on ' + paper.name : ', paper ' + paper.name + ' ' + paper.w + 'x' + paper.h + ' mm') + ')', { state: 'start', pages: pages.length, w: pages[0] ? pages[0].width : 0, h: pages[0] ? pages[0].height : 0, ms: Math.round(performance.now() - _dgPg0), paper: paper.name, paperW: paper.w, paperH: paper.h, receipt: !!paper.receipt }, true);
           // Receipt rolls: the "page" is as long as the receipt.
           if (paper.receipt) paper = Object.assign({}, paper, { h: (pages[0] && pages[0]._pbKeepColor) ? Math.round(paper.w * pages[0].height / Math.max(1, pages[0].width) * 10) / 10 : Math.round(pages[0].height / RECEIPT_DPI * 254) / 10 });
           if (filesGate && !filesGate.done) {
@@ -79576,6 +79706,7 @@ async function encodeMp4(framesObj, opts) {
               const r = JSON.parse(window.__PBPrint.print('Photobooth ' + paper.name, paper.w, paper.h, JSON.stringify(imgs)) || '{}');
               if (r.ok) {
                 printSucceeded = true;
+                _pbDupGuardUntil = 0;          // the system print screen can be cancelled: trying again is normal
                 printViaAirPrint = !!IOS_APP;
                 _pbLastPrintSentAt = Date.now();
                 const apName = (() => { try { return (IOS_APP && typeof window.__PBPrint.savedAirPrint === 'function') ? (JSON.parse(window.__PBPrint.savedAirPrint() || '{}').name || '') : ''; } catch (e) { return ''; } })();
@@ -79612,6 +79743,7 @@ async function encodeMp4(framesObj, opts) {
             printArea.appendChild(pg);
           }
           printPageStyle.textContent = '@page { size: ' + paper.w + 'mm ' + paper.h + 'mm; margin: 0; }';
+          _pbDupGuardUntil = 0;          // the browser print dialog can be cancelled
           window.print();
           // Silent (kiosk) printing returns right away; clean up a moment later.
           setTimeout(() => { printArea.innerHTML = ''; urls.forEach(u => URL.revokeObjectURL(u)); }, 2000);

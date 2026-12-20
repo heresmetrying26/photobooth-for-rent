@@ -2166,7 +2166,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             return
         }
         let pdfKb = ((try? FileManager.default.attributesOfItem(atPath: pdfUrl.path)[.size] as? NSNumber)?.intValue ?? 0) / 1024
-        pbNote("AirPrint: PDF ready (\(drawnCount) page(s), \(pdfKb) KB), opening printer", state: "end")
+        pbNote("AirPrint: PDF ready (\(drawnCount) page(s), \(pdfKb) KB, page \(String(format: "%.1f", widthMm))x\(String(format: "%.1f", heightMm)) mm = \(Int(ptW.rounded()))x\(Int(ptH.rounded())) pt), opening printer", state: "end")
 
         DispatchQueue.main.async { [weak self] in
             guard let self = self else {

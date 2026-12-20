@@ -70117,6 +70117,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       // Android / iPad app with L8050 hi-res support (streaming 720 dpi ESC/P-R + dynamic JFIF DPI for 600 dpi IPP).
       // Older APKs / IPAs lack supportsL8050HiRes(), so keep them at 300 dpi until updated.
+      // The opt-in 720 dpi mode is not proven on an iPad with a real L8050 (a client's prints came out streaked in it), so the iPad app
+      // only offers it in debug mode: everything else stays on High 360 dpi. Android and the laptop are unchanged.
+      function l8050Offer720() {
+        try { return l8050HiResAvailable() && !(typeof IOS_APP !== 'undefined' && IOS_APP && !pbDebug()); } catch (e) { return false; }
+      }
       function l8050HiResAvailable() {
         try {
           return !!(window.__PBNet && typeof window.__PBNet.supportsL8050HiRes === 'function' && window.__PBNet.supportsL8050HiRes());
@@ -71613,6 +71618,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const l3210Native = !!(isEpsonL3210(p) && l3210HiResAvailable(p));
         if (key === 'quality' && /^r(normal|best)$/.test(v) && !l3210Native && (!pbDebug() || !epsonRasterBetaAllowed(p))) v = '';
         if (key === 'quality' && v === 'rnormal' && l3210Native) v = 'high720';
+        if (key === 'quality' && v === 'high720' && !l3210Native && isEpsonL8050(p) && !l8050Offer720()) v = 'high';   // an old saved 720 choice on an iPad goes back to 360
         if (key === 'media' && v === 'photol382' && !l3210L382Available(p)) v = 'photo';
         if (v) return v;
         const own = (p && (wifiOptsMap[wifiPKey(p)] || wifiOptsMap[p.ip])) || {};
@@ -71630,7 +71636,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (p && p.canon) o.canonMode = (st.canonMode === 'ivec' || st.canonMode === 'legacy') ? st.canonMode : '';   // Canon G-series page language: '' = automatic
         const l3210Native = !!(isEpsonL3210(p) && l3210HiResAvailable(p));
         if (!l3210Native && (!pbDebug() || !epsonRasterBetaAllowed(p)) && /^r(normal|best)$/.test(o.quality)) o.quality = isEpsonL8050(p) ? 'high' : '';         // L3210 beta qualities are debug only on legacy builds and never for 6-ink L8050
-        if (o.quality === 'high720' && !l3210Native && (!isEpsonL8050(p) || !l8050HiResAvailable())) o.quality = isEpsonL8050(p) ? 'high' : '';
+        if (o.quality === 'high720' && !l3210Native && (!isEpsonL8050(p) || !l8050Offer720())) o.quality = isEpsonL8050(p) ? 'high' : '';
         o.thermalQuality = (printPrefs && printPrefs.thermalQuality) || 'best';   // for receipt printers on Wi-Fi / USB
         o.cal = wifiCal;
         o.borderless = !!(printPrefs && printPrefs.borderless && window.__PBNet) && !(epsonLBorderlessModel(p) && !epsonLBorderlessOk(printSize));   // not on paper this Epson cannot print borderless
@@ -71665,7 +71671,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           else if (p.canon) qualCh = [['normal', 'Normal'], ['draft', 'Draft (saves ink)'], ['high', 'High (600 dpi, 4×6)'], ['best', 'Best (600 dpi, slowest, 4×6)']];   // High / Best = the streams Canon's own G1010 driver sends at its Standard / High quality (4x6 only; other sizes stay at 300 dpi)
           else if ((p.epsonL || p.escpr) && isEpsonL8050(p)) {
             qualCh = [['high', 'High (360 dpi \u00b7 recommended)'], ['normal', 'Normal'], ['draft', 'Draft (fast)']];
-            if (l8050HiResAvailable()) qualCh.splice(1, 0, ['high720', 'High 720 dpi (L8050 4\u00d76)']);
+            if (l8050Offer720()) qualCh.splice(1, 0, ['high720', 'High 720 dpi (L8050 4\u00d76)']);
           }
           else if (p.epsonL && isEpsonL3210(p) && l3210HiResAvailable(p)) {
             qualCh = [
@@ -71681,7 +71687,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
           else if (epsonLUsbIpp(p)) {
             qualCh = [['high', 'High (best)'], ['normal', 'Normal'], ['draft', 'Draft (fast)']];
-            if (l8050HiResAvailable() && epsonLNetPrinter(p) && window.__PBNet && typeof window.__PBNet.printEscpr === 'function') {
+            if (l8050Offer720() && epsonLNetPrinter(p) && window.__PBNet && typeof window.__PBNet.printEscpr === 'function') {
               qualCh.splice(1, 0, ['high720', 'High 720 dpi (L8050 4\u00d76)']);
             }
           }
@@ -71716,7 +71722,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const mh = document.getElementById('wifiOptMatteHigh');
           if (mh) {
             const hasMatte = mediaCh.some(c => c[0] === 'matte');
-            const bestQ = ['rbest', 'high720', 'high'].find(q => qualCh.some(c => c[0] === q)) || '';
+            const bestQ = (p && isEpsonL8050(p) ? ['rbest', 'high', 'high720'] : ['rbest', 'high720', 'high']).find(q => qualCh.some(c => c[0] === q)) || '';
             const epsonMh = !!(p && (p.epsonL || (p.escpr && isEpsonL8050(p))));
             const on = epsonMh && hasMatte && !!bestQ;
             mh.style.display = on ? '' : 'none';

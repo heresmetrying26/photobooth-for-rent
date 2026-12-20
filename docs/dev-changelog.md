@@ -4,6 +4,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-20 - iPad + Epson L8050: stay on High 360 dpi (not released)
+
+- A client's iPad prints were streaked with a blank band at the bottom; the diagnostics showed every job going out in the opt-in 720 dpi mode (the "Matte + best" shortcut picks it first). New l8050Offer720(): on the iPad app the 720 dpi choice is only offered in debug mode, a saved 720 choice falls back to High 360 dpi, and on the L8050 the shortcut now prefers 360. Android and the laptop are unchanged.
+- Client test after the change was requested: High (360) and Normal both still showed horizontal streaks in the black bars of the test print (left High, right Normal). So 720 dpi was not the only cause: next suspects are the paper type chosen (plain vs photo paper ink load), a nozzle check / head cleaning, and the raster bands we send. Not fixed yet.
+- scripts/test-ipad-l8050-quality.mjs (new). scripts/test-epson-l8050.mjs already fails 3 checks without this change.
+
 ## 2026-12-20 - Guest list CSV, rating, tablet "OK to post" folder (not released)
 
 - Booth: each session that reaches the photo-ready screen is logged in localStorage (pb4u_sesslog_v1:<event folder>): session number, time, consent (yes/no, only when the consent tick is on), optional rating, file-name prefix. Capped at 3000 lines. Setup > Welcome shows a summary line, "Download guest list (CSV)" (BOM + CRLF for Excel; mobile uses the share sheet like the profile export) and "Clear list". Deleting a session on the result screen removes its line. The flip-book result path logs too; the Desk/Photoman result screen does not (not a guest session).

@@ -500,6 +500,13 @@ export const NOTES = [
     ]
   },
   {
+    date: '2026-12-19', title: 'Website: the first photo of a new session no longer shows the guest before', for: ['website'],
+    items: [
+      '📷 Fixed: on the website booth, the first photo of a new session could show the last photo of the previous guests. The booth now waits for a fresh camera picture before the first photo, and ignores any full-size photo that looks like the last session’s photo or that the camera has already given. You no longer need to open a new tab for each session.',
+      '🛟 If the camera ever does give an old photo, the booth keeps the live picture the guests posed for, and the Diagnostics log notes it so support can see what happened. The laptop, Android and iPad apps get the same fix in their next update.'
+    ]
+  },
+  {
     date: '2026-12-19', title: 'Android 1.2.113: Epson L8050 prints exactly the way it did after the colour-band fix', for: ['android'], android: '1.2.113',
     items: [
       '🖨️ Epson L8050 on the Android tablet: each photo is now sent to the printer exactly as it was after last November’s colour-band (rainbow) fix, which printed reliably. A small extra end-of-photo instruction added later has been taken out, as it may leave the printer blinking without printing. Other printers are unchanged.'

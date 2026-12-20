@@ -1,0 +1,299 @@
+// Frozen copy of the booth photo code BEFORE the 2026-12-19 "first photo shows the previous session" fix (commit b934537).
+// Used only by scripts/test-session-no-carryover-sim.mjs to prove the simulation reproduces the bug. Do not edit or "fix" this file.
+const SHOT_SCENE_MIN = 0.5;
+const SHOT_SIG_W = 32;
+function shotSceneSig(src, sx, sy, sw, sh, mir, w, h) {
+        w = w || SHOT_SIG_W;
+        h = h || Math.max(4, Math.min(64, Math.round(w * sh / Math.max(1, sw))));
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
+        if (mir) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+        ctx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
+        const px = ctx.getImageData(0, 0, w, h).data;
+        const g = new Float32Array(w * h);
+        for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+        c.width = c.height = 0;
+        return { w: w, h: h, g: g };
+      }
+function shotSceneMatch(a, b) {
+        if (!a || !b || a.w !== b.w || a.h !== b.h || !a.g.length) return 1;
+        const n = a.g.length;
+        let ma = 0, mb = 0;
+        for (let i = 0; i < n; i++) { ma += a.g[i]; mb += b.g[i]; }
+        ma /= n; mb /= n;
+        let sab = 0, saa = 0, sbb = 0;
+        for (let i = 0; i < n; i++) { const da = a.g[i] - ma, db = b.g[i] - mb; sab += da * db; saa += da * da; sbb += db * db; }
+        if (Math.sqrt(saa / n) < 3 || Math.sqrt(sbb / n) < 3) return 1;
+        return sab / Math.sqrt(saa * sbb);
+      }
+function finalizeShotCanvas(c, index) {
+        // A Canon may show the rotated Live View frame as a short-lived placeholder while its
+        // full still transfers. Do not rotate that same canvas a second time on capture failure.
+        if (c && c._pbShotPlaceholder) {
+          delete c._pbShotPlaceholder;
+          c._thumb = ''; c._thumbA = null;
+        } else {
+          var _rot = rotateCameraShotCanvas(c);
+          if (_rot !== c) pbReleaseCanvas(c);
+          c = _rot;
+        }
+        try { if (typeof webcamMarkShot === 'function') webcamMarkShot(c); } catch (e) { }
+        applyBgReplace(c);
+        if (filterKey !== 'none' || softSkin || dateStamp || (typeof guestLooksOn !== 'undefined' && guestLooksOn)) {
+          var rawCopy = document.createElement('canvas');
+          rawCopy.width = c.width; rawCopy.height = c.height;
+          rawCopy.getContext('2d').drawImage(c, 0, 0);
+          c._raw = rawCopy;
+          applyFilterToCanvas(c);
+        }
+        c._isShot = true;
+        if (shotCanvases[index] && shotCanvases[index] !== c) pbReleaseShotCanvas(shotCanvases[index]);
+        shotCanvases[index] = c;
+        updateFilmTrack();
+      }
+async function webcamMaxShot(index) {
+        const shots = shotCanvases;
+        const t0 = Date.now();
+        try {
+          let tmr, blob;
+          try {
+            blob = await Promise.race([
+              webcamMaxStill(true),
+              new Promise(function (_, rej) { tmr = setTimeout(function () { const e = new Error('webcam full-size photo too slow'); e.slow = true; rej(e); }, WEBCAM_MAX_LIMIT_MS); })
+            ]);
+          } finally { clearTimeout(tmr); }
+          const ms = Date.now() - t0;
+          try { usbLog('webcam-max-ms', { ms: ms, bytesKB: Math.round(blob.size / 1024) }); } catch (e) { }
+          webcamMaxSlow.strikes = ms > WEBCAM_MAX_LIMIT_MS * 0.8 ? webcamMaxSlow.strikes + 1 : 0;
+          if (webcamMaxSlow.strikes >= WEBCAM_MAX_STRIKES) { webcamMaxSlow.off = true; webcamMaxSlow.offDevice = currentDeviceId; try { usbLog('webcam-max-off', { why: 'slow', ms: ms }); } catch (e) { } }
+          if (await isJpegTruncated(blob)) {
+            console.warn('Webcam max photo returned truncated JPEG, retrying unconstrained…');
+            try { blob = await webcamMaxStill(false); } catch (e) { }
+            if (await isJpegTruncated(blob)) {
+              console.warn('Webcam max photo still truncated, keeping clean live frame.');
+              try { usbLog('webcam-truncated-jpeg', { msg: 'Truncated JPEG detected; kept live frame' }); } catch (e) { }
+              return;
+            }
+          }
+          const bmp = await createImageBitmap(blob);
+          if (bmp.width <= (video.videoWidth || 0)) { bmp.close(); return; }   // not bigger than the live view: keep the instant frame
+          const k = Math.min(1, offlineShotMaxPx() / Math.max(bmp.width, bmp.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+          const ctx = c.getContext('2d');
+          ctx.imageSmoothingQuality = 'high';
+          const mir = mirrorOutput();
+          if (mir) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
+          ctx.drawImage(bmp, 0, 0, c.width, c.height);
+          bmp.close();
+
+          if (hasBottomStreakArtifact(ctx, c.width, c.height)) {
+            console.warn('Webcam max photo has bottom streak artifact, keeping clean live frame.');
+            try { usbLog('webcam-bottom-smear', { msg: 'Bottom streak artifact detected; kept live frame' }); } catch (e) { }
+            pbReleaseCanvas(c);
+            return;
+          }
+
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          try { if (typeof webcamMarkShot === 'function') webcamMarkShot(c); } catch (e) { }
+          const bgSwapped = applyBgReplace(c);
+          var rawW = document.createElement('canvas');
+          rawW.width = c.width; rawW.height = c.height;
+          rawW.getContext('2d').drawImage(c, 0, 0);
+          c._raw = rawW;
+          applyFilterToCanvas(c);
+          c._isShot = true;
+          if (DESKTOP && !mir && !bgSwapped) c._orig = blob;   // the webcam's own full-size photo, for the solo shot (see soloOriginal)
+          if (shotCanvases === shots) {
+            if (shotCanvases[index] && shotCanvases[index] !== c) pbReleaseShotCanvas(shotCanvases[index]);
+            shotCanvases[index] = c;
+            updateFilmTrack();
+          } else {
+            pbReleaseShotCanvas(c);
+          }
+        } catch (err) {
+          if (err && err.slow) {
+            webcamMaxSlow.strikes++;
+            if (webcamMaxSlow.strikes >= WEBCAM_MAX_STRIKES) { webcamMaxSlow.off = true; webcamMaxSlow.offDevice = currentDeviceId; try { usbLog('webcam-max-off', { why: 'timeout' }); } catch (e) { } }
+          }
+          console.warn('Webcam max photo failed, live frame used:', err);
+          try { usbLog('webcam-max-fail', { error: String(err && err.message || err) }); } catch (e) { }
+        }
+      }
+async function captureShot(index) {
+        if (typeof window.pbDiag === 'function') window.pbDiag('CAM', 'captureShot #' + ((index || 0) + 1) + (nativeCam && nativeCam.active ? ' (native)' : ' (web)'), { state: 'start', idx: index, native: !!(nativeCam && nativeCam.active), bypassed: typeof nativeCamBypassed === 'function' ? !!nativeCamBypassed() : false, bg: (typeof bgRep !== 'undefined' && bgRep && bgRep.mode) ? bgRep.mode : 'off' }, true);
+        await usbEnsureLive();
+        if (nativeCam.active && currentDeviceId !== USB_CAM_ID) {
+          const shots0 = shotCanvases;
+          try {
+            const shot = await Promise.race([
+              window.__PBCam.capture(),
+              new Promise(r => setTimeout(() => r({ ok: false, error: 'Capture timed out.' }), 12000))
+            ]);
+            if (shotCanvases !== shots0 || (sess && sess.cancelled)) return;
+            if (shot && shot.ok && shot.url) {
+              const shotFetchOpts = { cache: 'no-store' };
+              if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') shotFetchOpts.signal = AbortSignal.timeout(10000);
+              const resp = await fetch(nativeCamUrl(shot.url), shotFetchOpts);
+              if (resp && resp.ok) {
+                const blob = await resp.blob();
+                if (shotCanvases !== shots0 || (sess && sess.cancelled)) return;
+                const c = document.createElement('canvas');
+                const mir = mirrorOutput();
+                if (typeof createImageBitmap === 'function') {
+                  const bmp = await createImageBitmap(blob);
+                  try {
+                    c.width = bmp.width; c.height = bmp.height;
+                    const ctx = c.getContext('2d');
+                    if (mir) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
+                    ctx.drawImage(bmp, 0, 0);
+                    ctx.setTransform(1, 0, 0, 1, 0, 0);
+                  } finally { try { bmp.close(); } catch (e) { } }
+                } else {
+                  const tmp = document.createElement('canvas');
+                  try {
+                    await decodeBlobToCanvas(blob, tmp);
+                    c.width = tmp.width; c.height = tmp.height;
+                    const ctx = c.getContext('2d');
+                    if (mir) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
+                    ctx.drawImage(tmp, 0, 0);
+                    ctx.setTransform(1, 0, 0, 1, 0, 0);
+                  } finally { pbReleaseCanvas(tmp); }
+                }
+                if (shotCanvases !== shots0 || (sess && sess.cancelled)) { pbReleaseShotCanvas(c); return; }
+                finalizeShotCanvas(c, index);
+                return;
+              }
+            }
+          } catch (e) { /* fall through to live frame fallback */ }
+          await nativeCamPullFrame();
+          if (shotCanvases !== shots0 || (sess && sess.cancelled)) return;
+          captureFrame(index);
+          return;
+        }
+        // Auto shot timing: a webcam frame shows the scene as it was a moment ago (camera + tablet delay). Wait that long so
+        // the photo shows the "Pose" moment, not the one before it. Only when the photo is this live frame and the delay is known.
+        if (webcamRes.leadMs === 'auto' && currentDeviceId !== USB_CAM_ID && !(webcamRes.photo === 'max' && isMaxWebcamShotEligible())) {
+          const d = Math.min(400, camDelayMs());
+          if (d > 0) {
+            const shots0 = shotCanvases;
+            await wait(d);
+            if (shotCanvases !== shots0 || (sess && sess.cancelled)) return;
+          }
+        }
+        if (typeof TABLET_CAM_ID !== 'undefined' && currentDeviceId === TABLET_CAM_ID) return captureTabletShot(index);
+        const viaCam = !!(usbCam.active && usbCam.camera && currentDeviceId === USB_CAM_ID);
+        const shots = shotCanvases;
+        let standIn = null, committed = false;
+        if (viaCam) {
+          usbCam.shooting = true; usbCam.holdLive = false;   // live view pauses while the camera takes and sends the photo
+          // The live picture stands in for the photo until the camera's own arrives (and replaces it if that fails). Only a recent one:
+          // an old one is the previous guest's (or the previous photo's) last frame and must never end up in the strip.
+          try {
+            if (usbLiveFrameFresh()) standIn = grabFrameCanvas();
+            else usbLog('standin-skipped', { index: index + 1, ageMs: usbCam.frameAt ? Date.now() - usbCam.frameAt : -1 });
+          } catch (e) { }
+        } else {
+          const live = grabFrameCanvas();
+          let liveSig = null;   // what the guests saw, kept tiny: the full-size photo must show the same scene to replace it
+          try { if (tabletStillEligible()) liveSig = shotSceneSig(live, 0, 0, live.width, live.height, false); } catch (e) { }
+          finalizeShotCanvas(live, index);
+          if (webcamRes.photo === 'max' && isMaxWebcamShotEligible()) return webcamMaxShot(index);
+          tabletStillStart(index, liveSig);   // Android tablet camera: the full-size photo replaces this frame a moment later (no wait here)
+          return;
+        }
+        const finalShot = shotCanvases.every(function (c, i) { return i === index || !!c; });   // every other photo is already taken
+        let afterDone = false;
+        let provisionalCanvas = null;
+        const finishUsb = () => { if (afterDone) return; afterDone = true; usbCam.shooting = false; usbCam.holdLive = false; usbCam.lastFrameAt = Date.now(); usbAfterShot(finalShot); };
+        try {
+          // Start the camera transfer first. Show Canon's already-captured Live View frame now,
+          // then replace it with the full-resolution still when the camera finishes sending it.
+          const captureRequest = usbCam.camera.captureImageAsFile();
+          if (standIn && (usbCam.canonDslr || camIsCanon())) {
+            const preview = rotateCameraShotCanvas(standIn);
+            if (preview !== standIn) pbReleaseCanvas(standIn);
+            standIn = null;
+            if (shotCanvases === shots && !(sess && sess.cancelled)) {
+              preview._pbShotPlaceholder = true;
+              preview._isShot = true;
+              if (shotCanvases[index] && shotCanvases[index] !== preview) pbReleaseShotCanvas(shotCanvases[index]);
+              shotCanvases[index] = preview;
+              provisionalCanvas = preview;
+              updateFilmTrack();
+              usbLog('shot-preview', { index: index + 1, w: preview.width, h: preview.height });
+            } else {
+              pbReleaseCanvas(preview);
+            }
+          }
+          // Never wait forever: a camera that stops answering must not freeze the whole session.
+          let capTimer;
+          const file = await Promise.race([
+            captureRequest,
+            new Promise((_, rej) => { capTimer = setTimeout(() => { const e = new Error('The camera took too long to send the photo'); e.helperMsg = 'The camera took too long to send the photo.'; rej(e); }, USB_CAPTURE_MAX_MS); })
+          ]).finally(() => { clearTimeout(capTimer); finishUsb(); });
+          const [bmp, exif] = await Promise.all([createImageBitmap(file), pbReadExif(file).catch(() => null)]);
+          try { camGuideSetExif(exif); } catch (e) { }   // the Camera check table follows the latest photo
+          const sx = 0, sy = 0, sw = bmp.width, sh = bmp.height;   // whole photo; the layout box crops it once
+          if (usbCam.rawW > 0 && usbCam.rawH > 0 && sw > 0 && sh > 0) {
+            const lvAr = usbCam.rawW / usbCam.rawH, pa = sw / sh;
+            if ((pa >= 1) === (lvAr >= 1) && Math.abs(pa - lvAr) / lvAr > 0.04) {
+              usbCam.photoAspect = pa;
+              usbCam.aspectCrop = true;
+              usbLog('aspect-mismatch', { live: usbCam.rawW + 'x' + usbCam.rawH, photo: sw + 'x' + sh });
+              if (!usbCam.aspectWarned) {
+                usbCam.aspectWarned = true;
+                try { canonGuideRefresh(); } catch (e) { }
+                showToast('Camera photo shape (' + sw + '×' + sh + ') differs from Live View. Live View adjusted to match — set Aspect Ratio to 3:2 on the camera for full width.', 9000);
+              }
+            } else if (usbCam.photoAspect && (pa >= 1) === (lvAr >= 1)) {
+              usbCam.photoAspect = 0;
+              usbCam.aspectCrop = false;
+            }
+          }
+          const k = Math.min(1, offlineShotMaxPx() / Math.max(sw, sh));
+          const c = document.createElement('canvas');
+          c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+          const qp = camQOnShot(file, c, exif);   // the connected brand's profile: shrunk in steps + cleaned in its box, warned about ISO / shutter / focus
+          const ctx = c.getContext('2d');
+          ctx.imageSmoothingQuality = 'high';
+          const mir = mirrorOutput();
+          if (mir) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }   // only mirror output when explicitly enabled
+          ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
+          bmp.close();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          const bgSwapped = applyBgReplace(c);
+          if (filterKey !== 'none' || softSkin || dateStamp || (typeof guestLooksOn !== 'undefined' && guestLooksOn)) {
+            var rawCopy = document.createElement('canvas');
+            rawCopy.width = c.width; rawCopy.height = c.height;
+            rawCopy.getContext('2d').drawImage(c, 0, 0);
+            c._raw = rawCopy;
+            applyFilterToCanvas(c);
+          }
+          c._isShot = true;
+          if (DESKTOP && !mir && !bgSwapped) c._orig = file;   // the camera's own photo, for the solo shot (see soloOriginal)
+          if (shotCanvases === shots) {
+            if (shotCanvases[index] && shotCanvases[index] !== c) pbReleaseShotCanvas(shotCanvases[index]);
+            shotCanvases[index] = c; committed = true; provisionalCanvas = null; updateFilmTrack(); if (qp) camQPrewarm(qp, finalShot);
+            if (standIn) { pbReleaseCanvas(standIn); standIn = null; }
+          } else {
+            pbReleaseShotCanvas(c);
+            provisionalCanvas = null;
+            if (standIn) { pbReleaseCanvas(standIn); standIn = null; }
+          }
+        } catch (err) {
+          console.error('USB shot failed:', err);
+          finishUsb();
+          // The camera failed: the live-view frame from the shutter moment becomes the photo, so the session still has one.
+          if (provisionalCanvas && !committed && shotCanvases === shots) { try { finalizeShotCanvas(provisionalCanvas, index); } catch (e2) { } }
+          else if (standIn && !committed && shotCanvases === shots) { try { finalizeShotCanvas(standIn, index); } catch (e2) { } }
+          provisionalCanvas = null;
+          usbLog('shot-fail', usbErrInfo(err));
+          canonGuideOnFail(err);   // a Canon: the checklist for a photo that was not taken (brand-canon.js)
+          cdiagReport(err);   // camera diagnostics (see cdiagReport)
+          showToast(err && err.helperMsg ? err.helperMsg + ' Live view frame captured instead.' : 'Camera capture timed out. Live view frame captured instead.', 6000);
+          if (usbIsCritical(err)) usbDead(err);
+        }
+      }

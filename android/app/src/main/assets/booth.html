@@ -56140,7 +56140,13 @@ async function encodeMp4(framesObj, opts) {
         ctx.drawImage(c, -w / 2, -h / 2, w, h);
         return out;
       }
-      function finalizeShotCanvas(c, index) {
+      function finalizeShotCanvas(c, index, epoch) {
+        // A photo from an earlier session (the epoch has moved on since it was asked for) never goes into this one.
+        if (epoch !== undefined && epoch !== pbShotEpoch) {
+          try { usbLog('shot-foreign', { index: (index || 0) + 1, epoch: epoch, now: pbShotEpoch }); } catch (e) { }
+          pbReleaseShotCanvas(c);
+          return false;
+        }
         // A Canon may show the rotated Live View frame as a short-lived placeholder while its
         // full still transfers. Do not rotate that same canvas a second time on capture failure.
         if (c && c._pbShotPlaceholder) {
@@ -56161,9 +56167,11 @@ async function encodeMp4(framesObj, opts) {
           applyFilterToCanvas(c);
         }
         c._isShot = true;
+        c._pbEpoch = pbShotEpoch; c._pbAt = Date.now();   // which session, and when
         if (shotCanvases[index] && shotCanvases[index] !== c) pbReleaseShotCanvas(shotCanvases[index]);
         shotCanvases[index] = c;
         updateFilmTrack();
+        return true;
       }
 
       // The live-view picture as a canvas (flipped like the live view when Mirror is on), not yet put in the strip.
@@ -56323,6 +56331,59 @@ async function encodeMp4(framesObj, opts) {
           return false;
         }
       }
+      // The webcam's picture is only as new as the last frame its <video> showed. A paused video, or a camera that was just reopened,
+      // still holds the previous guest's last frame, so the first photo of a session could be that frame. Wait (briefly) for the next
+      // real frame before grabbing one. Does nothing for USB / native cameras (they have their own freshness checks).
+      function webcamFreshFrame(maxMs) {
+        return new Promise(function (resolve) {
+          try {
+            var v = (typeof activeCamVideo === 'function' ? activeCamVideo() : video) || video;
+            if (!v || typeof v.requestVideoFrameCallback !== 'function' || currentDeviceId === USB_CAM_ID || (typeof nativeCam !== 'undefined' && nativeCam.active)) return resolve();
+            if (v.paused && v.srcObject) { var pp = v.play(); if (pp && pp.catch) pp.catch(function () { }); }
+            var done = false, t = null;
+            var fin = function () { if (done) return; done = true; clearTimeout(t); resolve(); };
+            t = setTimeout(fin, maxMs || 400);
+            v.requestVideoFrameCallback(fin);
+          } catch (e) { resolve(); }
+        });
+      }
+      // ---- One session, one set of photos ----
+      // Every session gets its own "epoch" number. A photo is stamped with the epoch it was taken in, and a photo that arrives late
+      // (a slow camera, a full-size photo that was still on its way) is thrown away when the epoch has moved on. On top of that, a
+      // full-size photo is only accepted when it looks like the live frame the guest just posed for AND does not look like the last
+      // photo of the previous session (pbStillClashesPrevSession), and never when it is byte-for-byte a photo the camera already gave.
+      var pbShotEpoch = 0;          // bumped when a guest's session starts (startSession)
+      var pbSessLastSig = null;     // tiny picture of the last photo of the session now running
+      var pbPrevSessSig = null;     // tiny picture of the last photo of the session before it
+      function pbBeginShotEpoch() { pbShotEpoch++; pbPrevSessSig = pbSessLastSig; pbSessLastSig = null; }
+      // True when the full-size photo (stillSig) is a better match for the previous session's last photo than for the live frame.
+      function pbStillClashesPrevSession(stillSig, liveSig) {
+        try {
+          if (!stillSig || !pbPrevSessSig) return false;
+          var toPrev = shotSceneMatch(pbPrevSessSig, stillSig);
+          var toLive = liveSig ? shotSceneMatch(liveSig, stillSig) : -1;
+          return toPrev >= 0.8 && toPrev > toLive + 0.1;
+        } catch (e) { return false; }
+      }
+      // Two real photos are never byte-for-byte the same. A webcam that hands back a full-size photo it already gave (any of the last
+      // few, across sessions) is giving an old one from its buffer, so that photo is dropped and the live-view frame is kept.
+      var pbStillSigs = [];
+      async function pbStillIsRepeat(blob) {
+        try {
+          if (!blob || !blob.size) return false;
+          var parts = [String(blob.size)], n = 6, len = 48;
+          for (var i = 0; i < n; i++) {
+            var at = Math.max(0, Math.floor((blob.size - len) * i / (n - 1)));
+            var u = new Uint8Array(await blob.slice(at, at + len).arrayBuffer());
+            var h = 0; for (var j = 0; j < u.length; j++) h = (h * 31 + u[j]) | 0;
+            parts.push(h);
+          }
+          var sig = parts.join('.');
+          var same = pbStillSigs.indexOf(sig) >= 0;
+          if (!same) { pbStillSigs.push(sig); if (pbStillSigs.length > 8) pbStillSigs.shift(); }
+          return same;
+        } catch (e) { return false; }
+      }
       async function webcamMaxStill(allowOpts) {
         if (currentDeviceId === UVC_ID) {
           const r = await fetch('http://127.0.0.1:17321/uvc/capture?mode=max', { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(15000) });
@@ -56348,8 +56409,8 @@ async function encodeMp4(framesObj, opts) {
       // photos in a row full-size is switched off for that camera until the app restarts (so every later photo is instant).
       const WEBCAM_MAX_LIMIT_MS = 2200, WEBCAM_MAX_STRIKES = 2;
       const webcamMaxSlow = { strikes: 0, off: false, offDevice: '' };
-      async function webcamMaxShot(index) {
-        const shots = shotCanvases;
+      async function webcamMaxShot(index, liveSig) {
+        const shots = shotCanvases, epoch = pbShotEpoch;
         const t0 = Date.now();
         try {
           let tmr, blob;
@@ -56372,8 +56433,33 @@ async function encodeMp4(framesObj, opts) {
               return;
             }
           }
+          if (shotCanvases !== shots || epoch !== pbShotEpoch || (sess && sess.cancelled)) return;   // the session ended or the photo was retaken while the camera was busy
+          if (await pbStillIsRepeat(blob)) {
+            try { usbLog('webcam-max-stale', { index: index + 1, why: 'same photo as the last one' }); } catch (e) { }
+            return;   // an old photo from the webcam's buffer: keep the live-view frame
+          }
           const bmp = await createImageBitmap(blob);
           if (bmp.width <= (video.videoWidth || 0)) { bmp.close(); return; }   // not bigger than the live view: keep the instant frame
+          // An old photo from the camera's buffer must never replace the frame the guests saw (same check as the tablet's full-size photo).
+          if (liveSig || pbPrevSessSig) {
+            const ref = liveSig || pbPrevSessSig;
+            const fa = ref.w / ref.h, pa = bmp.width / bmp.height;
+            let sx = 0, sy = 0, sw = bmp.width, sh = bmp.height;
+            if (pa > fa * 1.01) { sw = Math.round(bmp.height * fa); sx = Math.round((bmp.width - sw) / 2); }
+            else if (pa < fa / 1.01) { sh = Math.round(bmp.width / fa); sy = Math.round((bmp.height - sh) / 2); }
+            const stillSig = shotSceneSig(bmp, sx, sy, sw, sh, mirrorOutput(), ref.w, ref.h);
+            const match = liveSig ? shotSceneMatch(liveSig, stillSig) : 1;
+            if (match < SHOT_SCENE_MIN) {
+              try { usbLog('webcam-max-stale', { index: index + 1, match: Math.round(match * 100) / 100 }); } catch (e) { }
+              bmp.close();
+              return;   // a different picture from the live view: keep the live-view frame
+            }
+            if (pbStillClashesPrevSession(stillSig, liveSig)) {
+              try { usbLog('webcam-max-stale', { index: index + 1, why: 'looks like the last photo of the previous session' }); } catch (e) { }
+              bmp.close();
+              return;   // the previous session's last photo: keep the live-view frame
+            }
+          }
           const k = Math.min(1, offlineShotMaxPx() / Math.max(bmp.width, bmp.height));
           const c = document.createElement('canvas');
           c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
@@ -56401,8 +56487,9 @@ async function encodeMp4(framesObj, opts) {
           applyFilterToCanvas(c);
           c._isShot = true;
           if (DESKTOP && !mir && !bgSwapped) c._orig = blob;   // the webcam's own full-size photo, for the solo shot (see soloOriginal)
-          if (shotCanvases === shots) {
+          if (shotCanvases === shots && epoch === pbShotEpoch) {
             if (shotCanvases[index] && shotCanvases[index] !== c) pbReleaseShotCanvas(shotCanvases[index]);
+            c._pbEpoch = epoch; c._pbAt = Date.now();
             shotCanvases[index] = c;
             updateFilmTrack();
           } else {
@@ -56511,6 +56598,7 @@ async function encodeMp4(framesObj, opts) {
           ]).finally(function () { clearTimeout(tmr); });
           if (gone()) return;
           if (await isJpegTruncated(blob)) throw new Error('the full-size photo came back cut off');
+          if (typeof pbStillIsRepeat === 'function' && await pbStillIsRepeat(blob)) { try { usbLog('tablet-still-stale', { index: index + 1, why: 'same photo as the last one' }); } catch (e) { } return; }   // an old photo from the camera's buffer: keep the live-view frame
           let bmp; try { bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(blob); }
           try {
             const fa = inst.width / inst.height, pa = bmp.width / bmp.height;
@@ -59749,7 +59837,9 @@ async function encodeMp4(framesObj, opts) {
       webcamBindStaticProUI();
       async function captureShot(index) {
         if (typeof window.pbDiag === 'function') window.pbDiag('CAM', 'captureShot #' + ((index || 0) + 1) + (nativeCam && nativeCam.active ? ' (native)' : ' (web)'), { state: 'start', idx: index, native: !!(nativeCam && nativeCam.active), bypassed: typeof nativeCamBypassed === 'function' ? !!nativeCamBypassed() : false, bg: (typeof bgRep !== 'undefined' && bgRep && bgRep.mode) ? bgRep.mode : 'off' }, true);
+        const epoch = pbShotEpoch;   // the session this photo is for
         await usbEnsureLive();
+        if (epoch !== pbShotEpoch) return;
         if (nativeCam.active && currentDeviceId !== USB_CAM_ID) {
           const shots0 = shotCanvases;
           try {
@@ -59788,7 +59878,7 @@ async function encodeMp4(framesObj, opts) {
                   } finally { pbReleaseCanvas(tmp); }
                 }
                 if (shotCanvases !== shots0 || (sess && sess.cancelled)) { pbReleaseShotCanvas(c); return; }
-                finalizeShotCanvas(c, index);
+                finalizeShotCanvas(c, index, epoch);
                 return;
               }
             }
@@ -59821,11 +59911,15 @@ async function encodeMp4(framesObj, opts) {
             else usbLog('standin-skipped', { index: index + 1, ageMs: usbCam.frameAt ? Date.now() - usbCam.frameAt : -1 });
           } catch (e) { }
         } else {
+          await webcamFreshFrame(400);   // never grab a frozen picture left over from the previous guest (paused / just-reopened camera)
+          if (shotCanvases !== shots || epoch !== pbShotEpoch || (sess && sess.cancelled)) return;
           const live = grabFrameCanvas();
           let liveSig = null;   // what the guests saw, kept tiny: the full-size photo must show the same scene to replace it
-          try { if (tabletStillEligible()) liveSig = shotSceneSig(live, 0, 0, live.width, live.height, false); } catch (e) { }
-          finalizeShotCanvas(live, index);
-          if (webcamRes.photo === 'max' && isMaxWebcamShotEligible()) return webcamMaxShot(index);
+          const maxViaStill = webcamRes.photo === 'max' && isMaxWebcamShotEligible();
+          try { if (tabletStillEligible() || maxViaStill) liveSig = shotSceneSig(live, 0, 0, live.width, live.height, false); } catch (e) { }
+          finalizeShotCanvas(live, index, epoch);
+          if (liveSig) pbSessLastSig = liveSig;   // remembered, so the next session can tell if a camera gives this photo back
+          if (maxViaStill) return webcamMaxShot(index, liveSig);
           tabletStillStart(index, liveSig);   // Android tablet camera: the full-size photo replaces this frame a moment later (no wait here)
           return;
         }
@@ -59899,7 +59993,7 @@ async function encodeMp4(framesObj, opts) {
           }
           c._isShot = true;
           if (DESKTOP && !mir && !bgSwapped) c._orig = file;   // the camera's own photo, for the solo shot (see soloOriginal)
-          if (shotCanvases === shots) {
+          if (shotCanvases === shots && epoch === pbShotEpoch) {
             if (shotCanvases[index] && shotCanvases[index] !== c) pbReleaseShotCanvas(shotCanvases[index]);
             shotCanvases[index] = c; committed = true; provisionalCanvas = null; updateFilmTrack(); if (qp) camQPrewarm(qp, finalShot);
             if (standIn) { pbReleaseCanvas(standIn); standIn = null; }
@@ -59912,8 +60006,8 @@ async function encodeMp4(framesObj, opts) {
           console.error('USB shot failed:', err);
           finishUsb();
           // The camera failed: the live-view frame from the shutter moment becomes the photo, so the session still has one.
-          if (provisionalCanvas && !committed && shotCanvases === shots) { try { finalizeShotCanvas(provisionalCanvas, index); } catch (e2) { } }
-          else if (standIn && !committed && shotCanvases === shots) { try { finalizeShotCanvas(standIn, index); } catch (e2) { } }
+          if (provisionalCanvas && !committed && shotCanvases === shots) { try { finalizeShotCanvas(provisionalCanvas, index, epoch); } catch (e2) { } }
+          else if (standIn && !committed && shotCanvases === shots) { try { finalizeShotCanvas(standIn, index, epoch); } catch (e2) { } }
           provisionalCanvas = null;
           usbLog('shot-fail', usbErrInfo(err));
           canonGuideOnFail(err);   // a Canon: the checklist for a photo that was not taken (brand-canon.js)
@@ -63362,6 +63456,7 @@ async function encodeMp4(framesObj, opts) {
         resetSessionPrints();
         stageShot = 0;
         sess = { cancelled: false, retake: false, pick: null };
+        pbBeginShotEpoch();   // this guest's photos can only come from now on
         pbReleaseShotList(shotCanvases);
         shotCanvases = new Array(shotsNeeded()).fill(null);
         pbReleaseMotionClips();

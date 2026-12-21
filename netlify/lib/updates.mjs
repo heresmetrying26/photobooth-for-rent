@@ -489,6 +489,12 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-21', title: 'Website: the “Are you ready?” screen now stays off when you switch it off', for: ['website'],
+    items: [
+      '✅ “Are you ready?” switch fixed: when “Show animated Are you ready? screen” is off in Setup, Session, the screen no longer appears after guests pick a layout or design. The countdown starts straight away. Guests also skip the Change layout button and the filters on that screen, so keep it on if you want those before the first photo.'
+    ]
+  },
+  {
     date: '2026-12-21', title: 'Desktop 1.1.197: faster roving photo queue, sharper Windows Epson L8050 prints, natural print colour, “OK to post” folder, and guest list & ratings', for: ['app'], app: '1.1.197',
     items: [
       '📷 Faster Roving DSLR desk queue (Windows & Mac): the laptop booth no longer re-saves the whole waiting queue every time a new photo arrives from the roving phone, keeping full quality with much less waiting between shots.',

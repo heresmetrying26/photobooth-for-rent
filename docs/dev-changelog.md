@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-21 - "Are you ready?" still showed with its Setup switch off (booth page; unreleased)
+
+- **Report (client, Messenger):** "Show animated 'Are you ready?' screen" is unticked in Setup but the screen still appears during the session.
+- **Cause:** `beginGuestFlow` set `wantReady = hadPick || (readyIntroOn && boothType === 'photo')`, so any layout / design pick opened Ready whatever the switch said (kept on purpose on 2026-12-11 for Change layout and the filter picker). The Start button (`beginGuestFlow(false)`) opened it too.
+- **Fix:** with `readyIntroOn` off, `startSession` always gets `skipReady = true`. With it on, nothing changes. The guest monitor and tablet guest screen follow `ready-active`, so they stop showing it too.
+- **Trade-off:** with the switch off there is no Change layout and no filter picker before the first photo (the Setup hint now says so).
+- **Tests:** `test-ready-change-layout.mjs` runs the real block from the source and the built page for every mix of switch, booth type, pick and start route.
+
 ## 2026-12-21 - Android: camera did not come back after Home; locked booth pins the app (unreleased; needs a new Android build, target next Android version)
 
 - **Report (client Alfie, trial on Samsung Galaxy Tab A11 and Infinix XPAD 20 Pro, Android app in Offline mode):** (1) the booth lock does not stop the tablet's Home button; (2) after Home and back to the booth there is no camera picture until she opens Camera settings and taps Try Again. Not seen on Windows or iPad (not tried there).

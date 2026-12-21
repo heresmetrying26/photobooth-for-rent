@@ -34548,7 +34548,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
               <p class="panel-hint" id="readyIntroThemeHint" style="margin:5px 0 0;">Auto automatically matches your Welcome screen animation &amp; colors.</p>
               <button type="button" class="after-welcome-jump" id="readyIntroPreviewBtn" style="margin:8px 0 0;">▶ Preview &ldquo;Are you ready?&rdquo; animation</button>
             </div>
-            <p class="panel-hint" style="margin:6px 0 0;">After guests tap Welcome (or pick a layout), plays a bold &ldquo;ARE YOU READY?&rdquo; reveal into the live mirror with a pulsing &ldquo;Tap to start&rdquo; button (guests can tap anywhere to begin).</p>
+            <p class="panel-hint" style="margin:6px 0 0;">After guests tap Welcome (or pick a layout), plays a bold &ldquo;ARE YOU READY?&rdquo; reveal into the live mirror with a pulsing &ldquo;Tap to start&rdquo; button (guests can tap anywhere to begin). Off: the countdown starts straight away, so guests do not see &ldquo;Change layout&rdquo; or the filters before the first photo.</p>
           </div>
           <details class="more" open>
             <summary>Timer &amp; retake options</summary>
@@ -118192,13 +118192,14 @@ function renderTabletBridgeSetup(info) {
               if (typeof cashSend === 'function') { try { cashSend('session_cancel'); } catch (e) { } }
               return;
             }
-            // After picking a design or layout — or whenever the animated "Are you ready?" intro is enabled —
-            // show the Ready mirror & animated "Tap to start" beat before the countdown begins.
+            // Setup > "Show animated 'Are you ready?' screen" decides. On: after picking a design or layout (and always on a
+            // photo booth) the Ready mirror & "Tap to start" show before the countdown. Off: never, also after a pick.
             var hadPick = didPickTop || keys.length > 1;
             var canBackToPick = hadPick && guestReadyBackOn;
-            var wantReady = hadPick || (typeof readyIntroOn !== 'undefined' && readyIntroOn && boothType === 'photo');
+            var readyOff = typeof readyIntroOn !== 'undefined' && !readyIntroOn;
+            var wantReady = !readyOff && (hadPick || boothType === 'photo');
             sessRestartPending = false;
-            var sessRes = await startSession(wantReady ? false : skipReady, { canBack: canBackToPick });
+            var sessRes = await startSession(readyOff ? true : (wantReady ? false : skipReady), { canBack: canBackToPick });
             if (sessRes === '__back__' && canBackToPick) continue;
             if (sessRestartPending) {                 // the guest pressed Start over: back to Choose your layout (payment kept)
               sessRestartPending = false;      // no resetForNextGuest here: it clears the paid option, which picks the layouts shown

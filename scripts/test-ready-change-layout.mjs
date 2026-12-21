@@ -58,9 +58,28 @@ ok(/guestReadyBack:\s*typeof guestReadyBackOn !== 'undefined' \? !!guestReadyBac
 ok(/guestReadyBackOn = \(typeof s\.guestReadyBack === 'boolean'\) \? s\.guestReadyBack : true;/.test(src), 'applySetup must restore guestReadyBack and default old setups to true');
 ok(/'guestReadyBack'/.test((/function layoutDesignSig[\s\S]{0,650}/.exec(src) || [''])[0]), 'layoutDesignSig must ignore guestReadyBack');
 
-// 2. beginGuestFlow keeps "Are you ready?" (and filters) even when guestReadyBackOn is false & readyIntroOn is false.
-ok(/var hadPick = didPickTop \|\| keys\.length > 1;\s*var canBackToPick = hadPick && guestReadyBackOn;\s*var wantReady = hadPick \|\|/.test(src),
-  'beginGuestFlow must keep wantReady=true on multi-layout picks even when guestReadyBackOn is false');
+// 2. beginGuestFlow: the "Show animated 'Are you ready?' screen" switch decides. On: Ready shows after a pick whatever
+// guestReadyBackOn says. Off: Ready never shows, also after a layout / design pick (client report 2026-12-21).
+const readyBlock = (text) => (/var hadPick = didPickTop[\s\S]*?var sessRes = await startSession\([^\n]*/.exec(text) || [''])[0];
+async function skipReadyFor(text, c) {
+  const block = readyBlock(text);
+  if (!block) return 'block not found';
+  const ctx = { didPickTop: false, keys: ['a'], guestReadyBackOn: true, readyIntroOn: true, boothType: 'photo', skipReady: true, sessRestartPending: false,
+    got: 'not called', startSession(skip) { ctx.got = skip; return null; }, ...c };
+  vm.createContext(ctx);
+  await vm.runInContext('(async function () {' + block + '\n})()', ctx);
+  return ctx.got;
+}
+for (const [name, text] of [['source', src], ['built page', built]]) {
+  for (const boothType of ['photo', 'card']) for (const skipReady of [true, false]) for (const didPickTop of [true, false]) for (const keys of [['a'], ['a', 'b']]) {
+    const c = { boothType, skipReady, didPickTop, keys };
+    const off = await skipReadyFor(text, { ...c, readyIntroOn: false });
+    ok(off === true, name + ': switch OFF must skip Ready ' + JSON.stringify(c) + ', got ' + off);
+    const on = await skipReadyFor(text, { ...c, readyIntroOn: true, guestReadyBackOn: false });
+    const want = (didPickTop || keys.length > 1 || boothType === 'photo') ? false : skipReady;
+    ok(on === want, name + ': switch ON ' + JSON.stringify(c) + ' expected ' + want + ', got ' + on);
+  }
+}
 ok(/if \(sessRes === '__back__' && canBackToPick\) continue;/.test(src), 'beginGuestFlow must still loop on __back__ when canBackToPick');
 
 // 3. Guest window mirrors guestReadyBackOn on #gReadyBack and keeps filter picker independent.

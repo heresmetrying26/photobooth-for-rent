@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-21 - Release Desktop 1.1.199 (`desktop-v1.1.199`) / Android 1.2.119 (versionCode 321) / iPad & iPhone 1.1.122 (build 131) & Website
+
+- **What this ships:** payment option "Only these layouts" (a price for each frame / layout), the entry below. Booth page only; no native, server or `desktop/lib` code changed, no new imported file (SOP item 1 holds).
+- **Versions:** `desktop/package.json` + lock 1.1.198 -> 1.1.199 and `APP_RELEASES`; `android/app/build.gradle` 320 / 1.2.118 -> 321 / 1.2.119 (`android-version.mjs` follows); iPad `project.pbxproj` build 130 -> 131, marketing 1.1.121 -> 1.1.122, `AppLicence.swift`.
+- **Merge:** branch `pay-option-layouts` merged into `main` with one conflict in `docs/dev-changelog.md` (kept both sides).
+- **Client note:** one `NOTES` entry (`for` website, app, android, ipad). `test-updates-notes.mjs` OK.
+- **Not run (Linux workspace):** Windows `npm run dist:win` and `smoke-test.ps1`, the Mac `.dmg`, a real tablet / iPad, real PayMongo, cash, GCash or vouchers with an option limited to layouts.
+
 ## 2026-12-21 - Website: fix the photobooth4u build that stopped on the secrets scan (Website deploy only)
 
 - **Symptom:** every build of the live site (`photobooth4u`) failed in "Building" after "Scanning for secrets in code and build output": `Secret env var "SECRETS_SCAN_OMIT_KEYS"'s value detected` in 7 files (`README.md`, `docs/dev-changelog.md`, `netlify.toml`, `netlify/functions/trial.mjs`, `netlify/lib/core.mjs` x2, `scripts/test-offline-trial.mjs`). The second site `photoboothforyourevent2` built the same code fine.
@@ -19,7 +27,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Where it takes effect:** website deploy only (no app change, no `NOTES` entry: it is a guide, not a feature). The older `#guestbook` section in `/how-to-extras/` still describes the earlier settings; it needs a one-line pointer to the new guide.
 - **Not measured:** a real 60-second Best quality message against the 25 MB online limit (the bitrate cap in `vgBitrate()` is meant to keep it under); exposure and sound settings on a real DSLR or iPad (the changelog entries for those say they were not tried on hardware).
 
-## 2026-12-21 - Payment option "Only these layouts": a price for each frame / layout (booth page; unreleased, branch `pay-option-layouts`)
+## 2026-12-21 - Payment option "Only these layouts": a price for each frame / layout (booth page; released in Desktop 1.1.199 / Android 1.2.119 / iPad 1.1.122)
 
 - **Ask (client Alfie, Messenger):** a price per frame, e.g. "1 Grid Shot Receipt = 39", "2 Grid Shot Receipt = 45". Until now an option could only be limited to Thermal / Coloured / Any and to a Print size, so two receipt frames always shared one price.
 - **Why not a Price box on each frame:** guests pay BEFORE they pick a layout (`payGate()` runs first in `beginGuestFlow`), and the payment code (PayMongo QR amount, cash acceptor price, GCash, vouchers, sales log) all work from a payment option's label / price / tier. A frame price would mean pick-first-then-pay, which reorders that flow and cannot be tried with real QR / cash / GCash from the workspace. The owner chose the option-based way: one option per frame, each limited to its layout(s).
@@ -29,7 +37,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Pay screen:** an option's pill shows its layout ("1 Grid Shot Receipt", or "3 layouts") instead of Thermal / Coloured / size. The guest monitor copy of the sheet follows by itself.
 - **Not changed on purpose:** vouchers, QR, cash, GCash and the sales log still work from the option label, so a voucher of an option is limited to that option's layouts too. A real price on each frame card with pick-first-then-pay was NOT built.
 - **Checked:** `scripts/test-pay-option-layouts.mjs` (new; real functions from the built page in a vm), `test-pay-option-print-size`, `test-cash-acceptor` (the pay sheet code is run by that harness, so `payLayoutKeyExists` lives in the pay section next to the other helpers), `test-voucher-thermal`, `test-cancel-and-desk-warnings`, `test-booth-startup`, `test-camera-quality`, `test-print-alignment`, `assemble-booth.mjs --check`. Real Chrome with the fake camera: four options (strip, grid, any, two layouts) and three frames (two thermal, one coloured): paying an option goes straight to its frame (no picker), "any" still shows the picker, the Setup box ticks / unticks / survives redraws and a save round trip, Setup layout cards show the prices, no page errors. **Not tried:** real PayMongo QR, cash machine, GCash or vouchers end to end; iPad, Android tablet and Windows laptop (they run this same page, rebuilt into `android/.../booth.html`, `ios/photobooth4u/booth.html` and `netlify/lib/booth.mjs`).
-- **Client notes (`NOTES` in `updates.mjs`) and the version bump are NOT in this branch:** add them in the release commit.
+- **Released in:** Desktop 1.1.199 / Android 1.2.119 / iPad & iPhone 1.1.122 (see the release entry above). Client note: one `NOTES` entry, all four platforms.
 
 ## 2026-12-21 - Release Desktop 1.1.198 (`desktop-v1.1.198`) / Android 1.2.118 (versionCode 320) / iPad & iPhone 1.1.121 (build 130) & Website
 

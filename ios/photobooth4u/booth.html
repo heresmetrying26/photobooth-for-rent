@@ -52498,8 +52498,10 @@ async function encodeMp4(framesObj, opts) {
       var androidResumeCamTimer = null;
       var androidResumeFrameTimer = null;
       var androidResumeFreezeRecoveries = 0;
+      var androidResumeBeganAt = 0;   // when the app last came back to the front and the camera started to be reopened (0 = not reopening)
       function releaseBuiltInCameraNow(epoch) {
         if (typeof epoch === 'number' && epoch > 0 && epoch < androidLifecycleEpoch) return;
+        androidResumeBeganAt = 0;
         if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
         if (muteTimer) { clearTimeout(muteTimer); muteTimer = null; }
         if (androidResumeCamTimer) { clearTimeout(androidResumeCamTimer); androidResumeCamTimer = null; }
@@ -52597,8 +52599,28 @@ async function encodeMp4(framesObj, opts) {
           }
         }, 2000);
       }
+      // How long to wait before try number `attempt` of reopening the camera after the app comes back to the front:
+      // quick at first, then every 3 s.
+      function androidResumeDelayMs(attempt) {
+        return attempt <= 0 ? 450 : attempt === 1 ? 1100 : attempt === 2 ? 1800 : attempt === 3 ? 2500 : 3000;
+      }
+      // The camera did not come back within the time allowed: stop retrying, but never leave a blank picture. The screen
+      // shows the usual camera message with Try Again, and the diagnostics log gets a line.
+      function androidResumeGiveUp(attempt) {
+        const began = androidResumeBeganAt;
+        androidResumeBeganAt = 0;
+        try { usbLog('android-resume-giveup', { attempts: attempt, afterMs: began ? Date.now() - began : 0, deviceId: currentDeviceId || '' }); } catch (e) { }
+        if (streamActive || document.hidden || androidAppPaused) return;
+        try { showCameraError({ name: 'TimeoutError' }); } catch (e) { }
+      }
       function scheduleAndroidCameraResume(retry, fromNative) {
         if (!IS_ANDROID_APP || DESK_STANDALONE) return;
+        // Client 2026-12-21 (Galaxy Tab A11, Infinix XPAD 20 Pro): after Home and back the live view stayed blank until the operator
+        // opened Camera settings and tapped Try Again. A slow tablet can keep the camera busy for longer than the old five tries
+        // (about 8 s in all), which then stopped without a word. Now it keeps trying for this long, every 3 s, and a try that finds
+        // another open still running waits for it instead of using itself up.
+        const GIVE_UP_AFTER_MS = 75000;
+        const STALE_INIT_MS = 12000;
         const attempt = retry === true ? 1 : (typeof retry === 'number' && retry > 0 ? retry : 0);
         if (androidAppPaused) return;
         if (document.hidden && !fromNative) return;
@@ -52608,29 +52630,36 @@ async function encodeMp4(framesObj, opts) {
           try { if (typeof usbWantAt === 'number') usbWantAt = Date.now(); } catch (e) { }
           // Keep the earlier wakeup if an initial resume timer is already armed (e.g. __pbAppLifecycle('resume') followed by pb-app-resume).
           if (androidResumeCamTimer) return;
+          androidResumeBeganAt = Date.now();
         } else if (androidResumeCamTimer) {
           clearTimeout(androidResumeCamTimer);
           androidResumeCamTimer = null;
         }
-        const delayMs = attempt === 0 ? 450 : attempt === 1 ? 1100 : attempt === 2 ? 1800 : 2500;
+        if (!androidResumeBeganAt) androidResumeBeganAt = Date.now();
+        const delayMs = androidResumeDelayMs(attempt);
         androidResumeCamTimer = setTimeout(async () => {
           androidResumeCamTimer = null;
           if (androidAppPaused) return;
+          // Next try, unless the time allowed has run out.
+          const retryLater = (n) => {
+            if (androidResumeBeganAt && (Date.now() - androidResumeBeganAt) > GIVE_UP_AFTER_MS) { androidResumeGiveUp(attempt); return; }
+            scheduleAndroidCameraResume(n, fromNative);
+          };
           if (document.hidden) {
             // Huawei WebView can lag flipping document.hidden to false after MainActivity.onResume(); retry cleanly.
-            if (fromNative && attempt < 4) scheduleAndroidCameraResume(attempt + 1, true);
+            if (fromNative) retryLater(attempt + 1);
             return;
           }
           if (reconnectTimer) return;
-          // Unwedge a hung initCamera if it was interrupted across pause/resume (>18 s).
-          if (camInitInFlight && typeof camInitStartedAt === 'number' && camInitStartedAt > 0 && (Date.now() - camInitStartedAt) > 18000) {
+          // Unwedge a hung initCamera if it was interrupted across pause/resume.
+          if (camInitInFlight && typeof camInitStartedAt === 'number' && camInitStartedAt > 0 && (Date.now() - camInitStartedAt) > STALE_INIT_MS) {
             camInitGen++;
             camInitInFlight = false;
             usbPowerBusy = false;
             camWaking = null;
           }
           if (camWaking || camInitInFlight) {
-            if (attempt < 4) scheduleAndroidCameraResume(attempt + 1, fromNative);
+            retryLater(Math.max(attempt, 1));   // another open is still running: wait for it, do not use up a try
             return;
           }
           if (cameraSelect && cameraSelect.value === USB_CAM_ID) return;
@@ -52648,6 +52677,7 @@ async function encodeMp4(framesObj, opts) {
             }
           }
           if (streamActive) {
+            androidResumeBeganAt = 0;
             try { if (typeof scpRefresh === 'function') scpRefresh(); } catch (e) { }
             const avLive = (typeof activeCamVideo === 'function' ? activeCamVideo() : video) || video;
             if (avLive && avLive.paused) {
@@ -52656,10 +52686,14 @@ async function encodeMp4(framesObj, opts) {
             verifyAndroidResumeFrames();
             return;
           }
+          // Every third try does what the operator's Try Again does: list the cameras again with a full check, not the quick one.
+          const hardRetry = attempt >= 2 && (attempt - 2) % 3 === 0;
+          if (hardRetry) camLabelProbed = false;
           if (!cameraSelect || !cameraSelect.value || attempt >= 1) {
             if (!cameraSelect || !cameraSelect.value) camLabelProbed = false;
-            try { await enumerateCameras({ noProbe: !!(cameraSelect && cameraSelect.value) }); } catch (e) { }
-            if (document.hidden || androidAppPaused || streamActive || camInitInFlight) return;
+            try { await enumerateCameras({ noProbe: !!(cameraSelect && cameraSelect.value) && !hardRetry }); } catch (e) { }
+            if (document.hidden || androidAppPaused || streamActive) return;
+            if (camInitInFlight) { retryLater(Math.max(attempt, 1)); return; }
           }
           // Refresh idle timers so returning after being minimized for a while does not immediately re-sleep.
           try { if (typeof usbTouchAt === 'number') usbTouchAt = Date.now(); } catch (e) { }
@@ -52671,13 +52705,14 @@ async function encodeMp4(framesObj, opts) {
             try { ok = !!(await initCamera((cameraSelect && cameraSelect.value) || null)); } catch (e) { }
           }
           if (ok && streamActive) {
+            androidResumeBeganAt = 0;
             try { if (typeof scpRefresh === 'function') scpRefresh(); } catch (e) { }
             verifyAndroidResumeFrames();
             return;
           }
-          if (!ok && attempt < 4 && !document.hidden && !androidAppPaused && !streamActive && !camInitInFlight && !reconnectTimer) {
-            if (attempt === 0) scheduleAndroidCameraResume(true, fromNative);
-            else scheduleAndroidCameraResume(attempt + 1, fromNative);
+          if (!document.hidden && !androidAppPaused && !streamActive && !reconnectTimer) {
+            try { usbLog('android-resume-retry', { attempt: attempt, hard: hardRetry, deviceId: (cameraSelect && cameraSelect.value) || '' }); } catch (e) { }
+            retryLater(attempt + 1);
           }
         }, delayMs);
       }

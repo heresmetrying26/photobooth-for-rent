@@ -756,7 +756,7 @@ test('Android exit/reopen camera teardown, QR kiosk safety, auto-return timer, a
   assert(page.includes('window.__pbReleaseCameraNow = releaseBuiltInCameraNow'), 'booth exposes __pbReleaseCameraNow');
   assert(page.includes('window.__pbAppLifecycle = pbAppLifecycle'), 'booth exposes __pbAppLifecycle');
   assert(page.includes('function openAndroidBridgeActivity('), 'booth releases built-in camera cleanly before launching Android Bridge activities');
-  assert(page.includes('function scheduleAndroidCameraResume(') && page.includes('scheduleAndroidCameraResume(true, fromNative)'), 'booth defines scheduleAndroidCameraResume with automatic retry');
+  assert(page.includes('function scheduleAndroidCameraResume(') && page.includes('retryLater(attempt + 1)') && page.includes('function androidResumeGiveUp('), 'booth defines scheduleAndroidCameraResume with automatic retry');
   assert(page.includes('Camera did not respond in time') && page.includes('err._pbTimeout = true;') && page.includes('if (e && e._pbTimeout) { gumTimedOut = true; break; }'), 'openCameraStream caps hung getUserMedia timeouts instead of retrying 13 times');
   assert(page.includes('html.pb-android *') && page.includes('backdrop-filter: none !important;'), 'Android disables expensive backdrop-filter blur over live camera');
 
@@ -811,6 +811,7 @@ await testAsync('Huawei Bridge exit & long background minimize: Back camera (Cam
   h.androidResumeCamTimer = null;
   h.androidResumeFrameTimer = null;
   h.androidResumeFreezeRecoveries = 0;
+  h.androidResumeBeganAt = 0;
   h.camInitStartedAt = 0;
   h.stopVideoFrames = () => { };
   h.activeCamVideo = () => h.scpVideo;
@@ -825,6 +826,8 @@ await testAsync('Huawei Bridge exit & long background minimize: Back camera (Cam
     'pbAppLifecycle',
     'verifyAndroidResumeFrames',
     'scheduleAndroidCameraResume',
+    'androidResumeDelayMs',
+    'androidResumeGiveUp',
     'openAndroidBridgeActivity',
     'isAndroidBuiltInSteady',
   ].map(pageFunction).join('\n'), h);
@@ -956,6 +959,7 @@ await testAsync('Huawei resume resilience: zombie streamActive with ended/muted 
   h.androidResumeCamTimer = null;
   h.androidResumeFrameTimer = null;
   h.androidResumeFreezeRecoveries = 0;
+  h.androidResumeBeganAt = 0;
   h.camInitStartedAt = 0;
   h.stopVideoFrames = () => { };
   h.activeCamVideo = () => h.scpVideo;
@@ -969,6 +973,8 @@ await testAsync('Huawei resume resilience: zombie streamActive with ended/muted 
     'pbAppLifecycle',
     'verifyAndroidResumeFrames',
     'scheduleAndroidCameraResume',
+    'androidResumeDelayMs',
+    'androidResumeGiveUp',
   ].map(pageFunction).join('\n'), h);
 
   h.camLabelProbed = true;
@@ -1000,6 +1006,182 @@ await testAsync('Huawei resume resilience: zombie streamActive with ended/muted 
   assert.equal(opens, 3, 'focus recovers camera when returning from floating window / overlay');
   assert.equal(h.streamActive, true);
   if (h.androidResumeFrameTimer) clearTimeout(h.androidResumeFrameTimer);
+});
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Android: Home button, then back to the booth (client report 2026-12-21, Galaxy Tab A11 + Infinix XPAD 20 Pro).
+// The camera is let go when the app goes to the background and must come back by itself. On a slow tablet the first
+// reopen can fail or hang for a while; the automatic retries used to spend their whole budget (about 8 s) on that, then
+// stopped silently, so the live view stayed blank until the operator opened Camera settings and tapped Try Again.
+// These tests run the page's real resume functions on a fake clock (instant, deterministic).
+// ---------------------------------------------------------------------------------------------------------------------
+function makeFakeClock() {
+  let now = 1800000000000, nextId = 0;
+  const timers = new Map();
+  class FakeDate extends Date {
+    constructor(...a) { if (a.length) super(...a); else super(now); }
+    static now() { return now; }
+  }
+  const flush = () => new Promise(r => setImmediate(r));
+  return {
+    FakeDate,
+    now: () => now,
+    setTimeout(fn, ms) { const id = ++nextId; timers.set(id, { at: now + (ms || 0), fn }); return id; },
+    clearTimeout(id) { timers.delete(id); },
+    async advance(ms) {
+      const end = now + ms;
+      for (;;) {
+        await flush();
+        let id = 0, at = Infinity;
+        for (const [k, t] of timers) if (t.at < at) { at = t.at; id = k; }
+        if (!id || at > end) break;
+        now = Math.max(now, at);
+        const t = timers.get(id); timers.delete(id);
+        try { t.fn(); } catch (e) { }
+      }
+      now = end;
+      await flush();
+    },
+  };
+}
+
+// mode(): 'ok' | 'busy' (NotReadableError at once) | 'hang' (getUserMedia never answers)
+function makeResumeRig(clock, mode) {
+  const stats = { opens: 0, attempts: 0 };
+  const h = makeHarness({
+    curStep: 4,
+    inSetup: true,
+    scpVisible: true,
+    devices: [
+      { kind: 'videoinput', deviceId: 'cam_back_0', label: '' },
+      { kind: 'videoinput', deviceId: 'cam_front_1', label: '' },
+    ],
+    onGum: () => {
+      stats.attempts++;
+      const m = mode();
+      if (m === 'busy') { const e = new Error('Could not start video source'); e.name = 'NotReadableError'; throw e; }
+      if (m === 'hang') return new Promise(() => { });
+      stats.opens++;
+      const trk = {
+        readyState: 'live',
+        muted: false,
+        stop() { this.readyState = 'ended'; },
+        addEventListener() { },
+        getSettings: () => ({ deviceId: 'cam_back_0', facingMode: 'environment', width: 1280, height: 720 }),
+      };
+      [h.scpVideo, h.video].forEach(v => { v.videoWidth = 1280; v.videoHeight = 720; v.readyState = 4; });
+      return { getVideoTracks: () => [trk], getTracks: () => [trk] };
+    },
+  });
+  h.setTimeout = clock.setTimeout; h.clearTimeout = clock.clearTimeout; h.Date = clock.FakeDate;
+  h.console = Object.assign(Object.create(console), { error() { } });   // the page logs every failed open; expected here
+  h.DESK_STANDALONE = false;
+  h.state = 'idle';
+  h.rvfcCount = 0;
+  h.usbPowerBusy = false;
+  h.camSleepPromise = null;
+  h.camDeep = false;
+  h.usbTouchAt = clock.now();
+  h.usbWantAt = clock.now();
+  h.androidAppPaused = false;
+  h.androidPauseHoldUntil = 0;
+  h.androidLifecycleEpoch = 0;
+  h.androidLastResumeAt = 0;
+  h.androidResumeCamTimer = null;
+  h.androidResumeFrameTimer = null;
+  h.androidResumeFreezeRecoveries = 0;
+  h.androidResumeBeganAt = 0;
+  h.camInitStartedAt = 0;
+  h.stopVideoFrames = () => { };
+  h.activeCamVideo = () => h.scpVideo;
+  h.scpRefresh = () => { };
+  vm.runInContext([
+    'releaseBuiltInCameraNow',
+    'pbAppLifecycle',
+    'verifyAndroidResumeFrames',
+    'scheduleAndroidCameraResume',
+    'androidResumeDelayMs',
+    'androidResumeGiveUp',
+    'camLiveWake',
+  ].map(pageFunction).join('\n'), h);
+  h.camLabelProbed = true;
+  return { h, stats };
+}
+
+async function openThenGoHomeAndReturn(clock, rig, modeRef, modeAfterReturn) {
+  const { h } = rig;
+  await h.enumerateCameras({ noProbe: true });
+  h.cameraSelect.value = 'cam_back_0';
+  const first = h.initCamera('cam_back_0');
+  await clock.advance(200);
+  assert.equal(await first, true, 'camera opens before Home is pressed');
+  // Home pressed: MainActivity.onStop -> JS pause
+  h.pbAppLifecycle('pause', 1);
+  h.document.hidden = true;
+  [h.scpVideo, h.video].forEach(v => { v.videoWidth = 0; v.videoHeight = 0; });
+  assert.equal(h.streamActive, false, 'camera is let go in the background');
+  await clock.advance(5000);
+  // Back to the booth: MainActivity.onResume -> JS resume, then the page becomes visible
+  modeRef.value = modeAfterReturn;
+  h.document.hidden = false;
+  h.pbAppLifecycle('resume', 2);
+}
+
+await testAsync('Android Home and back: a camera that stays busy for 15 s after returning is still recovered by itself', async () => {
+  const clock = makeFakeClock();
+  const modeRef = { value: 'ok' };
+  const rig = makeResumeRig(clock, () => modeRef.value);
+  await openThenGoHomeAndReturn(clock, rig, modeRef, 'busy');
+  const { h } = rig;
+  await clock.advance(15000);          // the tablet keeps the camera busy for 15 s (the old code gave up after about 8 s)
+  modeRef.value = 'ok';
+  await clock.advance(60000);
+  assert.equal(h.streamActive, true, 'live view is back without the operator tapping Try Again');
+  assert(h.currentStream, 'stream is open');
+  assert.equal(h.cameraError.style.display, 'none', 'no error left on screen');
+});
+
+await testAsync('Android Home and back: a first reopen that hangs for 40 s is still recovered (guard)', async () => {
+  const clock = makeFakeClock();
+  const modeRef = { value: 'ok' };
+  const rig = makeResumeRig(clock, () => modeRef.value);
+  await openThenGoHomeAndReturn(clock, rig, modeRef, 'hang');
+  const { h } = rig;
+  await clock.advance(40000);          // getUserMedia never answers
+  modeRef.value = 'ok';                // the camera is free again
+  await clock.advance(60000);
+  assert.equal(h.streamActive, true, 'live view is back after a hung first reopen');
+  assert.equal(h.camInitInFlight, false, 'no open left wedged');
+});
+
+await testAsync('Android Home and back: normal case still reopens once, quickly, with no extra camera opens', async () => {
+  const clock = makeFakeClock();
+  const modeRef = { value: 'ok' };
+  const rig = makeResumeRig(clock, () => modeRef.value);
+  await openThenGoHomeAndReturn(clock, rig, modeRef, 'ok');
+  const { h, stats } = rig;
+  await clock.advance(3000);
+  assert.equal(h.streamActive, true, 'camera back within 3 s');
+  assert.equal(stats.opens, 2, 'exactly one reopen after Home (first open + one reopen)');
+  assert.equal(h.cameraError.style.display, 'none');
+});
+
+await testAsync('Android Home and back: a camera that never returns stops retrying, says so on screen and logs it', async () => {
+  const clock = makeFakeClock();
+  const modeRef = { value: 'ok' };
+  const rig = makeResumeRig(clock, () => modeRef.value);
+  await openThenGoHomeAndReturn(clock, rig, modeRef, 'busy');
+  const { h, stats } = rig;
+  await clock.advance(150000);
+  assert.equal(h.streamActive, false);
+  assert.equal(h.cameraError.style.display, 'flex', 'the screen shows the message with Try Again, not a blank picture');
+  assert.equal(h.cameraErrorText.textContent, 'TimeoutError', 'shown as the camera-did-not-respond message');
+  assert(/name === 'TimeoutError'\) \{\s*return 'The camera did not respond in time\. Tap Try Again/.test(page), 'that message tells the operator to tap Try Again');
+  assert(rig.h._state.logs.some(l => l.kind === 'android-resume-giveup'), 'give-up is written to the diagnostics log');
+  const after = stats.attempts;
+  await clock.advance(120000);
+  assert.equal(stats.attempts, after, 'no endless retry loop after giving up');
 });
 
 console.log('\n' + passed + ' checks passed' + (process.exitCode ? ', with failures' : ''));

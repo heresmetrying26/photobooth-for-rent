@@ -70618,6 +70618,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       //   - Default "High (360 dpi)" on ESC/P-R (USB, Wi-Fi :9100, or LPD :515): render at 360 dpi (1440 x 2160, 1:1 with setj — no 1.2x upscale blur).
       //   - IPP (USB or Wi-Fi): stay at standard 300 dpi (1200 x 1800 -> 1264 x 1833 bleed). Sending 600 dpi (2526 x 3666, ~9.3 MP)
       //     stalls the L8050's low-RAM embedded IPP JPEG decoder (blinking LED for 10+ min and 0x0507 server-error-busy on retries).
+      //   - iPad app sending Epson's own driver job (the printer gets 720 dpi on High and Normal): 600 dpi (2400 x 3600), the size the
+      //     finished picture already has on an iPad (offlineOutputScale 2x), so nothing is thrown away and the app only enlarges it 1.2x
+      //     (it was 360 dpi on High and 300 on Normal, enlarged 2x / 2.4x: soft). Draft and 3 GB iPads stay at 360.
+      function iosL8050DriverMode(p, o) {
+        try { return typeof iosEscprDriverJob === 'function' && iosEscprDriverJob(p) && (o || wifiOpts(p)).escprStyle !== 'rgb'; } catch (e) { return false; }
+      }
       function l8050DpiFor(paper) {
         try {
           const p = wifiPrinter;
@@ -70625,6 +70631,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (Math.abs(Math.min(paper.w, paper.h) - 101.6) > 1.5 || Math.abs(Math.max(paper.w, paper.h) - 152.4) > 1.5) return 0;
           const o = wifiOpts(p);
           const lowIos = !!(window && window.__PB && window.__PB.iosLowRam);
+          if (iosL8050DriverMode(p, o)) return (lowIos || o.quality === 'draft') ? 360 : 600;
           if (o.quality === 'high720' && (p.epsonL || p.escpr || (p.ipp && epsonLNetPrinter(p)))) return lowIos ? 360 : 720;
           if ((p.epsonL || p.escpr) && !p.ipp && (o.quality === 'high' || !o.quality)) return 360;
           return 0;
@@ -70905,7 +70912,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const _epsonSheet = !!(paper && !paper.receipt && paper.w <= 60 && Math.abs(paper.h - 152.4) <= 6 && _wp && !_wp.dialog && ((typeof isEpsonL8050 === 'function' && isEpsonL8050(_wp)) || _wp.epsonL || _wp.escpr));
         const _pair = !!(_epsonSheet && !(printPrefs && printPrefs.singleStrip));
         const sheetPaper = _epsonSheet ? Object.assign({}, paper, { w: 101.6, h: 152.4 }) : paper;
-        const dpi = canonDpiFor(sheetPaper) || l8050DpiFor(sheetPaper) || PRINT_DPI;
+        let dpi = canonDpiFor(sheetPaper) || l8050DpiFor(sheetPaper) || PRINT_DPI;
+        if (dpi === 600 && iosL8050DriverMode(_wp) && sheetStripItems().length > 2) dpi = 360;   // many different sheets at once: every page is held in the iPad's memory together
         const sheetDpi = l3210DpiFor(sheetPaper) || dpi;
         return sheetStripItems().map(function (it) {
           const src = stampTrialMark(composeSingleFrame(sheetPieceById(it.f), shotCanvases, it));
@@ -77571,7 +77579,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var isSelphy = (typeof isSelphyName === 'function' && isSelphyName(targetName));
         var isDyeSub = !isSelphy && typeof isDyeSubPrinter === 'function' && isDyeSubPrinter(targetName) &&
           !(typeof isInstaxPrinter === 'function' && isInstaxPrinter(targetName));
-        var isWinL8050 = !!c._pbWinL8050;
+        var isWinL8050 = !!c._pbWinL8050 || (c._pbDpi === 600 && typeof wifiPrinter !== 'undefined' && iosL8050DriverMode(wifiPrinter));   // the iPad's 600 dpi L8050 page gets the same light sharpen
         if (!isPm && !isSelphy && !isDyeSub && !isWinL8050) return;
         // Dye-sub alone: 0.25, light, because its page now prints pixel for pixel (measured on a 1239 x 1845 DNP sheet: finest detail
         // 0.91 unsharpened, 1.10 at 0.25, 1.18 at 0.35). Photoman and SELPHY keep their amounts.

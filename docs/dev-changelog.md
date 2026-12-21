@@ -51,6 +51,21 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Not changed (gap, not a regression):** the OK-to-post tick, the 1-5 rating and the last-session thumbnail exist on the main screen only, so guests using a second monitor or tablet never see them (their files are tagged _PRIVATE).
 - **Tests:** new `scripts/test-no-qr-guest-screens.mjs` runs the real `showQr` lines from the sources and the built page.
 
+## 2026-12-21 - iPad + Epson L8050: sharper 4x6 prints (unreleased; ship with the smear fix below)
+
+- **Cause:** the driver job prints at 720 dpi, but the booth still built the page at 360 dpi (High) or 300 (Normal), so the app enlarged it 2x / 2.4x. The finished picture on an iPad is 2400 x 3600 (offlineOutputScale 2x), so that detail was thrown away.
+- **Change (`booth.src.html`):** `iosL8050DriverMode`; `l8050DpiFor` returns 600 for the iPad driver job on 4x6 (High and Normal). Draft, 3 GB iPads, Simple mode, older iPad apps, Android and other sizes keep their size. `pbPrintOutputSharpen` gives that page the Windows L8050 amount (0.3). `buildStripPages` drops to 360 for 3+ different sheets at once (memory).
+- **iPad app:** the "stretched picture" hint now starts below 80% of print size (was 90%), so a 600 dpi page is not flagged.
+- **Simulated:** difference from the finished picture 17.2 (360 dpi) to 1.7 (600 dpi); 720 gives no more (1.8). Page is 8.6 MP, about 35 MB while printing.
+- **Not tried** on a real iPad or L8050. Watch the first print log for memory warnings and "longest gap".
+
+## 2026-12-21 - Epson L8050 4x6 smeared sideways: RHV2 band encoder run length off by one (unreleased; needs a new iPad build)
+
+- **Report (Pia, iPad 1.1.120, L8050 matte 4x6 borderless, High and Normal):** text and picture rows smeared sideways, borders broken beside them, blank areas clean. Jobs complete, printer ready, no send gaps over 42 ms, so not Wi-Fi, ink or quality.
+- **Cause:** for a new colour, Epson's encoder (`RGBXVip2Rhv2Compress` in libescpr2, read from its disassembly, 1.2.24) writes the first pixel plus the count of pixels AFTER it. Ours wrote the full count, so the printer drew one pixel too many per new colour inside each 16-row band. The round-trip test missed it because its decoder had the same mistake.
+- **Fix:** `r6c = k - i - 1` in `EscprLpdPrint.swift`, `EscprJob.kt` (RHV2 is opt-in there) and `desktop/lib/escprusb.mjs`. Test decoder corrected, hand-worked bytes added (`97a2f007`).
+- **Checked:** old encoder through the corrected decoder reproduces the client's smear; new encoder 0 wrong samples of 40 million on a 720 dpi page. test-epson-l8050 (same 1 old failure, `l8050Offer720`), test-ipad-l8050-driver-job, simulate-ipad-l8050-print, test-decode-escpr-job. **Not run against Epson's own compiled encoder, Swift/Kotlin not compiled, no real L8050 print yet.**
+
 ## 2026-12-21 - Android: camera did not come back after Home; locked booth pins the app (unreleased; needs a new Android build, target next Android version)
 
 - **Report (client Alfie, trial on Samsung Galaxy Tab A11 and Infinix XPAD 20 Pro, Android app in Offline mode):** (1) the booth lock does not stop the tablet's Home button; (2) after Home and back to the booth there is no camera picture until she opens Camera settings and taps Try Again. Not seen on Windows or iPad (not tried there).

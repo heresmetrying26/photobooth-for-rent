@@ -4,6 +4,7 @@
 // What this proves: the page is built from the numbers Epson's own Windows driver sends for a 4 x 6 in borderless job, and a printer
 // that starts a 1:1 page at the corner of that print area puts the picture on the sheet edge to edge (within half a pixel).
 // What it CANNOT prove: that the L8050's own IPP path really starts the page at that corner (it needs one real print).
+import { rhv2CompressChannel as desktopRhv2 } from '../desktop/lib/escprusb.mjs';
 import { strict as assert } from 'node:assert';
 import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -405,7 +406,7 @@ test('Android borderless: wifiSave preserves borderless when switching from anot
   assert.ok(/window\._pfSeedBorderless\(p\.name\)/.test(wsSrc), 'wifiSave seeds borderless=true directly into the picked printer profile');
   assert.ok(/window\._pfSeedBorderless = function \(name\)/.test(html), '_pfSeedBorderless helper exported');
   assert.ok(/var defaultBl = false;\s*if \(!printOptsMap\[k\] && k\)/.test(html), 'loadPrintOptsForPrinter defaults borderless=true for uncustomized borderless printers');
-  assert.ok(/function buildStripPages\(key\) \{[\s\S]*?const dpi = canonDpiFor\(sheetPaper\) \|\| l8050DpiFor\(sheetPaper\) \|\| PRINT_DPI;/.test(html), 'buildStripPages uses hi-res L8050 DPI');
+  assert.ok(/function buildStripPages\(key\) \{[\s\S]*?(?:const|let) dpi = canonDpiFor\(sheetPaper\) \|\| l8050DpiFor\(sheetPaper\) \|\| PRINT_DPI;/.test(html), 'buildStripPages uses hi-res L8050 DPI');
 
   // 4. NetPrintBridge.kt tries 3mm margins before dropping paper size (no-media), maps high720 -> High in IPP/PWG, and matches underscore USB L8050 names
   const kt = readFileSync(join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'photobooth4u', 'booth', 'NetPrintBridge.kt'), 'utf8');
@@ -649,7 +650,7 @@ test('Epson L8050 RHV2 bsnd lossless roundtrip using EscprJob.kt tables + option
         const diff = i > 0 ? ((r10 - (src[i - 1] & 0xff)) & 0xff) : r10;
         let j, r6c;
         if (i + 1 === n) { j = n; r6c = 0; }
-        else { let k = i + 1; while (k < n && (src[k] & 0xff) === r10) k++; j = k; r6c = k - i; }
+        else { let k = i + 1; while (k < n && (src[k] & 0xff) === r10) k++; j = k; r6c = k - i - 1; }
         if (ebp === 4 && prevR34 === r6c) {
           if (!emitBits(0, 1) || !emitBits(CODE[diff], LENG[diff])) { overflow = true; break; }
           r15 = r14; r14 = r10; ebp = 4; curR3c = r6c; i = j; continue;
@@ -774,7 +775,7 @@ test('Epson L8050 RHV2 bsnd lossless roundtrip using EscprJob.kt tables + option
         const prev = outPos > 0 ? out[outPos - 1] : 0;
         const val = (prev + diff) & 0xff;
         r15 = r14; r14 = val; ebp = 4; curR3c = prevR34;
-        pushRun(val, prevR34);
+        pushRun(val, prevR34 + 1);
       } else if (mode === 'new') {
         const diff = readHuff();
         const prev = outPos > 0 ? out[outPos - 1] : 0;
@@ -786,7 +787,7 @@ test('Epson L8050 RHV2 bsnd lossless roundtrip using EscprJob.kt tables + option
           const run = readRun();
           if (curR3c === run) prevR34 = run;
           r15 = r14; r14 = val; ebp = 4; curR3c = run;
-          pushRun(val, run);
+          pushRun(val, run + 1);
         }
       } else {
         while (outPos < n) {
@@ -825,6 +826,18 @@ test('Epson L8050 RHV2 bsnd lossless roundtrip using EscprJob.kt tables + option
     const dec = rhv2Decompress(comp, raw.length);
     assert.equal(Buffer.compare(dec, raw), 0, 'RHV2 pattern ' + pi + ' roundtrips bit-for-bit');
   }
+
+  // A new colour = one pixel + the pixels AFTER it (libescpr2 RGBXVip2Rhv2Compress). A round trip through our own decoder cannot catch a
+  // wrong count when both sides share it, so these bytes are worked out by hand from Epson's encoder: 5 5 5 9 9 9 9 9 is
+  // new(4 bits 7) +5(0x29/6) run 2(0/3), new(2 bits 1) +4(0x21/6) to-the-end(0x3F/7) = 97 a2 f0 07. With the full count (up to
+  // 2026-12-21) an iPad L8050 print came out smeared sideways wherever the colour changed.
+  const vec = Buffer.from([5, 5, 5, 9, 9, 9, 9, 9]);
+  assert.equal(rhv2CompressChannel(vec, 8).toString('hex'), '97a2f007', 'RHV2 new colour run = pixels after the first');
+  assert.equal(Buffer.from(desktopRhv2(vec, 8)).toString('hex'), '97a2f007', 'laptop app RHV2 encoder writes the same bytes');
+  for (const [name, src] of [['Android', escKt], ['iPad', readFileSync(join(ROOT, 'ios', 'photobooth4u', 'EscprLpdPrint.swift'), 'utf8')]]) {
+    assert.ok(/r6c = k - i - 1\b/.test(src) && !/r6c = k - i\s*[\r\n;]/.test(src), name + ' RHV2 encoder: new colour run = pixels after the first');
+  }
+  for (const raw of patterns) assert.equal(Buffer.compare(rhv2Decompress(Buffer.from(desktopRhv2(raw, raw.length)), raw.length), raw), 0, 'laptop app RHV2 roundtrip');
 
   // Optional local check against real Windows L8050 driver spool if present on developer machine
   const winSpool = 'C:\\temp\\pb4u-quick-l8050.prn';

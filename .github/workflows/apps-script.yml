@@ -1,0 +1,93 @@
+name: Apps Script relay
+
+# Puts apps-script/upload.gs into the live Google Apps Script relay and publishes it as a new version of the SAME deployment,
+# so the web app URL (DRIVE_SCRIPT_URL) never changes. Runs when upload.gs changes on main, or by hand (Actions > Run workflow).
+# Setup and how it works: docs/apps-script-auto-deploy.md
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps-script/upload.gs']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-script-relay
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+      GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+      GAS_DEPLOYMENT_ID: ${{ vars.GAS_DEPLOYMENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Is it set up?
+        id: setup
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$GAS_SCRIPT_ID" ]; then
+            echo "::notice::Apps Script auto-deploy is not set up yet (secrets CLASPRC_JSON and GAS_SCRIPT_ID). Nothing deployed. See docs/apps-script-auto-deploy.md"
+            echo "ready=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check the relay code
+        if: steps.setup.outputs.ready == 'yes'
+        run: |
+          cp apps-script/upload.gs /tmp/upload-check.js
+          node --check /tmp/upload-check.js
+          npm ci --no-audit --no-fund
+          node scripts/test-gas-sync.mjs
+          node scripts/test-guest-email.mjs
+          node scripts/test-upload-subfolders.mjs
+
+      - name: Pull the live project
+        if: steps.setup.outputs.ready == 'yes'
+        run: |
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          chmod 600 ~/.clasprc.json
+          mkdir -p /tmp/gas && cd /tmp/gas
+          printf '{"scriptId":"%s","rootDir":"."}' "$GAS_SCRIPT_ID" > .clasp.json
+          npx --yes @google/clasp@2.4.2 pull
+          ls -la
+
+      - name: Replace only the upload relay file
+        if: steps.setup.outputs.ready == 'yes'
+        run: node scripts/gas-sync.mjs /tmp/gas "${GITHUB_SHA::7}"
+
+      - name: Push and publish a new version of the same deployment
+        if: steps.setup.outputs.ready == 'yes'
+        run: |
+          DEP="${GAS_DEPLOYMENT_ID:-$(node scripts/gas-sync.mjs --deployment-id)}"
+          echo "Deployment ending in ${DEP: -4}"
+          cd /tmp/gas
+          npx --yes @google/clasp@2.4.2 push --force
+          npx --yes @google/clasp@2.4.2 deploy --deploymentId "$DEP" --description "main ${GITHUB_SHA::7}"
+          echo "DEP=$DEP" >> "$GITHUB_ENV"
+
+      - name: Check the live relay answers with this build
+        if: steps.setup.outputs.ready == 'yes'
+        run: |
+          want="${GITHUB_SHA::7}"
+          for i in 1 2 3 4 5 6; do
+            body=$(curl -sL --max-time 30 "https://script.google.com/macros/s/$DEP/exec" || true)
+            echo "try $i: $body"
+            if echo "$body" | grep -q "\"build\":\"$want\""; then echo "Relay is live with build $want."; exit 0; fi
+            sleep 10
+          done
+          echo "::error::The relay did not answer with build $want. Check Apps Script > Deploy > Manage deployments."
+          exit 1
+
+      - name: Clean up
+        if: always()
+        run: rm -f ~/.clasprc.json

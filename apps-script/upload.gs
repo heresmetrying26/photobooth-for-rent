@@ -8,10 +8,14 @@
 // Setup: Project Settings (gear icon) → Script Properties → add
 //   UPLOAD_SECRET = <the exact same value as UPLOAD_SECRET in Netlify>
 // then Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy.
+// Once set up (docs/apps-script-auto-deploy.md), GitHub does the paste and the new version by itself whenever this file
+// changes on main.
 // The first deploy after adding email asks for the "Send email as you" permission: allow it.
 // Emails ("Forgot your code?") are sent from this Google account (about 100 a day on a free account).
 
 var ROOT_FOLDER_ID = '1gwMiPTDJzqYKevAZmscPvCzpM5937a8y';
+// Set by the GitHub "Apps Script relay" workflow to the commit it deployed; "manual" when pasted by hand.
+var RELAY_BUILD = 'manual';
 var MAX_IMAGE_BASE64 = 40 * 1024 * 1024; // larger GIF sessions; gallery relay caps downloads at 30 MB
 
 // ---------- ticket check ----------
@@ -530,6 +534,6 @@ function doGet(e) {
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
   }
-  return ContentService.createTextOutput(JSON.stringify({ ok: true, message: 'Photo booth relay is live.' }))
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, message: 'Photo booth relay is live.', build: RELAY_BUILD }))
     .setMimeType(ContentService.MimeType.JSON);
 }

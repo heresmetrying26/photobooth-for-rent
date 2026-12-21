@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-21 - Release Desktop 1.1.198 (`desktop-v1.1.198`) / Android 1.2.118 (versionCode 320) / iPad & iPhone 1.1.121 (build 130) & Website
+
+- **What this ships:** everything on `main` marked unreleased in the entries below: video guestbook picture / sound / DSLR exposure (`desktop/lib/spin.mjs`), GIF picture settings and moving GIFs on the video exposure, camera Photo | Video tabs, live view ISO Auto off by default, "Are you ready?" and "No QR" following Setup (PRs #27 and #28), the Epson L8050 RHV2 smear fix (`EscprLpdPrint.swift`, `EscprJob.kt`, `desktop/lib/escprusb.mjs`), iPad 600 dpi L8050 4x6, and the Android Home / camera-resume and screen-pinning changes (`MainActivity.kt`).
+- **Versions:** `desktop/package.json` + lock 1.1.197 -> 1.1.198 and `APP_RELEASES`; `android/app/build.gradle` 319 / 1.2.117 -> 320 / 1.2.118 (`android-version.mjs` is generated from it); iPad `project.pbxproj` build 129 -> 130, marketing 1.1.120 -> 1.1.121, `AppLicence.swift`. Helper, Roving, Rush ID and 360 apps unchanged. Client notes: three entries at the top of `NOTES`.
+- **Merge:** PR #28 (includes #27) merged into `main` after resolving two conflicts with the Epson commit (`docs/dev-changelog.md` kept both sides, `netlify/lib/booth.mjs` rebuilt). PR #26 (Android GoPro 360, draft, "not compiled or tested yet") was NOT merged.
+- **Checks (Linux VM):** `assemble-booth.mjs --check`, `test-booth-startup`, `test-camera-quality`, `test-print-alignment`, `test-camera-worker-start`, `test-updates-notes`, `desktop/scripts/prepare.mjs` import check, and every `scripts/test-*.mjs` and `desktop/test/test-*.mjs`: 15 old tests fail the same on untouched `main` and 4 days earlier (stale checks, listed in the release summary). Real-Chrome sessions: "Are you ready?" switch on / off with one layout and with a layout pick (main still shows it with the switch off, this tree does not); camera tabs; simulated Canon GIF session.
+- **Not run (Linux workspace):** Windows `npm run dist:win` and `desktop/scripts/smoke-test.ps1`, the Mac `.dmg`, a real Android tablet (screen pinning, Home and back, USB prompts while pinned), a real iPad, a real DSLR, a real L8050. Netlify has not deployed `main` since about 09:30 Manila on 2026-12-21 (build stops on the secrets scan), so `/api/updates` still reports Desktop 1.1.196 / Android 1.2.116 until the site variable named `SECRETS_SCAN_OMIT_KEYS` is deleted and the deploy retried.
+
 ## 2026-12-21 - "Are you ready?" still showed with its Setup switch off (booth page; unreleased)
 
 - **Report (client, Messenger):** "Show animated 'Are you ready?' screen" is unticked in Setup but the screen still appears during the session.

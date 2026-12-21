@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-21 - Website: fix the photobooth4u build that stopped on the secrets scan (Website deploy only)
+
+- **Symptom:** every build of the live site (`photobooth4u`) failed in "Building" after "Scanning for secrets in code and build output": `Secret env var "SECRETS_SCAN_OMIT_KEYS"'s value detected` in 7 files (`README.md`, `docs/dev-changelog.md`, `netlify.toml`, `netlify/functions/trial.mjs`, `netlify/lib/core.mjs` x2, `scripts/test-offline-trial.mjs`). The second site `photoboothforyourevent2` built the same code fine.
+- **Cause:** the live site also has `SECRETS_SCAN_OMIT_KEYS` as a site variable in the Netlify dashboard. The scan counts dashboard variables as secrets, so it searched the code for that variable's value, the word `TRIAL_PASSWORD`, which is the name of a normal variable the code uses. The `netlify.toml` copy was not the problem (the second site has only that one).
+- **Fix tried here:** `netlify.toml` now sets `SECRETS_SCAN_OMIT_KEYS = "TRIAL_PASSWORD,SECRETS_SCAN_OMIT_KEYS"`, so the setting leaves itself out of the scan. ADMIN_PASSWORD, TOKEN_SECRET and the other keys are still scanned. Netlify's docs do not say whether the dashboard or `netlify.toml` wins when both are set, so this was tested on a pull request deploy preview before merging.
+- **If it still fails:** delete the dashboard site variable `SECRETS_SCAN_OMIT_KEYS` (Site configuration > Environment variables) and retry the deploy; `netlify.toml` already carries the setting.
+
 ## 2026-12-21 - Website: new client guide `/how-to-video-guestbook/` (Website deploy only)
 
 - **Ask (owner):** a standalone HTML guide for the video guestbook that covers the new video settings (Best quality, Camera > Settings > Video guestbook tab, Picture, Sound, camera exposure). Before this the only guestbook text was the short `#guestbook` section of `/how-to-extras/`.

@@ -787,9 +787,9 @@ enum EscprJob {
             "rotated": needsRotate,
             "bytes": Int(totalBytes)
         ]
-        // Smaller than the print area: the iPad had to enlarge it (softer print).
+        // Much smaller than the print area: the iPad had to enlarge it (softer print). The booth's 600 dpi page on a 720 dpi job (83%) is fine.
         let needW = needsRotate ? dstH : dstW, needH = needsRotate ? dstW : dstH
-        if origW > 0 && (origW < needW * 9 / 10 || origH < needH * 9 / 10) { info["enlarged"] = true }
+        if origW > 0 && (origW < needW * 8 / 10 || origH < needH * 8 / 10) { info["enlarged"] = true }
         if cfg.rhv2 { info["bands"] = bandsSent } else {
             info["rows"] = rowsSent; info["whiteRows"] = rowsWhite; info["packedRows"] = rowsPacked
         }
@@ -939,7 +939,9 @@ enum EscprJob {
                 } else {
                     var k = i + 1
                     while k < n && Int(src[k]) == r10 { k += 1 }
-                    j = k; r6c = k - i
+                    // A new colour is one pixel plus a run: Epson's encoder writes the pixels AFTER the first one. Writing the full
+                    // count made the printer draw one pixel too many at every new colour, which smeared text sideways (2026-12-21).
+                    j = k; r6c = k - i - 1
                 }
                 if ebp == 4 && prevR34 == r6c {
                     if !emitBits(0, 1) || !emitBits(rhv2Code[diff], rhv2Leng[diff]) { overflow = true; break }

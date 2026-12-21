@@ -30,6 +30,6 @@ assert.equal(run({ paper: p4x6, name: 'EPSON L8050 Series', lanStationActive: ()
 assert.ok(/winL8050Dpi = \(!useFastPoster && !_wpDirect && typeof winL8050DpiFor === 'function'\) \? winL8050DpiFor\(sheetPaper, _hp2x6\) : 0/.test(src), 'only the driver-queue path (not a direct USB / Wi-Fi printer)');
 assert.ok(/winL8050Dpi \|\| canonDpiFor\(sheetPaper\) \|\| l8050DpiFor\(sheetPaper\) \|\| l3210DpiFor\(sheetPaper\) \|\| PRINT_DPI/.test(src), 'the existing dpi chain is untouched');
 assert.ok(/\(c && c\._pbWinL8050\) \? c\.toDataURL\('image\/png'\) : \(\(paper\.receipt \|\| selphyLossless \|\| dyeSubLossless\) \? c\.toDataURL\('image\/png'\)/.test(src), 'sent as PNG');
-assert.ok(/var isWinL8050 = !!c\._pbWinL8050;/.test(src) && /isDyeSub \? 0\.25 : 0\.3/.test(src), 'light sharpen: dye-sub stays 0.25, L8050 0.3');
+assert.ok(/var isWinL8050 = !!c\._pbWinL8050 \|\| /.test(src) && /isDyeSub \? 0\.25 : 0\.3/.test(src), 'light sharpen: dye-sub stays 0.25, L8050 0.3');
 for (const k of ['winL8050DpiFor', '_pbWinL8050']) assert.ok(gen.includes(k), k + ' is in the generated protected/booth.html (run npm run build)');
 console.log('PASS: Windows L8050 page at 600 dpi, PNG, light sharpen; other printers and platforms unchanged');

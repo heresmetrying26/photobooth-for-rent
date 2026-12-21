@@ -491,10 +491,11 @@ export const NOTES = [
   {
     date: '2026-12-21', title: 'Video guestbook: its own brightness and colour, stronger noise removal and Best quality', for: ['website'],
     items: [
-      '🎥 Own picture settings: Setup, Extras, Video guestbook now has Brightness, Contrast, Colour, Cool / warm and Sharpness. They change video messages only, never your photos. Tap Adjust with the live camera to see each change and record a test that is not saved.',
+      '🎥 Own picture settings: Setup, Camera, Settings now has two tabs, Photo and Video guestbook. The Video tab has Brightness, Contrast, Colour, Cool / warm and Sharpness, and the live view above shows each change. They change video messages only, never your photos. Tap Record a test video to try it without saving.',
       '🎙️ Clearer voices: choose Off, Standard or Strong noise removal. Strong keeps the voice and takes out most music, air-con and crowd noise. You can also raise the microphone volume and choose which microphone to use. On the iPad app the sound settings do not apply yet.',
       '✨ Best quality: a new video quality choice for 1080p with more detail and larger files. Long messages adjust by themselves so they still fit and save.',
-      '📷 USB cameras in the laptop app get two more things in its next version: a separate shutter, aperture, ISO and white balance for video messages, and the chosen look saved in Full HD camera videos.'
+      '📷 USB cameras in the laptop app get two more things in its next version: sliders for a separate shutter, aperture, ISO and white balance for video messages, and the chosen look saved in Full HD camera videos.',
+      '💡 Automatic live view brightness is now off, so the live view shows what your camera is really set to. If your booth is dark or uses a flash and you want it back, open Setup, Camera, Settings and tap Auto setup under Brighter live view. An ISO you set yourself is kept.'
     ]
   },
   {

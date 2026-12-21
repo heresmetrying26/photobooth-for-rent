@@ -31,7 +31,7 @@ function vgExpApply() {
     var cam = vgExpCam(); vgExpNote = '';
     if (!cam) { vgExpProps = null; return false; }
     var pend = vgExpRead(VG_EXP_BEFORE_KEY), before = pend && pend.cam === vgExpCamName() ? pend.v : {}, want = vgExpWant();
-    if (!Object.keys(want).length && !Object.keys(before).length && !vg.tune) return true;
+    if (!Object.keys(want).length && !Object.keys(before).length && !vg.tune && !vgCamVid) return true;
     var now = await cam.getExposure();
     vgExpProps = now && now.supported ? now : null;
     if (!vgExpProps) return false;
@@ -76,23 +76,90 @@ function vgExpRestore() {
     return !bad.length;
   });
 }
-// Setup: the choices this camera has. Shown while adjusting with the live camera, when the camera can be set from here.
-function vgExpUi() {
-  var box = document.getElementById('gbExpBox'); if (!box) return;
-  var on = !!(vg.tune && vgExpProps); box.style.display = on ? '' : 'none'; if (!on) return;
-  var want = vgExpWant(), any = false;
+// ---- The sliders: Setup > Camera > Settings > Video guestbook (and beside the picture while recording a test) ----
+var vgCamVid = false, vgCamVidCam = null;        // the Video tab is open: the camera itself runs on the video settings, so the live view shows them
+function vgExpList(k) {
+  if (k === 'wb') return ((vgExpProps && vgExpProps.wbChoices) || []).map(function (x) { return [Number(x.v), String(x.label || ('WB ' + x.v))]; });
+  return PB_CAM_SETTING_CHOICES[k].filter(function (v) { return k !== 'shutter' || (v <= 1 / 25 && v >= 1 / 1000); }).map(function (v) { return [v]; });      // slower than 1/25 s cannot be filmed at 25-30 pictures a second
+}
+function vgExpNear(k, v) {
+  var l = vgExpList(k), b = 0, d = Infinity;
+  l.forEach(function (o, i) { var x = k === 'wb' ? Math.abs(o[0] - v) : Math.abs(Math.log(o[0] / v)); if (x < d) { d = x; b = i; } });
+  return b;
+}
+// The camera's photo values: what it had before the guestbook changed anything.
+function vgExpPhoto() {
+  var pend = vgExpRead(VG_EXP_BEFORE_KEY), before = pend && pend.cam === vgExpCamName() ? pend.v : {}, o = {};
+  if (!vgExpProps) return o;
   VG_EXP_FIELDS.forEach(function (f) {
-    var k = f[0], sel = document.getElementById(f[1]), row = sel.closest('.fb-row'), list;
-    if (k === 'wb') list = (vgExpProps.wbChoices || []).map(function (x) { return [Number(x.v), String(x.label || ('WB ' + x.v))]; });
-    else list = PB_CAM_SETTING_CHOICES[k].filter(function (v) { return k !== 'shutter' || (v <= 1 / 25 && v >= 1 / 1000); }).map(function (v) { return [v, camSettingsFormat(k, v)]; });
-    var can = !!(vgExpProps.set && vgExpProps.set[k]) && list.length; row.style.display = can ? '' : 'none'; if (!can) return;
-    any = true;
-    var opts = [['', 'Same as photos']].concat(list), sig = opts.length + '|' + opts[opts.length - 1][1];
-    if (sel.dataset.sig !== sig) {
-      sel.dataset.sig = sig; sel.replaceChildren();
-      opts.forEach(function (o) { var e = document.createElement('option'); e.value = String(o[0]); e.textContent = o[1]; sel.appendChild(e); });
-    }
-    sel.value = want[k] === undefined ? '' : String(want[k]);
+    var k = f[0], v = before[k] !== undefined ? before[k] : k === 'shutter' ? pbSnapShutter(Number(vgExpProps[k]) || 0) : Number(vgExpProps[k]);
+    if (vgExpProps.set && vgExpProps.set[k] && vgExpNum(k, v) && vgExpList(k).length) o[k] = k === 'wb' ? v : vgExpList(k)[vgExpNear(k, v)][0];
   });
-  document.getElementById('gbExpNote').textContent = vgExpNote || (any ? 'Only while the guestbook is open. The photo settings come back when it closes.' : 'This camera is in a mode that sets the exposure itself. Turn the mode dial to M.');
+  return o;
+}
+async function vgExpSave(o, turnedOn) {
+  vgExpWrite(VG_EXP_KEY, o);
+  document.getElementById('gbExpNote').textContent = 'Setting the camera…';
+  await vgExpApply();
+  if (turnedOn && !Object.keys(o).length) vgExpNote = 'The camera is setting its exposure by itself (Auto). Turn the mode dial to M and set the ISO on the camera first.';
+  vgExpUi();
+}
+function vgExpUi() {
+  var box = document.getElementById('gbExpBox'), note = document.getElementById('gbExpNote'); if (!box || !note) return;
+  var cam = vgExpCam(), ok = !!(cam && vgExpProps); box.style.display = ok ? '' : 'none';
+  if (!ok) {
+    note.textContent = cam ? 'This camera does not let the app change its exposure. Set it on the camera, or use Brightness below.'
+      : 'Shutter, aperture, ISO and white balance show here when a supported USB camera is connected. For other cameras, use Brightness below.';
+    return;
+  }
+  var want = vgExpWant(), own = Object.keys(want).length > 0, photo = vgExpPhoto(), any = false;
+  document.getElementById('gbExpOwn').checked = own;
+  VG_EXP_FIELDS.forEach(function (f) {
+    var k = f[0], el = document.getElementById(f[1]), row = el.closest('.fb-row'), list = vgExpList(k), v = own && want[k] !== undefined ? want[k] : photo[k];
+    var can = !!(vgExpProps.set && vgExpProps.set[k]) && list.length > 0; row.style.display = can ? '' : 'none'; if (!can) return;
+    any = true; el.disabled = !own || photo[k] === undefined;
+    if (k === 'wb') {
+      var sig = list.map(function (o) { return o.join(':'); }).join('|');
+      if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.replaceChildren(); list.forEach(function (o) { var e = document.createElement('option'); e.value = String(o[0]); e.textContent = o[1]; el.appendChild(e); }); }
+      if (v !== undefined) el.value = String(v);
+    } else {
+      el.max = String(list.length - 1);
+      if (document.activeElement !== el || !own) el.value = String(v === undefined ? 0 : vgExpNear(k, v));
+      el.parentNode.querySelector('output').textContent = v === undefined ? 'Auto' : camSettingsFormat(k, own ? list[Number(el.value)][0] : v);
+    }
+  });
+  note.textContent = vgExpNote || (!any ? 'The camera is in a mode that sets the exposure itself. Turn the mode dial to M.'
+    : own ? 'Used only while the guestbook is open. Photos keep their own settings.' : 'Off: video uses the same exposure as photos.');
+}
+// Photo | Video guestbook, on the camera's Settings page.
+function vgCamMode(video) {
+  var pane = document.getElementById('camVideoPane'); if (!pane) return;
+  if (video && !extraOn('video')) video = false;
+  [['camModePhoto', !video], ['camModeVideo', video]].forEach(function (x) { var b = document.getElementById(x[0]); b.classList.toggle('on', x[1]); b.setAttribute('aria-selected', x[1] ? 'true' : 'false'); });
+  pane.hidden = !video; document.getElementById('camSettingsControls').hidden = !!video;
+  if (!video) { vgCamVidStop(); return; }
+  vgCamVidTick();
+}
+function vgCamVidStop() {
+  if (!vgCamVid) return vgExpBusy || Promise.resolve(true);
+  vgCamVid = false; vgCamVidCam = null; gbSetupPreview();
+  if (vgIsOpen()) return Promise.resolve(true);
+  return vgExpRestore().then(function () { try { camGuideProbe(); } catch (e) { } });      // the Photo tab reads the photo values again
+}
+// Leaving the tab by any way (another step, closing Setup, a guest starting) must end the video settings, so look instead of hooking every exit.
+function vgCamVidTick() {
+  var pane = document.getElementById('camVideoPane'), seen = !!pane && !pane.hidden && pane.offsetParent !== null && !document.hidden;
+  if (!seen) { vgCamVidStop(); return; }
+  if (!vgCamVid) { vgCamVid = true; gbTuneRefresh(); gbMicList(); }
+  var cam = vgExpCam();
+  if (cam !== vgCamVidCam && !vgExpBusy) { vgCamVidCam = cam; vgExpApply().then(vgExpUi); }
+}
+function vgCamModeInit() {
+  document.getElementById('camModePhoto').addEventListener('click', function () { vgCamMode(false); });
+  document.getElementById('camModeVideo').addEventListener('click', function () { vgCamMode(true); });
+  function look() {
+    var on = extraOn('video'); document.getElementById('camModeTabs').style.display = on ? '' : 'none';
+    if (!on && !document.getElementById('camVideoPane').hidden) vgCamMode(false); else vgCamVidTick();
+  }
+  setInterval(function () { try { look(); } catch (e) { } }, 700);
 }

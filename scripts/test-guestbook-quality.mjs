@@ -72,7 +72,7 @@ const J = (x) => JSON.parse(JSON.stringify(x));
     const c = { console: { warn() { } }, setTimeout, localStorage: ls, currentDeviceId: 'usb', USB_CAM_ID: 'usb', usbCam: { name: 'EOS', camera }, camGuideCamera: () => c.usbCam.camera, vg: {}, toasts: [], showToast: (t) => c.toasts.push(t), liveAssistIso: () => 0, document: { getElementById: () => null } };
     vm.createContext(c);
     const q = src('camera/photo-quality.js').replace(/\r\n/g, '\n'), take = (a, b) => q.slice(q.indexOf(a), q.indexOf(b, q.indexOf(a)));
-    vm.runInContext(take('const PB_SHUTTERS', '// The camera\'s own numbers') + take('function camSettingsFormat', 'function camSettingsClosest') + src('camera/guestbook-exposure.js'), c);
+    vm.runInContext(take('const PB_SHUTTERS', '// The camera\'s own numbers') + take('const PB_CAM_SETTING_CHOICES', 'const PB_CAM_SETTING_FIELDS') + take('function camSettingsFormat', 'function camSettingsClosest') + src('camera/guestbook-exposure.js'), c);
     return c;
   };
   const photo = { shutter: 1 / 160, f: 8, iso: 100, wb: 0 }, near = (a, b) => assert(Math.abs(a - b) < 1e-6, a + ' ' + b);
@@ -90,9 +90,13 @@ const J = (x) => JSON.parse(JSON.stringify(x));
   await a.vgExpApply(); const other = cam(photo), b = mk(other, a.localStorage); b.usbCam.name = 'D850'; await b.vgExpRestore(); assert.equal(other.log.length, 0); assert(a.localStorage.getItem('pb_vg_exp_before')); await a.vgExpRestore();
   // ISO on Auto (reported as 0) could not be put back, so it is not changed
   const auto = cam({ ...photo, iso: 0 }), d = mk(auto, store()); d.localStorage.setItem('pb_vg_dslr_exp', JSON.stringify({ iso: 1600 })); await d.vgExpApply(); assert.equal(auto.log.length, 0); assert.match(d.vgExpNote, /Auto/);
+  // Camera > Settings > Video guestbook: the switch starts from the photo values, and what is shown as "photo" is never the video value
+  const e = mk(cam(photo)); e.vgCamVid = true; await e.vgExpApply(); const from = JSON.parse(JSON.stringify(e.vgExpPhoto())); near(from.shutter, 1 / 160); assert.equal(from.iso, 100); assert.equal(from.f, 8);
+  e.localStorage.setItem('pb_vg_dslr_exp', JSON.stringify({ iso: 3200 })); await e.vgExpApply(); assert.equal(e.usbCam.camera.now.iso, 3200); assert.equal(e.vgExpPhoto().iso, 100);
+  assert(e.vgExpList('shutter').every(([v]) => v <= 1 / 25), 'a video cannot use a shutter slower than its pictures');
   // the camera refuses: one more try, then the operator is told what to set
   await a.vgExpApply(); k.fail = true; await a.vgExpRestore(); assert.equal(a.toasts.length, 0); await a.vgExpRestore(); assert.match(a.toasts[0], /ISO 100/); assert.equal(a.localStorage.getItem('pb_vg_exp_before'), null);
-  assert(/if \(!vgIsOpen\(\)\) await vgExpRestore\(\);/.test(cut('async function camEnsureLive()', 'var usbEnsureLive')), 'photos must wait for the photo settings');
+  assert(/vgCamVidTick\(\);\s+if \(!vgIsOpen\(\) && !vgCamVid\) await vgExpRestore\(\);/.test(cut('async function camEnsureLive()', 'var usbEnsureLive')), 'photos must wait for the photo settings');
   pass('DSLR: video exposure on open, photo exposure back on close, after a crash and before a photo; Auto is never touched');
 }
 

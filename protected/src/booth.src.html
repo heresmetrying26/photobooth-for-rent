@@ -8246,6 +8246,8 @@
     #gbTune .gb-sl input[type=range] { grid-area: 2 / 1 / 3 / 3; width: 100%; }
     #gbTune .fb-card + .fb-card { margin-top: 10px; }
     .gb-sl output { grid-area: 1 / 2; min-width: 34px; text-align: right; font: 700 12px 'Manrope', sans-serif; }
+    #camVideoPane .fb-card { margin-bottom: 10px; }
+    #gbTune input[type=range]:disabled { opacity: .45; }
     .gb-meter { height: 10px; border-radius: 99px; background: rgba(0, 0, 0, .12); overflow: hidden; margin: 6px 0; }
     .gb-meter i { display: block; height: 100%; width: 0; background: #2e9e5b; border-radius: 99px; transition: width .09s linear; }
     .gb-meter i.hot { background: #d9822b; }
@@ -32786,7 +32788,59 @@
           <div class="camera-tab-pane" id="camSettingsPane" role="tabpanel" aria-labelledby="camSettingsTab" tabindex="0" hidden>
             <p class="panel-label">Camera settings</p>
             <p class="panel-hint">Only controls this camera supports can be changed here. If the app cannot read its settings, you’ll see what to check.</p>
+            <div class="seg-tabs" id="camModeTabs" role="tablist" aria-label="Photo or video settings" style="display:none;">
+              <button type="button" class="on" id="camModePhoto" role="tab" aria-selected="true" aria-controls="camSettingsControls">Photo</button>
+              <button type="button" id="camModeVideo" role="tab" aria-selected="false" aria-controls="camVideoPane">Video guestbook</button>
+            </div>
             <div id="camSettingsControls"></div>
+            <div id="camVideoPane" role="tabpanel" aria-labelledby="camModeVideo" hidden>
+              <p class="panel-hint" style="margin:0 0 8px;">Only for video messages. The live view above shows these settings while this tab is open. Your photo settings come back when you leave it.</p>
+              <button type="button" class="action-btn" id="gbTuneBtn" style="margin:0 0 10px;">Record a test video</button>
+            <div id="gbTuneHome">
+              <div id="gbTune">
+                <div class="fb-card" id="gbExpCard">
+                  <p class="sub-label">Camera exposure</p>
+                  <div id="gbExpBox" style="display:none;">
+                    <label class="switch-row"><span>Use its own exposure for video</span><input type="checkbox" id="gbExpOwn"></label>
+                    <div class="fb-row gb-sl"><span class="lbl">Shutter speed</span><input type="range" id="gbExpShutter" min="0" max="1" step="1" aria-label="Shutter speed for video"><output></output></div>
+                    <div class="fb-row gb-sl"><span class="lbl">Aperture</span><input type="range" id="gbExpF" min="0" max="1" step="1" aria-label="Aperture for video"><output></output></div>
+                    <div class="fb-row gb-sl"><span class="lbl">ISO</span><input type="range" id="gbExpIso" min="0" max="1" step="1" aria-label="ISO for video"><output></output></div>
+                    <div class="fb-row"><span class="lbl">White balance</span><select id="gbExpWb" class="cam-select" aria-label="White balance for video"></select></div>
+                  </div>
+                  <p class="panel-hint" id="gbExpNote" aria-live="polite" style="margin:4px 0 0;"></p>
+                </div>
+                <div class="fb-card" id="gbPicCard">
+                  <p class="sub-label">Picture</p>
+                  <p class="panel-hint" style="margin:4px 0 6px;">Only for video messages. Your photos keep their own settings.</p>
+                  <div class="fb-row gb-sl"><span class="lbl">Brightness</span><input type="range" id="gbPicBright" min="-50" max="50" step="1" value="0" aria-label="Video brightness"><output>0</output></div>
+                  <div class="fb-row gb-sl"><span class="lbl">Contrast</span><input type="range" id="gbPicContrast" min="-50" max="50" step="1" value="0" aria-label="Video contrast"><output>0</output></div>
+                  <div class="fb-row gb-sl"><span class="lbl">Colour</span><input type="range" id="gbPicColor" min="-50" max="50" step="1" value="0" aria-label="Video colour strength"><output>0</output></div>
+                  <div class="fb-row gb-sl"><span class="lbl">Cool / warm</span><input type="range" id="gbPicWarm" min="-50" max="50" step="1" value="0" aria-label="Video cool or warm"><output>0</output></div>
+                  <div class="fb-row gb-sl" id="gbSharpRow"><span class="lbl">Sharpness</span><input type="range" id="gbPicSharp" min="0" max="50" step="1" value="0" aria-label="Video sharpness"><output>0</output></div>
+                  <button type="button" class="after-welcome-jump" id="gbPicReset" style="margin:6px 0 0;">Reset picture</button>
+                  <p class="panel-hint" id="gbPicNote" style="margin:4px 0 0; display:none;"></p>
+                </div>
+                <div class="fb-card" id="gbSoundCard">
+                  <p class="sub-label">Sound</p>
+                  <div id="gbSoundOpts">
+                    <div class="fb-row"><span class="lbl">Noise removal</span>
+                      <select id="gbNoise" class="pillify" aria-label="Background noise removal">
+                        <option value="off">Off</option>
+                        <option value="std" selected>Standard</option>
+                        <option value="strong">Strong</option>
+                      </select>
+                    </div>
+                    <p class="panel-hint" style="margin:2px 0 6px;"><b>Strong</b> keeps the voice and removes most music, air-con and crowd noise. Choose <b>Off</b> if guests will sing or play music.</p>
+                    <label class="switch-row"><span>Even out quiet and loud voices</span><input type="checkbox" id="gbLevel" checked></label>
+                    <div class="fb-row gb-sl"><span class="lbl">Microphone volume</span><input type="range" id="gbMicVol" min="50" max="250" step="10" value="100" aria-label="Microphone volume"><output>100%</output></div>
+                    <div class="fb-row"><span class="lbl">Microphone</span><select id="gbMicDev" class="cam-select" aria-label="Microphone on this device"><option value="">Automatic</option></select></div>
+                    <div id="gbMeterBox" style="display:none;"><div class="gb-meter"><i id="gbMeter"></i></div><p class="panel-hint" id="gbMeterNote" aria-live="polite" style="margin:0;"></p></div>
+                  </div>
+                  <p class="panel-hint" id="gbSoundNative" style="margin:4px 0 0; display:none;">The iPad app records the microphone itself, so these sound settings do not apply here yet.</p>
+                </div>
+              </div>
+            </div>
+            </div>
           </div>
           <div class="camera-tab-pane" id="camFocusPane" role="tabpanel" aria-labelledby="camFocusTab" tabindex="0" hidden>
             <p class="panel-label">Focus &amp; Test</p>
@@ -33071,8 +33125,8 @@
                   <label for="liveAssistSel" style="font-size:12px; font-weight:700; color:var(--ink);">Live view ISO</label>
                   <select id="liveAssistSel"
                     style="padding:5px 8px; font-size:12.5px; border-radius:6px; border:1px solid var(--line);">
-                    <option value="auto">Auto (default — brightens when dark)</option>
-                    <option value="0">Off (the camera’s own brightness)</option>
+                    <option value="0">Off (default: the camera’s own brightness)</option>
+                    <option value="auto">Auto (brightens when dark)</option>
                     <option value="200">200</option>
                     <option value="400">400</option>
                     <option value="800">800</option>
@@ -33084,7 +33138,7 @@
                 </div>
                 <p class="panel-hint" id="liveAssistMsg" aria-live="polite"
                   style="margin:6px 0 0; font-size:11.5px; line-height:1.45;"></p>
-                <p class="panel-hint" style="margin:4px 0 0; font-size:10.5px;">Auto picks the lowest bright ISO when a Canon connects. Tap Auto setup to re-measure anytime.</p>
+                <p class="panel-hint" style="margin:4px 0 0; font-size:10.5px;">Off unless you turn it on. For dark mirror booths or flash setups, tap Auto setup: it picks the lowest ISO that looks bright.</p>
               </div>
             </details>
             <div id="camGuide"
@@ -34083,51 +34137,14 @@
               </div>
             </div>
 
-            <div id="gbTuneHome">
-              <div id="gbTune">
-                <div class="fb-card" id="gbPicCard">
-                  <p class="sub-label">3 · Picture</p>
-                  <p class="panel-hint" style="margin:4px 0 6px;">Only for video messages. Your photos keep their own settings.</p>
-                  <button type="button" class="action-btn" id="gbTuneBtn" style="margin:0 0 8px;">Adjust with the live camera</button>
-                  <div class="fb-row gb-sl"><span class="lbl">Brightness</span><input type="range" id="gbPicBright" min="-50" max="50" step="1" value="0" aria-label="Video brightness"><output>0</output></div>
-                  <div class="fb-row gb-sl"><span class="lbl">Contrast</span><input type="range" id="gbPicContrast" min="-50" max="50" step="1" value="0" aria-label="Video contrast"><output>0</output></div>
-                  <div class="fb-row gb-sl"><span class="lbl">Colour</span><input type="range" id="gbPicColor" min="-50" max="50" step="1" value="0" aria-label="Video colour strength"><output>0</output></div>
-                  <div class="fb-row gb-sl"><span class="lbl">Cool / warm</span><input type="range" id="gbPicWarm" min="-50" max="50" step="1" value="0" aria-label="Video cool or warm"><output>0</output></div>
-                  <div class="fb-row gb-sl" id="gbSharpRow"><span class="lbl">Sharpness</span><input type="range" id="gbPicSharp" min="0" max="50" step="1" value="0" aria-label="Video sharpness"><output>0</output></div>
-                  <button type="button" class="after-welcome-jump" id="gbPicReset" style="margin:6px 0 0;">Reset picture</button>
-                  <p class="panel-hint" id="gbPicNote" style="margin:4px 0 0; display:none;"></p>
-                  <div id="gbExpBox" style="display:none; margin-top:10px;">
-                    <p class="sub-label" style="margin:0 0 4px;">Camera exposure for video</p>
-                    <div class="fb-row"><span class="lbl">Shutter</span><select id="gbExpShutter" class="cam-select" aria-label="Shutter for video"></select></div>
-                    <div class="fb-row"><span class="lbl">Aperture</span><select id="gbExpF" class="cam-select" aria-label="Aperture for video"></select></div>
-                    <div class="fb-row"><span class="lbl">ISO</span><select id="gbExpIso" class="cam-select" aria-label="ISO for video"></select></div>
-                    <div class="fb-row"><span class="lbl">White balance</span><select id="gbExpWb" class="cam-select" aria-label="White balance for video"></select></div>
-                    <p class="panel-hint" id="gbExpNote" aria-live="polite" style="margin:4px 0 0;"></p>
-                  </div>
-                </div>
-                <div class="fb-card" id="gbSoundCard">
-                  <p class="sub-label">4 · Sound</p>
-                  <div id="gbSoundOpts">
-                    <div class="fb-row"><span class="lbl">Noise removal</span>
-                      <select id="gbNoise" class="pillify" aria-label="Background noise removal">
-                        <option value="off">Off</option>
-                        <option value="std" selected>Standard</option>
-                        <option value="strong">Strong</option>
-                      </select>
-                    </div>
-                    <p class="panel-hint" style="margin:2px 0 6px;"><b>Strong</b> keeps the voice and removes most music, air-con and crowd noise. Choose <b>Off</b> if guests will sing or play music.</p>
-                    <label class="switch-row"><span>Even out quiet and loud voices</span><input type="checkbox" id="gbLevel" checked></label>
-                    <div class="fb-row gb-sl"><span class="lbl">Microphone volume</span><input type="range" id="gbMicVol" min="50" max="250" step="10" value="100" aria-label="Microphone volume"><output>100%</output></div>
-                    <div class="fb-row"><span class="lbl">Microphone</span><select id="gbMicDev" class="cam-select" aria-label="Microphone on this device"><option value="">Automatic</option></select></div>
-                    <div id="gbMeterBox" style="display:none;"><div class="gb-meter"><i id="gbMeter"></i></div><p class="panel-hint" id="gbMeterNote" aria-live="polite" style="margin:0;"></p></div>
-                  </div>
-                  <p class="panel-hint" id="gbSoundNative" style="margin:4px 0 0; display:none;">The iPad app records the microphone itself, so these sound settings do not apply here yet.</p>
-                </div>
-              </div>
+            <div class="fb-card" id="gbCamLinkCard">
+              <p class="sub-label">3 · Picture, sound and camera</p>
+              <p class="panel-hint" style="margin:4px 0 6px;">Brightness, colour, noise removal and the camera&rsquo;s exposure for video are in Camera &rarr; Settings &rarr; Video guestbook.</p>
+              <button type="button" class="action-btn" id="gbCamLink" style="margin:0;">Open video camera settings</button>
             </div>
 
             <div class="fb-card" id="gbAfterCard">
-              <p class="sub-label">5 · After recording</p>
+              <p class="sub-label">4 · After recording</p>
               <label class="switch-row" style="margin-top:6px;"><span>Guest watches the video before saving</span><input
                   type="checkbox" id="gbPreview" checked></label>
               <label class="switch-row"><span>Guest can retake</span><input type="checkbox" id="gbRetake"
@@ -34140,7 +34157,7 @@
             </div>
 
             <div class="fb-card">
-              <p class="sub-label">6 · Screen wording</p>
+              <p class="sub-label">5 · Screen wording</p>
               <div class="fb-row"><span class="lbl">Event name (optional)</span>
                 <input type="text" class="label-input" id="gbEvent" maxlength="50"
                   placeholder="e.g. Anna &amp; Ben&rsquo;s Wedding"
@@ -53752,7 +53769,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           usbCam.shotsDone = false;
           if (camSleeping || camSleepPromise || !streamActive) await camLiveWake();
           else if (paused || usbFreshLivePromise) await usbFreshLive();
-          if (!vgIsOpen()) await vgExpRestore();        // the guestbook's own exposure must be off the camera before a photo
+          vgCamVidTick();
+          if (!vgIsOpen() && !vgCamVid) await vgExpRestore();        // the guestbook's own exposure must be off the camera before a photo
         } catch (e) { }
       }
       var usbEnsureLive = camEnsureLive;
@@ -53920,6 +53938,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             const orig = testBtn.textContent;
             testBtn.textContent = 'Shooting…';
             try {
+              await vgCamVidStop();        // a test shot uses the photo settings, never the video ones
               await usbEnsureLive();
               showToast('Taking test shot… smile!', 2000);
               const t0 = Date.now();
@@ -92365,7 +92384,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function closeVg() {
         vgTuneEnd();
-        vgExpRestore();
+        if (vgCamVid) vgExpApply().then(vgExpUi); else vgExpRestore();
         vgMicChainClose();
         clearTimeout(vg.timer); clearInterval(vg.tick);
         if (vg.dslrPoll) { clearInterval(vg.dslrPoll); vg.dslrPoll = null; }
@@ -93166,7 +93185,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
       // ---- Video guestbook words and length, in Setup -> Extras ----
       function gbChanged() { gbPrefs = cleanGbPrefs(gbPrefs); try { vgRefresh(); } catch (e) { } if (typeof scheduleSetupSave === 'function') scheduleSetupSave(); }
-      // ---- Picture and sound settings (Setup), and "Adjust with the live camera": the same controls, moved beside the picture ----
+      // ---- Picture, sound and exposure: Setup > Camera > Settings > Video guestbook. "Record a test video" moves the same controls beside the picture ----
       var GB_PIC_IDS = { bright: 'gbPicBright', contrast: 'gbPicContrast', color: 'gbPicColor', warm: 'gbPicWarm', sharp: 'gbPicSharp' };
       function gbSlider(id, v, txt) { var e = vgEl(id); if (document.activeElement !== e || Number(e.value) !== v) e.value = String(v); e.parentNode.querySelector('output').textContent = txt; }
       function gbTuneRefresh() {
@@ -93180,9 +93199,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (nat && gbPicColourOn(gbPrefs.pic)) note = 'On the iPad app, looks keep their colours but not their glow, dark corners or bars while a picture setting is changed.';
         else if (!nat && typeof HTMLCanvasElement.prototype.captureStream !== 'function') note = 'This browser cannot change the picture of a recording. Use Chrome, Edge or the app.';
         vgEl('gbPicNote').textContent = note; vgEl('gbPicNote').style.display = note ? '' : 'none';
-        vgEl('gbTuneBtn').style.display = vg.tune ? 'none' : '';
+        gbSetupPreview();
         vgExpUi();
       }
+      // The live view in Setup shows the video picture settings while the Video tab is open (near enough: the browser's own filters).
+      function gbSetupPreview() { var f = vgEl('scpFrame'); if (f) f.style.filter = vgCamVid ? gbPicCss(gbPrefs.pic) : ''; }
       function gbTuneChanged() {
         gbPrefs = cleanGbPrefs(gbPrefs); gbTuneRefresh();
         try { if (vgIsOpen()) vgLookApply(); } catch (e) { }
@@ -93224,12 +93245,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       vgEl('gbMicVol').addEventListener('input', function () { gbPrefs.mic = Number(this.value); gbTuneChanged(); if (vg.mic) vg.mic.setGain(gbPrefs.mic); });
       vgEl('gbMicDev').addEventListener('change', function () { try { localStorage.setItem(VG_MIC_KEY, this.value); } catch (e) { } vgMicRestart(); });
       VG_EXP_FIELDS.forEach(function (f) {
-        vgEl(f[1]).addEventListener('change', async function () {
-          var o = vgExpWant(); if (this.value === '') delete o[f[0]]; else o[f[0]] = Number(this.value);
-          vgExpWrite(VG_EXP_KEY, o); vgEl('gbExpNote').textContent = 'Setting the camera…';
-          await vgExpApply(); vgExpUi();
-        });
+        var el = vgEl(f[1]);
+        if (f[0] !== 'wb') el.addEventListener('input', function () { el.parentNode.querySelector('output').textContent = camSettingsFormat(f[0], vgExpList(f[0])[Number(el.value)][0]); });
+        el.addEventListener('change', function () { var o = vgExpWant(); o[f[0]] = f[0] === 'wb' ? Number(el.value) : vgExpList(f[0])[Number(el.value)][0]; vgExpSave(o); });
       });
+      vgEl('gbExpOwn').addEventListener('change', function () { vgExpSave(this.checked ? vgExpPhoto() : {}, this.checked); });
+      vgCamModeInit();
+      vgEl('gbCamLink').addEventListener('click', function () { goStep(4); vgEl('camSettingsTab').click(); vgCamMode(true); try { vgEl('camSetupTabs').scrollIntoView({ block: 'start' }); } catch (e) { } });
       vgEl('gbQuestions').addEventListener('input', function () { gbPrefs.questions = this.value.split(/\r?\n/); gbChanged(); vg.qi = 0; vgQUi(); });
       vgEl('gbLength').addEventListener('change', function () { gbPrefs.length = Number(this.value); gbChanged(); });
       vgEl('gbLook').addEventListener('change', function () { gbPrefs.look = this.value; gbChanged(); });

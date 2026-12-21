@@ -1881,12 +1881,17 @@ export const LIVE_UI_SECTIONS = [
     "tabs": [
       "Connect",
       "Settings",
-      "Focus & Test"
+      "Focus & Test",
+      "Photo",
+      "Video guestbook"
     ],
     "labels": [
       "Live view",
       "Connect a camera",
       "Camera settings",
+      "Camera exposure",
+      "Picture",
+      "Sound",
       "Focus & Test",
       "Camera",
       "Live viewfinder resolution",
@@ -1904,6 +1909,8 @@ export const LIVE_UI_SECTIONS = [
       "🔋 Camera Battery & Heat Tips (Nikon D5300 & DSLRs)"
     ],
     "switches": [
+      "Use its own exposure for video",
+      "Even out quiet and loud voices",
       "Mirror the live view",
       "Mirror saved & printed photos too",
       "Show the whole camera picture",
@@ -1914,6 +1921,8 @@ export const LIVE_UI_SECTIONS = [
       "Try again",
       "Full frame",
       "Crop to layout",
+      "Record a test video",
+      "Reset picture",
       "Sony A6300",
       "Sony A7 IV",
       "Canon EOS",
@@ -2100,11 +2109,9 @@ export const LIVE_UI_SECTIONS = [
       "🎥 Video guestbook",
       "1 · Prompts",
       "2 · Recording & look",
-      "3 · Picture",
-      "Camera exposure for video",
-      "4 · Sound",
-      "5 · After recording",
-      "6 · Screen wording"
+      "3 · Picture, sound and camera",
+      "4 · After recording",
+      "5 · Screen wording"
     ],
     "drawers": [],
     "switches": [
@@ -2122,7 +2129,6 @@ export const LIVE_UI_SECTIONS = [
       "Use laptop microphone for DSLR video",
       "Let guests choose a look",
       "Save video mirrored like the preview",
-      "Even out quiet and loud voices",
       "Guest watches the video before saving",
       "Guest can retake",
       "Show the QR code at the end",
@@ -2171,8 +2177,7 @@ export const LIVE_UI_SECTIONS = [
       "+ Add LUT (.cube)",
       "Rename LUT",
       "Remove LUT",
-      "Adjust with the live camera",
-      "Reset picture"
+      "Open video camera settings"
     ]
   },
   {

@@ -12,6 +12,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Trade-off:** with the switch off there is no Change layout and no filter picker before the first photo (the Setup hint now says so).
 - **Tests:** `test-ready-change-layout.mjs` runs the real block from the source and the built page for every mix of switch, booth type, pick and start route.
 
+## 2026-12-21 - Camera settings: Photo | Video guestbook tabs, and live view ISO Auto off by default (unreleased)
+
+- **Ask (owner, with a dslrBooth screenshot):** video guestbook settings inside the camera settings, not only over the live guestbook; auto-adjust live view off from the next update.
+- **Tabs:** `#camModeTabs` in Setup > Camera > Settings (only while the video extra is on). `#gbTune` now lives in `#camVideoPane`; Extras > Video guestbook has a button that opens it. Exposure is range sliders + a white balance select, with one switch "Use its own exposure for video" (off = `pb_vg_dslr_exp` removed). Shutter stops at 1/25 s (slower cannot be filmed at 25-30 fps).
+- **Camera state:** while the Video tab is visible (`vgCamVid`) the camera runs on the video exposure and `#scpFrame` has the picture settings as a CSS filter. `vgCamVidTick` (700 ms) notices any way of leaving and restores the photo values; `camEnsureLive` and Take Test Shot wait for that.
+- **Live view ISO (`liveAssistMode`):** default `off`, was `auto`. Installs have `auto` stored by the silent check, so it is switched off once (`pb_live_iso_off_once`). Manual ISO stays; Auto chosen afterwards stays on. "Auto-adjust live view brightness" (screen only) was already off by default.
+- **Not tried on a real DSLR.**
+
 ## 2026-12-21 - Video guestbook: own picture, sound and DSLR exposure settings (unreleased; page + `desktop/lib/spin.mjs`)
 
 - **Ask (owner):** the video guestbook should have its own brightness and other settings, better quality, and noise cancelling.

@@ -12,6 +12,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Trade-off:** with the switch off there is no Change layout and no filter picker before the first photo (the Setup hint now says so).
 - **Tests:** `test-ready-change-layout.mjs` runs the real block from the source and the built page for every mix of switch, booth type, pick and start route.
 
+## 2026-12-21 - GIF: own picture settings, and moving GIFs on the camera's video exposure (unreleased; `camera/gif-settings.js`)
+
+- **Ask (owner):** GIF adjustments in Extras, like dslrBooth, where the Video/Boomerang set also runs during the countdown.
+- **Picture (`gifPic`, in the saved setup):** same maths as the guestbook sliders, on the photos inside the GIF only: `gifDrawMotionItem`, held photos in Story Replay, `steppedShotCopy` for slideshows. After tone match and filter. Neutral reads no pixels.
+- **Camera (`gifCam`: `photo` default | `video`):** `gifExpStart` applies `pb_vg_dslr_exp` when the countdown starts (never waited for), `gifExpBack` restores before the shutter; how early is learned from the last restore (`gifExp.ms`, first 1.2 s). `captureShot` waits for `gifExpBack` whenever video values may be on the camera, so a photo is never taken with them. No GIF frames are kept while the camera changes (`gifExpHold`). A camera that refuses twice stays on the photo settings until the page reloads, and the operator gets the usual message.
+- **Stays on Photo:** slideshow of 2+ photos, webcams and tablets, no video exposure chosen, or under 1.8 s left on the video settings (about a 3 s countdown).
+- **Also:** `vgExpRestore` now waits for settings still on their way to the camera (closing the guestbook at once could leave them on). The Video tab also shows without the guestbook extra when GIFs are allowed (exposure only).
+- **Checked in Chrome with a simulated Canon:** 3-photo session, 5 s countdown: GIF frames at ISO 1600, all photos at ISO 100, same session length. **Not tried on a real DSLR** (focus just before the switch, and models that are slow to change settings).
+- **Tests:** `scripts/test-gif-settings.mjs`.
+
 ## 2026-12-21 - Camera settings: Photo | Video guestbook tabs, and live view ISO Auto off by default (unreleased)
 
 - **Ask (owner, with a dslrBooth screenshot):** video guestbook settings inside the camera settings, not only over the live guestbook; auto-adjust live view off from the next update.

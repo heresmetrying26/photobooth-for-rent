@@ -2098,6 +2098,8 @@ export const LIVE_UI_SECTIONS = [
       "4 · Printed sheets",
       "Two printers optional",
       "GIF & Live Motion",
+      "GIF picture",
+      "Camera settings for moving GIFs",
       "Look & decorations",
       "Position on frame",
       "Logo size",
@@ -2144,6 +2146,9 @@ export const LIVE_UI_SECTIONS = [
       "Open Printer tab →",
       "Choose design",
       "Remove",
+      "Preview with my camera",
+      "Reset picture",
+      "Open video camera settings",
       "Print logo",
       "Stickers",
       "Filter",
@@ -2176,8 +2181,7 @@ export const LIVE_UI_SECTIONS = [
       "Noir",
       "+ Add LUT (.cube)",
       "Rename LUT",
-      "Remove LUT",
-      "Open video camera settings"
+      "Remove LUT"
     ]
   },
   {

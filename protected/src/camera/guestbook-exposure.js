@@ -58,8 +58,12 @@ function vgExpApply() {
   });
 }
 // Closing, or the next time the camera wakes after a crash: the photo settings back on the camera.
-function vgExpRestore() {
-  if (!vgExpRead(VG_EXP_BEFORE_KEY)) return vgExpBusy || Promise.resolve(true);
+// noAssist: a photo is next, so "Brighter live view" is not switched on again yet.
+function vgExpRestore(noAssist) {
+  if (!vgExpRead(VG_EXP_BEFORE_KEY)) {
+    if (!vgExpBusy) return Promise.resolve(true);
+    return vgExpBusy.then(function () { return vgExpRead(VG_EXP_BEFORE_KEY) ? vgExpRestore(noAssist) : true; });      // settings were still on their way to the camera
+  }
   return vgExpRun(async function () {
     var pend = vgExpRead(VG_EXP_BEFORE_KEY), cam = vgExpCam();
     if (!pend || !cam || pend.cam !== vgExpCamName()) return false;           // another camera or none: kept for when this one is back
@@ -69,7 +73,7 @@ function vgExpRestore() {
       var r = j && j.results && j.results[f[0]];
       if (pend.v[f[0]] !== undefined && r !== 'set' && r !== 'same') bad.push(f[2] + (f[0] === 'wb' ? '' : ' ' + camSettingsFormat(f[0], pend.v[f[0]]).replace(/^ISO /, '')));
     });
-    if (typeof cam.liveAssist === 'function' && liveAssistIso() > 0) { try { await cam.liveAssist({ iso: liveAssistIso() }); } catch (e) { } }
+    if (!noAssist && typeof cam.liveAssist === 'function' && liveAssistIso() > 0) { try { await cam.liveAssist({ iso: liveAssistIso() }); } catch (e) { } }
     if (bad.length && !(pend.tries > 0)) { pend.tries = 1; vgExpWrite(VG_EXP_BEFORE_KEY, pend); return false; }        // once more before the next photo
     vgExpWrite(VG_EXP_BEFORE_KEY, null);
     if (bad.length) showToast('The camera did not take its photo settings back. Set on the camera: ' + bad.join(', ') + '.', 12000);
@@ -129,12 +133,22 @@ function vgExpUi() {
     }
   });
   note.textContent = vgExpNote || (!any ? 'The camera is in a mode that sets the exposure itself. Turn the mode dial to M.'
-    : own ? 'Used only while the guestbook is open. Photos keep their own settings.' : 'Off: video uses the same exposure as photos.');
+    : own ? 'Used for ' + vgCamWhat() + '. Photos keep their own settings.' : 'Off: video uses the same exposure as photos.');
 }
-// Photo | Video guestbook, on the camera's Settings page.
+// Who uses these settings: video messages, and moving GIFs when Setup > Extras > GIF says so. Without the guestbook extra only the exposure shows.
+function vgCamTabOn() { return extraOn('video') || isGifAllowed(); }
+function vgCamWhat() { return [extraOn('video') ? 'video messages' : '', isGifAllowed() && gifCam === 'video' ? 'moving GIFs' : ''].filter(Boolean).join(' and ') || 'nothing yet: choose Video settings in Extras, GIF'; }
+function vgCamLabels() {
+  var v = extraOn('video'), g = isGifAllowed(), set = function (id, t) { var e = document.getElementById(id); if (e && e.textContent !== t) e.textContent = t; };
+  document.getElementById('camModeTabs').style.display = v || g ? '' : 'none';
+  set('camModeVideo', v && g ? 'Video & GIF' : v ? 'Video guestbook' : 'Moving GIF');
+  set('camVideoLead', (v ? 'For video messages' + (g ? '. Moving GIFs can use the camera exposure too (Extras, GIF)' : '') : 'For moving GIFs, when Extras, GIF is set to Video settings') + '. The live view above shows these settings while this tab is open. Your photo settings come back when you leave it.');
+  ['gbPicCard', 'gbSoundCard', 'gbTuneBtn'].forEach(function (id) { var e = document.getElementById(id); if (e) e.hidden = !v; });
+}
+// Photo | Video, on the camera's Settings page.
 function vgCamMode(video) {
   var pane = document.getElementById('camVideoPane'); if (!pane) return;
-  if (video && !extraOn('video')) video = false;
+  if (video && !vgCamTabOn()) video = false;
   [['camModePhoto', !video], ['camModeVideo', video]].forEach(function (x) { var b = document.getElementById(x[0]); b.classList.toggle('on', x[1]); b.setAttribute('aria-selected', x[1] ? 'true' : 'false'); });
   pane.hidden = !video; document.getElementById('camSettingsControls').hidden = !!video;
   if (!video) { vgCamVidStop(); return; }
@@ -158,8 +172,8 @@ function vgCamModeInit() {
   document.getElementById('camModePhoto').addEventListener('click', function () { vgCamMode(false); });
   document.getElementById('camModeVideo').addEventListener('click', function () { vgCamMode(true); });
   function look() {
-    var on = extraOn('video'); document.getElementById('camModeTabs').style.display = on ? '' : 'none';
-    if (!on && !document.getElementById('camVideoPane').hidden) vgCamMode(false); else vgCamVidTick();
+    vgCamLabels();
+    if (!vgCamTabOn() && !document.getElementById('camVideoPane').hidden) vgCamMode(false); else vgCamVidTick();
   }
   setInterval(function () { try { look(); } catch (e) { } }, 700);
 }

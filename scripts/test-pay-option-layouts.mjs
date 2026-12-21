@@ -1,10 +1,11 @@
-// Payment option "Only these layouts": how each frame / layout gets its own price.
+// Payment option "Only these designs, frames or layouts": how each design / frame / layout gets its own price.
 //
 //   node scripts/test-pay-option-layouts.mjs      exit 1 on a problem
 //
 // Request (client Alfie): "1 Grid Shot Receipt = 39, 2 Grid Shot Receipt = 45", a price for each frame. Guests pay BEFORE they
 // pick a layout, so the price lives on the payment option: one option per frame, each limited to its own layout(s). After paying,
-// the guest only sees those layouts. Runs the REAL functions from protected/booth.html (the built page) in a bare vm.
+// the guest only sees those layouts. An option can also be for a whole guest design ('design:<id>'): that design keeps all of its
+// own layouts. Runs the REAL functions from protected/booth.html (the built page) in a bare vm.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -51,6 +52,8 @@ function page(opts) {
     };
     function frameById(id) { return FRAMES[id] || null; }
     function orderedMyFrames() { return [FRAMES.g1, FRAMES.g2, FRAMES.col]; }
+    var guestDesigns = ${JSON.stringify(opts.designs || [])};
+    var activeDesignIdx = ${JSON.stringify(opts.activeDesignIdx || 0)};
     var sheetPresets = [];
     function presetById(id) { return id === 'a' ? { id: 'a', name: 'Collage A' } : null; }
     function activeFrame() { return FRAMES[activeFrameId] || FRAMES.g1; }
@@ -73,7 +76,7 @@ function page(opts) {
     ${editorFns}
     ${cleanPaySrc}
     this.__fn = {
-      sessionPayLayouts: sessionPayLayouts, filterPaySize: filterPaySize, cleanPay: cleanPay, payLayoutKeyExists: payLayoutKeyExists,
+      sessionPayLayouts: sessionPayLayouts, sessionPayDesigns: sessionPayDesigns, payDesignListed: payDesignListed, payLayoutKeyName: payLayoutKeyName, filterPaySize: filterPaySize, cleanPay: cleanPay, payLayoutKeyExists: payLayoutKeyExists,
       payLayoutChoiceKeys: payLayoutChoiceKeys, payLayoutFitsOption: payLayoutFitsOption, payOptionLayoutKeys: payOptionLayoutKeys,
       payLayoutsSummary: payLayoutsSummary, payLayoutsBoxHtml: payLayoutsBoxHtml, payPruneLayouts: payPruneLayouts, setActive: function (v) { activeFrameId = v; }
     };
@@ -143,7 +146,7 @@ test('a deleted frame is not offered, and a list of only deleted layouts means "
   assert.equal(f.payLayoutKeyExists('sheet:nope'), false);
   assert.equal(f.payLayoutKeyExists('strip'), true);
   assert.equal(f.payLayoutKeyExists('nope'), false);
-  assert.equal(f.payLayoutsSummary(f.cleanPay({ dual: true, options: [{ label: 'Gone', price: 39, layouts: ['frame:deleted'] }] }).options[0]), 'All layouts');
+  assert.equal(f.payLayoutsSummary(f.cleanPay({ dual: true, options: [{ label: 'Gone', price: 39, layouts: ['frame:deleted'] }] }).options[0]), 'Everything');
 });
 
 test('editor lists frames first, then collage, then built-in layouts; only those that fit the option\'s Thermal / Coloured choice', () => {
@@ -170,13 +173,13 @@ test('editor box: summary names the layout, ticks the chosen ones, says when not
   const f = page({ options: OPTS });
   const o1 = f.cleanPay({ dual: true, options: OPTS }).options;
   const h1 = f.payLayoutsBoxHtml(o1[0], 0);
-  assert.match(h1, /Only these layouts: <span[^>]*>1 Grid Shot Receipt<\/span>/);
+  assert.match(h1, /Only these designs, frames or layouts: <span[^>]*>1 Grid Shot Receipt<\/span>/);
   assert.match(h1, /data-key="frame:g1" checked/);
   assert.doesNotMatch(h1, /data-key="frame:g2" checked/);
   assert.doesNotMatch(h1, /data-key="frame:col"/, 'a coloured frame is not listed on a Thermal option');
   assert.match(h1, /pay-opt-lay-clear/, 'Untick all shows once something is ticked');
   const h3 = f.payLayoutsBoxHtml(o1[2], 2);
-  assert.match(h3, /Only these layouts: <span[^>]*>All layouts<\/span>/);
+  assert.match(h3, /Only these designs, frames or layouts: <span[^>]*>Everything<\/span>/);
   assert.doesNotMatch(h3, /pay-opt-lay-clear/);
   const h4 = f.payLayoutsBoxHtml(o1[3], 3);
   assert.match(h4, /3 layouts/);
@@ -184,13 +187,111 @@ test('editor box: summary names the layout, ticks the chosen ones, says when not
 
 test('the guest flow really uses it: choices, design list, single-option shortcut, pay card pill, Setup price tags', () => {
   const gck = extractRange('function guestChoiceKeys(', 'function designSlotCandidateKeys(');
-  assert.match(gck, /var payLy = sessionPayLayouts\(\);/, 'guestChoiceKeys adds the option\'s layouts');
+  assert.match(gck, /var payLy = payDesignListed\(activeDesignIdx\) \? null : sessionPayLayouts\(\);/, 'guestChoiceKeys adds the option\'s layouts (not for a design the option is for)');
   assert.match(gck, /var szKeys = filterPaySize\(keys\)/, 'and cuts the list down with filterPaySize');
-  assert.match(extractRange('function guestTopDesignOptions(', 'function tierSplitSummary()'), /sessionPaySize\(\) \|\| sessionPayLayouts\(\)/);
-  assert.match(html, /topOpts\.length === 1 && \(sessionPaySize\(\) \|\| sessionPayLayouts\(\)\)/);
-  assert.match(extractRange('function payLayoutChoose()', 'function payGate()'), /payOptionLayoutKeys\(opt\)/, 'the pay card names the layout');
+  const top = extractRange('function guestTopDesignOptions(', 'function tierSplitSummary()');
+  assert.match(top, /sessionPaySize\(\) \|\| payLyTop \|\| designPaid/);
+  assert.match(top, /payDs && !designPaid && !payLyTop/, 'a design the option is not for is left out');
+  assert.match(html, /topOpts\.length === 1 && \(sessionPaySize\(\) \|\| sessionPayLayouts\(\) \|\| sessionPayDesigns\(\)\)/);
+  assert.match(extractRange('function payLayoutChoose()', 'function payGate()'), /payKeysLabel\(lyKeys\)/, 'the pay card names the layout or design');
+  assert.match(extractRange('function selectedCustomFrameKeys(', 'function designSlotStandardKeys('), /sessionPayDesigns\(\) && !sessionPayLayouts\(\)/, 'an option for designs only has no custom frames category');
+  assert.match(html, /b\.dataset\.gdId = slot\.id/, 'Setup design buttons carry their id for the price tag');
+  assert.match(html, /function refreshDesignPriceTags\(\)/);
   assert.match(extractRange('function buildLayoutPicker()', 'const fdwInit'), /refreshLayoutPriceTags\(\)/, 'Setup layout cards show the price');
   assert.match(extractRange('function refreshPayUI()', 'function refreshPayWorkerUI()'), /refreshLayoutPriceTags\(\)/);
+});
+
+// ---- Designs: an option can be for a whole guest design ----
+const DESIGNS = [{ id: 'gd-1', name: 'Wedding' }, { id: 'gd-2', name: 'Birthday' }, { id: 'gd-3', name: 'Christmas' }];
+const DOPTS = [
+  { label: 'Wedding', price: 80, tier: 'all', layouts: ['design:gd-1'] },
+  { label: 'Two designs', price: 120, tier: 'all', layouts: ['design:gd-1', 'design:gd-2'] },
+  { label: 'Birthday and a frame', price: 70, tier: 'all', layouts: ['design:gd-2', 'frame:g1'] },
+  { label: 'Layouts only', price: 50, tier: 'all', layouts: ['strip', 'frame:g2'] }
+];
+
+test('cleanPay keeps design keys next to layout keys', () => {
+  const f = page({ options: [], designs: DESIGNS });
+  const c = f.cleanPay({ dual: true, options: [{ label: 'A', price: 80, tier: 'all', layouts: ['design:gd-1', 'frame:g1', 'design:gd-1', 'design: x'] }] });
+  assert.deepEqual(Array.from(c.options[0].layouts), ['design:gd-1', 'frame:g1']);
+});
+
+test('an option for a design: sessionPayDesigns has it, sessionPayLayouts does not, and the design keeps ALL its layouts', () => {
+  const f = page({ options: DOPTS, label: 'Wedding', designs: DESIGNS });
+  assert.deepEqual(Array.from(f.sessionPayDesigns()), ['gd-1']);
+  assert.equal(f.sessionPayLayouts(), null, 'no layout list: design keys are not layouts');
+  assert.equal(f.payDesignListed(0), true);
+  assert.equal(f.payDesignListed(1), false);
+  assert.deepEqual(Array.from(f.filterPaySize(KEYS, 0)), KEYS, 'the design it is for: nothing cut');
+  assert.deepEqual(Array.from(f.filterPaySize(KEYS, 1)), KEYS, 'no layout list: nothing to cut for other designs either (they are left out of the design list instead)');
+});
+
+test('an option for two designs lists both', () => {
+  const f = page({ options: DOPTS, label: 'Two designs', designs: DESIGNS });
+  assert.deepEqual(Array.from(f.sessionPayDesigns()), ['gd-1', 'gd-2']);
+  assert.equal(f.payDesignListed(1), true);
+  assert.equal(f.payDesignListed(2), false);
+});
+
+test('an option for a design and a frame: the design keeps all layouts, other designs only the frame', () => {
+  const f = page({ options: DOPTS, label: 'Birthday and a frame', designs: DESIGNS });
+  assert.deepEqual(Array.from(f.sessionPayDesigns()), ['gd-2']);
+  assert.deepEqual(Array.from(f.sessionPayLayouts()), ['frame:g1']);
+  assert.deepEqual(Array.from(f.filterPaySize(KEYS, 1)), KEYS, 'Birthday (listed): everything');
+  assert.deepEqual(Array.from(f.filterPaySize(KEYS, 0)), ['frame:g1'], 'Wedding (not listed): only the listed frame');
+  assert.deepEqual(Array.from(f.filterPaySize(KEYS, -1)), ['frame:g1'], 'custom frames (-1): always the listed frames');
+});
+
+test('layout-only options and no option behave as before, with designs around', () => {
+  const f = page({ options: DOPTS, label: 'Layouts only', designs: DESIGNS });
+  assert.equal(f.sessionPayDesigns(), null);
+  assert.deepEqual(Array.from(f.filterPaySize(KEYS, 0)), ['strip', 'frame:g2']);
+  assert.deepEqual(Array.from(f.filterPaySize(KEYS, 2)), ['strip', 'frame:g2']);
+  const n = page({ options: DOPTS, label: '', designs: DESIGNS });
+  assert.equal(n.sessionPayDesigns(), null);
+  assert.deepEqual(Array.from(n.filterPaySize(KEYS, 0)), KEYS);
+  const off = page({ options: DOPTS, label: 'Wedding', designs: DESIGNS, payOn: false });
+  assert.equal(off.sessionPayDesigns(), null, 'payments off');
+  const single = page({ options: DOPTS, label: 'Wedding', designs: DESIGNS, dual: false });
+  assert.equal(single.sessionPayDesigns(), null, 'single-price mode');
+});
+
+test('editor: designs are listed first when guests pick between 2 or more; one design is not a choice', () => {
+  const f = page({ options: DOPTS, designs: DESIGNS });
+  assert.deepEqual(Array.from(f.payLayoutChoiceKeys()).slice(0, 4), ['design:gd-1', 'design:gd-2', 'design:gd-3', 'frame:g1']);
+  const one = page({ options: DOPTS, designs: DESIGNS.slice(0, 1) });
+  assert.equal(Array.from(one.payLayoutChoiceKeys()).some(k => /^design:/.test(k)), false);
+  const none = page({ options: DOPTS, designs: [] });
+  assert.equal(Array.from(none.payLayoutChoiceKeys()).some(k => /^design:/.test(k)), false);
+  assert.equal(f.payLayoutFitsOption('design:gd-1', { tier: 'receipt' }), true, 'a design is always offered');
+});
+
+test('editor: design keys exist while the design exists, names read well, summaries count the right thing', () => {
+  const f = page({ options: DOPTS, designs: DESIGNS });
+  assert.equal(f.payLayoutKeyExists('design:gd-2'), true);
+  assert.equal(f.payLayoutKeyExists('design:gone'), false);
+  assert.equal(f.payLayoutKeyName('design:gd-2'), 'Birthday');
+  const o = f.cleanPay({ dual: true, options: DOPTS }).options;
+  assert.equal(f.payLayoutsSummary(o[0]), 'Wedding');
+  assert.equal(f.payLayoutsSummary(o[1]), '2 designs');
+  assert.equal(f.payLayoutsSummary(o[2]), '2 choices');
+  assert.equal(f.payLayoutsSummary(o[3]), '2 layouts');
+  const gone = page({ options: [], designs: DESIGNS.slice(0, 2) });
+  assert.equal(gone.payLayoutsSummary({ layouts: ['design:gd-3'] }), 'Everything', 'a deleted design drops out by itself');
+});
+
+test('editor box: Designs, Customised frames and Layouts each under a heading, the ticked design checked', () => {
+  const f = page({ options: DOPTS, designs: DESIGNS });
+  const o = f.cleanPay({ dual: true, options: DOPTS }).options;
+  const h = f.payLayoutsBoxHtml(o[0], 0);
+  assert.match(h, /Only these designs, frames or layouts: <span[^>]*>Wedding<\/span>/);
+  assert.match(h, /data-key="design:gd-1" checked/);
+  assert.doesNotMatch(h, /data-key="design:gd-2" checked/);
+  const iDes = h.indexOf('>Designs<'), iFr = h.indexOf('>Customised frames<'), iLay = h.indexOf('>Layouts<');
+  assert(iDes > 0 && iFr > iDes && iLay > iFr, 'three headings in this order: ' + [iDes, iFr, iLay]);
+  assert.match(h, /Birthday/);
+  const noDesign = page({ options: DOPTS, designs: [] }).payLayoutsBoxHtml(o[3], 3);
+  assert.doesNotMatch(noDesign, />Designs</, 'no Designs heading when guests do not pick between designs');
 });
 
 if (failed) { console.log(failed + ' failed'); process.exit(1); }

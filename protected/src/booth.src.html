@@ -35450,9 +35450,9 @@
             <div id="payDualRows" style="display:none; margin-top:10px;">
               <p class="panel-hint" style="margin:0 0 8px;">Guests choose between print options with separate labels,
                 prices and layout types.</p>
-              <p class="panel-hint" style="margin:0 0 8px;"><b>Different price for each frame or layout?</b> Add one
-                option per frame or layout. On each option, open <b>Only these layouts</b> and tick the one it is for.
-                Guests tap the option, pay its price, and go straight to that layout.</p>
+              <p class="panel-hint" style="margin:0 0 8px;"><b>Different price for each design, frame or layout?</b> Add one
+                option for each. On each option, open <b>Only these designs, frames or layouts</b> and tick the one it is for.
+                Guests tap the option, pay its price, and go straight to that design, frame or layout.</p>
               <label class="switch-row" style="margin:0 0 10px;">
                 <span>Link each option / voucher to its own printer</span>
                 <input type="checkbox" id="payVoucherPrinterToggle">
@@ -42969,14 +42969,33 @@
         } catch (e) { return null; }
       }
       // The layouts the guest's payment option is limited to (keys such as 'frame:abc', 'strip', 'sheet:x'), or null for any layout.
-      // Set in Setup, Guest payment, on an option: "Only these layouts". That is how each layout gets its own price:
+      // Set in Setup, Guest payment, on an option: "Only these designs, frames or layouts". That is how each one gets its own price:
       // one option per layout, each with its own price.
       function sessionPayLayouts() {
         try {
           if (typeof payActive !== 'function' || !payActive() || !payCfg || !payCfg.dual || !sessionPayLabel) return null;
           var o = payOptionByLabel(sessionPayLabel);
-          return (o && Array.isArray(o.layouts) && o.layouts.length) ? o.layouts : null;
+          var ks = (o && Array.isArray(o.layouts)) ? o.layouts.filter(function (k) { return !/^design:/.test(k); }) : [];
+          return ks.length ? ks : null;
         } catch (e) { return null; }
+      }
+      // The guest designs the paid option is for (ids from 'design:<id>' keys in the same list), or null.
+      function sessionPayDesigns() {
+        try {
+          if (typeof payActive !== 'function' || !payActive() || !payCfg || !payCfg.dual || !sessionPayLabel) return null;
+          var o = payOptionByLabel(sessionPayLabel);
+          var ds = (o && Array.isArray(o.layouts)) ? o.layouts.filter(function (k) { return /^design:/.test(k); }).map(function (k) { return k.slice(7); }) : [];
+          return ds.length ? ds : null;
+        } catch (e) { return null; }
+      }
+      // Is guest design number i (default: the open one) one of the designs the paid option is for? Then all its layouts are allowed.
+      function payDesignListed(i) {
+        var ds = sessionPayDesigns();
+        if (!ds) return false;
+        try {
+          var sl = guestDesigns[typeof i === 'number' ? i : activeDesignIdx];
+          return !!(sl && ds.indexOf(sl.id) >= 0);
+        } catch (e) { return false; }
       }
       // Is this layout one of the option's own layouts? 'myframe' stands for the frame open in Setup / the session.
       function payLayoutListed(list, k) {
@@ -42984,11 +43003,12 @@
         if (list.indexOf(k) >= 0) return true;
         return k === 'myframe' && typeof activeFrameId !== 'undefined' && !!activeFrameId && list.indexOf('frame:' + activeFrameId) >= 0;
       }
-      function filterPaySize(keys) {
+      function filterPaySize(keys, designIdx) {
         if (!Array.isArray(keys)) return keys;
         var sz = sessionPaySize(), ly = sessionPayLayouts();
         if (sz) keys = keys.filter(function (k) { return layoutPaySize(k) === sz; });
-        if (ly) keys = keys.filter(function (k) { return payLayoutListed(ly, k); });
+        // A design the option is for keeps all of its own layouts; any other design is cut to the option's layouts.
+        if (ly && !payDesignListed(designIdx)) keys = keys.filter(function (k) { return payLayoutListed(ly, k); });
         return keys;
       }
 
@@ -107562,7 +107582,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (tierFilter) {
           out = out.filter(function (k) { return layoutFitsTier(k, tierFilter); });
         }
-        return filterPaySize(out);
+        if (sessionPayDesigns() && !sessionPayLayouts()) return [];   // an option for chosen designs only: no separate custom frames category
+        return filterPaySize(out, -1);   // -1: custom frames follow the option's own frames, whichever design is open
       }
       function designSlotStandardKeys(slot, idx, tierFilter) {
         var keys = (idx === activeDesignIdx) ? guestChoiceKeys(null, false) : designSlotCandidateKeys(slot, idx);
@@ -107666,6 +107687,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             var b = document.createElement('button');
             b.type = 'button';
             b.className = 'gd-slot' + (i === activeDesignIdx ? ' on' : '');
+            b.dataset.gdId = slot.id || '';
             var curGuestCount = designSlotChoiceCount(slot, i);
             var badgeLay = (framesStandAlongsideDesigns() || sepFrames) ? designSlotFallbackLayout(slot) : slot.layout;
             var badgeText = curGuestCount > 1 ? (curGuestCount + ' layouts') : (LAYOUT_DEFS[badgeLay] ? LAYOUT_DEFS[badgeLay].name : '1 layout');
@@ -107736,6 +107758,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           });
           bar.appendChild(add);
         }
+        try { if (typeof refreshDesignPriceTags === 'function') refreshDesignPriceTags(); } catch (e) { }   // the ₱ of a payment option for this design
         if (renBtn) renBtn.hidden = !showExpanded;
         if (remBtn) remBtn.hidden = isSingle;
         if (clrBtn) clrBtn.hidden = isSingle;
@@ -108069,9 +108092,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (k === main || guestLayoutSet.indexOf(k) >= 0) addKey(k);
           });
         }
-        // A payment option for chosen layouts ("Only these layouts") brings those layouts with it, also when they are not ticked
+        // A payment option for chosen layouts ("Only these designs, frames or layouts") brings those layouts with it, also when they are not ticked
         // for guests in Setup, Layout. They are then cut down to the paid option's own list by filterPaySize() below.
-        var payLy = sessionPayLayouts();
+        var payLy = payDesignListed(activeDesignIdx) ? null : sessionPayLayouts();   // an option for this whole design adds nothing from other designs
         if (payLy) payLy.forEach(function (k) {
           if (!payLayoutKeyExists(k)) return;
           if (isCustomFrameKey(k) && standAlone) return;   // custom frames are their own category there
@@ -108129,7 +108152,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (k === main || gl.indexOf(k) >= 0) addKey(k);
         });
         keys = keys.filter(function (k) { return k === main || layoutAllowedForDesign(slot, k); });
-        var szKeys = filterPaySize(keys); if (szKeys.length) keys = szKeys;
+        var szKeys = filterPaySize(keys, idx); if (szKeys.length) keys = szKeys;
         return keys.length ? keys : [main];
       }
       function designSlotKeysForTier(slot, idx, tier) {
@@ -108337,16 +108360,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var cfKeys = sepFrames ? selectedCustomFrameKeys(effTier) : [];
         var includeDesigns = guestDesigns.length >= 2 || (sepFrames && cfKeys.length > 0);
         if (includeDesigns) {
+          var payDs = sessionPayDesigns(), payLyTop = sessionPayLayouts();
           guestDesigns.forEach(function (sl, i) {
+            var designPaid = !!(payDs && sl && payDs.indexOf(sl.id) >= 0);
+            if (payDs && !designPaid && !payLyTop) return;   // the paid option is for other designs
             var tks = sepFrames
               ? designSlotStandardKeys(sl, i, effTier)
               : (effTier ? designSlotKeysForTier(sl, i, effTier) : null);
             if (effTier && (!tks || !tks.length)) return;
             // A design with no layout of the paid option's print size (Strips only / 4R only) or own layouts is left out.
-            var paySz = sessionPaySize() || sessionPayLayouts();
+            var paySz = sessionPaySize() || payLyTop || designPaid;
             if (paySz) {
               var szAll = tks || (sepFrames ? designSlotStandardKeys(sl, i, null) : designSlotCandidateKeys(sl, i));
-              var szFit = filterPaySize(szAll || []);
+              var szFit = filterPaySize(szAll || [], i);
               if (!szFit.length) return;
               if (tks) tks = szFit;
             }
@@ -109103,7 +109129,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                     }
                     break;
                   }
-                } else if (topOpts.length === 1 && (sessionPaySize() || sessionPayLayouts())) {
+                } else if (topOpts.length === 1 && (sessionPaySize() || sessionPayLayouts() || sessionPayDesigns())) {
                   // Only one design / frame group has the paid option's print size: use it, not the design that was open.
                   var onlyOpt = topOpts[0];
                   if (onlyOpt.kind === 'frame') key = 'frame:' + onlyOpt.frameId;
@@ -109334,7 +109360,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             prints: (pn >= 0 && pn <= 5) ? pn : null,
             // Print size guests may pick after paying for this option: '' = any, 'strip' = strips only, '4r' = 4R only.
             size: (o.size === 'strip' || o.size === '4r') ? o.size : '',
-            // Only these layouts (empty = any layout): keys such as 'frame:abc', 'strip', 'sheet:x'. One option per layout is how
+            // Only these designs, frames or layouts (empty = anything): keys such as 'design:gd-1', 'frame:abc', 'strip', 'sheet:x'. One option per layout is how
             // each layout gets its own price.
             layouts: (Array.isArray(o.layouts) ? o.layouts : []).filter(function (k, i, a) {
               return typeof k === 'string' && /^[A-Za-z0-9:_.-]{1,80}$/.test(k) && a.indexOf(k) === i;
@@ -109796,7 +109822,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 var ph = opt.size === 'strip' ? 'Strips' : (opt.size === '4r' ? '4R' : payTierText(opt.tier));
                 // An option for chosen layouts names them ("1 Grid Shot Receipt", or "3 layouts") so each price reads as that layout's.
                 var lyKeys = payOptionLayoutKeys(opt);
-                if (lyKeys.length) { ph = lyKeys.length === 1 ? pickName(lyKeys[0]) : (lyKeys.length + ' layouts'); if (ph.length > 24) ph = ph.slice(0, 23) + '…'; }
+                if (lyKeys.length) { ph = payKeysLabel(lyKeys); if (ph.length > 24) ph = ph.slice(0, 23) + '…'; }
                 var note = payOptionNote(opt);
                 var balNote = '';
                 if (curCashBal > 0) {
@@ -110413,13 +110439,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var lk = !!(window.__PB && window.__PB.lockOpt);
         return lk ? 'Tip: use <b>Lock booth</b> below so guests can’t change the price or switch payments off.' : '';
       }
-      // ---- "Only these layouts" on a payment option: how each frame / layout gets its own price ----
+      // ---- "Only these designs, frames or layouts" on a payment option: how each design / frame / layout gets its own price ----
       // Every layout an option can be for, in Setup order: your frames, collages, then the built-in layouts.
       function payLayoutChoiceKeys() {
         var out = [];
         var add = function (k) { if (k && out.indexOf(k) < 0) out.push(k); };
         try {
           if (boothType !== 'photo') return out;
+          // Guest designs (only when guests pick between 2 or more): an option for a design covers all of its layouts.
+          if (typeof guestDesigns !== 'undefined' && Array.isArray(guestDesigns) && guestDesigns.length >= 2) guestDesigns.forEach(function (sl) { if (sl && sl.id) add('design:' + sl.id); });
           if (typeof orderedMyFrames === 'function') orderedMyFrames().forEach(function (f) { if (f) add('frame:' + f.id); });
           if (typeof sheetPresets !== 'undefined' && Array.isArray(sheetPresets) && sheetPresets.length > 1) sheetPresets.forEach(function (p) { if (p) add('sheet:' + p.id); });
           else add('framesheet');
@@ -110430,6 +110458,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // Does this layout suit the option's own Layouts allowed (Thermal / Coloured) and Print size choices?
       function payLayoutFitsOption(k, opt) {
         try {
+          if (/^design:/.test(k)) return true;
           if (opt.tier === 'receipt' || opt.tier === 'photo') { if (!layoutFitsTier(k, opt.tier)) return false; }
           if (opt.tier !== 'receipt' && (opt.size === 'strip' || opt.size === '4r') && layoutPaySize(k) !== opt.size) return false;
         } catch (e) { }
@@ -110439,6 +110468,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function payLayoutKeyExists(k) {
         try {
           if (typeof k !== 'string' || !k) return false;
+          if (/^design:/.test(k)) return typeof guestDesigns !== 'undefined' && Array.isArray(guestDesigns) && guestDesigns.some(function (sl) { return !!sl && sl.id === k.slice(7); });
           if (/^frame:/.test(k)) return typeof frameById === 'function' && !!frameById(k.slice(6));
           if (/^sheet:/.test(k)) return typeof presetById === 'function' && !!presetById(k.slice(6));
           if (k === 'framesheet') return true;
@@ -110449,31 +110479,62 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function payOptionLayoutKeys(opt) {
         return (opt && Array.isArray(opt.layouts) ? opt.layouts : []).filter(payLayoutKeyExists);
       }
+      // The name of a design, frame or layout an option can be for.
+      function payLayoutKeyName(k) {
+        if (/^design:/.test(k)) {
+          var di = (guestDesigns || []).findIndex(function (sl) { return !!sl && sl.id === k.slice(7); });
+          return (di >= 0 && guestDesigns[di].name) ? guestDesigns[di].name : ('Design ' + (di >= 0 ? di + 1 : 1));
+        }
+        return pickName(k);
+      }
+      // "3 designs", "3 layouts" or "3 choices" for several keys; the name itself for one.
+      function payKeysLabel(ks) {
+        if (ks.length === 1) return payLayoutKeyName(ks[0]);
+        var nd = ks.filter(function (k) { return /^design:/.test(k); }).length;
+        return ks.length + (nd === ks.length ? ' designs' : (nd === 0 ? ' layouts' : ' choices'));
+      }
       function payLayoutsSummary(opt) {
         var ks = payOptionLayoutKeys(opt);
-        if (!ks.length) return 'All layouts';
-        return ks.length === 1 ? pickName(ks[0]) : (ks.length + ' layouts');
+        if (!ks.length) return 'Everything';
+        return payKeysLabel(ks);
       }
       // After the option's Thermal / Coloured or Print size changes: drop ticked layouts that no longer suit it.
       function payPruneLayouts(opt) {
         if (opt && Array.isArray(opt.layouts)) opt.layouts = opt.layouts.filter(function (k) { return payLayoutFitsOption(k, opt); });
       }
-      var payLayoutsOpen = {};        // option id -> the "Only these layouts" box is open (kept while the editor redraws)
+      var payLayoutsOpen = {};        // option id -> the "Only these designs, frames or layouts" box is open (kept while the editor redraws)
       function payLayoutsBoxHtml(opt, idx) {
         var chosen = Array.isArray(opt.layouts) ? opt.layouts : [];
-        var rows = payLayoutChoiceKeys().filter(function (k) { return payLayoutFitsOption(k, opt) || chosen.indexOf(k) >= 0; }).map(function (k) {
-          var t = layoutTier(k), meta = t === 'receipt' ? '🧾 Thermal' : '🎨 Coloured', sz = layoutPaySize(k);
-          if (t !== 'receipt' && (sz === 'strip' || sz === '4r')) meta += ' · ' + (sz === 'strip' ? 'Strips' : '4R');
+        var keys = payLayoutChoiceKeys().filter(function (k) { return payLayoutFitsOption(k, opt) || chosen.indexOf(k) >= 0; });
+        var rowHtml = function (k) {
+          var meta;
+          if (/^design:/.test(k)) meta = '🖼 Design';
+          else {
+            var t = layoutTier(k), sz = layoutPaySize(k);
+            meta = t === 'receipt' ? '🧾 Thermal' : '🎨 Coloured';
+            if (t !== 'receipt' && (sz === 'strip' || sz === '4r')) meta += ' · ' + (sz === 'strip' ? 'Strips' : '4R');
+          }
           return '<label class="pay-lay-row" style="display:flex; align-items:center; gap:8px; font-size:12px; padding:4px 0; cursor:pointer;">' +
             '<input type="checkbox" class="pay-opt-lay" data-idx="' + idx + '" data-key="' + payEsc(k) + '"' + (chosen.indexOf(k) >= 0 ? ' checked' : '') + '>' +
-            '<span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + payEsc(pickName(k)) + '</span>' +
+            '<span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + payEsc(payLayoutKeyName(k)) + '</span>' +
             '<span style="color:var(--muted); font-size:11px; white-space:nowrap;">' + payEsc(meta) + '</span></label>';
+        };
+        // Three groups, each under its own heading when there is more than one: designs, customised frames, layouts.
+        var groups = [
+          { name: 'Designs', ks: keys.filter(function (k) { return /^design:/.test(k); }) },
+          { name: (typeof effectiveCustomFramesLabel === 'function' ? effectiveCustomFramesLabel() : 'Customised frames'), ks: keys.filter(function (k) { return /^frame:/.test(k); }) },
+          { name: 'Layouts', ks: keys.filter(function (k) { return !/^design:|^frame:/.test(k); }) }
+        ].filter(function (g) { return g.ks.length; });
+        var rows = [];
+        groups.forEach(function (g) {
+          if (groups.length > 1) rows.push('<div style="font-size:10px; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; color:var(--muted); margin:8px 0 2px;">' + payEsc(g.name) + '</div>');
+          g.ks.forEach(function (k) { rows.push(rowHtml(k)); });
         });
         return '<div>' +
           '<details class="pay-opt-lay-box" data-id="' + payEsc(opt.id) + '"' + (payLayoutsOpen[opt.id] ? ' open' : '') + ' style="border:1px solid var(--line); border-radius:8px; padding:6px 8px;">' +
-          '<summary style="cursor:pointer; font-size:11px; font-weight:800; color:var(--muted);">Only these layouts: <span style="color:var(--ink);">' + payEsc(payLayoutsSummary(opt)) + '</span></summary>' +
-          '<p class="panel-hint" style="margin:6px 0;">Tick the layouts this option is for. A guest who pays for it only sees these layouts. Leave all unticked to allow every layout.</p>' +
-          (rows.length ? rows.join('') : '<p class="panel-hint" style="margin:4px 0;">No layout fits this option’s Thermal / Coloured and Print size choices.</p>') +
+          '<summary style="cursor:pointer; font-size:11px; font-weight:800; color:var(--muted);">Only these designs, frames or layouts: <span style="color:var(--ink);">' + payEsc(payLayoutsSummary(opt)) + '</span></summary>' +
+          '<p class="panel-hint" style="margin:6px 0;">Tick the design, frame or layout this option is for. A guest who pays for it only sees what you tick (a ticked design keeps all of its own layouts). Leave everything unticked to allow all.</p>' +
+          (rows.length ? rows.join('') : '<p class="panel-hint" style="margin:4px 0;">Nothing fits this option’s Thermal / Coloured and Print size choices.</p>') +
           (chosen.length ? '<button type="button" class="action-btn pay-opt-lay-clear" data-idx="' + idx + '" style="margin-top:6px; font-size:11px; padding:3px 10px; height:auto;">Untick all</button>' : '') +
           '</details></div>';
       }
@@ -110488,7 +110549,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           return prices.map(peso).join(' / ');
         } catch (e) { return ''; }
       }
+      // The same small tag on each guest design button in Setup, Layout ("3 layouts · ₱60").
+      function refreshDesignPriceTags() {
+        try {
+          [].forEach.call(document.querySelectorAll('#guestDesignSlots .gd-slot[data-gd-id]'), function (b) {
+            var sm = b.querySelector('small'); if (!sm) return;
+            if (sm.dataset.base == null) sm.dataset.base = sm.textContent;
+            var tag = payLayoutPriceTag('design:' + b.dataset.gdId);
+            sm.textContent = sm.dataset.base + (tag ? ' · ' + tag : '');
+          });
+        } catch (e) { }
+      }
       function refreshLayoutPriceTags() {
+        refreshDesignPriceTags();
         try {
           [].forEach.call(document.querySelectorAll('#layoutGrid .layout-btn[data-layout]'), function (b) {
             var pp = b.querySelector('.lpaper'); if (!pp) return;
@@ -111295,7 +111368,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             payPruneLayouts(payCfg.options[idx]);
             payChanged();
           } else if (target.classList.contains('pay-opt-lay')) {
-            // "Only these layouts": tick / untick one layout for this option.
+            // "Only these designs, frames or layouts": tick / untick one for this option.
             var lo = payCfg.options[idx], lk = target.dataset.key, lcur = Array.isArray(lo.layouts) ? lo.layouts.slice() : [], lat = lcur.indexOf(lk);
             if (target.checked && lat < 0) lcur.push(lk); else if (!target.checked && lat >= 0) lcur.splice(lat, 1);
             lo.layouts = lcur;
@@ -111317,7 +111390,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             payChanged();
           }
         });
-        // Keeps the "Only these layouts" box open (or shut) while the editor redraws after every tick. The event does not bubble.
+        // Keeps the "Only these designs, frames or layouts" box open (or shut) while the editor redraws after every tick. The event does not bubble.
         pol.addEventListener('toggle', function (e) {
           var d = e.target;
           if (d && d.classList && d.classList.contains('pay-opt-lay-box') && d.dataset.id) payLayoutsOpen[d.dataset.id] = !!d.open;

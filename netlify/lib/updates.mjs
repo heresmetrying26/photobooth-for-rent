@@ -491,13 +491,13 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-21', title: 'Desktop 1.1.199, Android 1.2.119, iPad & iPhone 1.1.122 & Website: a different price for each frame or layout', for: ['website', 'app', 'android', 'ipad'], app: '1.1.199', android: '1.2.119', ipad: '1.1.122',
+    date: '2026-12-21', title: 'Desktop 1.1.199, Android 1.2.119, iPad & iPhone 1.1.122 & Website: a different price for each design, frame or layout', for: ['website', 'app', 'android', 'ipad'], app: '1.1.199', android: '1.2.119', ipad: '1.1.122',
     items: [
-      '💰 A different price for each frame or layout: in Setup, open Session, then Payments, and turn on Multiple payment options. On an option, open Only these layouts and tick the frame or layout it is for. Add one option for each frame, give each its own price, and guests tap the option they want, pay that price and go straight to that layout.',
-      '💰 Example: add an option called 1 Grid Receipt at 39 and tick that frame, then an option called 2 Grid Receipt at 45 and tick the other frame.',
-      '🏷️ Easy to check: the layout cards in Setup show the price next to each layout, and on the pay screen each option shows which layout it is for.',
-      '🖼️ An option with several layouts ticked shows guests only those layouts to choose from. An option with nothing ticked works as before and lets guests use any layout.',
-      '👆 Guests pay before they choose a layout, so the price is picked by tapping the option on the pay screen.'
+      '💰 A different price for each design, frame or layout: in Setup, open Session, then Payments, and turn on Multiple payment options. On an option, open Only these designs, frames or layouts and tick the one it is for. Add one option for each, give each its own price, and guests tap the option they want, pay that price and go straight to that design, frame or layout.',
+      '💰 Example: add an option called 1 Grid Receipt at 39 and tick that frame, then an option called 2 Grid Receipt at 45 and tick the other frame. A ticked design keeps all of its own layouts, so a Wedding design can have one price and a Birthday design another.',
+      '🏷️ Easy to check: the layout cards and the design buttons in Setup show the price next to them, and on the pay screen each option shows what it is for.',
+      '🖼️ An option with several things ticked shows guests only those to choose from. An option with nothing ticked works as before and lets guests use anything.',
+      '👆 Guests pay before they choose a design or layout, so the price is picked by tapping the option on the pay screen.'
     ]
   },
   {

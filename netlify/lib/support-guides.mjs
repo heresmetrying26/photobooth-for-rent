@@ -1881,12 +1881,17 @@ export const LIVE_UI_SECTIONS = [
     "tabs": [
       "Connect",
       "Settings",
-      "Focus & Test"
+      "Focus & Test",
+      "Photo",
+      "Video guestbook"
     ],
     "labels": [
       "Live view",
       "Connect a camera",
       "Camera settings",
+      "Camera exposure",
+      "Picture",
+      "Sound",
       "Focus & Test",
       "Camera",
       "Live viewfinder resolution",
@@ -1904,6 +1909,8 @@ export const LIVE_UI_SECTIONS = [
       "🔋 Camera Battery & Heat Tips (Nikon D5300 & DSLRs)"
     ],
     "switches": [
+      "Use its own exposure for video",
+      "Even out quiet and loud voices",
       "Mirror the live view",
       "Mirror saved & printed photos too",
       "Show the whole camera picture",
@@ -1914,6 +1921,8 @@ export const LIVE_UI_SECTIONS = [
       "Try again",
       "Full frame",
       "Crop to layout",
+      "Record a test video",
+      "Reset picture",
       "Sony A6300",
       "Sony A7 IV",
       "Canon EOS",
@@ -2089,6 +2098,8 @@ export const LIVE_UI_SECTIONS = [
       "4 · Printed sheets",
       "Two printers optional",
       "GIF & Live Motion",
+      "GIF picture",
+      "Camera settings for moving GIFs",
       "Look & decorations",
       "Position on frame",
       "Logo size",
@@ -2100,8 +2111,9 @@ export const LIVE_UI_SECTIONS = [
       "🎥 Video guestbook",
       "1 · Prompts",
       "2 · Recording & look",
-      "3 · After recording",
-      "4 · Screen wording"
+      "3 · Picture, sound and camera",
+      "4 · After recording",
+      "5 · Screen wording"
     ],
     "drawers": [],
     "switches": [
@@ -2134,6 +2146,9 @@ export const LIVE_UI_SECTIONS = [
       "Open Printer tab →",
       "Choose design",
       "Remove",
+      "Preview with my camera",
+      "Reset picture",
+      "Open video camera settings",
       "Print logo",
       "Stickers",
       "Filter",

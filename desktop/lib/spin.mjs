@@ -279,14 +279,29 @@ export async function findHwEncoder() {
   return null;
 }
 
+// The camera's own microphone: rumble and steady noise out, quiet voices lifted, never louder than full scale.
+export function guestbookAudioFilters({ noise = 'off', level = false, mic = 100 } = {}) {
+  const f = [], gain = Math.max(50, Math.min(250, Number(mic) || 100)) / 100;
+  if (noise === 'std') f.push('highpass=f=80', 'afftdn=nr=10:nf=-45:tn=1');
+  else if (noise === 'strong') f.push('highpass=f=100', 'lowpass=f=12000', 'afftdn=nr=24:nf=-35:tn=1');
+  if (level) f.push('dynaudnorm=f=300:g=15:p=0.85:m=5');
+  if (gain !== 1) f.push(`volume=${gain.toFixed(2)}`);
+  if (f.length) f.push('alimiter=limit=0.95');
+  return f;
+}
+
 // Builds ffmpeg arguments for finalizing a DSLR Video Guestbook clip into a fast-starting, iPhone-safe 1080p H.264 MP4.
-export function buildGuestbookFfmpegArgs({ inputPath, audioPath = '', outPath, mirror = false, maxWidth = 1920, bitrate = 5000000, encoder = 'libx264', hasInputAudio = true }) {
+// lutPath: the guestbook's look and picture settings as a .cube file; sharp: 0..0.9; noise / level / mic: Setup > Video guestbook > Sound.
+export function buildGuestbookFfmpegArgs({ inputPath, audioPath = '', outPath, mirror = false, maxWidth = 1920, bitrate = 5000000, encoder = 'libx264', hasInputAudio = true, lutPath = '', sharp = 0, noise = 'off', level = false, mic = 100 }) {
   const maxW = Math.max(480, Math.min(1920, Math.round(Number(maxWidth) || 1920)));
-  const bps = Math.max(1200000, Math.min(8000000, Math.round(Number(bitrate) || 5000000)));
+  const bps = Math.max(1200000, Math.min(12000000, Math.round(Number(bitrate) || 5000000)));
   const maxRate = Math.round(bps * 1.35);
   const bufSize = Math.round(bps * 2);
   const vfParts = [`scale='if(gt(iw,${maxW}),${maxW},trunc(iw/2)*2)':-2:flags=lanczos`];
   if (mirror) vfParts.push('hflip');
+  const sharpAmt = Math.max(0, Math.min(0.9, Number(sharp) || 0));
+  if (sharpAmt) vfParts.push(`unsharp=5:5:${(sharpAmt * 1.1).toFixed(2)}:5:5:0`);
+  if (lutPath) vfParts.push(`lut3d=file='${ffFilterPath(lutPath)}':interp=tetrahedral`, 'scale=out_color_matrix=bt709:out_range=tv');
   vfParts.push('format=yuv420p');
 
   const args = ['-hide_banner', '-y', '-i', inputPath];
@@ -308,7 +323,11 @@ export function buildGuestbookFfmpegArgs({ inputPath, audioPath = '', outPath, m
     args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-maxrate', String(maxRate), '-bufsize', String(bufSize), '-profile:v', 'high', '-level', '4.1', '-pix_fmt', 'yuv420p');
   }
 
+  if (lutPath) args.push('-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv');
+
   if (audioPath || hasInputAudio) {
+    const af = audioPath ? [] : guestbookAudioFilters({ noise, level, mic });      // the laptop microphone was already cleaned up by the booth page
+    if (af.length) args.push('-af', af.join(','));
     args.push('-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '44100');
     if (audioPath) args.push('-shortest');
   } else {
@@ -319,7 +338,7 @@ export function buildGuestbookFfmpegArgs({ inputPath, audioPath = '', outPath, m
 }
 
 // Finalizes a native DSLR movie (.MOV / .MP4) captured for Video Guestbook into a crisp, web/iPhone-ready 1080p MP4.
-export async function finalizeGuestbookVideo({ moviePath, audioBytes = null, audioExt = '.webm', mirror = false, maxWidth = 1920, bitrate = 5000000 } = {}) {
+export async function finalizeGuestbookVideo({ moviePath, audioBytes = null, audioExt = '.webm', mirror = false, maxWidth = 1920, bitrate = 5000000, lutCube = '', sharp = 0, noise = 'off', level = false, mic = 100 } = {}) {
   const src = String(moviePath || '').trim();
   if (!src || !existsSync(src)) return { ok: false, error: 'Recorded DSLR video file was not found.' };
   const bin = await findFfmpeg();
@@ -329,9 +348,13 @@ export async function finalizeGuestbookVideo({ moviePath, audioBytes = null, aud
   mkdirSync(workDir, { recursive: true });
   const stamp = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
   const outPath = join(workDir, 'vg-' + stamp + '.mp4');
-  let audioPath = '';
+  let audioPath = '', lutPath = '';
   try {
     const info = await probe(src).catch(() => ({ width: 1920, height: 1080, duration: 0, hasAudio: true }));
+    if (typeof lutCube === 'string' && lutCube.length < 4000000 && /^(TITLE[^\n]*\n)?LUT_3D_SIZE \d+\n/.test(lutCube)) {
+      lutPath = join(workDir, 'vg-' + stamp + '.cube');
+      writeFileSync(lutPath, lutCube);
+    }
     if (audioBytes && (audioBytes.byteLength || audioBytes.length)) {
       const ext = /^\.[a-z0-9]{2,5}$/i.test(String(audioExt || '')) ? String(audioExt) : '.webm';
       audioPath = join(workDir, 'vg-mic-' + stamp + ext);
@@ -350,7 +373,8 @@ export async function finalizeGuestbookVideo({ moviePath, audioBytes = null, aud
         maxWidth,
         bitrate,
         encoder: enc,
-        hasInputAudio: info.hasAudio !== false
+        hasInputAudio: info.hasAudio !== false,
+        lutPath, sharp, noise, level, mic
       });
       const r = await run(bin, args, { timeout: 180000 });
       if (r.code === 0 && existsSync(outPath) && statSync(outPath).size > 2048) {
@@ -360,8 +384,9 @@ export async function finalizeGuestbookVideo({ moviePath, audioBytes = null, aud
       lastErr = (r.err || '').slice(-240);
       try { if (existsSync(outPath)) unlinkSync(outPath); } catch { /* ignore */ }
     }
-    if (audioPath && (!existsSync(outPath) || statSync(outPath).size <= 2048)) {
-      // If optional laptop mic capture was corrupt/empty, retry once with the camera's own audio so the guest never loses their clip.
+    if (!existsSync(outPath) || statSync(outPath).size <= 2048) {
+      // A corrupt/empty laptop mic capture, or a picture / sound setting this ffmpeg cannot do: retry once with the camera's own
+      // picture and audio as they are, so the guest never loses their clip.
       const fallbackArgs = buildGuestbookFfmpegArgs({
         inputPath: src,
         audioPath: '',
@@ -399,6 +424,7 @@ export async function finalizeGuestbookVideo({ moviePath, audioBytes = null, aud
   } finally {
     try { if (existsSync(outPath)) unlinkSync(outPath); } catch { /* ignore */ }
     try { if (audioPath && existsSync(audioPath)) unlinkSync(audioPath); } catch { /* ignore */ }
+    try { if (lutPath && existsSync(lutPath)) unlinkSync(lutPath); } catch { /* ignore */ }
     try { if (existsSync(src) && src.includes('pb4u-vg-movie')) unlinkSync(src); } catch { /* ignore */ }
   }
 }

@@ -4,6 +4,53 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-21 - "Are you ready?" still showed with its Setup switch off (booth page; unreleased)
+
+- **Report (client, Messenger):** "Show animated 'Are you ready?' screen" is unticked in Setup but the screen still appears during the session.
+- **Cause:** `beginGuestFlow` set `wantReady = hadPick || (readyIntroOn && boothType === 'photo')`, so any layout / design pick opened Ready whatever the switch said (kept on purpose on 2026-12-11 for Change layout and the filter picker). The Start button (`beginGuestFlow(false)`) opened it too.
+- **Fix:** with `readyIntroOn` off, `startSession` always gets `skipReady = true`. With it on, nothing changes. The guest monitor and tablet guest screen follow `ready-active`, so they stop showing it too.
+- **Trade-off:** with the switch off there is no Change layout and no filter picker before the first photo (the Setup hint now says so).
+- **Tests:** `test-ready-change-layout.mjs` runs the real block from the source and the built page for every mix of switch, booth type, pick and start route.
+
+## 2026-12-21 - GIF: own picture settings, and moving GIFs on the camera's video exposure (unreleased; `camera/gif-settings.js`)
+
+- **Ask (owner):** GIF adjustments in Extras, like dslrBooth, where the Video/Boomerang set also runs during the countdown.
+- **Picture (`gifPic`, in the saved setup):** same maths as the guestbook sliders, on the photos inside the GIF only: `gifDrawMotionItem`, held photos in Story Replay, `steppedShotCopy` for slideshows. After tone match and filter. Neutral reads no pixels.
+- **Camera (`gifCam`: `photo` default | `video`):** `gifExpStart` applies `pb_vg_dslr_exp` when the countdown starts (never waited for), `gifExpBack` restores before the shutter; how early is learned from the last restore (`gifExp.ms`, first 1.2 s). `captureShot` waits for `gifExpBack` whenever video values may be on the camera, so a photo is never taken with them. No GIF frames are kept while the camera changes (`gifExpHold`). A camera that refuses twice stays on the photo settings until the page reloads, and the operator gets the usual message.
+- **Stays on Photo:** slideshow of 2+ photos, webcams and tablets, no video exposure chosen, or under 1.8 s left on the video settings (about a 3 s countdown).
+- **Also:** `vgExpRestore` now waits for settings still on their way to the camera (closing the guestbook at once could leave them on). The Video tab also shows without the guestbook extra when GIFs are allowed (exposure only).
+- **Checked in Chrome with a simulated Canon:** 3-photo session, 5 s countdown: GIF frames at ISO 1600, all photos at ISO 100, same session length. **Not tried on a real DSLR** (focus just before the switch, and models that are slow to change settings).
+- **Tests:** `scripts/test-gif-settings.mjs`.
+
+## 2026-12-21 - Camera settings: Photo | Video guestbook tabs, and live view ISO Auto off by default (unreleased)
+
+- **Ask (owner, with a dslrBooth screenshot):** video guestbook settings inside the camera settings, not only over the live guestbook; auto-adjust live view off from the next update.
+- **Tabs:** `#camModeTabs` in Setup > Camera > Settings (only while the video extra is on). `#gbTune` now lives in `#camVideoPane`; Extras > Video guestbook has a button that opens it. Exposure is range sliders + a white balance select, with one switch "Use its own exposure for video" (off = `pb_vg_dslr_exp` removed). Shutter stops at 1/25 s (slower cannot be filmed at 25-30 fps).
+- **Camera state:** while the Video tab is visible (`vgCamVid`) the camera runs on the video exposure and `#scpFrame` has the picture settings as a CSS filter. `vgCamVidTick` (700 ms) notices any way of leaving and restores the photo values; `camEnsureLive` and Take Test Shot wait for that.
+- **Live view ISO (`liveAssistMode`):** default `off`, was `auto`. Installs have `auto` stored by the silent check, so it is switched off once (`pb_live_iso_off_once`). Manual ISO stays; Auto chosen afterwards stays on. "Auto-adjust live view brightness" (screen only) was already off by default.
+- **Not tried on a real DSLR.**
+
+## 2026-12-21 - Video guestbook: own picture, sound and DSLR exposure settings (unreleased; page + `desktop/lib/spin.mjs`)
+
+- **Ask (owner):** the video guestbook should have its own brightness and other settings, better quality, and noise cancelling.
+- **Settings:** new cards "Picture" and "Sound" in Setup > Extras > Video guestbook, saved in the setup's `guestbook` object by `cleanGbPrefs` (`pic`, `noise`, `level`, `mic`; defaults = how it worked before). "Adjust with the live camera" opens the guestbook with the same controls (`#gbTune` is moved into `#vgTuneHost`); test recordings there are never saved.
+- **Picture (`camera/guestbook-picture.js`):** sliders + the chosen look become one 33-point LUT: WebGL on the canvas (sharpening is a new `uSharp` in `lut-engine.js`), `setCustomLut` id `gbpic` on the iPad app (no new native code), `lut3d` in ffmpeg for DSLR movies. On slow graphics: `vgFx.cheap` = CSS brightness / contrast, before anything is switched off.
+- **DSLR movie:** the chosen look used to be shown but not saved in DSLR Full HD clips. Its colours are now in the file (not its glow, vignette or bars).
+- **DSLR exposure (`camera/guestbook-exposure.js`):** shutter / aperture / ISO / white balance for the guestbook only, this device only. The camera's values are written to `pb_vg_exp_before` before any change, restored on close, after a crash, and `camEnsureLive` waits for it before a photo. Values reported as Auto are not touched. "Brighter live view" ISO is paused meanwhile.
+- **Sound (`sound/guestbook-audio.js`):** Off / Standard (browser, as before) / Strong (RNNoise in an AudioWorklet, on the device, 48 kHz) + high-pass, microphone volume and limiter. Any failure records the plain microphone. DSLR camera audio: `afftdn` / `dynaudnorm` in ffmpeg; if a filter fails the clip is saved without them.
+- **Quality:** "Best quality" (1080p, up to 12 Mbps). `vgBitrate()` keeps every clip under the size limit (25 MB online, 80 MB laptop). Auto on strong devices 4.8 -> 5.5 Mbps.
+- **Measured (Chrome 158, fake microphone: voice + pink noise + hum + chord):** voice over noise 7 dB off, 25 dB Standard, 48 dB Strong.
+- **Not covered:** iPad app sound (the app records the microphone itself), sharpening on iPad. **Not tried on hardware:** any real DSLR, iPad or Android tablet.
+- **Tests:** `scripts/test-guestbook-quality.mjs`.
+
+## 2026-12-21 - "No QR" was ignored on the guest monitor and the tablet guest screen (booth page + tablet bridge; unreleased)
+
+- **Found by:** a read of the Setup checkboxes against the code that uses them (owner ask after the "Are you ready?" report).
+- **Cause:** `hideQrOn` only drove the main screen (`#qrSection.qr-off`). The guest window (`guestRender`) and `tablet-bridge.js` built `showQr` from the `.qr-result` slots, which are made even with the QR hidden.
+- **Fix:** both now need `!hideQrOn`. The guest window also keeps the photo strip row hidden on the result, as it was while the QR showed.
+- **Not changed (gap, not a regression):** the OK-to-post tick, the 1-5 rating and the last-session thumbnail exist on the main screen only, so guests using a second monitor or tablet never see them (their files are tagged _PRIVATE).
+- **Tests:** new `scripts/test-no-qr-guest-screens.mjs` runs the real `showQr` lines from the sources and the built page.
+
 ## 2026-12-21 - iPad + Epson L8050: sharper 4x6 prints (unreleased; ship with the smear fix below)
 
 - **Cause:** the driver job prints at 720 dpi, but the booth still built the page at 360 dpi (High) or 300 (Normal), so the app enlarged it 2x / 2.4x. The finished picture on an iPad is 2400 x 3600 (offlineOutputScale 2x), so that detail was thrown away.

@@ -159,24 +159,38 @@ await testAsync('manual: an ISO at or below the photo ISO is saved but nothing i
   try { await sb.run('liveAssistManual(400)'); } finally { sb.stop(); }
   assert.equal(cam.boosted, false); assert.match(sb.els.liveAssistMsg.textContent, /nothing is raised/);
 });
-await testAsync('the panel is shown only for a camera that offers it, and Auto is ON by default', async () => {
+await testAsync('the panel is shown only for a camera that offers it, and Auto is OFF by default', async () => {
   const cam = makeCamera({ shotIso: 400, gm0: 0.2 });
   const sb = makeSandbox(cam);
   try {
     sb.run('liveAssistRender()');
     assert.equal(sb.els.liveAssistBox.style.display, 'block');
-    assert.equal(sb.run('liveAssistMode()'), 'auto');
-    assert.equal(sb.els.liveAssistSel.value, 'auto');
+    assert.equal(sb.run('liveAssistMode()'), 'off');
+    assert.equal(sb.els.liveAssistSel.value, '0');
     assert.equal(sb.run('liveAssistIso()'), 0);
-    assert.match(sb.els.liveAssistMsg.textContent, /^Auto \(on\)/);
+    assert.match(sb.els.liveAssistMsg.textContent, /^Off:/);
     sb.run("camGuideProps = { iso: 400 }; liveAssistRender()");   // a camera connection that does not report it (e.g. the Android camera part)
     assert.equal(sb.els.liveAssistBox.style.display, 'none');
   } finally { sb.stop(); }
 });
-await testAsync('Auto default on connect: dark Canon 2000D auto-tunes ISO without clicking anything once live frames arrive', async () => {
+const chooseAuto = sb => { sb.store.set('pb_live_iso_off_once', '1'); sb.store.set('pb_live_iso', '0'); sb.store.set('pb_live_iso_mode', 'auto'); };
+await testAsync('after the update: Auto that switched itself on goes off once; a set ISO stays; Auto chosen later stays', async () => {
+  for (const [mode, iso, want, wantIso] of [['auto', '1600', 'off', 0], [null, null, 'off', 0], ['manual', '800', 'manual', 800], ['off', '0', 'off', 0]]) {
+    const cam = makeCamera({ shotIso: 400, gm0: 0.15 }), sb = makeSandbox(cam);
+    try {
+      if (mode) { sb.store.set('pb_live_iso_mode', mode); sb.store.set('pb_live_iso', iso); }
+      assert.equal(sb.run('liveAssistIso()'), wantIso); assert.equal(sb.run('liveAssistMode()'), want);
+      sb.usbCam.hasFrame = true; sb.usbCam.frameSeq = 5;
+      await sb.run('liveAssistOnFrame()'); assert.equal(cam.calls.length, 0, 'the camera is left alone');
+      await sb.run('liveAssistAuto()'); assert.equal(sb.run('liveAssistMode()'), 'auto', 'chosen by the operator: stays on');
+    } finally { sb.stop(); }
+  }
+});
+await testAsync('Auto turned on, on connect: dark Canon 2000D auto-tunes ISO without clicking anything once live frames arrive', async () => {
   const cam = makeCamera({ shotIso: 400, gm0: 0.25 });
   const sb = makeSandbox(cam);
   try {
+    chooseAuto(sb);
     sb.usbCam.hasFrame = true; sb.usbCam.frameSeq = 5;
     await sb.run('liveAssistOnFrame()');
     assert.equal(saved(sb).iso, '1600'); assert.equal(saved(sb).mode, 'auto');
@@ -186,17 +200,18 @@ await testAsync('Auto default on connect: dark Canon 2000D auto-tunes ISO withou
     assert.equal(cam.calls.length, nCalls);
   } finally { sb.stop(); }
 });
-await testAsync('Auto default on connect: already-bright Canon makes ZERO liveAssist calls and stays at iso 0', async () => {
+await testAsync('Auto turned on, on connect: already-bright Canon makes ZERO liveAssist calls and stays at iso 0', async () => {
   const cam = makeCamera({ shotIso: 400, gm0: 0.55 });
   const sb = makeSandbox(cam);
   try {
+    chooseAuto(sb);
     sb.usbCam.hasFrame = true; sb.usbCam.frameSeq = 5;
     await sb.run('liveAssistOnFrame()');
     assert.equal(cam.calls.length, 0);
     assert.equal(saved(sb).iso, '0'); assert.equal(saved(sb).mode, 'auto');
   } finally { sb.stop(); }
 });
-await testAsync('Auto default on connect: respects explicit Off, manual ISO, Auto ISO, and skips during countdown/shooting', async () => {
+await testAsync('Auto turned on, on connect: respects explicit Off, manual ISO, Auto ISO, and skips during countdown/shooting', async () => {
   // Explicit Off
   const camOff = makeCamera({ shotIso: 400, gm0: 0.15 });
   const sbOff = makeSandbox(camOff);

@@ -1,0 +1,71 @@
+# Builds the separate "photobooth4u Photoman" app for Windows and Mac (desktop/photoman.config.cjs).
+# Actions tab -> Run workflow, or push a tag like photoman-v1.0.0 to attach the installers to a GitHub release.
+name: Photoman desktop app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/photoman-app']   # test builds while the app is being tried; no release is made
+    tags: ['photoman-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            files: desktop/dist-photoman/*.exe
+          - os: macos-latest
+            files: desktop/dist-photoman/*.dmg
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        shell: bash
+        run: npm ci || (rm -rf node_modules && npm install --no-audit)
+      - name: Build Windows installer
+        if: matrix.os == 'windows-latest'
+        shell: bash
+        env:
+          PB4U_LICENSE_PUB: ${{ secrets.PB4U_LICENSE_PUB }}
+          PB4U_REQUIRE_FFMPEG: '1'
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm install --no-save ffmpeg-static
+          node scripts/prepare.mjs
+          npx electron-builder --config photoman.config.cjs --win --publish never
+      - name: Build Mac installers (Apple Silicon and Intel)
+        if: matrix.os == 'macos-latest'
+        env:
+          PB4U_LICENSE_PUB: ${{ secrets.PB4U_LICENSE_PUB }}
+          PB4U_REQUIRE_FFMPEG: '1'
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          npm_config_arch=arm64 npm install --no-save ffmpeg-static
+          npm_config_arch=arm64 PB4U_TARGET_ARCH=arm64 node scripts/prepare.mjs
+          npx electron-builder --config photoman.config.cjs --mac dmg --arm64 --publish never
+          rm -f node_modules/ffmpeg-static/ffmpeg node_modules/ffmpeg-static/ffmpeg.LICENSE node_modules/ffmpeg-static/ffmpeg.README
+          npm_config_arch=x64 node node_modules/ffmpeg-static/install.js
+          npm_config_arch=x64 PB4U_TARGET_ARCH=x64 node scripts/prepare.mjs
+          npx electron-builder --config photoman.config.cjs --mac dmg --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: photoman-${{ matrix.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+      - if: startsWith(github.ref, 'refs/tags/photoman-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.files }}
+          make_latest: false

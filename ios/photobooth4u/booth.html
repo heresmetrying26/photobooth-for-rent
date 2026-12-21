@@ -3989,6 +3989,18 @@
       flex: 1;
     }
 
+    /* photobooth4u Photoman app (?app=photoman): camera card inside the desk */
+    .pm-cam { margin: 0 0 12px; }
+    .pm-cam canvas { display: block; width: 100%; max-height: 42vh; object-fit: contain; background: #000; border-radius: 12px; }
+    .pm-cam-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .pm-cam-row #pmCamShoot { flex: 1 1 160px; min-height: 48px; font-size: 16px; }
+    .pm-cam-row select { min-width: 0; max-width: 100%; }
+    #pmAppBack { position: fixed; z-index: 100000; left: 12px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); min-height: 44px; padding: 10px 16px; border-radius: 999px; border: 0; background: #1a171c; color: #fff; font-weight: 700; }
+    #pmAppBack[hidden] { display: none; }
+    html.pb-photoman-app #deskClose, html.pb-photoman-app label:has(#deskShowBooth),
+    html.pb-photoman-app #deskSyncPill, html.pb-photoman-app #tabBar, html.pb-photoman-app .start-bar { display: none !important; }
+    html.pb-photoman-app #deskSecQueue .pm-cam { order: -1; flex: 0 0 auto; }
+
     /* Photoman Studio: full-page 2-column workspace (mirrors 360 Studio) + standalone window mode */
     body.desk-studio-open .toast,
     html.pb-desk-standalone .toast {
@@ -38807,6 +38819,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
   <div id="rushStation" hidden><iframe id="rushFrame" title="Rush ID & Photo Print"
       allow="camera; clipboard-write"></iframe></div>
   <button type="button" id="rushBack" hidden>&larr; Back to Rush station</button>
+  <button type="button" id="pmAppBack" hidden>&larr; Back to Photoman</button>
   <div class="spin-studio-ov" id="spinOverlay" hidden role="dialog" aria-label="360 desk">
     <header class="spin-studio-head">
       <div class="spin-head-left">
@@ -40307,6 +40320,14 @@ If you want to offset all timestamps of a track such that the first one is zero,
       <div class="desk-studio-controls" id="deskStudioControls">
         <!-- SECTION 1: PHOTO QUEUE -->
         <div class="desk-panel-card" id="deskSecQueue">
+          <div class="pm-cam" id="pmCam" hidden>
+            <canvas id="pmCamView" aria-label="Live camera picture"></canvas>
+            <div class="pm-cam-row">
+              <button type="button" class="desk-btn primary" id="pmCamShoot">📸 Take photo</button>
+              <select id="pmCamSel" aria-label="Camera"></select>
+              <button type="button" class="desk-btn" id="pmCamSetup">⚙ Camera &amp; printer setup</button>
+            </div>
+          </div>
           <div class="spin-card-title">
             <span>📥 Photographer Queue</span>
             <div style="display:flex;align-items:center;gap:6px;">
@@ -41870,6 +41891,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
       // Dedicated standalone Photoman window/tab (?desk=photoman): skips camera claiming and boots straight into Photographer Studio.
       const DESK_STANDALONE = (function () { try { return new URLSearchParams(location.search).get('desk') === 'photoman'; } catch (e) { return false; } })();
       if (DESK_STANDALONE) document.documentElement.classList.add('pb-desk-standalone');
+      // The separate "photobooth4u Photoman" app: this window owns the camera AND is the Photographer desk; no guest booth screen.
+      // The native apps set window.__PB_PHOTOMAN; the desktop app and a browser can use ?app=photoman.
+      const PHOTOMAN_APP = !DESK_STANDALONE && (function () { try { return window.__PB_PHOTOMAN === true || new URLSearchParams(location.search).get('app') === 'photoman'; } catch (e) { return false; } })();
+      if (PHOTOMAN_APP) document.documentElement.classList.add('pb-photoman-app');
       // Line icons from the SVG sprite at the top of the page.
       function ICON(name) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + name + '"/></svg>'; }
       const video = document.getElementById('video');
@@ -54416,6 +54441,7 @@ async function encodeMp4(framesObj, opts) {
         if (DESK_STANDALONE) return false;
         if (IS_ANDROID_APP && ((typeof androidAppPaused !== 'undefined' && androidAppPaused) || (typeof androidPauseHoldUntil === 'number' && Date.now() < androidPauseHoldUntil))) return false;
         if ((typeof spinArmOpen !== 'undefined' && spinArmOpen) || (typeof lanQrOpen !== 'undefined' && lanQrOpen)) return false;
+        if (PHOTOMAN_APP && !document.hidden) { var pmOv = document.getElementById('deskOverlay'); if (pmOv && !pmOv.hidden) return true; }   // the desk shows a live picture
         if (!usbSaveOn()) return true;
         // iPad app, built-in camera: never let go of it between guests. Letting go and opening it again is what made the
         // picture arrive late (or stay frozen) when a guest pressed Start. The iPad is on a charger and its screen stays on.
@@ -90538,7 +90564,7 @@ function renderTabletBridgeSetup(info) {
         if (closeLbl) closeLbl.textContent = DESK_STANDALONE ? 'Close Window' : 'Back to Booth';
         var popBtn = document.getElementById('deskPopBtn'), dockBtn = document.getElementById('deskDockBackBtn');
         if (popBtn) {
-          popBtn.hidden = DESK_STANDALONE;
+          popBtn.hidden = DESK_STANDALONE || PHOTOMAN_APP;
           popBtn.textContent = DESKTOP ? '\u2197 Pop Out' : '\u2197 New Tab';
         }
         if (dockBtn) dockBtn.hidden = !DESK_STANDALONE;
@@ -90575,11 +90601,12 @@ function renderTabletBridgeSetup(info) {
           try { window.close(); } catch (e) { }
           return;
         }
+        if (PHOTOMAN_APP) return;   // there is no booth screen to go back to
         deskOverlay.hidden = true;
         document.body.classList.remove('desk-studio-open');
       }
       function deskPopOut() {
-        if (DESK_STANDALONE) return;
+        if (DESK_STANDALONE || PHOTOMAN_APP) return;
         deskIdbSaveNow(true).catch(function () { });
         if (DESKTOP && window.pb4u && window.pb4u.openPhotomanWindow) {
           deskPhotomanWinOpen = true;
@@ -98260,7 +98287,7 @@ function renderTabletBridgeSetup(info) {
       }
       window.addEventListener('pb-extras-change', function () {
         deskRemoteMark();
-        if (DESK_STANDALONE && extraOn('roving') && deskOverlay.hidden) openDesk();
+        if ((DESK_STANDALONE || (PHOTOMAN_APP && !pmAppInSetup)) && extraOn('roving') && deskOverlay.hidden) openDesk();
       });
       [document.getElementById('deskDrop'), document.getElementById('deskSecQueue')].forEach(function (zone) {
         if (!zone) return;
@@ -105036,6 +105063,79 @@ async function gbAudioChain(raw, p, wantMeter) {
         window.addEventListener('pb-rush-change', function () { if (!rushAllowed()) rushLock('no-rush'); });     // Admin switched it off
         rushStart();
       }
+
+      // ---- photobooth4u Photoman app: the desk plus the camera in one window ----
+      var pmAppInSetup = false, pmAppShooting = false, pmAppDrawAt = 0;
+      function pmAppCameraList() {
+        var sel = document.getElementById('pmCamSel');
+        sel.innerHTML = cameraSelect.innerHTML;
+        sel.value = cameraSelect.value;
+        sel.hidden = sel.options.length < 2;
+      }
+      function pmAppDraw(ts) {
+        requestAnimationFrame(pmAppDraw);
+        if (ts - pmAppDrawAt < 66 || document.hidden || deskOverlay.hidden) return;   // about 15 pictures a second
+        pmAppDrawAt = ts;
+        var cv = document.getElementById('pmCamView'), sz = camVideoSize(), src = camFrameSource();
+        if (!sz.w || !src) return;
+        var w = Math.min(960, sz.w), h = Math.round(sz.h * w / sz.w);
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        var x = cv.getContext('2d');
+        x.save();
+        if (mirrorPreview()) { x.translate(w, 0); x.scale(-1, 1); }
+        try { x.drawImage(src, 0, 0, w, h); } catch (e) { }
+        x.restore();
+      }
+      async function pmAppShoot() {
+        if (pmAppShooting || pmAppInSetup || deskOverlay.hidden) return;
+        pmAppShooting = true;
+        var btn = document.getElementById('pmCamShoot'); btn.disabled = true;
+        try {
+          var c = await rushHW.capture();
+          var blob = await new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.95); });
+          if (!blob) throw new Error('The camera did not give a photo.');
+          var name = 'photoman_' + new Date().toISOString().replace(/[:.]/g, '-') + '.jpg';
+          deskAdd(blob, name);
+          // Keep the camera original with the event's photos, without holding up the next shot.
+          if (driveReady() || LOCALSHARE) quickUpload(blob, name).catch(function (e) { console.error('Photoman original not saved:', e); showToast('Could not save the original photo. It is still in the Queue.', 5000); });
+          else if (backupDir && backupOk) Promise.resolve(saveToBackupFolder(blob, name, { photoman: true })).catch(function () { });
+        } catch (e) {
+          showToast((e && e.message) || 'Could not take the photo.', 4500);
+        } finally { pmAppShooting = false; btn.disabled = false; }
+      }
+      function pmAppStart() {
+        var panel = document.getElementById('pmCam'), back = document.getElementById('pmAppBack'), sel = document.getElementById('pmCamSel');
+        panel.hidden = false;
+        var title = deskOverlay.querySelector('.desk-head-title'), sub = document.getElementById('deskHeadSub');
+        if (title && title.firstChild) title.firstChild.nodeValue = '📷 Photoman ';
+        if (sub) sub.textContent = 'Shoot, edit, print and share';
+        document.title = 'photobooth4u Photoman';
+        document.getElementById('pmCamShoot').addEventListener('click', pmAppShoot);
+        sel.addEventListener('change', function () { rushHW.setCamera(sel.value).then(pmAppCameraList); });
+        sel.addEventListener('pointerdown', function () { if (sel.options.length !== cameraSelect.options.length) pmAppCameraList(); });
+        document.getElementById('pmCamSetup').addEventListener('click', function () {
+          pmAppInSetup = true; deskOverlay.hidden = true; document.body.classList.remove('desk-studio-open'); back.hidden = false;
+          try { goStep(4); } catch (e) { }
+        });
+        back.addEventListener('click', function () { pmAppInSetup = false; back.hidden = true; openDesk(); pmAppCameraList(); });
+        // Space, Enter or a Bluetooth clicker takes a photo (never while typing or on another control).
+        window.addEventListener('keydown', function (e) {
+          if (pmAppInSetup || deskOverlay.hidden || e.repeat) return;
+          if (e.key !== ' ' && e.key !== 'Enter' && e.key !== 'PageDown') return;
+          if (e.target && e.target.closest && e.target.closest('input,select,textarea,button,a,[contenteditable="true"],[role="button"]')) return;
+          e.preventDefault(); e.stopImmediatePropagation(); pmAppShoot();
+        }, true);
+        (typeof setupLoadPromise !== 'undefined' && setupLoadPromise ? setupLoadPromise : Promise.resolve()).then(function () {
+          try { leaveStartScreen(); } catch (e) { }
+          if (extraOn('roving')) openDesk();
+          else showToast('Photographer Desk extra is not active on this code.', 8000);
+          deskShowBooth = false;   // there is no guest screen to send prints to
+          pmAppCameraList();
+          setTimeout(pmAppCameraList, 4000);
+          requestAnimationFrame(pmAppDraw);
+        });
+      }
+      if (PHOTOMAN_APP) pmAppStart();
 
       // ---- Wiring ----
       stEl('studioFab').addEventListener('click', stOpen);

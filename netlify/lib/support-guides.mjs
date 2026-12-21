@@ -2060,6 +2060,7 @@ export const LIVE_UI_SECTIONS = [
       "Print edge test",
       "▸ Lightness & Colour Correction No adjustments",
       "Reset",
+      "Print colour test",
       "Save as new preset",
       "Delete",
       "Configure strip printer",
@@ -2068,8 +2069,7 @@ export const LIVE_UI_SECTIONS = [
       "+ Add Printer 2 (optional)",
       "Connect Bluetooth Printer",
       "Pair in Android Bluetooth settings",
-      "Test print",
-      "1 · Text only"
+      "Test print"
     ]
   },
   {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.ImageFormat
 import android.graphics.Rect
 import android.graphics.YuvImage
+import android.hardware.usb.UsbManager
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaFormat
@@ -52,6 +53,7 @@ class GoProCamera(private val ctx: Context) {
         private const val RES_1080 = 12      // Open GoPro webcam resolution: 4 = 480p, 7 = 720p, 12 = 1080p
         private const val FOV_LINEAR = 4     // 0 wide, 2 narrow, 3 superview, 4 linear (no fish-eye)
         private const val WIFI_HOST = "10.5.5.9"
+        private const val VENDOR_GOPRO = 0x2672   // GoPro's USB vendor number
         private const val MIN_FRAME_GAP_MS = 80L
         private val USB_RE = Regex("^172\\.(2\\d)\\.(1\\d\\d)\\.\\d{1,3}$")
         private val VIDEO_RE = Regex("\\.(mp4|mov|m4v)$", RegexOption.IGNORE_CASE)
@@ -177,16 +179,53 @@ class GoProCamera(private val ctx: Context) {
         return null
     }
 
+    /**
+     * For when no GoPro answered: what the tablet can see of a GoPro on its USB port, in plain words. Null when no GoPro is plugged in.
+     * The commonest reason on a tablet is that the GoPro is seen but Android never switches its USB network on (the Open GoPro
+     * project's issue tracker has Moto and Xperia phones that do this, while Pixel and Samsung phones work). Android lets an app read a
+     * USB device's maker and interface types without asking the user, so no permission is needed here.
+     */
+    fun usbProblem(): String? {
+        try {
+            val um = ctx.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return null
+            val gp = um.deviceList.values.firstOrNull { it.vendorId == VENDOR_GOPRO } ?: return null
+            var network = false
+            var rndis = false
+            for (i in 0 until gp.interfaceCount) {
+                val f = gp.getInterface(i)
+                val c = f.interfaceClass
+                val s = f.interfaceSubclass
+                if (c == 2 && (s == 0x0D || s == 0x06)) network = true                              // USB network (NCM / ECM)
+                if (c == 0xE0 || (c == 2 && s == 2 && f.interfaceProtocol == 0xFF)) rndis = true     // RNDIS, the older USB network
+            }
+            return when {
+                network ->
+                    "The tablet can see the GoPro's USB network but has not switched it on. Wait a few seconds, then unplug and replug the GoPro or try " +
+                        "another USB-C port. If it stays like this, this tablet cannot use a GoPro over USB: use the GoPro's Wi-Fi instead " +
+                        "(on the GoPro choose Connections > Connect Device > GoPro App, then join the tablet to its Wi-Fi)."
+                rndis ->
+                    "This GoPro uses an older kind of USB network (as the HERO9 does) that tablets usually cannot use. " +
+                        "Use the GoPro's Wi-Fi instead, or a HERO10 or newer."
+                else ->
+                    "The GoPro is plugged in but is not offering its USB network (it may be in file-transfer mode). On the GoPro open " +
+                        "Preferences > Connections > USB Connection, choose GoPro Connect, then unplug and replug it. " +
+                        "Works with HERO9 Black (firmware 1.70 or newer) and newer; not with HERO8 and older, MAX or the 2024 HERO."
+            }
+        } catch (_: Exception) {
+            return null
+        }
+    }
+
     // ================================================================ the booth's calls
 
     fun open(): JSONObject = synchronized(lock) {
         if (opened) {
             try { get("/gopro/camera/keep_alive", 2500); return@synchronized infoJson() } catch (_: Exception) { markGone() }
         }
-        val f = detect() ?: throw GoErr("NOCAMERA",
-            "No GoPro found. Switch the GoPro on and plug it into the tablet with a USB-C data cable (not charge-only). " +
+        val f = detect() ?: throw GoErr("NOCAMERA", usbProblem() ?:
+            ("No GoPro found. Switch the GoPro on and plug it into the tablet with a USB-C data cable (not charge-only). " +
                 "If the tablet does not show the GoPro as a network adapter, use Wi-Fi instead: on the GoPro choose Connections > Connect Device > GoPro App, " +
-                "then join the tablet to the GoPro's Wi-Fi (name and password are on the camera's screen).")
+                "then join the tablet to the GoPro's Wi-Fi (name and password are on the camera's screen)."))
         host = f.host; net = f.network; mode = f.mode; name = f.name; serial = f.serial
         if (mode == "usb") { try { getJson("/gopro/camera/control/wired_usb?p=1") } catch (_: Exception) { } }
         try { getJson("/gopro/camera/analytics/set_client_info", 3000) } catch (_: Exception) { }
@@ -389,7 +428,16 @@ class GoProCamera(private val ctx: Context) {
     fun movieStop(destDir: File, fileName: String): File {
         needOpen()
         try {
-            try { getJson("/gopro/camera/shutter/stop", 6000) } finally { movieRec = false }
+            // A HERO13 was seen to hold its web server for a few seconds around the end of a recording, so a stop that gets no
+            // answer is asked again (stopping twice does no harm); if none is answered the media list below still decides.
+            try {
+                for (n in 1..3) {
+                    try { getJson("/gopro/camera/shutter/stop", 6000); break } catch (e: Exception) {
+                        Log.w(TAG, "Stop try " + n + " got no answer", e)
+                        if (n < 3) { try { Thread.sleep(800) } catch (_: InterruptedException) { } }
+                    }
+                }
+            } finally { movieRec = false }
             try { Thread.sleep(450) } catch (_: InterruptedException) { }
             val prev = moviePrev
             var pick: MediaFile? = null

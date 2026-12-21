@@ -254,7 +254,12 @@ function ok(msg) { console.log('PASS:', msg); passed++; }
     setTimer: noop, setFirstTimer: noop,
     RECEIPT_STYLES: [['classic']], LOGO_POS: { br: 1 }, LAYOUT_DEFS: { strip: { name: 'Strip', shots: 3 } },
     guestPickToggle: dummyEl(), refreshDecorUI: noop, refreshFrameUI: noop, redrawAll: noop, refreshBrandUI: noop,
-    designAssetIds: () => []
+    designAssetIds: () => [],
+    liveFullOn: false, setLiveSizeMode: noop, syncLiveSizeUi: noop,   // live-view size (applySetup restores it)
+    welTile: {},                                                         // the welcome-screen start button (applySetup resets its fields when a setup has none)
+    resBrand: {},   // the result-screen branding (applySetup resets its fields)
+    resWin: {},   // the result-screen photo window (applySetup resets its fields)
+    resBtn: dummyEl()
   };
   vm.createContext(ctx);
   vm.runInContext(boothHtml.slice(asStart, asEnd), ctx);

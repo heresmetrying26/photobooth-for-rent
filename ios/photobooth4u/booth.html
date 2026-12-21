@@ -8964,6 +8964,12 @@
       cursor: pointer;
     }
 
+    .rp-ribbon {
+      font: 600 12px/1.45 'Manrope', sans-serif;
+      color: var(--ink-dim);
+      margin: 0;
+    }
+
     .rp-qual {
       display: flex;
       gap: 6px;
@@ -29369,12 +29375,6 @@ html.fs-open .toast { z-index: 2147483000; }
       100% { opacity: 0; }
     }
 
-    @keyframes pbPolaroidImgDev {
-      0%   { filter: drop-shadow(0 6px 14px rgba(0,0,0,0.34)) brightness(1.65) saturate(0.05) contrast(0.55); }
-      45%  { filter: drop-shadow(0 6px 14px rgba(0,0,0,0.34)) brightness(1.18) saturate(0.50) contrast(0.86); }
-      100% { filter: drop-shadow(0 6px 14px rgba(0,0,0,0.34)) brightness(1) saturate(1) contrast(1); }
-    }
-
     @keyframes pbFlashVeil {
       0%   { opacity: 0.95; }
       30%  { opacity: 0.72; }
@@ -29440,10 +29440,6 @@ html.fs-open .toast { z-index: 2147483000; }
     #afterPvFrame.pb-anim-polaroid #afterPreviewImg,
     .pb-ar-stage.pb-anim-polaroid .pb-ar-photo-wrap {
       animation: pbPolaroidDev 1.90s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
-    .pb-ar-stage.pb-anim-polaroid .pb-ar-photo {
-      animation: pbPolaroidImgDev 1.90s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     #qrPopOv.pb-anim-polaroid #qrPopPhoto {
@@ -37608,7 +37604,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
                       <div class="print-size-row" id="photoSizeRow"></div>
                       <p class="panel-hint" id="photoFitHint" style="margin:2px 0 6px;"></p>
                       <label class="switch-row hidden" id="singleStripRow" style="margin:8px 0 2px;"><span>1 strip per sheet
-                          (full size, don’t pair 2 side-by-side)</span><input type="checkbox"
+                          (full size). Leave off to print 2 side by side: half the paper and ribbon.</span><input type="checkbox"
                           id="singleStripToggle"></label>
                       <div id="cutLineBox" class="hidden" style="margin:8px 0 4px;">
                         <p class="sub-label" style="margin:6px 0 4px;">Cut line between the 2 strips</p>
@@ -39844,7 +39840,8 @@ If you want to offset all timestamps of a track such that the first one is zero,
               <button type="button" id="rpPlus" aria-label="More copies">+</button>
             </div>
           </div>
-          <label class="rp-chk" id="rpSingleRow" hidden><input type="checkbox" id="rpSingle"> 1 full strip per sheet (don&rsquo;t pair 2 side-by-side)</label>
+          <label class="rp-chk" id="rpSingleRow" hidden><input type="checkbox" id="rpSingle"> 1 strip per sheet (full size). Leave off to print 2 side by side: half the paper and ribbon.</label>
+          <p class="rp-ribbon" id="rpRibbonHint" hidden></p>
           <div class="rp-field" id="rpQualField" hidden>
             <label>Thermal quality</label>
             <div class="rp-qual" id="rpQualRow">
@@ -71816,6 +71813,14 @@ async function encodeMp4(framesObj, opts) {
       function isInstaxPrinter(n) { try { return !!(window._instax && window._instax.isInstaxName(n)); } catch (e) { return false; } }
       const DYE_SUB_PRINTER_RE = /(?:^|[^a-z0-9])(?:selphy|cp[\s_-]?[a-z]?\d{2,4}[a-z]{0,2}|dnp|(?:dp[\s_-]?)?ds[\s_-]?(?:rx\d*[a-z]*|\d+[a-z]{0,2})|rx1(?:hs)?|(?:dp[\s_-]?)?qw[\s_-]?410|sl[\s_-]?620|hiti|mitsubishi|kodak|citizen|sinfonia|shinko)(?=$|[^a-z0-9])|hiti|dye[\s_-]?sub/i;
       function isDyeSubPrinter(name) { return DYE_SUB_PRINTER_RE.test(String(name || '')); }
+      // The Best / Normal / Draft buttons never reach a dye-sub printer: the print helper leaves its driver settings alone on Windows
+      // (they sit in private driver data) and on Mac. So the buttons look like they work and do nothing. A client's Mitsubishi CPD80D
+      // ran out of ribbon with half the paper left; that printer's rewind (it reuses the unused half of a 6x8 ribbon panel after a 4x6
+      // print) does not work in Fine quality, and Fine is a setting only the driver holds. Say so, and point to Configure printer.
+      function dyeSubQualityNote(name) {
+        return 'These buttons do not change this printer: a dye-sub printer keeps its quality in its own driver, so the app cannot set it. Tap Configure printer to look at it' +
+          (/mitsubishi|(?:^|[^a-z0-9])cp[\s_-]?d\d/i.test(String(name || '')) ? '. On Mitsubishi printers, Fine quality turns off the ribbon rewind, so the ribbon runs out sooner.' : '.');
+      }
       // "Printers" that never put anything on paper (Print to PDF, XPS, OneNote, Fax...). A client's booth was set to Microsoft
       // Print to PDF, so Windows asked where to save a file on every print. Matched by name (the list is names only). It only
       // warns, the choice is still allowed. A Hot Folder is a real way of printing, whatever its folder is called.
@@ -73693,6 +73698,7 @@ async function encodeMp4(framesObj, opts) {
           body.appendChild(mkChipRow([['best', 'Best'], ['normal', 'Normal'], ['draft', 'Draft']], shownHelperQuality(opts.printerQuality, opts.pqSet, pName), (v) => {
             saveOptsForPrinter(pName, { printerQuality: v, pqSet: true }); refreshAll();
           }));
+          if (isDyeSubPrinter(pName)) body.appendChild(Object.assign(mkP('panel-hint', dyeSubQualityNote(pName)), { style: 'margin:4px 0 6px;' }));
           const matteV = matteHighMedia(caps);
           if (matteV) {
             const mrow = mkChipRow([['mh', ((caps.mediaLabels && caps.mediaLabels[matteV]) || 'Matte') + ' · Best quality']], (opts.mediaType === matteV && (opts.printerQuality || 'best') === 'best') ? 'mh' : '', () => {
@@ -73757,7 +73763,7 @@ async function encodeMp4(framesObj, opts) {
           }));
           if (stripOnWide) {
             const ssLbl = document.createElement('label'); ssLbl.className = 'switch-row'; ssLbl.style.margin = '8px 0 2px';
-            const ssSpan = document.createElement('span'); ssSpan.textContent = '1 strip per sheet (full size, don’t pair 2 side-by-side)';
+            const ssSpan = document.createElement('span'); ssSpan.textContent = '1 strip per sheet (full size). Leave off to print 2 side by side: half the paper and ribbon.';
             const ssChk = document.createElement('input'); ssChk.type = 'checkbox'; ssChk.checked = !!opts.singleStrip;
             ssChk.addEventListener('change', () => { saveOptsForPrinter(pName, { singleStrip: ssChk.checked }); refreshAll(); });
             ssLbl.append(ssSpan, ssChk);
@@ -74440,6 +74446,13 @@ async function encodeMp4(framesObj, opts) {
           const r = await reqPromise;
           const j = await r.json().catch(() => ({}));
           if (r.ok && j.ok) {
+            // Print totals for the diagnostics log: sheets handed to the laptop's print service (a Print Station repeats them `copies` times).
+            try {
+              if (typeof window.pbPrintTally === 'function') {
+                const _dgQ = (opt && opt.quality) || helperQualityFor(name) || '';
+                window.pbPrintTally('helper' + (lanStationActive() ? '/LAN' : ''), pages.length * ((lanStationActive() && opt && opt.copies > 1) ? Math.round(opt.copies) : 1), sendW, sendH, name, _dgQ);
+              }
+            } catch (e) { }
             try { if (name && !(j && j.printCompleted === true)) lapQueueNote(name); } catch (e) { }   // printer chip: one more waiting
             if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'printViaHelper ok (' + Math.round(performance.now() - _dgHpT0) + 'ms, queued=' + !!(j && j.queued) + ')', { state: 'end', ms: Math.round(performance.now() - _dgHpT0), queued: !!(j && j.queued) }, true);
             if (lanStationActive()) _pbLastPrintSentAt = Date.now();
@@ -74982,13 +74995,15 @@ async function encodeMp4(framesObj, opts) {
             const pq = shownHelperQuality(printPrefs.printerQuality, printPrefs.pqSet, pname);
             [...document.querySelectorAll('#printerQualityRow [data-pq]')].forEach(b => b.classList.toggle('active', b.dataset.pq === pq));
             const canonStd = !printPrefs.pqSet && pq === 'normal' && canonInkjetName(pname);
-            document.getElementById('printerQualityHint').textContent = (canonStd
-              ? 'Canon printers print at Standard unless you pick Best: on photo paper it looks almost the same and each print comes out much sooner, so the printer keeps up at a busy event.'
-              : {
-                best: 'The driver’s best quality (slowest, most ink). This is how the app has always printed.',
-                normal: 'The driver’s normal quality: faster and uses less ink.',
-                draft: 'The driver’s draft quality: quickest and lightest. Good for tests.'
-              }[pq]) + ' Used only if the printer’s driver offers it.';
+            document.getElementById('printerQualityHint').textContent = (pname && isDyeSubPrinter(pname) && !isInstaxPrinter(pname))
+              ? dyeSubQualityNote(pname)
+              : (canonStd
+                ? 'Canon printers print at Standard unless you pick Best: on photo paper it looks almost the same and each print comes out much sooner, so the printer keeps up at a busy event.'
+                : {
+                  best: 'The driver’s best quality (slowest, most ink). This is how the app has always printed.',
+                  normal: 'The driver’s normal quality: faster and uses less ink.',
+                  draft: 'The driver’s draft quality: quickest and lightest. Good for tests.'
+                }[pq]) + ' Used only if the printer’s driver offers it.';
             const mediaSel = document.getElementById('printerMediaSelect'), mediaHint = document.getElementById('printerMediaHint');
             if (usesHelper && mediaSel) {
               const caps = capsChecks[pname];
@@ -102782,6 +102797,16 @@ function renderTabletBridgeSetup(info) {
         rgEl('rpCopies').textContent = String(RG.copies);
         rgEl('rpCopiesRow').hidden = !hasPrinter || (isBrowserOnly && !(window.__PBPrint && typeof window.__PBPrint.print === 'function'));
         rgEl('rpSingleRow').hidden = !(hasPrinter && !isBrowserOnly && sz && !sz.receipt && sz.w / sz.h >= 0.5 && rpIsStripPreview());
+        // Ribbon tip. A dye-sub ribbon panel is 6x8 and makes two 4x6 prints, so an odd number of 4x6 sheets can leave half a panel unused
+        // (the printer's own rewind may reuse it, but not in Fine quality). Each copy here is one sheet, so the copies are the sheets.
+        try {
+          var rbEl = rgEl('rpRibbonHint');
+          var is4x6 = !!(sz && !sz.receipt && Math.abs(Math.min(sz.w, sz.h) - 101.6) <= 3 && Math.abs(Math.max(sz.w, sz.h) - 152.4) <= 3);
+          var dyeP = !!(pObj && pObj.kind !== 'bt' && isDyeSubPrinter(pObj.label || pVal) && !isInstaxPrinter(String(pVal).replace(/^helper:/, '')));
+          var showRb = !!(hasPrinter && !isBrowserOnly && is4x6 && dyeP && RG.copies % 2 === 1);
+          rbEl.hidden = !showRb;
+          rbEl.textContent = showRb ? 'Ribbon tip: this printer’s ribbon makes 2 prints of 4x6 for each panel. ' + (RG.copies === 1 ? '1 copy' : RG.copies + ' copies') + ' can leave half a panel unused. An even number of copies wastes the least.' : '';
+        } catch (e) { }
         rgEl('rpQualField').hidden = !hasPrinter || !isReceipt || isBrowserOnly;
         [].forEach.call(rgEl('rpQualRow').querySelectorAll('button'), function (b) {
           b.classList.toggle('active', b.dataset.q === RG.qual);
@@ -145136,6 +145161,19 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           var stOn = typeof useStation === 'function' && useStation();
           var pName = '';
           try { pName = (typeof printSize === 'string' && printSize && typeof printerFor === 'function') ? (printerFor(printSize) || '') : ''; } catch (e) { }
+          // What printing is set up to do. The log used to say only "Printer: here" (the web print route), which names nothing:
+          // the printer this size goes to, how it is reached, and the settings that decide how many sheets (and how much ribbon)
+          // one guest takes. Each read is guarded alone, so one missing name never blanks the rest of the state.
+          var wName = '', wVia = '', pQual = '', pCopies = 0, pAuto = false, pSingle = false;
+          try {
+            var wpDg = (typeof wifiForSize === 'function' && typeof printSize === 'string' && printSize ? wifiForSize(printSize) : null) || (typeof wifiPrinter !== 'undefined' ? wifiPrinter : null);
+            if (wpDg && typeof wpDg === 'object') {
+              wName = String(wpDg.name || '');
+              wVia = wpDg.dialog ? 'AirPrint' : (wpDg.usb ? 'USB' : (wpDg.escpr ? 'ESC/P-R' : (wpDg.ipp ? 'IPP' : 'Wi-Fi')));
+            }
+          } catch (e) { }
+          try { if (pName && typeof helperQualityFor === 'function') pQual = String(helperQualityFor(pName) || ''); } catch (e) { }
+          try { if (typeof printPrefs === 'object' && printPrefs) { pCopies = Number(printPrefs.copies) || 1; pAuto = !!printPrefs.auto; pSingle = !!printPrefs.singleStrip; } } catch (e) { }
           return {
             layout: typeof currentLayout === 'string' ? currentLayout : '',
             printSize: typeof printSize === 'string' ? printSize : '',
@@ -145149,11 +145187,19 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
             lanHostName: (typeof lanStationCfg === 'object' && lanStationCfg && lanStationCfg.hostName) || '',
             helperOk: !!(typeof helper === 'object' && helper && helper.ok),
             printerName: pName,
+            wifiName: wName,
+            printVia: wVia || (pName ? 'helper' : ''),
+            printQuality: pQual,
+            printCopies: pCopies,
+            autoPrint: pAuto,
+            singleStrip: pSingle,
             nativeCam: !!(typeof nativeCam !== 'undefined' && nativeCam && nativeCam.active),
             bgMode: (typeof bgRep !== 'undefined' && bgRep && bgRep.mode) || 'off'
           };
         } catch (e) { return {}; }
       };
+      // For the diagnostics' print totals (separate script): is this printer a dye-sub one with a ribbon (HiTi, DNP, Mitsubishi...)?
+      window.__pbIsDyeSub = function (name) { try { return !!name && isDyeSubPrinter(name); } catch (e) { return false; } };
       window.__pbMainBooted = true;
     })();
   </script>
@@ -145496,7 +145542,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
             if (lc && lc.enabled) lanLabel = 'LAN:' + (lc.hostName || 'PrintStation') + ' (boot-incomplete)';
           }
         } catch (e) { }
-        var printerStr = lanLabel || (st.useStation ? 'CloudStation' : (apName ? 'AirPrint:' + apName : (st.printerName || prRoute || 'default')));
+        var printerStr = lanLabel || (st.useStation ? 'CloudStation' : (apName ? 'AirPrint:' + apName : (st.printerName || st.wifiName || prRoute || 'default')));
         return {
           ua: ua.slice(0, 170),
           uaShort: (isIpad ? 'iPad' : (/iPhone/.test(ua) ? 'iPhone' : (/Android/.test(ua) ? 'Android' : 'Desktop'))) + (osVer ? ' OS ' + osVer : '') + (pb.ios ? ' (iPad App ' + ((pb.desktop && pb.desktop.v) || '?') + ')' : ' (Web)'),
@@ -145515,6 +145561,11 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           printer: String(printerStr || 'default').slice(0, 60),
           printSize: String(st.printSize || ''),
           layout: String(st.layout || ''),
+          printVia: String(st.printVia || '').slice(0, 12),
+          printQuality: String(st.printQuality || '').slice(0, 10),
+          printCopies: Number(st.printCopies) || 0,
+          autoPrint: !!st.autoPrint,
+          singleStrip: !!st.singleStrip,
           boothReady: typeof window.__pbDiagState === 'function'
         };
       }
@@ -145731,6 +145782,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           device: deviceSnapshot(),
           mem: { canvases: cs.canvases, canvasMp: cs.canvasMp },
           open: boxOpen,
+          prints: tallyLines(7),
           crumbs: box.slice(-BOX_MAX)
         };
       }
@@ -145739,6 +145791,9 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         var fmt = function (t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2); };
         var lines = ['photobooth4u diagnostics · ' + new Date(r.sentAt).toString().slice(0, 33), r.device.uaShort + ' · app ' + (r.device.appVer || '?') + ' · ' + r.device.screen + ' · printer: ' + r.device.printer + ' · size: ' + (r.device.printSize || '-'), 'label: ' + (r.label || '-') + ' · canvases: ' + r.mem.canvases + ' (' + r.mem.canvasMp + ' MP)', ''];
         if (r.device.model) lines.splice(2, 0, 'model: ' + r.device.model + (r.device.modelName ? ' (' + r.device.modelName + ')' : '') + (r.device.ramMB ? ' · ' + (Math.round(r.device.ramMB / 102.4) / 10) + ' GB RAM' : '') + (r.device.lowPower ? ' · LOW POWER MODE' : '') + (r.device.thermal && r.device.thermal !== 'nominal' ? ' · heat: ' + r.device.thermal : ''));
+        // Print setup and the per-day print totals (just before the blank line that ends the header).
+        if (r.device.printCopies) lines.splice(lines.length - 1, 0, 'print setup: via ' + (r.device.printVia || '-') + ' · copies ' + r.device.printCopies + ' · auto-print ' + (r.device.autoPrint ? 'on' : 'off') + ' · 1 strip per sheet ' + (r.device.singleStrip ? 'ON' : 'off') + (r.device.printQuality ? ' · quality ' + r.device.printQuality : ''));
+        if (r.prints && r.prints.length) { lines.splice(lines.length - 1, 0, 'prints (handed to the printer, per day):'); for (var pi = 0; pi < r.prints.length; pi++) lines.splice(lines.length - 1, 0, '  ' + r.prints[pi]); }
         for (var i = 0; i < r.crumbs.length; i++) {
           var c = r.crumbs[i];
           lines.push(fmt(c.t) + ' ' + c.g + ' ' + c.m + (c.d ? ' ' + JSON.stringify(c.d) : ''));
@@ -145855,6 +145910,79 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
       }
       window.pbDiag = pbDiag;
 
+      // ---- Print totals: sheets, jobs and ribbon, per day (client 2026-12-19: iPad + Mitsubishi CPD80D) ----
+      // His ribbon ran out with half the paper left. A 6x8 ribbon panel makes two 4x6 prints; a job with an odd number of 4x6 sheets
+      // can leave half a panel unused (the printer's rewind may reuse it, but not in Fine mode). The step list only holds the last
+      // ~90 steps (a few prints), so the totals are kept per day for 14 days and travel with the log. Counted when a job is handed to
+      // the printer, so a print that fails after that is still counted (it may have used ribbon). Never blocks or throws into printing.
+      // Per day: j jobs, s sheets | dye-sub 4x6 only: n jobs, s4 sheets, o jobs with an odd sheet count, pw panels if each job starts a fresh panel.
+      var TALLY_KEY = 'pb_print_tally', TALLY_DAYS = 14;
+      function tallyDay(t) { var d = new Date(t || Date.now()); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+      function tallyLoad() {
+        try { var o = JSON.parse(localStorage.getItem(TALLY_KEY) || 'null'); if (o && typeof o === 'object' && o.d && typeof o.d === 'object') return o; } catch (e) { }
+        return { since: Date.now(), d: {} };
+      }
+      function tallyIs4x6(w, h) { var a = Math.min(Number(w) || 0, Number(h) || 0), b = Math.max(Number(w) || 0, Number(h) || 0); return Math.abs(a - 101.6) <= 3 && Math.abs(b - 152.4) <= 3; }
+      function tallySizeName(w, h) {
+        var a = Math.min(Number(w) || 0, Number(h) || 0), b = Math.max(Number(w) || 0, Number(h) || 0);
+        return a > 0 ? (Math.round(a / 2.54) / 10) + 'x' + (Math.round(b / 2.54) / 10) : '?';
+      }
+      // route: how it was sent ('AirPrint', 'IPP', 'helper'...). printer: its name ('' = the one the booth is set to).
+      // quality: the quality mode sent with the job when the booth chooses one (the laptop helper); '' when the driver decides.
+      function pbPrintTally(route, sheets, wMm, hMm, printer, quality) {
+        try {
+          sheets = Math.max(0, Math.round(Number(sheets) || 0));
+          if (!sheets) return;
+          var name = String(printer || '');
+          if (!name) { try { name = String(deviceSnapshot().printer || ''); } catch (e) { } }
+          var dye = false;
+          try { dye = typeof window.__pbIsDyeSub === 'function' && !!window.__pbIsDyeSub(name); } catch (e) { }
+          var four = tallyIs4x6(wMm, hMm);
+          var t = tallyLoad(), k = tallyDay(), d = t.d[k] || (t.d[k] = { j: 0, s: 0, n: 0, s4: 0, o: 0, pw: 0 });
+          d.j++; d.s += sheets;
+          var odd = false;
+          if (dye && four) { d.n++; d.s4 += sheets; d.pw += Math.ceil(sheets / 2); if (sheets % 2) { d.o++; odd = true; } }
+          var keys = Object.keys(t.d).sort();
+          while (keys.length > TALLY_DAYS) delete t.d[keys.shift()];
+          try { localStorage.setItem(TALLY_KEY, JSON.stringify(t)); } catch (e) { }
+          pbDiag('PRINT', 'job handed to printer: ' + sheets + ' x ' + tallySizeName(wMm, hMm) + ' via ' + String(route || '?').slice(0, 14),
+            { route: String(route || '').slice(0, 14), sheets: sheets, size: tallySizeName(wMm, hMm), printer: name.slice(0, 40), dyeSub: dye, odd: odd, today: d.s, jobsToday: d.j, quality: String(quality || '').slice(0, 12) }, false);
+        } catch (e) { }
+      }
+      window.pbPrintTally = pbPrintTally;
+      // The newest `max` days as short lines, e.g. "20 Dec: 54 sheets in 40 jobs · dye-sub 4x6: 54 sheets in 40 jobs, 28 odd · ribbon panels 27 (paired) to 41 (not paired)".
+      function tallyLines(max) {
+        var out = [];
+        try {
+          var t = tallyLoad(), keys = Object.keys(t.d).sort().slice(-(max || 7));
+          var mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          for (var i = 0; i < keys.length; i++) {
+            var d = t.d[keys[i]], p = keys[i].split('-');
+            var ln = (Number(p[2]) || 0) + ' ' + (mon[(Number(p[1]) || 1) - 1] || '') + ': ' + d.s + ' sheet' + (d.s === 1 ? '' : 's') + ' in ' + d.j + ' job' + (d.j === 1 ? '' : 's');
+            if (d.n > 0) ln += ' · dye-sub 4x6: ' + d.s4 + ' sheets in ' + d.n + ' jobs, ' + d.o + ' odd · ribbon panels ' + Math.ceil(d.s4 / 2) + ' (paired) to ' + d.pw + ' (not paired)';
+            out.push(ln);
+          }
+        } catch (e) { }
+        return out;
+      }
+      // Counts the sheets in a job handed to a native print bridge without copying its (megabytes of) page data.
+      function tallyCountPages(s) {
+        if (typeof s !== 'string') return 0;
+        var n = 0, p = 0;
+        while ((p = s.indexOf('data:image', p)) >= 0) { n++; p += 10; }
+        return n;
+      }
+      // __PBPrint.print(title, w, h, pagesJson) is AirPrint / the Android print service; __PBNet.printIpp / printEscpr(id, ip, w, h, copies, picsJson, opts).
+      function tallyBridgeJob(name, a) {
+        if (name === 'print') {
+          var n = tallyCountPages(a[3]);
+          if (n) pbPrintTally('AirPrint', n, a[1], a[2], '');
+        } else if (name === 'printIpp' || name === 'printEscpr') {
+          var m = tallyCountPages(a[5]) * Math.max(1, Math.round(Number(a[4]) || 1));
+          if (m) pbPrintTally(name === 'printIpp' ? 'IPP' : 'ESC/P-R', m, a[2], a[3], '');
+        }
+      }
+
       // `always`: also log into the on-device black box when no live trace is running (print calls only).
       function wrapFn(obj, name, tag, isAsync, urgent, always) {
           if (!obj || typeof obj[name] !== 'function' || obj[name]._pbDiagWrapped) return;
@@ -145864,6 +145992,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
             var t0 = performance.now();
             var argBytes = 0;
             try { for (var i = 0; i < arguments.length; i++) argBytes += (typeof arguments[i] === 'string' ? arguments[i].length : 0); } catch (e) { }
+            if (tag === 'PRINT') { try { tallyBridgeJob(name, arguments); } catch (e) { } }
             pbDiag(tag, 'bridge ' + name + ' start (' + Math.round(argBytes / 1024) + 'KB)', { state: 'start', fn: name, kb: Math.round(argBytes / 1024) }, !!urgent);
             try {
               var out = orig.apply(this, arguments);

@@ -17,6 +17,7 @@ const netPrintKt = readFileSync(join(ROOT, 'android', 'app', 'src', 'main', 'jav
 const androidShareKt = readFileSync(join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'photobooth4u', 'booth', 'LocalShareServer.kt'), 'utf8');
 const androidGallery = readFileSync(join(ROOT, 'android', 'app', 'src', 'main', 'assets', 'share', 'gallery.html'), 'utf8');
 const iosVc = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'ViewController.swift'), 'utf8');
+const iosIpp = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'IppNetPrint.swift'), 'utf8');   // the IPP job writer (it used to sit inside ViewController.swift)
 const iosShare = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'LocalShareServer.swift'), 'utf8');
 const iosCam = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'NativeCameraBridge.swift'), 'utf8');
 const hotspotSrc = readFileSync(join(ROOT, 'desktop', 'lib', 'hotspot.mjs'), 'utf8');
@@ -63,8 +64,14 @@ await check('Mirror live JS behavior: Live View mirrored while outputs & Rush ID
     mirrorOutputToggle: { checked: false, addEventListener() {} }
   };
   const video = { style: {} };
+  // applyMirror hands the transform to the camera-rotation helper (rotation 0 here, so a plain scaleX(-1) / scaleX(1)): load the page's own copy.
+  const rotStart = booth.indexOf('var cameraRotation = 0;');
+  const rotEnd = booth.indexOf('function applyCameraOrientationPreview()', rotStart);
+  assert.ok(rotStart > 0 && rotEnd > rotStart, 'camera rotation helpers found in booth.html');
+  const rotBlock = booth.slice(rotStart, rotEnd).replace(/try \{ cameraRotation = normalizeCameraRotation\(localStorage[^\n]*\n/, '');
+  const normFn = booth.slice(booth.indexOf('function normalizeCameraRotation(value)'), rotStart);
   const api = new Function('localStorage', 'document', 'video', 'isFrontCamera', 'guestCall',
-    block + '; return { mirrorPref, mirrorPreview, mirrorOutputPref, mirrorOutput, applyMirror };'
+    normFn + rotBlock + block + '; return { mirrorPref, mirrorPreview, mirrorOutputPref, mirrorOutput, applyMirror };'
   )(
     { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } },
     { getElementById: (id) => els[id] || null },
@@ -105,7 +112,11 @@ await check('Mirror live JS behavior: Live View mirrored while outputs & Rush ID
 
   // Verify every capture path + Rush ID guard
   assert.match(booth, /function grabFrameCanvas\(\)[\s\S]{0,600}if \(mirrorOutput\(\)\)/);
-  assert.match(booth, /async function webcamMaxShot[\s\S]{0,1400}const mir = mirrorOutput\(\);/);
+  // The final capture follows the OUTPUT mirror setting, never the live-view one (checked on the whole function, wherever the line sits).
+  const wmStart = booth.indexOf('async function webcamMaxShot');
+  const wmBody = booth.slice(wmStart, booth.indexOf('\n      }\n', wmStart));
+  assert.ok(wmStart > 0 && wmBody.includes('const mir = mirrorOutput();'), 'webcamMaxShot mirrors by the output setting');
+  assert.ok(!/mirrorPreview/.test(wmBody), 'webcamMaxShot never follows the live-view mirror');
   assert.match(booth, /async function tabletStillUpgrade[\s\S]{0,6000}mirrorOutput/);
   assert.match(booth, /async function captureShot[\s\S]{0,1600}const mir = mirrorOutput\(\);/);
   assert.match(booth, /captureTabletShot[\s\S]{0,1500}mirrorOutput/);
@@ -219,7 +230,7 @@ await check('Windows SELPHY OS queue pickPaper prefers borderless over bordered 
   assert.match(booth, /function isSelphyName\(s\)/);
   assert.match(booth, /const selphyDirect = !!\(p\.ipp && isSelphyName\(p\.name\)\);/);
   assert.match(netPrintKt, /val zeroMargin = if \(selphy && ns != null\) listOf\([\s\S]{0,300}"fill"[\s\S]{0,120}"none"[\s\S]{0,120}""/);
-  assert.match(iosVc, /scaling:\s*"none",\s*marginMm100:\s*0/);
+  assert.match(iosIpp, /scaling:\s*"none",\s*marginMm100:\s*0/);
   assert.match(iosVc, /gap\(\$0\) <= minGap \+ 6\.0/);
 });
 

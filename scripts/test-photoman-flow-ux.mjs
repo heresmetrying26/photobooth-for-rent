@@ -629,7 +629,10 @@ test('Zero duplicate IDs and zero dangling getElementById references across Desk
   const jsEnd = html.indexOf('async function quickUpload(');
   const deskJs = html.slice(jsStart, jsEnd);
   const getIds = [...new Set([...deskJs.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map((m) => m[1]))];
-  const missing = getIds.filter((id) => !html.includes('id="' + id + '"'));
+  // An element can also be made by the page's own code: `el.id = 'x'` (the mask editor and the version tag), or a slider row whose value label is
+  // `<b id="' + id + 'V">` (deskEdMaskSlider('base', ...) makes both 'base' and 'baseV'). Those count as present; a reference with neither still fails.
+  const madeInJs = (id) => new RegExp("\\.id\\s*=\\s*'" + id + "'").test(html) || (/V$/.test(id) && html.includes("deskEdMaskSlider('" + id.slice(0, -1) + "'"));
+  const missing = getIds.filter((id) => !html.includes('id="' + id + '"') && !madeInJs(id));
   assert.deepEqual(missing, [], 'Missing getElementById targets in booth.html: ' + missing.join(', '));
 });
 

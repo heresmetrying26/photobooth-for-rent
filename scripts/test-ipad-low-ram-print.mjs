@@ -550,13 +550,15 @@ test('booth.html: buildPrintCanvas reuses previewCanvas without duplicate compos
     'renderCompositeToCanvas', 'btPrintCanvas', 'pbReleaseCanvas', 'RECEIPT_W', 'layoutDef',
     'helperOn', 'printPrefs', 'canonDpiFor', 'l8050DpiFor', 'l3210DpiFor', 'PRINT_DPI',
     'sizedPhoto', 'isDyeSubPrinter', 'printerFor', 'stripTwoUp', 'drawFitted', 'drawPhotoOnSheet',
+    'isDoubleStripDesign', 'printerCutsStripSheet', 'drawStripCutGuide', 'dyeSubSheetPx',
     'var receiptPrintGrey = false, receiptPrint58 = false; ' + html.slice(a, b) + '; return buildPrintCanvas;'
   )(
     false, () => ({ w: 101.6, h: 152.4, receipt: false }), () => true, 'grid4', preview, doc,
     () => { renderCompositeCalls++; }, (s) => s,
     (cv) => { if (cv === preview) previewReleased = true; if (cv) { cv.width = 0; cv.height = 0; } },
     576, () => ({ kind: 'sheet' }), false, {}, () => 0, () => 0, () => 0, 300,
-    () => false, () => false, () => '', () => false, () => {}, () => {}
+    () => false, () => false, () => '', () => false, () => {}, () => {},
+    () => false, () => false, () => {}, () => null   // isDoubleStripDesign, printerCutsStripSheet, drawStripCutGuide, dyeSubSheetPx: single-frame, no cutter, no dye-sub driver sheet
   );
 
   const page = buildPrintCanvas('4x6');
@@ -605,7 +607,7 @@ test('booth.html & Swift: early flat release, GIF collision guard, temp canvas r
   assert.ok(/if \(needsFlatAfterBlob\) \{\s*flat\._pbFlatDone = releaseFlat;\s*\} else \{\s*\/\/ Release the flattened composite canvas[\s\S]*?pbReleaseCanvas\(flat\);/.test(html), 'uploadLayoutForQR frees flat canvas BEFORE base64 & pbSave IPC when master/cuts not needed');
   assert.ok(/saveSoloPhotosAsync\(soloSessionNum, (?:shotCanvases|soloSourceShots), \{ lazySource: true(?:, waitFor: saveP)?(?:, photoman: isPhotoman)? \}\)/.test(html), 'showQRForCurrentPhoto uses lazy solo saving on 3 GB iPads');
   assert.ok(/if \(typeof pbSnapshotDeferredSoloShots === 'function'\)/.test(html), 'pbReleaseShotList snapshots pending lazy solo shots before zeroing');
-  assert.ok(/function showQRForCurrentGIF\(\)[\s\S]*?if \(IS_IOS_APP \|\| (?:isLowRamIos|pbLowMemDevice)\(\)\)[\s\S]*?_pbActiveSavePromise[\s\S]*?_pbLastPrintSentAt/.test(html), 'showQRForCurrentGIF yields to active composite save & print on iOS/low-RAM iPads');
+  assert.ok(/function showQRForCurrentGIF\(\)[\s\S]*?if \(IS_IOS_APP \|\| (?:isLowRamIos|pbLowMemDevice)\(\)(?: \|\| \w+)*\)[\s\S]*?_pbActiveSavePromise[\s\S]*?_pbLastPrintSentAt/.test(html), 'showQRForCurrentGIF yields to active composite save & print on iOS/low-RAM iPads');
   assert.ok(/function shotThumb\(shot\)[\s\S]*?finally \{\s*pbReleaseCanvas\(t\);\s*\}/.test(html), 'shotThumb releases temp canvas');
   assert.ok(/function shotReviewUrl\(shot, i\)[\s\S]*?finally \{\s*pbReleaseCanvas\(t\);\s*\}/.test(html), 'shotReviewUrl releases temp canvas');
   assert.ok(/async function printExtraSheet\(sec\)[\s\S]*?finally \{\s*pbReleaseCanvas\(c\);\s*\}/.test(html), 'printExtraSheet releases sheet canvas');
@@ -650,12 +652,14 @@ test('booth.html: buildPrintCanvas caps landscape->portrait rotated intermediate
     'renderCompositeToCanvas', 'btPrintCanvas', 'pbReleaseCanvas', 'RECEIPT_W', 'layoutDef',
     'helperOn', 'printPrefs', 'canonDpiFor', 'l8050DpiFor', 'l3210DpiFor', 'PRINT_DPI',
     'sizedPhoto', 'isDyeSubPrinter', 'printerFor', 'stripTwoUp', 'drawFitted', 'drawPhotoOnSheet',
+    'isDoubleStripDesign', 'printerCutsStripSheet', 'drawStripCutGuide', 'dyeSubSheetPx',
     'var receiptPrintGrey = false, receiptPrint58 = false; ' + html.slice(a, b) + '; return buildPrintCanvas;'
   )(
     false, () => ({ w: 101.6, h: 152.4, receipt: false }), () => true, 'myframe', preview, doc,
     () => {}, (s) => s, (cv) => { if (cv) { cv.width = 0; cv.height = 0; } },
     576, () => ({ kind: 'frame' }), true, {}, () => 0, () => 0, () => 0, 300,
-    () => false, () => false, () => '', () => false, () => {}, () => {}
+    () => false, () => false, () => '', () => false, () => {}, () => {},
+    () => false, () => false, () => {}, () => null   // isDoubleStripDesign, printerCutsStripSheet, drawStripCutGuide, dyeSubSheetPx: single-frame, no cutter, no dye-sub driver sheet
   );
 
   const page = buildPrintCanvas('4x6');

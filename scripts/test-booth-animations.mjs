@@ -49,7 +49,25 @@ if (cssStart < 0 || cssEnd < 0) {
   fail('could not locate TRENDY BOOTH ANIMATIONS CSS block');
 } else {
   const animCss = built.slice(cssStart, cssEnd).replace(/\/\*[\s\S]*?\*\//g, '');
-  if (/filter\s*:/.test(animCss)) fail('TRENDY BOOTH ANIMATIONS CSS must not animate filter (GPU blur/shadow stalls 2-3 GB iPads & Mali GPUs)');
+  // What stalls a 2-3 GB iPad / Mali GPU is a filter that CHANGES every frame, so no @keyframes may carry one. This block also holds static
+  // rules: `filter: none !important` (resets any filter on the animated photo) and the one soft drop-shadow on the reveal photo
+  // (.pb-ar-photo), which is drawn once with the layer, not per frame. Any other static filter (blur, brightness...) is still refused.
+  const keyframeBodies = [];
+  for (let at = animCss.indexOf('@keyframes'); at >= 0; at = animCss.indexOf('@keyframes', at + 10)) {
+    const open = animCss.indexOf('{', at);
+    let depth = 0, i = open;
+    for (; i < animCss.length; i++) { if (animCss[i] === '{') depth++; else if (animCss[i] === '}' && --depth === 0) break; }
+    keyframeBodies.push({ name: animCss.slice(at, open).trim(), body: animCss.slice(open, i + 1) });
+  }
+  if (!keyframeBodies.length) fail('expected @keyframes in the animation CSS block');
+  for (const k of keyframeBodies) if (/filter\s*:/.test(k.body)) fail(k.name + ' must not animate filter (GPU blur/shadow stalls 2-3 GB iPads & Mali GPUs)');
+  const staticCss = keyframeBodies.reduce((css, k) => css.replace(k.body, ''), animCss);
+  for (const m of staticCss.matchAll(/([^{}]+)\{[^{}]*?\bfilter\s*:\s*([^;}]+)/g)) {
+    const val = m[2].trim();
+    const okNone = /^none\s*(?:!important)?$/.test(val);
+    const okShadow = /^drop-shadow\((?:[^()]|\([^()]*\))*\)$/.test(val) && /\.pb-ar-photo\s*$/.test(m[1].trim());
+    if (!okNone && !okShadow) fail('TRENDY BOOTH ANIMATIONS CSS has a static filter that is not allowed: "' + m[1].trim().slice(0, 60) + '" { filter: ' + val.slice(0, 60) + ' }');
+  }
   if (/backdrop-filter\s*:/.test(animCss)) fail('TRENDY BOOTH ANIMATIONS CSS must not use backdrop-filter');
   if (/(?:^|[\n}])\s*\.pb-rs-lip i\s*\{[^}]*animation\s*:/.test(animCss)) fail('.pb-rs-lip i must only animate when .pb-receipt-slot.on is active (avoid hidden infinite compositor animations)');
   ok('Animation CSS uses pure GPU transform/opacity only (zero filter / backdrop-filter / hidden infinite animations)');

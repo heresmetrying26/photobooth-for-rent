@@ -37,6 +37,14 @@ const gifMotionEngineBlock = extractRange('function sampleClipFrames(', 'var GIF
 const slideBlock = extractRange('var GIF_SLIDE_BGS =', '// Puts every GIF frame inside the booth');
 const gifLayoutAndRawBlock = extractRange('async function gifIntoLayout(framesObj)', 'function gifFrameSource(fr)');
 const pillifyBlock = extractRange('var pillSyncs = [];', 'function pillSyncAll()');
+// Where a GIF job reads its photos, clips and layout from (the session it was started for, else the live lists)
+const gifSrcBlock = extractRange('var _gifSrc = null;', 'function gifHolds(list)');
+// How many photos a GIF frame needs, and the Solo shape / frame swap a GIF draws with (real page code)
+// The one-photo Ready design a GIF or slideshow can sit in (real page code; nothing is picked in these tests)
+const gifThemeBlock = extractRange('function gifThemeKey(t)', 'function gifFollowsFinalShape()');
+const gifShapeBlock = 'var gifShapeAspect = 0;\n' + extractRange('function gifFollowsFinalShape()', 'function gifShotCountForKey(k)');
+// The half of a frame one of two GIFs moves, and how big it is built (real page code; unused when a session has no half)
+const gifHalfBlock = extractRange('function gifKeepRange()', 'function gifCropFrames(');
 
 // Build a deterministic mock Canvas2D environment to test real functions from booth.html
 function makeMockCanvasEnv() {
@@ -157,6 +165,9 @@ function makeMockCanvasEnv() {
     shotCanvases: [makeShot(3000, 2000), makeShot(3000, 2000), makeShot(3000, 2000), makeShot(3000, 2000)],
     shotMotionClips: [],
     shotCrops: {},
+    guestDecor: [],
+    gifThemeId: '',
+    gifSlideThemeId: '',
     gifSlideCard: 'white',
     gifSlideBg: 'sunset',
     gifSlideFrame: 'card',
@@ -216,7 +227,7 @@ function makeMockCanvasEnv() {
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
   vm.runInContext(
-    gifencBlock + '\n' + gifCodecBlock + '\n' + gifMotionHelpersBlock + '\n' + gifMotionEngineBlock + '\n' + slideBlock + '\n' + gifLayoutAndRawBlock,
+    gifencBlock + '\n' + gifSrcBlock + '\n' + gifThemeBlock + '\n' + gifShapeBlock + '\n' + gifHalfBlock + '\n' + gifCodecBlock + '\n' + gifMotionHelpersBlock + '\n' + gifMotionEngineBlock + '\n' + slideBlock + '\n' + gifLayoutAndRawBlock,
     ctx
   );
   return { ctx, MockCanvas, stats };
@@ -244,12 +255,14 @@ const { ctx, stats } = makeMockCanvasEnv();
 
 // 3. Verify gifSlideshowFrames slide caching + localPalettes across all 3 frame modes
 {
-  // Card mode: 4 shots -> 12 frames (4 holds + 8 crossfades), only 4 paintSlideCard draws (not 20!)
+  // Card mode: 4 shots -> 4 frames (one per photo, 500 ms each, straight cuts with no fade in between), only 4 paintSlideCard draws
   ctx.gifSlideFrame = 'card';
   stats.cardDraws = 0;
   const cardObj = await ctx.gifSlideshowFrames();
   assert.equal(cardObj.localPalettes, true, 'card mode must set localPalettes=true');
-  assert.equal(cardObj.frames.length, 12, '4 shots must produce 12 frames (4 hold + 8 fade)');
+  assert.equal(cardObj.frames.length, 4, '4 shots must produce 4 frames (one per photo, no crossfade frames)');
+  assert.deepEqual(Array.from(cardObj.frames, (f) => f.time), [0, 500, 1000, 1500], 'each photo must show for 500 ms and the next must simply take its place');
+  assert.equal(cardObj.durationMs, 2000, '4 photos x 500 ms');
   for (let i = 0; i < cardObj.frames.length; i++) {
     const f = await cardObj.frames[i].make();
     assert.equal(f.width, cardObj.width);
@@ -257,7 +270,7 @@ const { ctx, stats } = makeMockCanvasEnv();
   }
   assert.equal(stats.cardDraws, 4, 'card mode must render each shot once (4 draws), got ' + stats.cardDraws);
 
-  // Design mode: 4 shots -> 12 frames, composeCanvas called 1 initial + 4 cached renders = 5 (not 21!)
+  // Design mode: 4 shots -> 4 frames, composeCanvas called 1 initial + 4 cached renders = 5 (not 21!)
   ctx.gifSlideFrame = 'design';
   stats.composeCalls = 0;
   const designObj = await ctx.gifSlideshowFrames();
@@ -434,7 +447,7 @@ function inspectGifBytes(buf) {
   assert.equal(ctx.resolveGifMotionStyle('pm:pmstrip'), 'sequential', 'pm strip template auto -> sequential');
   assert.equal(ctx.resolveGifMotionStyle('pm:pmgrid'), 'multibox', 'pm grid template auto -> multibox');
 
-  // gifRawFrames: 4-frame motion clip with boomerang -> 4 fwd + 2 reuseOf = 6 frames <= 840px
+  // gifRawFrames: 4-frame motion clip with boomerang -> 4 fwd + 2 reuseOf = 6 frames, longest side capped at 1200px (same cap as every GIF)
   const mkClip = (n) => Array.from({ length: n }, (_, i) => {
     const c = new (ctx.HTMLCanvasElement)(1280, 720);
     c._seed = i + 1;
@@ -443,8 +456,8 @@ function inspectGifBytes(buf) {
   ctx.shotMotionClips = [mkClip(4)];
   ctx.gifLoopMode = 'boomerang';
   const rawBoom = await ctx.gifRawFrames(null);
-  assert.equal(rawBoom.width, 840, 'raw width capped at 840px');
-  assert.equal(rawBoom.height, 473, 'raw height preserves 16:9 aspect');
+  assert.equal(rawBoom.width, 1200, 'raw width capped at 1200px');
+  assert.equal(rawBoom.height, 675, 'raw height preserves 16:9 aspect');
   assert.equal(rawBoom.frames.length, 6, '4 unique frames + 2 boomerang reuseOf');
   assert.equal(rawBoom.frames[4].reuseOf, 2);
   assert.equal(rawBoom.frames[5].reuseOf, 1);
@@ -594,12 +607,16 @@ function inspectGifBytes(buf) {
     currentLayout: 'solo',
     gifSlideFrame: 'card',
     gifSlideCard: 'white',
-    gifSlideBg: 'white'
+    gifSlideBg: 'white',
+    gifThemeId: '',
+    gifSlideThemeId: '',
+    shotCanvases: [],
+    shotMotionClips: []
   };
   uiSandbox.window = uiSandbox;
   const uiCtx = vm.createContext(uiSandbox);
   vm.runInContext(
-    gifMotionHelpersBlock + '\n' + pillifyBlock + '\n[els.gifLayoutSelect, els.gifMotionStyleSelect, els.gifLoopModeSelect, els.gifSlideFrameSelect].forEach(pillify);',
+    gifSrcBlock + '\n' + gifThemeBlock + '\n' + gifShapeBlock + '\n' + gifMotionHelpersBlock + '\n' + pillifyBlock + '\n[els.gifLayoutSelect, els.gifMotionStyleSelect, els.gifLoopModeSelect, els.gifSlideFrameSelect].forEach(pillify);',
     Object.assign(uiCtx, { els })
   );
 

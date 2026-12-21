@@ -100,11 +100,23 @@ export function buildDiagMail(raw) {
       (dev.lowPower ? ' · LOW POWER MODE' : '') + (dev.thermal && dev.thermal !== 'nominal' ? ' · heat: ' + clean(dev.thermal, 12) : '')
     : '';
 
+  // How printing is set up (booth 2026-12-21+; older apps send none of it) and the per-day print totals: sheets handed to the printer
+  // and, for a dye-sub printer on 4x6, how many 6x8 ribbon panels that took if the printer pairs the jobs and if it does not.
+  const copiesN = Math.round(Number(dev.printCopies));
+  const printSetup = copiesN > 0
+    ? 'Print setup: via ' + clean(dev.printVia || '-', 12) + ' · copies ' + Math.min(copiesN, 99) + ' · auto-print ' + (dev.autoPrint ? 'on' : 'off') +
+      ' · 1 strip per sheet ' + (dev.singleStrip ? 'ON' : 'off') + (dev.printQuality ? ' · quality ' + clean(dev.printQuality, 10) : '')
+    : '';
+  const printDays = (Array.isArray(b.prints) ? b.prints : []).slice(-7).map((l) => clean(l, 200)).filter(Boolean);
+  const printTotals = printDays.length ? 'Prints handed to the printer, per day:\n' + printDays.map((l) => '  ' + l).join('\n') : '';
+
   const head = [
     'Device: ' + clean(dev.uaShort || dev.ua || 'unknown', 90) + (dev.iosLowRam ? ' (low-RAM)' : ''),
     modelLine,
     'App version: ' + clean(dev.appVer || '?', 20) + ' · Screen: ' + clean(dev.screen || '?', 24) + ' · Online: ' + (b.online === false ? 'no' : 'yes'),
     'Printer: ' + clean(dev.printer || '-', 60) + ' · Paper: ' + clean(dev.printSize || '-', 20) + ' · Layout: ' + clean(dev.layout || '-', 30),
+    printSetup,
+    printTotals,
     'Client label: ' + clean(b.label || '-', 80) + ' · Type: ' + clean(b.type || '-', 20) + (b.sid ? ' · Live trace code: ' + clean(b.sid, 24) : ''),
     'Canvases in memory: ' + (Number(b.mem && b.mem.canvases) || 0) + ' (' + (Number(b.mem && b.mem.canvasMp) || 0) + ' MP)',
     'Step running when the page last stopped: ' + clean(b.open || 'none', 150),

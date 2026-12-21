@@ -24,13 +24,21 @@ for (const rule of ['_master\\.png$', '_solo_\\d+', '\\.gif$', '360_|_360\\.']) 
 }
 
 function findChrome() {
+  // CHROME_PATH wins; then the usual Windows installs (Chrome, Edge); then Linux and macOS installs.
   const candidates = [
+    process.env.CHROME_PATH,
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
-  ];
-  return candidates.find((p) => { try { readFileSync(p, { flag: 'r' }); return true; } catch { return false; } }) || candidates[0];
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
+  ].filter(Boolean);
+  return candidates.find((p) => existsSync(p)) || candidates[0];
 }
 
 class CDP {
@@ -71,11 +79,23 @@ async function main() {
   };
   for (const [n, c] of Object.entries(realFiles)) writeFileSync(join(src, n), c);
   const realZip = join(work, 'Drive Event-001.zip');
-  // Windows ships bsdtar (can write zips) in System32; a GNU tar earlier on PATH cannot.
+  // A zip made by a tool outside the page. Windows ships bsdtar (can write zips) in System32; a GNU tar cannot (it exits 0 but writes a plain
+  // tar named .zip), so every result is checked for the zip signature, and Info-ZIP / Python are tried when tar did not make a real one.
+  const isZipFile = (f) => { try { return readFileSync(f).subarray(0, 4).toString('latin1') === 'PK\x03\x04'; } catch { return false; } };
   const bsdtar = existsSync('C:\\Windows\\System32\\tar.exe') ? 'C:\\Windows\\System32\\tar.exe' : 'tar';
-  const tar = spawnSync(bsdtar, ['-a', '-c', '-f', 'Drive Event-001.zip', 'Drive Event'], { encoding: 'utf8', cwd: work });
-  const haveRealZip = tar.status === 0;
-  if (!haveRealZip) console.log('  (skipping real-tool zip: tar not available: ' + (tar.stderr || tar.error) + ')');
+  const zipMakers = [
+    [bsdtar, ['-a', '-c', '-f', 'Drive Event-001.zip', 'Drive Event']],
+    ['zip', ['-q', '-r', 'Drive Event-001.zip', 'Drive Event']],
+    ['python3', ['-m', 'zipfile', '-c', 'Drive Event-001.zip', 'Drive Event']]
+  ];
+  let haveRealZip = false, zipWhy = '';
+  for (const [cmd, args] of zipMakers) {
+    try { rmSync(realZip, { force: true }); } catch { }
+    const r = spawnSync(cmd, args, { encoding: 'utf8', cwd: work });
+    if (r.status === 0 && isZipFile(realZip)) { haveRealZip = true; break; }
+    zipWhy += cmd + ': ' + (r.status === 0 ? 'wrote a file that is not a zip' : (r.stderr || r.error || 'failed')) + '; ';
+  }
+  if (!haveRealZip) console.log('  (skipping real-tool zip: no tool here can write one: ' + zipWhy + ')');
 
   const srv = createServer((req, res) => {
     const u = (req.url || '/').split('?')[0];
@@ -230,7 +250,7 @@ async function main() {
       assert.equal(ui.zipBtn, false);
       assert.equal(ui.texts['Prints/1_strip.jpg'], realFiles['1_strip.jpg'].length, 'real zip content length survives');
       assert.equal(ui.texts['GIFs/2_gif.gif'], realFiles['2_gif.gif'].length);
-      console.log('  OK real tar-made zip loads through the file input, UI counts and untick work');
+      console.log('  OK real zip made by an OS tool loads through the file input, UI counts and untick work');
     }
 
     // 4. real folder writing (copy) and sort-in-place (move) on Chrome's private file system

@@ -76,6 +76,7 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
@@ -130,7 +131,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private enum class LensChoice(val id: String, val label: String) {
         ULTRAWIDE("ultrawide", "0.5×"),
         WIDE("wide", "1×"),
-        FRONT("front", "Front")
+        FRONT("front", "Front"),
+        GOPRO("gopro", "GoPro")
     }
 
     private data class ArmConfig(
@@ -255,6 +257,21 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private var activeUploadPct: Int = 0
     private var currentUploadFile: File? = null
     private var currentUploadRetries: Int = 0
+
+    // GoPro as the 360 camera (lens "GoPro"): it records on its own card; the clip is copied to the tablet when the spin ends,
+    // then goes through the same render / share steps as a clip recorded by the tablet's own camera (see GoProCamera.movieStart).
+    private var gopro: GoProCamera? = null
+    private var goproConnecting = false
+    @Volatile private var goproBusy = false        // from the start of a GoPro recording until its clip is on the tablet
+    @Volatile private var goproSaving = false      // the clip is being copied from the camera
+    @Volatile private var goproPollGen = 0
+    @Volatile private var spinVisible = false
+    private var lastGoproBusyToastAt = 0L
+    private val goproExec = Executors.newSingleThreadExecutor { r -> Thread(r, "pb-spin-gopro").also { it.isDaemon = true } }
+    private lateinit var goproView: ImageView
+    private lateinit var goproNote: TextView
+    private val goproMode: Boolean get() = lensChoice == LensChoice.GOPRO
+    private val goproReady: Boolean get() = gopro?.isOpen() == true
 
     // Camera2 & Recorder
     private var cameraDevice: CameraDevice? = null
@@ -414,11 +431,12 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             updateReadyShareCard()
         }
         if (::appUpdater.isInitialized) appUpdater.onResume()
+        spinVisible = true
         if (hasGyro && gyroSensor != null) {
             sensorManager.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_GAME)
         }
         startHeartbeatIfNeeded()
-        if (previewTex.isAvailable && hasCameraPermission() && cameraDevice == null) {
+        if (previewTex.isAvailable && (goproMode || hasCameraPermission()) && cameraDevice == null) {
             openSelectedCamera()
         }
         refreshOverlayPreview()
@@ -433,8 +451,10 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         stopHeartbeat()
         liveFxView.stop()
         if (::studioSheet.isInitialized) studioSheet.stopMusicPreview()
+        spinVisible = false
         if (phase == ArmPhase.RECORDING) stopRecording("background")
         closeCamera()
+        releaseGoPro()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -457,6 +477,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         studioSheet.release()
         try { previewExecutor.shutdownNow() } catch (_: Exception) { }
         closeCamera()
+        releaseGoPro()
+        goproExec.shutdown()      // lets a clip that is still being copied finish; it is rendered the next time the app opens
         stopCamThread()
         try { toneGen?.release() } catch (_: Exception) { }
         super.onDestroy()
@@ -835,6 +857,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             LensChoice.ULTRAWIDE -> ultrawideId ?: wideId ?: frontId
             LensChoice.WIDE -> wideId ?: ultrawideId ?: frontId
             LensChoice.FRONT -> frontId ?: wideId ?: ultrawideId
+            LensChoice.GOPRO -> null      // the GoPro is not a Camera2 camera (see startGoPro)
         }
     }
 
@@ -852,6 +875,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
     @SuppressLint("MissingPermission")
     private fun openSelectedCamera() {
+        if (goproMode) { closeCamera(); startGoPro(); return }
+        releaseGoPro()
         if (!hasCameraPermission() || !previewTex.isAvailable) return
         val cm = getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return
         val camId = selectActiveCameraId() ?: return
@@ -1063,7 +1088,14 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             showToast("Tap 📷 Pair QR to connect to Laptop 360 Desk first.")
             return
         }
-        if (cameraDevice == null) {
+        if (goproMode) {
+            if (!goproReady) { showToast("GoPro not connected yet."); return }
+            if (goproBusy) {
+                val t = System.currentTimeMillis()
+                if (t - lastGoproBusyToastAt > 4000L) { lastGoproBusyToastAt = t; showToast("The GoPro is still saving the last clip.") }
+                return
+            }
+        } else if (cameraDevice == null) {
             showToast("Camera not ready yet.")
             return
         }
@@ -1078,6 +1110,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
         try { if (target.exists()) target.delete() } catch (_: Exception) { }
         currentRecordingFile = target
+
+        if (goproMode) { beginGoProRecording(); return }
 
         try {
             mediaRecorder?.release()
@@ -1129,6 +1163,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
     private fun stopRecording(reason: String) {
         if (phase != ArmPhase.RECORDING) return
+        if (goproMode) { stopGoProRecording(); return }
         lastStopAt = System.currentTimeMillis()
         armSlowedSinceStop = smoothedDps < startThresholdDps * 0.85
         stopRecClock()
@@ -1160,6 +1195,236 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             return
         }
 
+        if (isStandaloneMode) {
+            renderAndSaveStandaloneClip(out)
+        } else {
+            sentCount++
+            phase = ArmPhase.COOLDOWN
+            cooldownStartedAt = System.currentTimeMillis()
+            stillSince = 0L
+            uploadQueue.addLast(out)
+            updateUIState()
+            processNextUploadIfNeeded()
+        }
+    }
+
+    // MARK: - GoPro as the 360 camera
+    //
+    // Pick the "GoPro" lens. The tablet finds the GoPro (USB-C data cable first, else the camera's own Wi-Fi) and shows its live picture.
+    // When the arm spins (or ● Record is tapped) the GoPro records on its own card, at the resolution and frame rate set on the
+    // camera, so 60 / 120 fps slow motion works. When the spin ends the clip is copied to the tablet and goes through the same
+    // render / share steps as a clip from the tablet's own camera. The tablet's gyro still decides when to start and stop.
+
+    private fun setGoProNote(msg: String) {
+        mainHandler.post {
+            goproNote.text = msg
+            goproNote.visibility = if (msg.isEmpty()) View.GONE else View.VISIBLE
+        }
+    }
+
+    private fun goproErrorText(e: Exception): String =
+        if (e is GoProCamera.GoErr) (e.message ?: "GoPro problem") else "GoPro problem: " + (e.message ?: e.javaClass.simpleName)
+
+    private fun goproSaveText(): String {
+        val g = gopro ?: return "Copying the clip from the GoPro…"
+        val total = g.movieTotal
+        return if (total > 0L) "Copying the clip from the GoPro… ${(g.movieBytes * 100L / total).coerceIn(0L, 99L)}%"
+        else "Copying the clip from the GoPro…"
+    }
+
+    /** Finds the GoPro and shows its live picture. Tapping the GoPro lens again retries; a lost camera is also retried by itself. */
+    private fun startGoPro() {
+        if (goproConnecting || goproBusy) return
+        val g = gopro ?: GoProCamera(applicationContext).also { gopro = it }
+        goproView.visibility = View.VISIBLE
+        if (g.isOpen()) {
+            setGoProNote("")
+            startGoProPreview()
+            return
+        }
+        goproConnecting = true
+        setGoProNote("Looking for the GoPro…\nSwitch it on and plug it in with a USB-C data cable.")
+        goproRun {
+            var msg = ""
+            try { g.open() } catch (e: Exception) { msg = goproErrorText(e) }
+            mainHandler.post {
+                goproConnecting = false
+                if (!goproMode || isFinishing || isDestroyed || gopro !== g) {
+                    if (msg.isEmpty()) goproRun { try { g.close() } catch (_: Exception) { } }
+                    return@post
+                }
+                if (msg.isEmpty()) {
+                    setGoProNote("")
+                    startGoProPreview()
+                    showToast(g.name() + " connected")
+                } else {
+                    setGoProNote(msg + "\n\nTap GoPro again to retry.")
+                    scheduleGoProRetry()
+                }
+                updateUIState()
+            }
+        }
+    }
+
+    /**
+     * Runs a GoPro call (connect, close, record, copy) on the one GoPro worker, so a close and the open that follows it run in order
+     * and never overlap. Falls back to a plain thread once the screen is gone and the worker has been shut down.
+     */
+    private fun goproRun(task: () -> Unit) {
+        try {
+            goproExec.execute { task() }
+        } catch (_: Exception) {
+            Thread({ task() }, "pb-spin-gopro-x").also { it.isDaemon = true; it.start() }
+        }
+    }
+
+    private fun scheduleGoProRetry() {
+        mainHandler.postDelayed({
+            if (goproMode && spinVisible && !goproReady && !goproBusy && !goproConnecting && !isFinishing && !isDestroyed) startGoPro()
+        }, 5000L)
+    }
+
+    /** The live picture while the arm waits: a JPEG about ten times a second. Paused while the GoPro records or copies a clip. */
+    private fun startGoProPreview() {
+        val g = gopro ?: return
+        val gen = ++goproPollGen
+        goproView.visibility = View.VISIBLE
+        Thread({
+            val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+            while (goproPollGen == gen && !isFinishing && !isDestroyed) {
+                if (goproBusy) {
+                    try { Thread.sleep(200) } catch (_: InterruptedException) { }
+                    continue
+                }
+                try {
+                    val f = g.frame()
+                    if (f != null) {
+                        val bmp = BitmapFactory.decodeByteArray(f, 0, f.size, opts)
+                        if (bmp != null) mainHandler.post { if (goproPollGen == gen) goproView.setImageBitmap(bmp) }
+                    }
+                    Thread.sleep(90)
+                } catch (e: GoProCamera.GoErr) {
+                    if (goproPollGen != gen) break
+                    if (e.code == "GONE" || !g.isOpen()) {
+                        setGoProNote((e.message ?: "The GoPro picture stopped.") + "\n\nReconnecting…")
+                        mainHandler.post { updateUIState(); scheduleGoProRetry() }
+                        break
+                    }
+                    try { Thread.sleep(1000) } catch (_: InterruptedException) { }      // a hiccup in the picture: keep trying
+                } catch (_: Exception) {
+                    try { Thread.sleep(300) } catch (_: InterruptedException) { }
+                }
+            }
+        }, "pb-spin-gopro-pv").also { it.isDaemon = true; it.start() }
+    }
+
+    /** Lets the GoPro go (other lens chosen, app in the background). A GoPro that is recording or copying a clip is closed when that is done. */
+    private fun releaseGoPro() {
+        goproPollGen++
+        goproView.visibility = View.GONE
+        goproNote.visibility = View.GONE
+        val g = gopro ?: return
+        if (goproBusy || goproConnecting) return
+        gopro = null
+        goproRun { try { g.close() } catch (_: Exception) { } }
+    }
+
+    private fun beginGoProRecording() {
+        val g = gopro ?: return
+        goproBusy = true
+        if (phase == ArmPhase.RENDERING) moveOnScreenRenderToBackground()
+        phase = ArmPhase.RECORDING
+        recordingStartedAt = System.currentTimeMillis()
+        belowStopSince = 0L
+        tailStartAt = 0L
+        aboveThresholdSince = 0L
+        playTone(ToneGenerator.TONE_PROP_BEEP)
+        updateUIState()
+        startRecClock()
+        // One worker for start and stop, so a stop that comes before the camera has started is queued behind it.
+        goproRun {
+            try {
+                g.movieStart()
+            } catch (e: Exception) {
+                val msg = goproErrorText(e)
+                mainHandler.post {
+                    goproBusy = false
+                    currentRecordingFile = null
+                    if (phase == ArmPhase.RECORDING) {
+                        stopRecClock()
+                        phase = ArmPhase.IDLE
+                    }
+                    updateUIState()
+                    showToast(msg)
+                }
+            }
+        }
+    }
+
+    private fun stopGoProRecording() {
+        lastStopAt = System.currentTimeMillis()
+        armSlowedSinceStop = smoothedDps < startThresholdDps * 0.85
+        stopRecClock()
+        playTone(ToneGenerator.TONE_PROP_BEEP2)
+
+        val out = currentRecordingFile
+        currentRecordingFile = null
+        val g = gopro
+        if (g == null || out == null) {
+            goproBusy = false
+            phase = ArmPhase.IDLE
+            updateUIState()
+            return
+        }
+        phase = ArmPhase.COOLDOWN
+        cooldownStartedAt = System.currentTimeMillis()
+        stillSince = 0L
+        goproSaving = true
+        updateUIState()
+        val tick = object : Runnable {
+            override fun run() {
+                if (!goproSaving || isFinishing || isDestroyed) return
+                updateUIState()
+                mainHandler.postDelayed(this, 500L)
+            }
+        }
+        mainHandler.postDelayed(tick, 500L)
+
+        goproRun {
+            var err = ""
+            val done: File? = try {
+                g.movieStop(out.parentFile ?: standaloneRawDir(), out.name)
+            } catch (e: Exception) {
+                err = goproErrorText(e)
+                null
+            }
+            val errText = err
+            mainHandler.post {
+                goproSaving = false
+                goproBusy = false
+                if (!spinVisible) releaseGoPro()
+                // A clip left on the tablet when the screen was closed is rendered the next time the app opens (queueLeftoverStandaloneClips).
+                if (isFinishing || isDestroyed) return@post
+                if (done != null) {
+                    finishGoProClip(done)
+                } else {
+                    if (phase == ArmPhase.COOLDOWN) phase = ArmPhase.IDLE
+                    updateUIState()
+                    showToast(errText.ifEmpty { "The GoPro clip could not be saved." })
+                }
+            }
+        }
+    }
+
+    /** The same last steps as stopRecording() for a clip from the tablet's own camera. */
+    private fun finishGoProClip(out: File) {
+        if (!out.exists() || out.length() <= 1024L) {
+            try { out.delete() } catch (_: Exception) { }
+            phase = ArmPhase.IDLE
+            updateUIState()
+            showToast("Recording too short — skipped.")
+            return
+        }
         if (isStandaloneMode) {
             renderAndSaveStandaloneClip(out)
         } else {
@@ -1424,7 +1689,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 }
             }
             ArmPhase.IDLE -> {
-                if (!isThresholdCalibrated || isSettingsOpen || isStudioSheetOpen || isCleanPreview || stationOverlay.visibility == View.VISIBLE || calIntroOverlay.visibility == View.VISIBLE || armConfig.trigger != "arm") {
+                if (!isThresholdCalibrated || isSettingsOpen || isStudioSheetOpen || isCleanPreview || stationOverlay.visibility == View.VISIBLE || calIntroOverlay.visibility == View.VISIBLE || armConfig.trigger != "arm" || (goproMode && (!goproReady || goproBusy))) {
                     aboveThresholdSince = 0L
                     return
                 }
@@ -1459,6 +1724,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             }
             ArmPhase.RENDERING -> handleNextSpinSample(dps, now)
             ArmPhase.COOLDOWN -> {
+                if (goproSaving) return      // the clip is still being copied from the GoPro: stay in cooldown until it is on the tablet
                 val coolElapsed = (now - cooldownStartedAt) / 1000.0
                 if (dps <= stopThresholdDps) {
                     if (stillSince == 0L) stillSince = now
@@ -1485,7 +1751,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         if (dps < startThresholdDps * 0.85) armSlowedSinceStop = true
         if (!isThresholdCalibrated || isSettingsOpen || isStudioSheetOpen || isCleanPreview ||
             stationOverlay.visibility == View.VISIBLE || calIntroOverlay.visibility == View.VISIBLE ||
-            armConfig.trigger != "arm" || cameraDevice == null ||
+            armConfig.trigger != "arm" || (if (goproMode) (!goproReady || goproBusy) else cameraDevice == null) ||
             !armSlowedSinceStop || now - lastStopAt < MIN_GAP_AFTER_STOP_MS
         ) {
             aboveThresholdSince = 0L
@@ -1916,6 +2182,28 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             }
         }
         root.addView(previewTex)
+
+        // GoPro lens: the camera's live picture (a JPEG about 10 times a second) and a note for "looking for the GoPro / not found".
+        // Both sit over the (then empty) tablet-camera preview and under the controls added after this.
+        goproView = ImageView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.BLACK)
+            visibility = View.GONE
+        }
+        root.addView(goproView)
+        goproNote = TextView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply {
+                leftMargin = px(32); rightMargin = px(32)
+            }
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setPadding(px(20), px(14), px(20), px(14))
+            background = pillBg("#B3000000", 14)
+            visibility = View.GONE
+        }
+        root.addView(goproNote)
 
         // Tap-to-focus gesture on preview
         val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
@@ -2877,6 +3165,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
     private fun switchLens(lc: LensChoice) {
         if (phase == ArmPhase.RECORDING) { showToast("Stop recording first."); return }
+        if (goproBusy) { showToast("Wait: the GoPro clip is still being copied."); return }
         if (lc == LensChoice.ULTRAWIDE && ultrawideId == null) return
         if (lc == LensChoice.WIDE && wideId == null) return
         if (lc == LensChoice.FRONT && frontId == null) return
@@ -3397,11 +3686,13 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 LensChoice.ULTRAWIDE -> ultrawideId != null
                 LensChoice.WIDE -> wideId != null
                 LensChoice.FRONT -> frontId != null
+                LensChoice.GOPRO -> true
             }
             b.visibility = if (avail) View.VISIBLE else View.GONE
             b.background = pillBg(if (lc == lensChoice) "#C93D27" else "#26FFFFFF", 8)
             b.setTextColor(Color.WHITE)
         }
+        if (goproMode) fpsBadge.text = "GoPro"      // its frame rate is set on the camera, not here
 
         if (phase == ArmPhase.RECORDING) {
             if (isCleanPreview) exitCleanPreview()
@@ -3441,7 +3732,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 val sec = el / 1000
                 val tenth = (el % 1000) / 100
                 centerTitleLabel.text = String.format(Locale.US, "● REC %02d:%02d.%d", sec / 60, sec % 60, tenth)
-                centerSubLabel.text = if (armConfig.stopMode == "fixed") "Fixed ${armConfig.fixedSec.toInt()}s · $activeFps fps"
+                centerSubLabel.text = if (armConfig.stopMode == "fixed") "Fixed ${armConfig.fixedSec.toInt()}s · ${if (goproMode) "GoPro" else "$activeFps fps"}"
                 else "Auto-stops when arm stops + ${armConfig.tailSec}s tail"
                 stateBanner.text = "Recording 360 spin…"
                 recBtn.text = "■ Stop"; recBtn.background = pillBg("#D92E1F", 12)
@@ -3460,9 +3751,9 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             }
             ArmPhase.COOLDOWN -> {
                 centerOverlay.visibility = View.VISIBLE; centerCancelBtn.visibility = View.GONE; centerProg.visibility = View.GONE
-                centerIconLabel.text = "⏳"; centerTitleLabel.text = "Cooldown"
-                centerSubLabel.text = "Waiting for arm to stop…"
-                stateBanner.text = "Cooldown — waiting for arm to stop"
+                centerIconLabel.text = "⏳"; centerTitleLabel.text = if (goproSaving) "Saving GoPro clip" else "Cooldown"
+                centerSubLabel.text = if (goproSaving) goproSaveText() else "Waiting for arm to stop…"
+                stateBanner.text = if (goproSaving) "Copying the clip from the GoPro…" else "Cooldown — waiting for arm to stop"
                 recBtn.text = "● Record"; recBtn.background = pillBg("#C93D27", 12)
                 recBtn.isEnabled = true; calBtn.isEnabled = true
             }

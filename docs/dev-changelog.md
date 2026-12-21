@@ -4,6 +4,20 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-21 - Android 360 Arm Cam: GoPro as the 360 camera (unreleased, branch `gopro-360-android`; NOT compiled, NOT tested on a tablet or a GoPro)
+
+- **Why (client, Messenger 2026-12-21):** a 360 booth owner asked whether an Android tablet with a GoPro over OTG works. It did not: `SpinArmActivity` only listed Camera2 front / back lenses, and the booth page's Record 360 panel (GoPro over USB, `/camera/movie/*`) is laptop only (the Android app hides the 360 desk, `spinFab`, and `UsbCameraHelper` has no movie routes).
+- **Change:** new lens button "GoPro" in the 360 app. The tablet connects with `GoProCamera` (USB network first, else the camera's Wi-Fi) and shows its live picture (JPEG about 10 per second, half size, in `goproView`). Start / stop still come from the tablet's gyro or the Record button. `beginRecording` / `stopRecording` branch to `beginGoProRecording` / `stopGoProRecording`: the camera records on its own card (so 60 / 120 / 240 fps slow motion works, which the 1080p 30 fps webcam picture cannot do), then the new clip is copied to `standaloneRawDir()` and handed to `renderAndSaveStandaloneClip` (or the upload queue when paired to a laptop desk), the same last steps as a clip from the tablet's camera.
+- **`GoProCamera.kt`:** `movieStart()` (USB: webcam picture off first, media list noted, Video preset group `id=1000`, `shutter/start`), `movieStop(dir, name)` (`shutter/stop`, wait up to 12 s for a media-list entry that was not there before, copy `/videos/DCIM/<dir>/<name>` to `<name>.part`, rename; 3 tries), progress in `movieBytes` / `movieTotal`, keep-alive failures ignored while copying. Same flow as `desktop/lib/cam-gopro.mjs`, except the Video preset group is set every time (the laptop code sets it only after a failed start, so a camera left in Photo mode would take a photo and then report "no new video"). The clip stays on the camera's card as a back-up (not deleted, so an event can fill the card).
+- **Limits to know:**
+  - The camera cannot send the webcam picture while it records, so the preview freezes during a spin and comes back after the copy. Start lags the gyro trigger by about 1 s (webcam off, media list, shutter).
+  - A new spin is ignored until the last clip is on the tablet (`goproBusy`); a 15 s 1080p clip should copy in a few seconds over USB, not measured.
+  - Needs a tablet that brings up the GoPro's USB network adapter. Over the GoPro's own Wi-Fi the tablet leaves the booth Wi-Fi, so the guest QR (Sharing Station) stops working: use USB.
+  - Set the GoPro to 1080p (60 or 120 fps) and H.264 / "Standard" compression; a 4K HEVC clip may render slowly or not at all on the tablet's decoder (`SpinRenderer`).
+  - If the booth page has the GoPro open in the same app (`UsbCameraHelper`), the 360 screen cannot listen on UDP 8554: the note on screen says so.
+- **Checked:** read through only. No Android SDK in the workspace (Google Maven and `dl.google.com` are not reachable), so no Gradle build and no Kotlin compile; the first compile is the `android-v*` CI run. Nothing run on a tablet or a GoPro.
+- **Still to do before release:** compile, then try on the client's tablet with her GoPro model (does the USB network adapter come up? does `shutter/start` record? does `SpinRenderer` accept the GoPro file and its orientation?). Then `NOTES` in `netlify/lib/updates.mjs` (`android`), version bump, `npm run build`.
+
 ## 2026-12-21 - Release Desktop 1.1.197 (`desktop-v1.1.197`)
 
 - **What this ships:** all Desktop-facing changes on `main` since `desktop-v1.1.196` — roving desk per-photo IndexedDB queue persistence (`7d218be`), sharper Windows Epson L8050 prints (`9b8556d`, `winL8050DpiFor` 600 dpi PNG + 0.3 sharpen), `OK to post` folder in `desktop/lib/photos.mjs`, natural print colour + Colour test print, OK-to-post tick, guest list CSV + ratings, guest emails + look chips, dye-sub hints + ribbon tip + per-day print tally, Bluetooth label printer logging/guard/paper-length check, Polaroid reveal update, and lighter countdown on thin laptops.

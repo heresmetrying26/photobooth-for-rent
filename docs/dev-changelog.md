@@ -4,6 +4,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-21 - Release Desktop 1.1.197 (`desktop-v1.1.197`)
+
+- **What this ships:** all Desktop-facing changes on `main` since `desktop-v1.1.196` — roving desk per-photo IndexedDB queue persistence (`7d218be`), sharper Windows Epson L8050 prints (`9b8556d`, `winL8050DpiFor` 600 dpi PNG + 0.3 sharpen), `OK to post` folder in `desktop/lib/photos.mjs`, natural print colour + Colour test print, OK-to-post tick, guest list CSV + ratings, guest emails + look chips, dye-sub hints + ribbon tip + per-day print tally, Bluetooth label printer logging/guard/paper-length check, Polaroid reveal update, and lighter countdown on thin laptops.
+- **Versions:** bumped `desktop/package.json` and `desktop/package-lock.json` `1.1.196 -> 1.1.197`, added `1.1.197` to `APP_RELEASES` and `NOTES` in `netlify/lib/updates.mjs`.
+- **Checks (Linux VM):** verified `desktop/scripts/prepare.mjs` (server copy + import verification + booth bundle), `assemble-booth.mjs --check`, `test-booth-startup.mjs`, `test-camera-quality.mjs`, `test-print-alignment.mjs`, `test-camera-worker-start.mjs`, `test-updates-notes.mjs`, `desktop/test/test-consent-folder.mjs`, `scripts/test-win-l8050-sharp.mjs`, and `scripts/test-desk-queue-persistence.mjs`. **Not run here (Linux workspace):** Windows `npm run dist:win` / `desktop/scripts/smoke-test.ps1` and Mac `.dmg` launch check; released on user instruction via GitHub Actions (`desktop.yml`).
+
 ## 2026-12-21 - Release Android 1.2.117 (versionCode 319) / iPad & iPhone 1.1.120 (build 129) / Roving Android 1.1.15 + Roving iOS 1.0.11 & Website (Desktop held)
 
 - **What this ships:** everything on `main` since Android 1.2.116 / iPad 1.1.119 / Desktop 1.1.196 that was marked unreleased below: natural print colour + colour test print (`protected/src/printer/natural-colour.js`), the OK-to-post tick and folder (tablet `PBLocal.kt` / `PBLocal.swift`), guest list CSV + rating, guest email + look chips, iPad L8050 High 360 dpi + plain-paper guard + AirPrint wait of `min(300, 60 + 25 x (pages - 1))` s, iPad Epson Wi-Fi job log + "Share last print file", dye-sub quality hint + ribbon tip, per-day print tally, Bluetooth label printer logging + double-tap guard + paper length check, Polaroid reveal without the filter keyframe, lighter countdown, roving full-quality send (iOS `uploadWaitSeconds`, Android 128 KB buffer, keep-full-size-copy switch off by default).

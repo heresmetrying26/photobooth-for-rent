@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.197', date: '2026-12-21' },
   { version: '1.1.196', date: '2026-12-18' },
   { version: '1.1.195', date: '2026-12-18' },
   { version: '1.1.194', date: '2026-12-17' },
@@ -487,6 +488,17 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-21', title: 'Desktop 1.1.197: faster roving photo queue, sharper Windows Epson L8050 prints, natural print colour, “OK to post” folder, and guest list & ratings', for: ['app'], app: '1.1.197',
+    items: [
+      '📷 Faster Roving DSLR desk queue (Windows & Mac): the laptop booth no longer re-saves the whole waiting queue every time a new photo arrives from the roving phone, keeping full quality with much less waiting between shots.',
+      '🖨️ Sharper Epson L8050 prints on Windows: 4×6 photos sent to an Epson L8050 on Windows are now prepared at higher detail with light sharpening so prints stay closer to the soft copy. Direct USB/Wi-Fi printers, Mac and other printers are unchanged.',
+      '🎨 Natural print colour & Colour test print: turn on Natural colour in your printer settings to adjust faces and backgrounds separately with Face brightness and Skin warmth sliders, or print a 9-version Colour test sheet and tap the best look to save it.',
+      '✅ “OK to post” tick & folder: ask guests “OK to post my photos on social media?” on the Welcome screen. Photos from guests who ticked are automatically sorted into an “OK to post” folder on the laptop (and in Google Drive backup).',
+      '📋 Guest list, ratings, guest emails & looks: download a spreadsheet of sessions with consent answers and 1–5 star guest ratings from Setup, Welcome. Guests can also email photos from their gallery page (with licence emails protected) and switch looks on Check your photos.',
+      '🖨️ Printing help & smoother booth: Test print pages now show their settings, dye-sublimation printers show clearer quality guidance and an odd-copy 4×6 ribbon tip, Diagnostics tracks daily print totals, Bluetooth label printers log prints with a double-tap guard and paper length check, and the countdown is lighter on thin laptops.'
+    ]
+  },
   {
     date: '2026-12-21', title: 'Android 1.2.117, iPad & iPhone 1.1.120, Roving DSLR Bridge 1.1.15 / 1.0.11 & Website: natural print colour, an "OK to post" tick, guest list and ratings, guest emails, and steadier Epson L8050 printing on iPad', for: ['website', 'android', 'ipad'], android: '1.2.117', ipad: '1.1.120',
     items: [

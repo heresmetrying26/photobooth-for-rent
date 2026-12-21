@@ -8234,6 +8234,26 @@
       display: none;
     }
 
+    /* Setup > Video guestbook > Adjust with the live camera: the settings beside the picture */
+    .vg-tune {
+      position: absolute; top: 62px; right: 12px; bottom: 12px; width: min(340px, calc(100% - 24px)); overflow-y: auto; z-index: 3;
+      background: var(--panel, #fff); color: var(--ink, #1c1a1e); border-radius: 16px; padding: 10px; box-shadow: 0 10px 40px rgba(0, 0, 0, .4);
+    }
+    .vg-tune[hidden] { display: none; }
+    .vg-ov.tuning .vg-panel { right: 352px; }
+    #gbTune .gb-sl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; margin-top: 8px; }
+    #gbTune .gb-sl .lbl { grid-area: 1 / 1; }
+    #gbTune .gb-sl input[type=range] { grid-area: 2 / 1 / 3 / 3; width: 100%; }
+    #gbTune .fb-card + .fb-card { margin-top: 10px; }
+    .gb-sl output { grid-area: 1 / 2; min-width: 34px; text-align: right; font: 700 12px 'Manrope', sans-serif; }
+    .gb-meter { height: 10px; border-radius: 99px; background: rgba(0, 0, 0, .12); overflow: hidden; margin: 6px 0; }
+    .gb-meter i { display: block; height: 100%; width: 0; background: #2e9e5b; border-radius: 99px; transition: width .09s linear; }
+    .gb-meter i.hot { background: #d9822b; }
+    @media (max-width: 720px) {
+      .vg-tune { top: auto; left: 12px; right: 12px; width: auto; bottom: 168px; max-height: 40vh; }
+      .vg-ov.tuning .vg-panel { right: 0; }
+    }
+
     .vg-looks {
       display: flex;
       gap: 8px;
@@ -34016,6 +34036,7 @@
                   <option value="smooth">Smooth (480p, lightest)</option>
                   <option value="sd">Standard HD (720p)</option>
                   <option value="hd">Full HD (1080p)</option>
+                  <option value="best">Best quality (1080p, larger files)</option>
                 </select>
               </div>
               <p class="panel-hint" style="margin:4px 0 0;">Applies to this device only. Auto records crisp HD without
@@ -34062,8 +34083,51 @@
               </div>
             </div>
 
+            <div id="gbTuneHome">
+              <div id="gbTune">
+                <div class="fb-card" id="gbPicCard">
+                  <p class="sub-label">3 · Picture</p>
+                  <p class="panel-hint" style="margin:4px 0 6px;">Only for video messages. Your photos keep their own settings.</p>
+                  <button type="button" class="action-btn" id="gbTuneBtn" style="margin:0 0 8px;">Adjust with the live camera</button>
+                  <div class="fb-row gb-sl"><span class="lbl">Brightness</span><input type="range" id="gbPicBright" min="-50" max="50" step="1" value="0" aria-label="Video brightness"><output>0</output></div>
+                  <div class="fb-row gb-sl"><span class="lbl">Contrast</span><input type="range" id="gbPicContrast" min="-50" max="50" step="1" value="0" aria-label="Video contrast"><output>0</output></div>
+                  <div class="fb-row gb-sl"><span class="lbl">Colour</span><input type="range" id="gbPicColor" min="-50" max="50" step="1" value="0" aria-label="Video colour strength"><output>0</output></div>
+                  <div class="fb-row gb-sl"><span class="lbl">Cool / warm</span><input type="range" id="gbPicWarm" min="-50" max="50" step="1" value="0" aria-label="Video cool or warm"><output>0</output></div>
+                  <div class="fb-row gb-sl" id="gbSharpRow"><span class="lbl">Sharpness</span><input type="range" id="gbPicSharp" min="0" max="50" step="1" value="0" aria-label="Video sharpness"><output>0</output></div>
+                  <button type="button" class="after-welcome-jump" id="gbPicReset" style="margin:6px 0 0;">Reset picture</button>
+                  <p class="panel-hint" id="gbPicNote" style="margin:4px 0 0; display:none;"></p>
+                  <div id="gbExpBox" style="display:none; margin-top:10px;">
+                    <p class="sub-label" style="margin:0 0 4px;">Camera exposure for video</p>
+                    <div class="fb-row"><span class="lbl">Shutter</span><select id="gbExpShutter" class="cam-select" aria-label="Shutter for video"></select></div>
+                    <div class="fb-row"><span class="lbl">Aperture</span><select id="gbExpF" class="cam-select" aria-label="Aperture for video"></select></div>
+                    <div class="fb-row"><span class="lbl">ISO</span><select id="gbExpIso" class="cam-select" aria-label="ISO for video"></select></div>
+                    <div class="fb-row"><span class="lbl">White balance</span><select id="gbExpWb" class="cam-select" aria-label="White balance for video"></select></div>
+                    <p class="panel-hint" id="gbExpNote" aria-live="polite" style="margin:4px 0 0;"></p>
+                  </div>
+                </div>
+                <div class="fb-card" id="gbSoundCard">
+                  <p class="sub-label">4 · Sound</p>
+                  <div id="gbSoundOpts">
+                    <div class="fb-row"><span class="lbl">Noise removal</span>
+                      <select id="gbNoise" class="pillify" aria-label="Background noise removal">
+                        <option value="off">Off</option>
+                        <option value="std" selected>Standard</option>
+                        <option value="strong">Strong</option>
+                      </select>
+                    </div>
+                    <p class="panel-hint" style="margin:2px 0 6px;"><b>Strong</b> keeps the voice and removes most music, air-con and crowd noise. Choose <b>Off</b> if guests will sing or play music.</p>
+                    <label class="switch-row"><span>Even out quiet and loud voices</span><input type="checkbox" id="gbLevel" checked></label>
+                    <div class="fb-row gb-sl"><span class="lbl">Microphone volume</span><input type="range" id="gbMicVol" min="50" max="250" step="10" value="100" aria-label="Microphone volume"><output>100%</output></div>
+                    <div class="fb-row"><span class="lbl">Microphone</span><select id="gbMicDev" class="cam-select" aria-label="Microphone on this device"><option value="">Automatic</option></select></div>
+                    <div id="gbMeterBox" style="display:none;"><div class="gb-meter"><i id="gbMeter"></i></div><p class="panel-hint" id="gbMeterNote" aria-live="polite" style="margin:0;"></p></div>
+                  </div>
+                  <p class="panel-hint" id="gbSoundNative" style="margin:4px 0 0; display:none;">The iPad app records the microphone itself, so these sound settings do not apply here yet.</p>
+                </div>
+              </div>
+            </div>
+
             <div class="fb-card" id="gbAfterCard">
-              <p class="sub-label">3 · After recording</p>
+              <p class="sub-label">5 · After recording</p>
               <label class="switch-row" style="margin-top:6px;"><span>Guest watches the video before saving</span><input
                   type="checkbox" id="gbPreview" checked></label>
               <label class="switch-row"><span>Guest can retake</span><input type="checkbox" id="gbRetake"
@@ -34076,7 +34140,7 @@
             </div>
 
             <div class="fb-card">
-              <p class="sub-label">4 · Screen wording</p>
+              <p class="sub-label">6 · Screen wording</p>
               <div class="fb-row"><span class="lbl">Event name (optional)</span>
                 <input type="text" class="label-input" id="gbEvent" maxlength="50"
                   placeholder="e.g. Anna &amp; Ben&rsquo;s Wedding"
@@ -40063,6 +40127,7 @@
         id="vgInfo"></span><span><button type="button" class="qs-btn" id="vgFlip" hidden>Flip camera</button></span>
     </div>
     <div class="cap-big" id="vgBig" hidden></div>
+    <div class="vg-tune" id="vgTuneHost" hidden></div>
     <div class="vg-q" id="vgQ" hidden>
       <p class="vg-q-text" id="vgQText"></p>
       <button type="button" class="vg-q-next" id="vgQNext" hidden>Another question</button>
@@ -50825,11 +50890,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             htmlEl.classList.add('pb-ios-nativecam', 'pb-nativecam-vg');
             htmlEl.classList.remove('pb-nativecam-stage');
             var mirVg = false; try { mirVg = vgMirror(); } catch (e) { }
-            var curLk = 'none'; try { curLk = vgCurLook(); } catch (e) { }
-            var fkVg = curLk === 'booth' ? (filterKey || 'none') : (curLk || 'none');
-            var skVg = curLk === 'booth' ? !!softSkin : (curLk === 'beauty' || curLk === 'glow' || curLk === 'rose');
-            try { if (typeof syncCustomLutToNative === 'function') syncCustomLutToNative(fkVg); } catch (e) { }
-            try { window.__PBCam.setFilter(fkVg, skVg); } catch (e) { }
+            try { var nlk = vgNativeLook(); window.__PBCam.setFilter(nlk.filter, nlk.soft); } catch (e) { }
             nativeCamPostLayout({
               visible: true,
               x: 0,
@@ -53691,6 +53752,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           usbCam.shotsDone = false;
           if (camSleeping || camSleepPromise || !streamActive) await camLiveWake();
           else if (paused || usbFreshLivePromise) await usbFreshLive();
+          if (!vgIsOpen()) await vgExpRestore();        // the guestbook's own exposure must be off the camera before a photo
         } catch (e) { }
       }
       var usbEnsureLive = camEnsureLive;
@@ -70916,6 +70978,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           txtPrint: txt(p.txtPrint, 24), txtPrinting: txt(p.txtPrinting, 60), txtCopies: txt(p.txtCopies, 40), txtLimit: txt(p.txtLimit, 70)
         };
       }
+      /*@include camera/guestbook-picture.js*/
       // ---- Video guestbook settings (saved with the setup, so every device on the code gets them) ----
       // questions: up to 5, shown to guests one at a time; length: seconds a message may last; event/title/thanks: the words on the screen.
       var GB_LENGTHS = [15, 30, 60];
@@ -70924,7 +70987,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var GB_LOOK_KEYS = ['none', 'booth', 'beauty', 'glow', 'golden', 'pastel', 'rose', 'mint', 'cinema', 'neon', 'camcorder', 'noir', 'film', 'bw', 'warm', 'cool'];
       // preview: the guest watches the recording before saving; retake: the guest may record again; qr: the QR code on the thank-you screen
       // (all three on by default; with preview AND retake off the message saves by itself when the guest taps Stop).
-      var gbPrefs = { questions: [], length: 30, event: '', title: '', thanks: '', look: 'none', pick: true, mirror: true, preview: true, retake: true, qr: true };
+      var gbPrefs = { questions: [], length: 30, event: '', title: '', thanks: '', look: 'none', pick: true, mirror: true, preview: true, retake: true, qr: true,
+        pic: gbCleanPic(null), noise: 'std', level: true, mic: 100 };       // picture (guestbook-picture.js) and sound (guestbook-audio.js)
       function cleanGbPrefs(p) {
         p = p && typeof p === 'object' ? p : {};
         var txt = function (v, n) { return typeof v === 'string' ? v.replace(/[<>]/g, '').trim().slice(0, n) : ''; };
@@ -70933,7 +70997,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return {
           questions: qs, length: GB_LENGTHS.indexOf(len) >= 0 ? len : 30, event: txt(p.event, 50), title: txt(p.title, 50), thanks: txt(p.thanks, 60),
           look: GB_LOOK_KEYS.indexOf(p.look) >= 0 ? p.look : 'none', pick: p.pick !== false, mirror: p.mirror !== false,
-          preview: p.preview !== false, retake: p.retake !== false, qr: p.qr !== false
+          preview: p.preview !== false, retake: p.retake !== false, qr: p.qr !== false,
+          pic: gbCleanPic(p.pic), noise: ['off', 'std', 'strong'].indexOf(p.noise) >= 0 ? p.noise : 'std', level: p.level !== false,
+          mic: Math.max(50, Math.min(250, Math.round(Number(p.mic) || 100)))
         };
       }
       function gbCardRefresh() {
@@ -70965,6 +71031,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         [['gbPreview', 'preview'], ['gbRetake', 'retake'], ['gbQr', 'qr']].forEach(function (k) {
           var el = document.getElementById(k[0]); if (el && el.checked !== gbPrefs[k[1]]) el.checked = gbPrefs[k[1]];
         });
+        try { gbTuneRefresh(); } catch (e) { }
         var gws = document.getElementById('gbWelcomeShortcutToggle'); if (gws && gws.checked !== !!welcomeVgBtn) gws.checked = !!welcomeVgBtn;
         try { if (typeof syncWelcomeShortcutsUI === 'function') syncWelcomeShortcutsUI(); } catch (e) { }
         // Looks need canvas filters (Chrome / Android / Edge); without them the options are not shown.
@@ -92125,6 +92192,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (fromWel && typeof refreshWelcome === 'function') { try { refreshWelcome(); } catch (e) { } }
       }
 
+      /*@include camera/guestbook-exposure.js*/
+      /*@include sound/rnnoise-wasm.js*/
+      /*@include sound/guestbook-audio.js*/
       // ---- Video guestbook (included extra "video"): a guest records a short message on the booth, then gets a QR for it ----
       // Kiosk: the operator opens it and hands the device over. Saved in the event folder like a photo (gallery shows it under Guestbook).
       var VG_MAX_BYTES = 25 * 1024 * 1024;
@@ -92139,8 +92209,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           vgDslrMode() !== 'live' && typeof PBX !== 'undefined' && PBX && typeof PBX.vgFinalize === 'function');
       }
       function vgMaxS() { return gbPrefs.length || 30; }           // seconds (Setup: 15 / 30 / 60)
-      function vgIdleTitle() { return gbPrefs.title || 'Leave a video message'; }
-      function vgIdleSub() { return 'Up to ' + vgMaxS() + ' seconds'; }
+      function vgIdleTitle() { return vg.tune ? 'Test your settings' : gbPrefs.title || 'Leave a video message'; }
+      function vgIdleSub() { return vg.tune ? 'Record a short test, then watch it.' : 'Up to ' + vgMaxS() + ' seconds'; }
       var vgOverlay = document.getElementById('vgOverlay'), vgVideo = document.getElementById('vgVideo');
       var vg = { state: 'idle', rec: null, chunks: [], timer: null, tick: null, audio: null, blob: null, url: '', mime: '', qi: 0, nativeRecording: false, hasNativeMic: false, dslrRecording: false, dslrMicRec: null, dslrMicChunks: [], dslrPoll: null };
       function vgAvailable() { return extraOn('video') && (!!window.MediaRecorder || (hasNativeCamBridge() && typeof window.__PBCam.startVideo === 'function')) && (driveReady() || LOCALSHARE); }
@@ -92173,7 +92243,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var st = vg.state, main = vgEl('vgMain'), second = vgEl('vgSecond');
         vgEl('vgQr').hidden = st !== 'done' || !vgEl('vgQr').firstChild;      // no white box when there is no QR code to show
         // Retake (and "Record again" after a failed save) goes when Setup turns Retake off; "Use Live View instead" is not a retake.
-        second.hidden = !(((st === 'review' || st === 'failed') && gbPrefs.retake !== false) || st === 'dslr-fallback');
+        second.hidden = !(((st === 'review' || st === 'failed') && gbPrefs.retake !== false && !vg.tune) || st === 'dslr-fallback');
         main.disabled = st === 'counting' || st === 'saving' || st === 'processing';
         vgQUi();
         try { vgLooksUi(); vgLookApply(); vgBadgeUpdate(); } catch (e) { }
@@ -92181,7 +92251,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           : st === 'recording' ? 'Stop'
           : st === 'processing' ? 'Preparing HD…'
           : st === 'dslr-fallback' ? 'Retry DSLR 1080p HD'
-          : st === 'review' ? 'Save my message'
+          : st === 'review' ? (vg.tune ? 'Done (test is not saved)' : 'Save my message')
           : st === 'saving' ? 'Saving…'
           : st === 'failed' ? 'Try saving again'
           : st === 'done' ? 'Next guest'
@@ -92190,7 +92260,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       // The question for this guest: shown before and while recording. Each guest gets the next one in turn.
       function vgQUi() {
-        var qs = gbPrefs.questions, st = vg.state, show = qs.length > 0 && (st === 'idle' || st === 'counting' || st === 'recording');
+        var qs = gbPrefs.questions, st = vg.state, show = !vg.tune && qs.length > 0 && (st === 'idle' || st === 'counting' || st === 'recording');
         vgEl('vgQ').hidden = !show;
         if (show) vgEl('vgQText').textContent = qs[vg.qi % qs.length];
         vgEl('vgQNext').hidden = !(show && st === 'idle' && qs.length > 1);
@@ -92243,8 +92313,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof scpRefresh === 'function') scpRefresh();
         } catch (e) { }
       }
-      async function openVg() {
-        if (!vgAvailable()) {
+      async function openVg(opt) {
+        vg.tune = !!(opt && opt.tune === true);        // Setup > Adjust with the live camera: the settings beside the picture, tests are never saved
+        if (!vgAvailable() && !vg.tune) {
           if (extraOn('video') && !(driveReady() || LOCALSHARE)) {
             showToast('Set an event folder in Setup → Share (or turn on Local Share) to use Video Guestbook.', 4000);
           }
@@ -92268,7 +92339,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var evN = vgEl('vgEvent'); evN.textContent = gbPrefs.event; evN.hidden = !gbPrefs.event;
           vgOverlay.hidden = false;
           await vgLive();
-          vgUi();
+          vgUi(); vgTuneStart();
           return;
         }
         if (nativeCam.active || hasNativeCamBridge()) {
@@ -92286,12 +92357,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try { await vgEnsureCamera(); } catch (e) { }
         if (!streamActive) { var ok = await initCamera(cameraSelect.value || null); if (!ok) { nativeCam.vgHold = false; if (hasNativeCamBridge() && !nativeCamBypassed()) initCamera(cameraSelect.value || null); return; } }
         try { await vgTuneCamera(); } catch (e) { }
+        await Promise.race([vgExpApply(), wait(6000)]);
         vg.state = 'idle'; vgClearBlob(); vgBig('');
         vgText(vgIdleTitle(), vgIdleSub());
         var ev = vgEl('vgEvent'); ev.textContent = gbPrefs.event; ev.hidden = !gbPrefs.event;
-        await vgLive(); vgOverlay.hidden = false; vgUi();
+        await vgLive(); vgOverlay.hidden = false; vgUi(); vgTuneStart();
       }
       function closeVg() {
+        vgTuneEnd();
+        vgExpRestore();
+        vgMicChainClose();
         clearTimeout(vg.timer); clearInterval(vg.tick);
         if (vg.dslrPoll) { clearInterval(vg.dslrPoll); vg.dslrPoll = null; }
         if (vg.dslrRecording) {
@@ -92422,7 +92497,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             audioExt: audioExt,
             mirror: !!(gbPrefs.mirror && vgMirror()),
             maxWidth: QD ? QD.w : 1920,
-            bitrate: QD ? QD.br : 5000000
+            bitrate: vgBitrate(),
+            lutCube: vgLookCube(), sharp: gbPicSharp(gbPrefs.pic),
+            noise: gbPrefs.noise, level: gbPrefs.level, mic: gbPrefs.mic
           });
           if (!finRes || !finRes.ok || !finRes.bytes) throw new Error((finRes && finRes.error) || 'Could not prepare HD video.');
           vg.mime = 'video/mp4';
@@ -92449,7 +92526,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (vgDslrUseLaptopMic() && vg.audio && vg.audio.getAudioTracks().length && window.MediaRecorder) {
           try {
             var am = vgAudioMime();
-            var mr = new MediaRecorder(new MediaStream(vg.audio.getAudioTracks().slice(0, 1)), am ? { mimeType: am, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 });
+            var mr = new MediaRecorder(new MediaStream(vgMicTracks().slice(0, 1)), am ? { mimeType: am, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 });
             mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) vg.dslrMicChunks.push(ev.data); };
             vg.dslrMicRec = mr;
           } catch (e) { vg.dslrMicRec = null; }
@@ -92538,17 +92615,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         if (vgUseNative()) {
           if (!nativeCam.active) { vg.state = 'idle'; vgText('The camera has no picture yet', 'Wait a second and try again.'); vgUi(); return; }
-          var lowN = vgLowPower(), QN = VG_Q[vgQuality()], baseBrN = QN ? QN.br : (lowN ? 3200000 : 4800000);
+          var lowN = vgLowPower(), QN = VG_Q[vgQuality()];
           var maxWN = QN ? QN.w : (lowN ? 1280 : 1920);
-          var bitrateN = vgMaxS() > 30 ? Math.round(baseBrN * 0.65) : baseBrN;
+          var bitrateN = vgBitrate();
           var mirSave = !!(gbPrefs.mirror && vgMirror());
-          var curLkN = 'none'; try { curLkN = vgCurLook(); } catch (e) { }
-          var fkN = curLkN === 'booth' ? (filterKey || 'none') : (curLkN || 'none');
-          var skN = curLkN === 'booth' ? !!softSkin : (curLkN === 'beauty' || curLkN === 'glow' || curLkN === 'rose');
+          var nlkN = vgNativeLook();
           vg.busy = true; vgUi();
           var startRes = null;
           try {
-            startRes = await window.__PBCam.startVideo({ maxWidth: maxWN, bitrate: bitrateN, mirror: mirSave, filter: fkN, softSkin: skN });
+            startRes = await window.__PBCam.startVideo({ maxWidth: maxWN, bitrate: bitrateN, mirror: mirSave, filter: nlkN.filter, softSkin: nlkN.soft });
           } catch (e) { startRes = { ok: false }; }
           vg.busy = false;
           if (!startRes || !startRes.ok) {
@@ -92585,10 +92660,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }
           } catch (e) { }
         }
-        var tracks = vt.slice(0, 1).concat(vg.audio ? vg.audio.getAudioTracks() : []), mime = vgMime();
-        // Bitrate: crisp HD hardware H.264 on phones/iOS/Desktop; scaled down slightly for 60 s clips to keep file sizes friendly.
-        var low = vgLowPower(), QB = VG_Q[vgQuality()], baseBr = QB ? QB.br : (low ? 3200000 : 4800000);
-        var opts = { videoBitsPerSecond: vgMaxS() > 30 ? Math.round(baseBr * 0.65) : baseBr, audioBitsPerSecond: 128000 };
+        var tracks = vt.slice(0, 1).concat(vgMicTracks()), mime = vgMime();
+        if (vg.audio) camTracks = camTracks.concat(vg.audio.getAudioTracks());      // the microphone itself: the cleaned-up sound does not end with it
+        var opts = { videoBitsPerSecond: vgBitrate(), audioBitsPerSecond: 128000 };
         if (mime) opts.mimeType = mime;
         var rec;
         try { rec = new MediaRecorder(new MediaStream(tracks), opts); }
@@ -92624,7 +92698,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (blob.size > vgMaxBytes()) { vg.state = 'idle'; vgText('That message is too big', 'Please record a shorter one.'); vgUi(); await vgLive(); return; }
         vg.blob = blob; vg.url = URL.createObjectURL(blob); vg.state = 'review';
         try { if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (e) { }
-        var gbSee = gbPrefs.preview !== false, gbAgain = gbPrefs.retake !== false;      // Setup > Extras > Video guestbook > After recording
+        var gbSee = gbPrefs.preview !== false || !!vg.tune, gbAgain = gbPrefs.retake !== false;      // Setup > Extras > Video guestbook > After recording
         if (gbSee) {
           vgVideo.srcObject = null; vgVideo.style.transform = ''; vgVideo.src = vg.url; vgVideo.muted = false; vgVideo.controls = true; vgVideo.loop = true;
           try { await vgVideo.play(); } catch (e) { }
@@ -92666,6 +92740,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (vg.nativeRecording) return vgStopNative('user');
           vg.stopBy = 'user'; try { vg.rec.stop(); } catch (e) { } return;
         }
+        if (vg.tune && vg.state === 'review') { vgClearBlob(); vg.state = 'idle'; vgText(vgIdleTitle(), vgIdleSub()); await vgLive(); vgUi(); return; }
         if (vg.state === 'review' || vg.state === 'failed') return vgSave();
         if (vg.state === 'done') { vgClearBlob(); vg.qi++; vg.look = ''; vg.lookOpen = false; vg.dslrLiveFallback = false; vg.state = 'idle'; vgText(vgIdleTitle(), vgIdleSub()); await vgLive(); vgUi(); }
       }
@@ -92685,14 +92760,39 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function vgCamOptions() { return Array.from(cameraSelect.options).filter(function (o) { return o.value && o.value !== USB_CAM_ID; }); }
       // The microphone for the message. A kept one that has ended (another app took it) is dropped and asked for again.
       async function vgGetMic() {
-        if (vg.audio && vg.audio.getAudioTracks().every(function (t) { return t.readyState !== 'live'; })) { try { vg.audio.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } vg.audio = null; }
+        if (vg.audio && vg.audio.getAudioTracks().every(function (t) { return t.readyState !== 'live'; })) { try { vg.audio.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } vg.audio = null; vgMicChainClose(); }
         if (vg.audio) return;
         // Not waited for more than 8 s: a permission box nobody answers must not keep the guestbook from opening
         // (if the microphone arrives later it is still used, or let go of if it is not needed).
-        var p; try { p = navigator.mediaDevices.getUserMedia({ audio: true, video: false }); } catch (e) { return; }
+        var p; try {
+          p = navigator.mediaDevices.getUserMedia({ audio: gbMicConstraints(gbPrefs, vgMicId()), video: false })
+            .catch(function (e) { if (e && e.name === 'NotAllowedError') throw e; return navigator.mediaDevices.getUserMedia({ audio: true, video: false }); });      // the chosen microphone is unplugged
+        } catch (e) { return; }
         var got = await Promise.race([p.catch(function () { return null; }), new Promise(function (r) { setTimeout(function () { r('late'); }, 8000); })]);
-        if (got === 'late') { p.then(function (s) { if (vg.audio) s.getTracks().forEach(function (t) { t.stop(); }); else vg.audio = s; }).catch(function () { }); return; }
+        if (got === 'late') { p.then(function (s) { if (vg.audio) s.getTracks().forEach(function (t) { t.stop(); }); else { vg.audio = s; vgMicChain(); } }).catch(function () { }); return; }
         vg.audio = got || null;
+        await vgMicChain();
+      }
+      var VG_MIC_KEY = 'pb_vg_mic', vgMicSeq = 0;         // which microphone: this device only
+      function vgMicId() { try { return localStorage.getItem(VG_MIC_KEY) || ''; } catch (e) { return ''; } }
+      function vgMicChainClose() { vgMicSeq++; var m = vg.mic; vg.mic = null; if (m) m.close(); }
+      async function vgMicChain() {
+        vgMicChainClose();
+        if (!vg.audio) return;
+        var my = vgMicSeq, m = await gbAudioChain(vg.audio, gbPrefs, !!vg.tune);
+        if (my !== vgMicSeq || !vg.audio) { if (m) m.close(); return; }        // closed or changed meanwhile
+        vg.mic = m;
+      }
+      // What is recorded: the cleaned-up sound, or the microphone itself when there is nothing to do (or the sound engine is not running).
+      function vgMicTracks() {
+        if (vg.mic && vg.mic.running()) return vg.mic.stream.getAudioTracks();
+        return vg.audio ? vg.audio.getAudioTracks() : [];
+      }
+      async function vgMicRestart() {
+        if (!vgIsOpen() || vgUseNative() || vg.state !== 'idle') return;
+        vgMicChainClose();
+        if (vg.audio) { vg.audio.getTracks().forEach(function (t) { t.stop(); }); vg.audio = null; }
+        await vgGetMic();
       }
       // The picture must really be live. A camera that went dead or stayed muted (another app took it, a permission box
       // appeared, the phone slept) is opened again, the same camera the booth is set to.
@@ -92809,8 +92909,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // auto = by device (720p on ordinary phones, up to 1080p on strong devices, and a look steps down by itself if slow).
       // Otherwise the camera size w x h, the look's picture size (cap, px), and the video bitrate (30 s or less; 60 s uses 60 % of it).
       var VG_Q_KEY = 'pb_vg_quality';
-      var VG_Q = { smooth: { w: 854, h: 480, cap: 854, br: 1500000 }, sd: { w: 1280, h: 720, cap: 1280, br: 3200000 }, hd: { w: 1920, h: 1080, cap: 1920, br: 6000000 } };
+      var VG_Q = { smooth: { w: 854, h: 480, cap: 854, br: 1500000 }, sd: { w: 1280, h: 720, cap: 1280, br: 3200000 }, hd: { w: 1920, h: 1080, cap: 1920, br: 6000000 }, best: { w: 1920, h: 1080, cap: 1920, br: 12000000 } };
       function vgQuality() { try { var q = localStorage.getItem(VG_Q_KEY); return VG_Q[q] ? q : 'auto'; } catch (e) { return 'auto'; } }
+      // Bits per second: what the chosen quality asks for, but never more than fits in the largest file that can be saved (25 MB online,
+      // 80 MB on a laptop), so a long message is a little softer instead of "too big". 0.92: recorders overshoot a little.
+      function vgBitrate() {
+        var q = VG_Q[vgQuality()], best = vgQuality() === 'best', base = q ? q.br : (vgLowPower() ? 3200000 : 5500000);
+        if (vgMaxS() > 30 && !best) base *= 0.65;
+        return Math.round(Math.min(base, vgMaxBytes() * 8 * 0.92 / vgMaxS() - 128000));
+      }
       var vgFx = { on: false, raf: 0, vf: 0, last: 0, def: null, cv: null, ctx: null, small: null, lines: null, can: undefined, cap: 0, ms: 0, n: 0, warm: 0, forceOff: false, capTrack: null };
       // Only genuinely resource-constrained devices (<= 4 CPU cores or <= 3 GB RAM) use 720p Auto; modern phones, iOS devices and laptops record 1080p HD.
       function vgLowPower() {
@@ -92853,6 +92960,37 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return { n: 'Photo look', css: cssFallback, cssFallback: liveFilterCss(), lutKey: lk, fx: fx };
       }
       function vgLookDef(k) { return k === 'booth' ? vgBoothLook() : (VG_LOOKS[k] || null); }
+      // A look as the colour table needs it: its CSS part and / or its LUT.
+      function vgLookParts(d) {
+        d = d || {};
+        var lut = d.lutKey && typeof activeFilterLut === 'function' ? activeFilterLut(d.lutKey) : null;
+        return lut ? { css: d.cssFallback ? d.css : '', lut: lut } : { css: d.cssFallback || d.css || '', lut: null };
+      }
+      // iPad / iPhone app: the app draws the looks itself. With picture settings on, look and settings go to it as one colour table.
+      function vgNativeLook() {
+        var k = vgCurLook(), f = k === 'booth' ? (filterKey || 'none') : (k || 'none');
+        var soft = k === 'booth' ? !!softSkin : (k === 'beauty' || k === 'glow' || k === 'rose');
+        if (gbPicColourOn(gbPrefs.pic) && typeof window.__PBCam.setCustomLut === 'function') {
+          var p = vgLookParts(vgLookDef(k)); if (p.lut) p.css = '';             // (soft skin is the app's own step)
+          var l = gbPicLut(gbPrefs.pic, p), sig = 'gbpic@' + l.keySig;
+          if (_lastNativeLutSig !== sig) {
+            _lastNativeLutSig = sig;
+            window.__PBCam.setCustomLut({ id: 'gbpic', size: l.data.size, strength: 1, rgba: lutUint8ToBase64(lutToCubeRgbaBytes(l.data.bytes, l.data.size, 1)) });
+          }
+          return { filter: 'gbpic', soft: soft };
+        }
+        try { syncCustomLutToNative(f); } catch (e) { }
+        return { filter: f, soft: soft };
+      }
+      // DSLR movie: the camera records plain, so look and picture settings are put in while the laptop prepares the file.
+      function vgLookCube() {
+        try {
+          var d = vgLookDef(vgCurLook());
+          if (!gbPicColourOn(gbPrefs.pic) && !(d && (d.css || d.lutKey))) return '';
+          var l = gbPicLut(gbPrefs.pic, vgLookParts(d));
+          return lutToCubeText(l.data.bytes, l.data.size, 1, 'guestbook');
+        } catch (e) { return ''; }
+      }
       function vgLookHas(d) { return !!(d && (d.css || d.lutKey || (d.fx && d.fx.length))); }
       function vgCurLook() { return (gbPrefs.pick && vg.look) || gbPrefs.look || 'none'; }
       // Needs canvas filters and canvas recording (Chrome / Android WebView / Edge). Where missing, looks are simply not offered.
@@ -92914,6 +93052,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           w = cv.width; h = cv.height;
           var x = vgFx.ctx;
           var vgLutInfo = (d.lutKey && typeof activeFilterLut === 'function') ? activeFilterLut(d.lutKey) : null;
+          if (vgFx.pic) {
+            // The guestbook's own picture settings and the look in one table: drawn plain, then coloured once.
+            var pl = gbPicLut(vgFx.pic, vgLookParts(d)), grain = vgLutInfo && vgLutInfo.fx && vgLutInfo.fx.grain;
+            var pfx = { vig: 0, leakMode: 0, grain: grain ? grain / 255 : 0, seed: ((ts * 0.015) % 97) + 1, sharp: gbPicSharp(vgFx.pic) };
+            var put = function () { if (vgFx.flip) { x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(v, 0, 0, w, h); x.restore(); } else x.drawImage(v, 0, 0, w, h); };
+            if (!vgFx.cheap) put();
+            if (vgFx.cheap || typeof lutApplyToCanvasWebgl !== 'function' || !lutApplyToCanvasWebgl(cv, pl.data, pl.keySig, 1, false, pfx)) {
+              var fcss = (gbPicCss(vgFx.pic) + ' ' + (d.cssFallback || d.css || '')).trim();
+              if (fcss) x.filter = fcss;
+              put(); x.filter = 'none';
+            }
+          } else {
           // Only touch x.filter when a CSS filter is actually active (skip duplicate CSS when WebGL LUT will grade the frame).
           var cssStr = vgLutInfo ? (d.css && d.lutKey && !d.cssFallback ? '' : (d.css || '')) : (d.cssFallback || d.css || '');
           var hasCss = !!(cssStr && cssStr !== 'none');
@@ -92929,6 +93079,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               x.filter = 'none';
             }
           }
+          }
           if (d.fx && d.fx.length) d.fx.forEach(function (t) { vgLayer(x, w, h, t); });
           if (vgFx.capTrack && vg.state === 'recording') { try { vgFx.capTrack.requestFrame(); } catch (e) { } }
           // Skip the first 6 warm-up frames before measuring frame cost so GPU shader/texture startup doesn't falsely downscale HD.
@@ -92939,7 +93090,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             vgFx.n = 0; vgFx.ms = 0;
             var curCap = vgFx.cap || autoStartCap;
             if (curCap > floorCap) vgFx.cap = Math.max(floorCap, Math.round(curCap * 0.8));
-            else if (vgLookHas(d)) { vgFx.forceOff = true; showToast('Look switched off so HD video stays smooth on this device.', 4000); setTimeout(function () { try { vgLooksUi(); vgLookApply(); } catch (e) { } }, 0); }
+            else if (vgFx.pic && !vgFx.cheap) vgFx.cheap = true;          // slow graphics: the browser's own brightness / contrast instead of the table (no sharpening), before giving up
+            else if (vgLookHas(d) || vgFx.pic) { vgFx.forceOff = true; showToast('Look and picture settings switched off so HD video stays smooth on this device.', 4000); setTimeout(function () { try { vgLooksUi(); vgLookApply(); } catch (e) { } }, 0); }
           }
         } catch (e) { }
       }
@@ -92959,9 +93111,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // When using native DSLR 1080p movie mode, mirror is applied in FFmpeg — skip the 2D canvas loop unless a live visual look is active!
         var dslrNative = vgUseDslrMovie();
         var flip = !!(!dslrNative && gbPrefs.mirror && vgCanFilter() && vgMirror());
-        var on = !!(live && (vgLookHas(d) || flip));
+        var pic = gbPicOn(gbPrefs.pic) && !vgFx.forceOff && typeof HTMLCanvasElement.prototype.captureStream === 'function' ? gbPrefs.pic : null;
+        var on = !!(live && (vgLookHas(d) || flip || pic));
         if (vg.state === 'recording' && vgFx.on !== on) return;      // never switch the picture while recording
-        vgFx.def = on ? (d || {}) : null; vgFx.on = on; vgFx.flip = flip;
+        vgFx.def = on ? (d || {}) : null; vgFx.on = on; vgFx.flip = flip; vgFx.pic = on ? pic : null;
         cv.hidden = !on;
         vgVideo.style.opacity = on ? '0.001' : '';   // keep video decoding without double-compositing underneath canvas
         cv.style.transform = on && vgMirror() && !flip ? 'scaleX(-1)' : '';      // flipped in the picture itself, or only on screen
@@ -93013,6 +93166,70 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
       // ---- Video guestbook words and length, in Setup -> Extras ----
       function gbChanged() { gbPrefs = cleanGbPrefs(gbPrefs); try { vgRefresh(); } catch (e) { } if (typeof scheduleSetupSave === 'function') scheduleSetupSave(); }
+      // ---- Picture and sound settings (Setup), and "Adjust with the live camera": the same controls, moved beside the picture ----
+      var GB_PIC_IDS = { bright: 'gbPicBright', contrast: 'gbPicContrast', color: 'gbPicColor', warm: 'gbPicWarm', sharp: 'gbPicSharp' };
+      function gbSlider(id, v, txt) { var e = vgEl(id); if (document.activeElement !== e || Number(e.value) !== v) e.value = String(v); e.parentNode.querySelector('output').textContent = txt; }
+      function gbTuneRefresh() {
+        Object.keys(GB_PIC_IDS).forEach(function (k) { var v = gbPrefs.pic[k]; gbSlider(GB_PIC_IDS[k], v, (v > 0 && k !== 'sharp' ? '+' : '') + v); });
+        gbSlider('gbMicVol', gbPrefs.mic, gbPrefs.mic + '%');
+        if (vgEl('gbNoise').value !== gbPrefs.noise) vgEl('gbNoise').value = gbPrefs.noise;
+        vgEl('gbLevel').checked = gbPrefs.level;
+        var nat = vgUseNative(), note = '';
+        vgEl('gbSharpRow').style.display = nat ? 'none' : '';
+        vgEl('gbSoundOpts').style.display = nat ? 'none' : ''; vgEl('gbSoundNative').style.display = nat ? '' : 'none';
+        if (nat && gbPicColourOn(gbPrefs.pic)) note = 'On the iPad app, looks keep their colours but not their glow, dark corners or bars while a picture setting is changed.';
+        else if (!nat && typeof HTMLCanvasElement.prototype.captureStream !== 'function') note = 'This browser cannot change the picture of a recording. Use Chrome, Edge or the app.';
+        vgEl('gbPicNote').textContent = note; vgEl('gbPicNote').style.display = note ? '' : 'none';
+        vgEl('gbTuneBtn').style.display = vg.tune ? 'none' : '';
+        vgExpUi();
+      }
+      function gbTuneChanged() {
+        gbPrefs = cleanGbPrefs(gbPrefs); gbTuneRefresh();
+        try { if (vgIsOpen()) vgLookApply(); } catch (e) { }
+        if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+      }
+      async function gbMicList() {
+        try {
+          var l = (await navigator.mediaDevices.enumerateDevices()).filter(function (d) { return d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications'; });
+          var sel = vgEl('gbMicDev'), cur = vgMicId(); sel.replaceChildren();
+          [{ deviceId: '', label: 'Automatic' }].concat(l).forEach(function (d, i) { var o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || 'Microphone ' + i; sel.appendChild(o); });
+          sel.value = cur; if (sel.selectedIndex < 0) sel.value = '';
+        } catch (e) { }
+      }
+      function vgTuneStart() {
+        if (!vg.tune) return;
+        vgEl('vgTuneHost').appendChild(vgEl('gbTune')); vgEl('vgTuneHost').hidden = false; vgOverlay.classList.add('tuning');
+        gbTuneRefresh(); gbMicList();
+        if (vgUseNative()) return;
+        vgEl('gbMeterBox').style.display = '';
+        clearInterval(vg.meterT);
+        vg.meterT = setInterval(function () {
+          var m = vg.mic, v = m && m.running() ? m.meter() : 0, bar = vgEl('gbMeter');
+          bar.style.width = Math.round(v * 100) + '%'; bar.classList.toggle('hot', v > .85);
+          var t = !vg.audio ? 'No microphone found, or it is not allowed.' : gbPrefs.noise === 'strong' && m && !m.strong ? 'Strong is not available on this device. Standard is used.' : 'Say something: the bar should reach the middle.';
+          if (vgEl('gbMeterNote').textContent !== t) vgEl('gbMeterNote').textContent = t;
+        }, 90);
+      }
+      function vgTuneEnd() {
+        if (!vg.tune) return;
+        vg.tune = false; clearInterval(vg.meterT);
+        vgEl('gbTuneHome').appendChild(vgEl('gbTune')); vgEl('vgTuneHost').hidden = true; vgOverlay.classList.remove('tuning'); vgEl('gbMeterBox').style.display = 'none';
+        gbTuneRefresh();
+      }
+      vgEl('gbTuneBtn').addEventListener('click', async function () { await openVg({ tune: true }); if (!vgIsOpen()) { vg.tune = false; gbTuneRefresh(); } });
+      Object.keys(GB_PIC_IDS).forEach(function (k) { vgEl(GB_PIC_IDS[k]).addEventListener('input', function () { gbPrefs.pic[k] = Number(this.value); gbTuneChanged(); }); });
+      vgEl('gbPicReset').addEventListener('click', function () { gbPrefs.pic = gbCleanPic(null); gbTuneChanged(); });
+      vgEl('gbNoise').addEventListener('change', function () { gbPrefs.noise = this.value; gbTuneChanged(); vgMicRestart(); });
+      vgEl('gbLevel').addEventListener('change', function () { gbPrefs.level = this.checked; gbTuneChanged(); vgMicRestart(); });
+      vgEl('gbMicVol').addEventListener('input', function () { gbPrefs.mic = Number(this.value); gbTuneChanged(); if (vg.mic) vg.mic.setGain(gbPrefs.mic); });
+      vgEl('gbMicDev').addEventListener('change', function () { try { localStorage.setItem(VG_MIC_KEY, this.value); } catch (e) { } vgMicRestart(); });
+      VG_EXP_FIELDS.forEach(function (f) {
+        vgEl(f[1]).addEventListener('change', async function () {
+          var o = vgExpWant(); if (this.value === '') delete o[f[0]]; else o[f[0]] = Number(this.value);
+          vgExpWrite(VG_EXP_KEY, o); vgEl('gbExpNote').textContent = 'Setting the camera…';
+          await vgExpApply(); vgExpUi();
+        });
+      });
       vgEl('gbQuestions').addEventListener('input', function () { gbPrefs.questions = this.value.split(/\r?\n/); gbChanged(); vg.qi = 0; vgQUi(); });
       vgEl('gbLength').addEventListener('change', function () { gbPrefs.length = Number(this.value); gbChanged(); });
       vgEl('gbLook').addEventListener('change', function () { gbPrefs.look = this.value; gbChanged(); });

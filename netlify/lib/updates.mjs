@@ -489,6 +489,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-21', title: 'Video guestbook: its own brightness and colour, stronger noise removal and Best quality', for: ['website'],
+    items: [
+      '🎥 Own picture settings: Setup, Extras, Video guestbook now has Brightness, Contrast, Colour, Cool / warm and Sharpness. They change video messages only, never your photos. Tap Adjust with the live camera to see each change and record a test that is not saved.',
+      '🎙️ Clearer voices: choose Off, Standard or Strong noise removal. Strong keeps the voice and takes out most music, air-con and crowd noise. You can also raise the microphone volume and choose which microphone to use. On the iPad app the sound settings do not apply yet.',
+      '✨ Best quality: a new video quality choice for 1080p with more detail and larger files. Long messages adjust by themselves so they still fit and save.',
+      '📷 USB cameras in the laptop app get two more things in its next version: a separate shutter, aperture, ISO and white balance for video messages, and the chosen look saved in Full HD camera videos.'
+    ]
+  },
+  {
     date: '2026-12-21', title: 'Website: “Are you ready?” and “No QR” now follow your Setup on every screen', for: ['website'],
     items: [
       '✅ “Are you ready?” switch fixed: when “Show animated Are you ready? screen” is off in Setup, Session, the screen no longer appears after guests pick a layout or design. The countdown starts straight away. Guests also skip the Change layout button and the filters on that screen, so keep it on if you want those before the first photo.',

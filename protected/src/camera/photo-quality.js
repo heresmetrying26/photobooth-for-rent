@@ -484,6 +484,7 @@
       function liveAssistMsg(t, bad) { const e = document.getElementById('liveAssistMsg'); if (e) { e.textContent = t || ''; e.style.color = bad ? '#b3261e' : ''; } }
       function liveAssistPct(gm) { return Math.round(Math.max(0, Math.min(1, gm)) * 100); }
       function liveAssistShootingNow() {
+        try { if (vgIsOpen()) return true; } catch (e) { }          // the guestbook may be using its own ISO
         if (typeof countingDown !== 'undefined' && countingDown) return true;
         if (typeof usbCam !== 'undefined' && usbCam && (usbCam.shooting || usbCam.holdLive || usbCam.sleeping)) return true;
         if (typeof sess !== 'undefined' && sess && sess.reviewing) return true;

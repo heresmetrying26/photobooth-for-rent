@@ -335,6 +335,8 @@
           'uniform float uLeakMode;',
           'uniform float uGrain;',
           'uniform float uSeed;',
+          'uniform float uSharp;',
+          'uniform vec2 uTexel;',
           'vec3 sampleSlice(float slice, float r, float g) {',
           '  float n = uSize;',
           '  float u = (slice * n + 0.5 + r * (n - 1.0)) / (n * n);',
@@ -343,6 +345,11 @@
           '}',
           'void main() {',
           '  vec4 src = texture2D(uSrc, vUv);',
+          '  if (uSharp > 0.001) {',
+          '    vec3 nb = texture2D(uSrc, vUv + vec2(uTexel.x, 0.0)).rgb + texture2D(uSrc, vUv - vec2(uTexel.x, 0.0)).rgb',
+          '      + texture2D(uSrc, vUv + vec2(0.0, uTexel.y)).rgb + texture2D(uSrc, vUv - vec2(0.0, uTexel.y)).rgb;',
+          '    src.rgb += clamp((src.rgb - nb * 0.25) * uSharp, -0.12, 0.12);',
+          '  }',
           '  vec3 c = clamp(src.rgb, 0.0, 1.0);',
           '  float bScaled = c.b * (uSize - 1.0);',
           '  float b0 = floor(bScaled);',
@@ -445,6 +452,8 @@
               state.uLeakMode = gl.getUniformLocation(prog, 'uLeakMode');
               state.uGrain = gl.getUniformLocation(prog, 'uGrain');
               state.uSeed = gl.getUniformLocation(prog, 'uSeed');
+              state.uSharp = gl.getUniformLocation(prog, 'uSharp');
+              state.uTexel = gl.getUniformLocation(prog, 'uTexel');
               state.canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); state.gl = null; state.lutKey = ''; }, false);
               return true;
             } catch (e) { state.broken = true; return false; }
@@ -486,6 +495,8 @@
                 if (state.uLeakMode) gl.uniform1f(state.uLeakMode, (fx && fx.leakMode) ? Number(fx.leakMode) : 0.0);
                 if (state.uGrain) gl.uniform1f(state.uGrain, (fx && fx.grain) ? Number(fx.grain) : 0.0);
                 if (state.uSeed) gl.uniform1f(state.uSeed, (fx && fx.seed != null) ? Number(fx.seed) : 1.0);
+                if (state.uSharp) gl.uniform1f(state.uSharp, (fx && fx.sharp) ? Number(fx.sharp) : 0.0);
+                if (state.uTexel) gl.uniform2f(state.uTexel, 1 / w, 1 / h);
                 gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
                 return true;
               } catch (e) {

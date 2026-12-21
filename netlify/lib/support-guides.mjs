@@ -2100,8 +2100,11 @@ export const LIVE_UI_SECTIONS = [
       "🎥 Video guestbook",
       "1 · Prompts",
       "2 · Recording & look",
-      "3 · After recording",
-      "4 · Screen wording"
+      "3 · Picture",
+      "Camera exposure for video",
+      "4 · Sound",
+      "5 · After recording",
+      "6 · Screen wording"
     ],
     "drawers": [],
     "switches": [
@@ -2119,6 +2122,7 @@ export const LIVE_UI_SECTIONS = [
       "Use laptop microphone for DSLR video",
       "Let guests choose a look",
       "Save video mirrored like the preview",
+      "Even out quiet and loud voices",
       "Guest watches the video before saving",
       "Guest can retake",
       "Show the QR code at the end",
@@ -2166,7 +2170,9 @@ export const LIVE_UI_SECTIONS = [
       "Noir",
       "+ Add LUT (.cube)",
       "Rename LUT",
-      "Remove LUT"
+      "Remove LUT",
+      "Adjust with the live camera",
+      "Reset picture"
     ]
   },
   {

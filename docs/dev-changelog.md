@@ -12,6 +12,19 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Trade-off:** with the switch off there is no Change layout and no filter picker before the first photo (the Setup hint now says so).
 - **Tests:** `test-ready-change-layout.mjs` runs the real block from the source and the built page for every mix of switch, booth type, pick and start route.
 
+## 2026-12-21 - Video guestbook: own picture, sound and DSLR exposure settings (unreleased; page + `desktop/lib/spin.mjs`)
+
+- **Ask (owner):** the video guestbook should have its own brightness and other settings, better quality, and noise cancelling.
+- **Settings:** new cards "Picture" and "Sound" in Setup > Extras > Video guestbook, saved in the setup's `guestbook` object by `cleanGbPrefs` (`pic`, `noise`, `level`, `mic`; defaults = how it worked before). "Adjust with the live camera" opens the guestbook with the same controls (`#gbTune` is moved into `#vgTuneHost`); test recordings there are never saved.
+- **Picture (`camera/guestbook-picture.js`):** sliders + the chosen look become one 33-point LUT: WebGL on the canvas (sharpening is a new `uSharp` in `lut-engine.js`), `setCustomLut` id `gbpic` on the iPad app (no new native code), `lut3d` in ffmpeg for DSLR movies. On slow graphics: `vgFx.cheap` = CSS brightness / contrast, before anything is switched off.
+- **DSLR movie:** the chosen look used to be shown but not saved in DSLR Full HD clips. Its colours are now in the file (not its glow, vignette or bars).
+- **DSLR exposure (`camera/guestbook-exposure.js`):** shutter / aperture / ISO / white balance for the guestbook only, this device only. The camera's values are written to `pb_vg_exp_before` before any change, restored on close, after a crash, and `camEnsureLive` waits for it before a photo. Values reported as Auto are not touched. "Brighter live view" ISO is paused meanwhile.
+- **Sound (`sound/guestbook-audio.js`):** Off / Standard (browser, as before) / Strong (RNNoise in an AudioWorklet, on the device, 48 kHz) + high-pass, microphone volume and limiter. Any failure records the plain microphone. DSLR camera audio: `afftdn` / `dynaudnorm` in ffmpeg; if a filter fails the clip is saved without them.
+- **Quality:** "Best quality" (1080p, up to 12 Mbps). `vgBitrate()` keeps every clip under the size limit (25 MB online, 80 MB laptop). Auto on strong devices 4.8 -> 5.5 Mbps.
+- **Measured (Chrome 158, fake microphone: voice + pink noise + hum + chord):** voice over noise 7 dB off, 25 dB Standard, 48 dB Strong.
+- **Not covered:** iPad app sound (the app records the microphone itself), sharpening on iPad. **Not tried on hardware:** any real DSLR, iPad or Android tablet.
+- **Tests:** `scripts/test-guestbook-quality.mjs`.
+
 ## 2026-12-21 - "No QR" was ignored on the guest monitor and the tablet guest screen (booth page + tablet bridge; unreleased)
 
 - **Found by:** a read of the Setup checkboxes against the code that uses them (owner ask after the "Are you ready?" report).

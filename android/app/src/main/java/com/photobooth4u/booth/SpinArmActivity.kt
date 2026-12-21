@@ -101,6 +101,19 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         private const val KEY_STOP_THRESH = "stop_thresh"
         private const val KEY_THRESH_CALIBRATED = "thresh_calibrated"
         private const val KEY_CAL_INTRO_SEEN = "cal_intro_seen"
+        private const val KEY_GOPRO_GUIDE_SEEN = "gopro_guide_seen"
+        private const val GOPRO_GUIDE =
+            "1. Camera: a HERO10 Black or newer (also the HERO11 Mini, HERO12 and HERO13). A HERO9 Black needs firmware 1.70 and usually works only over Wi-Fi. " +
+                "HERO8 and older, the MAX and the 2024 HERO do not work.\n\n" +
+                "2. On the GoPro: choose Video mode, set 1080p at 60 or 120 fps with the Standard (H.264) option, set Auto Power Off to Never, " +
+                "and use an SD card with free space. The clip is also kept on the GoPro's card.\n\n" +
+                "3. Switch the GoPro on and plug it into the tablet with a USB-C data cable (not a charge-only cable). The live picture shows in a few seconds.\n\n" +
+                "4. Spin the arm as usual. The GoPro records, and when the spin ends the clip is copied to the tablet and made into your video. " +
+                "The picture freezes while the arm spins, and the next spin has to wait until the copy is done.\n\n" +
+                "5. If the GoPro is not found: unplug and replug it, or try another USB-C port. Some tablets cannot use a GoPro over USB. " +
+                "Then use another tablet, or the GoPro's own Wi-Fi (on the GoPro: Connections > Connect Device > GoPro App, then join the tablet to its Wi-Fi), " +
+                "but guests cannot get their QR share while the tablet is on the GoPro's Wi-Fi.\n\n" +
+                "If the note about the GoPro is on the screen, tap it to see this guide again."
         private const val KEY_LENS = "lens"
         private const val KEY_FPS = "fps"
         private const val KEY_SAVE_GALLERY = "save_gallery"
@@ -1217,9 +1230,20 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
     private fun setGoProNote(msg: String) {
         mainHandler.post {
-            goproNote.text = msg
+            goproNote.text = if (msg.isEmpty()) "" else msg + "\n\nTap here for the GoPro guide."
             goproNote.visibility = if (msg.isEmpty()) View.GONE else View.VISIBLE
         }
+    }
+
+    /** The how-to for a client using a GoPro as the 360 camera. Shown the first time the GoPro lens is chosen, and when the grey note is tapped. */
+    private fun showGoProGuide() {
+        if (isFinishing || isDestroyed) return
+        prefs().edit().putBoolean(KEY_GOPRO_GUIDE_SEEN, true).apply()
+        AlertDialog.Builder(this)
+            .setTitle("Using a GoPro as your 360 camera")
+            .setMessage(GOPRO_GUIDE)
+            .setPositiveButton("Got it", null)
+            .show()
     }
 
     private fun goproErrorText(e: Exception): String =
@@ -2202,6 +2226,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             setPadding(px(20), px(14), px(20), px(14))
             background = pillBg("#B3000000", 14)
             visibility = View.GONE
+            setOnClickListener { showGoProGuide() }
         }
         root.addView(goproNote)
 
@@ -3173,6 +3198,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         prefs().edit().putString(KEY_LENS, lc.id).apply()
         updateUIState()
         openSelectedCamera()
+        if (lc == LensChoice.GOPRO && !prefs().getBoolean(KEY_GOPRO_GUIDE_SEEN, false)) showGoProGuide()   // first time: how to set it up
     }
 
     private fun handleTapFocus(x: Float, y: Float) {

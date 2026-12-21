@@ -27,6 +27,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Changed after that check:**
   - `GoProCamera.usbProblem()`: when no GoPro answers, reads the USB device list (GoPro vendor 0x2672, no permission needed) and says which case it is: network offered but not switched on by Android (use Wi-Fi or another tablet), RNDIS only (HERO9), or no network at all (file-transfer mode: set USB Connection to GoPro Connect; lists the unsupported models). Used by `open()` (so the 360 app shows it) and by `UsbCameraHelper.openCamera` (the booth page used to say only "No camera found" for a GoPro on a tablet without the network).
   - `movieStop`: `shutter/stop` is asked up to 3 times, 800 ms apart, because of the HERO13 stall; if none is answered the media-list wait still decides. Before this one failed stop ended the call with the camera possibly still recording.
+  - Client guide pop-up (`showGoProGuide`, text in `GOPRO_GUIDE`, `SpinArmActivity`): an `AlertDialog` with the set-up steps (supported models, camera settings, USB-C data cable, what happens in a spin, what to do if not found / tablet cannot do USB). Shown once, the first time the GoPro lens is chosen (`KEY_GOPRO_GUIDE_SEEN`), and again whenever the client taps the on-screen GoPro note (the note now ends with "Tap here for the GoPro guide."). Plain English, no codes. Keep it in step with the model list above if that changes.
 
 ## 2026-12-21 - Release Desktop 1.1.197 (`desktop-v1.1.197`)
 

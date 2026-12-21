@@ -11,8 +11,8 @@ android {
         applicationId "com.photobooth4u.booth"
         minSdk 24
         targetSdk 34
-        versionCode 318
-        versionName "1.2.116"
+        versionCode 319
+        versionName "1.2.117"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-21 - Website: new client guide `/how-to-video-guestbook/` (Website deploy only)
+
+- **Ask (owner):** a standalone HTML guide for the video guestbook that covers the new video settings (Best quality, Camera > Settings > Video guestbook tab, Picture, Sound, camera exposure). Before this the only guestbook text was the short `#guestbook` section of `/how-to-extras/`.
+- **Page:** `public/how-to-video-guestbook/index.html`, same look as the other `how-to-*` pages, `noindex`. Parts: before you start, set it up, video settings, camera / picture / sound, at the event, messages and gallery, help table. Every button label and on-screen message was checked against `protected/src/booth.src.html`.
+- **Support chat:** `netlify/lib/support-guides.mjs` regenerated with `node scripts/build-support-kb.mjs` (36 guides, 249 sections); `--check` passes. The Netlify build runs the same script, so the guide is searchable by the support chatbot on deploy.
+- **Where it takes effect:** website deploy only (no app change, no `NOTES` entry: it is a guide, not a feature). The older `#guestbook` section in `/how-to-extras/` still describes the earlier settings; it needs a one-line pointer to the new guide.
+- **Not measured:** a real 60-second Best quality message against the 25 MB online limit (the bitrate cap in `vgBitrate()` is meant to keep it under); exposure and sound settings on a real DSLR or iPad (the changelog entries for those say they were not tried on hardware).
+
 ## 2026-12-21 - Release Desktop 1.1.198 (`desktop-v1.1.198`) / Android 1.2.118 (versionCode 320) / iPad & iPhone 1.1.121 (build 130) & Website
 
 - **What this ships:** everything on `main` marked unreleased in the entries below: video guestbook picture / sound / DSLR exposure (`desktop/lib/spin.mjs`), GIF picture settings and moving GIFs on the video exposure, camera Photo | Video tabs, live view ISO Auto off by default, "Are you ready?" and "No QR" following Setup (PRs #27 and #28), the Epson L8050 RHV2 smear fix (`EscprLpdPrint.swift`, `EscprJob.kt`, `desktop/lib/escprusb.mjs`), iPad 600 dpi L8050 4x6, and the Android Home / camera-resume and screen-pinning changes (`MainActivity.kt`).

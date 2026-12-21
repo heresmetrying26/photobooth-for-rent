@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Video guestbook guide · photobooth4u</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500..700;1,500..700&family=Manrope:wght@400..800&display=swap">
+<style>
+  :root{ --bg:#f6f1ea; --card:#fffdf9; --ink:#1f1a1d; --dim:#5d555b; --line:#e4ddd3; --red:#c8402a; --red-soft:#fbeee9; --dark:#1f1a1d; }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;}
+  a{color:var(--red);}
+  .wrap{max-width:860px; margin:0 auto; padding:0 16px;}
+  header.hero{background:var(--dark); color:#f6f1ea; padding:44px 0 40px;}
+  .brand{display:flex; align-items:center; gap:10px; font:600 22px 'Fraunces',Georgia,serif; color:#f6f1ea; text-decoration:none;}
+  .brand .mark{display:grid; grid-template-columns:repeat(2,9px); gap:3px;}
+  .brand .mark i{width:9px; height:9px; border-radius:2px; background:#f6f1ea;} .brand .mark i:nth-child(2){background:var(--red);}
+  .brand .badge{background:var(--red); color:#fff; font:800 12px 'Manrope',sans-serif; padding:2px 6px; border-radius:6px; transform:translateY(-6px);}
+  .eyebrow{font-size:13px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:#e8715a; margin:28px 0 8px;}
+  h1{font:600 clamp(36px,7vw,60px)/1.05 'Fraunces',Georgia,serif; margin:0 0 14px;}
+  h1 em{color:#e8715a;}
+  .lead{color:#d9cfc6; font-size:18px; max-width:620px; margin:0 0 22px;}
+  .hero-btns{display:flex; flex-wrap:wrap; gap:10px;}
+  .btn{display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:10px 18px; border-radius:999px; font-weight:800; font-size:15px; text-decoration:none;}
+  .btn.primary{background:var(--red); color:#fff;} .btn.ghost{border:1.5px solid #5a5056; color:#f6f1ea;}
+  nav.toc{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:-22px 0 8px; position:relative;}
+  nav.toc a{display:block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; text-decoration:none; color:var(--ink); box-shadow:0 8px 20px rgba(70,45,25,.08);}
+  nav.toc b{display:block; color:var(--red); font-size:12px; letter-spacing:.14em; text-transform:uppercase;} nav.toc span{font-weight:700; font-size:15px;}
+  section.part{padding:34px 0 6px; scroll-margin-top:12px;}
+  section.part h2{font:600 clamp(26px,4.5vw,34px)/1.15 'Fraunces',Georgia,serif; margin:0 0 6px;}
+  .part .kicker{font-size:12px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--red); margin:0 0 4px;}
+  .part .why{color:var(--dim); margin:0 0 14px;}
+  ol.steps{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px;}
+  ol.steps li{display:grid; grid-template-columns:40px 1fr; gap:14px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 18px;}
+  ol.steps .n{width:40px; height:40px; border-radius:50%; background:var(--red); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center;}
+  ol.steps h3{margin:6px 0 2px; font-size:17px;}
+  ol.steps p{margin:0; color:var(--dim);}
+  code, .kbd{font:600 14px ui-monospace,'SF Mono',Menlo,Consolas,monospace; background:#efe7dd; border-radius:6px; padding:1px 6px; color:var(--ink); white-space:nowrap;}
+  .codeblock{display:flex; align-items:center; gap:10px; background:var(--dark); color:#f6f1ea; border-radius:12px; padding:12px 14px; margin:8px 0 0; font:600 14px ui-monospace,Menlo,Consolas,monospace; overflow-x:auto;}
+  .codeblock span{flex:1; white-space:nowrap;}
+  .copy{flex:none; border:1px solid #5a5056; background:transparent; color:#f6f1ea; border-radius:999px; padding:4px 12px; font:700 12px 'Manrope',sans-serif; cursor:pointer;}
+  .term{background:var(--dark); color:#d9cfc6; border-radius:14px; padding:16px 18px; font:14px/1.7 ui-monospace,Menlo,Consolas,monospace; margin-top:12px;}
+  .term .hl{color:#e8715a;} .term .w{color:#f6f1ea;}
+  .sheet{display:flex; align-items:center; gap:16px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-top:12px;}
+  .sheet .paper{display:flex; gap:6px; width:150px; height:100px; flex:none;}
+  .sheet .paper i{flex:1; background:#e9ded3; border-radius:6px;}
+  .sheet .paper b{width:3px; background:repeating-linear-gradient(180deg,var(--red) 0 7px,transparent 7px 12px);}
+  .sheet p{margin:0; color:var(--dim);}
+  table{width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; font-size:15px;}
+  th, td{text-align:left; padding:11px 14px; border-bottom:1px solid var(--line); vertical-align:top;}
+  th{font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); background:#f3ece3;}
+  tr:last-child td{border-bottom:0;}
+  td:first-child{font-weight:700; width:38%;}
+  .win{background:#eef3fb; border:1px solid #cfdcf2; border-radius:16px; padding:14px 18px; margin-top:12px;}
+  .win h3{margin:0 0 4px; font-size:16px;} .win ol{margin:4px 0 0; padding-left:20px; color:var(--dim);} .win li{margin:3px 0;}
+  .callout{background:var(--red-soft); border:1px solid #f1cfc5; border-radius:16px; padding:16px 18px; margin-top:14px;}
+  .callout h3{margin:0 0 4px; font-size:17px;} .callout p{margin:0; color:var(--dim);}
+  .check{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px;}
+  .check div{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 18px;}
+  .check b{display:block; font:600 30px 'Fraunces',Georgia,serif; color:var(--red); line-height:1;}
+  .check h3{margin:8px 0 2px; font-size:17px;} .check p{margin:0; color:var(--dim);}
+  footer{margin:40px 0 0; padding:26px 0 40px; border-top:1px solid var(--line); color:var(--dim); font-size:14px;}
+  footer .help{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; background:var(--dark); color:#f6f1ea; border-radius:16px; padding:18px 20px; margin-bottom:16px;}
+  footer .help h3{margin:0; font:600 20px 'Fraunces',Georgia,serif;} footer .help p{margin:2px 0 0; color:#d9cfc6;}
+  td code{white-space:normal; word-break:break-all;}
+  @media (max-width:760px){ nav.toc{grid-template-columns:1fr 1fr;} }
+  @media (max-width:560px){ ol.steps li{grid-template-columns:32px 1fr; padding:14px;} ol.steps .n{width:32px; height:32px; font-size:14px;} td:first-child{width:auto;} }
+  @media print{ header.hero{background:none; color:var(--ink);} .lead{color:var(--dim);} .hero-btns, nav.toc, .copy{display:none;} section.part{break-inside:avoid;} }
+  .set{display:flex; flex-direction:column; gap:10px;}
+  .set > div{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 18px;}
+  .set h3{margin:0 0 4px; font-size:17px;}
+  .set .opts{margin:0 0 4px; font-weight:600;}
+  .set p{margin:0; color:var(--dim);}
+  .set .opts + p{margin-top:2px;}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <a class="brand" href="/"><span class="mark"><i></i><i></i><i></i><i></i></span>photobooth<span class="badge">4u</span></a>
+    <p class="eyebrow">Video guestbook &middot; Website, laptop app, Android &amp; iPad</p>
+    <h1>Video <em>guestbook</em> guide</h1>
+    <p class="lead">Guests record a short video message on the booth, watch it, save it and scan a QR code to keep it. This guide covers the set-up, every video setting, the separate camera, picture and sound settings for video, running it at the event and what to do if something goes wrong.</p>
+    <div class="hero-btns">
+      <a class="btn primary" href="#setup">Set it up</a>
+      <a class="btn ghost" href="#video">Video settings</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="toc" aria-label="Parts">
+    <a href="#before"><b>Part 1</b><span>Before you start</span></a>
+    <a href="#setup"><b>Part 2</b><span>Set it up</span></a>
+    <a href="#video"><b>Part 3</b><span>Video settings</span></a>
+    <a href="#camera"><b>Part 4</b><span>Camera, picture &amp; sound</span></a>
+    <a href="#event"><b>Part 5</b><span>At the event</span></a>
+    <a href="#gallery"><b>Part 6</b><span>Messages &amp; gallery</span></a>
+    <a href="#fix"><b>Help</b><span>If something goes wrong</span></a>
+  </nav>
+
+  <section class="part" id="before">
+    <p class="kicker">Part 1 &middot; Before you start</p>
+    <h2>Three things to have ready</h2>
+    <p class="why">The video guestbook is included with every package and is on by default. It needs these three things before the first guest.</p>
+    <div class="check">
+      <div><b>Folder</b><h3>Somewhere to save</h3><p>Messages are saved like photos. Set an event folder in <strong>Setup &rarr; Share</strong>, or turn on <strong>Local Share</strong>. Without one the booth says so and the guestbook won't open.</p></div>
+      <div><b>Camera &amp; mic</b><h3>Allow both</h3><p>The first time, the device asks to use the microphone. Tap <strong>Allow</strong>. Without a microphone the message has no sound, and the screen tells the guest.</p></div>
+      <div><b>Extra on</b><h3>Switched on for your code</h3><p>If the <strong>Video guestbook</strong> tab is missing in Setup, the extra may be hidden for your code. Message us and we'll switch it back on.</p></div>
+    </div>
+  </section>
+
+  <section class="part" id="setup">
+    <p class="kicker">Part 2 &middot; In Setup</p>
+    <h2>Set it up for the event</h2>
+    <p class="why">Open <b>Setup &rarr; 5 Extras &rarr; Video guestbook</b>. The settings are in five cards. Nothing is required: with everything left alone, guests simply talk for 30 seconds.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><div><h3>Prompts</h3><p>Type up to <b>5 questions</b>, one per line (for example &ldquo;Best advice for the couple?&rdquo;). Each guest sees one question and can tap <b>Another question</b>; the next guest starts on the next one. Leave it empty and guests just talk.</p></div></li>
+      <li><span class="n">2</span><div><h3>Recording &amp; look</h3><p>Choose the <b>message length</b>, the <b>video quality</b> and the <b>look</b>. Part 3 explains every choice.</p></div></li>
+      <li><span class="n">3</span><div><h3>Picture, sound and camera</h3><p>This card holds one button, <b>Open video camera settings</b>. It takes you to <b>Camera &rarr; Settings &rarr; Video guestbook</b>, where video has its own brightness, colour, noise removal and camera exposure, separate from your photos. Part 4 explains it.</p></div></li>
+      <li><span class="n">4</span><div><h3>After recording</h3><p>Three switches decide whether guests can watch their message, retake it and see the QR code. All three are on to start with.</p></div></li>
+      <li><span class="n">5</span><div><h3>Screen wording</h3><p>Type the <b>event name</b> (for example &ldquo;Anna &amp; Ben's Wedding&rdquo;), the <b>heading</b> and the <b>thank-you message</b>. If you leave them empty guests see &ldquo;Leave a video message&rdquo; and &ldquo;Thank you!&rdquo;.</p></div></li>
+      <li><span class="n">6</span><div><h3>Welcome screen button (optional)</h3><p>At the bottom of the same card, switch on <b>Show shortcut on Welcome screen</b> to put a <b>Video Message</b> button next to Start, so guests can begin without touching Setup. It's off until you switch it on, and it's the same switch as <b>Video Guestbook button</b> in step 7 Welcome.</p></div></li>
+    </ol>
+    <div class="callout"><h3>What is saved where</h3><p>Most things are saved with your code, so every device on the code gets the same questions, wording, switches, picture and sound settings. These are saved on that one device only, because they depend on the device and its camera: <b>Video quality</b>, the <b>DSLR options</b>, the camera <b>exposure</b> for video and the <b>Microphone</b> choice.</p></div>
+  </section>
+
+  <section class="part" id="video">
+    <p class="kicker">Part 3 &middot; Video settings</p>
+    <h2>Every video setting</h2>
+    <p class="why">The first choice in each card is what you get if you change nothing.</p>
+    <div class="set">
+      <div><h3>Message length</h3><p class="opts">30 seconds &middot; 15 seconds &middot; 60 seconds</p><p>The message stops by itself at the limit. Long messages are recorded a little softer so the file always fits the size limit (25 MB online, 80 MB with Local Share) and uploads quickly.</p></div>
+      <div><h3>Video quality</h3><p class="opts">Auto &mdash; HD (recommended) &middot; Smooth (480p, lightest) &middot; Standard HD (720p) &middot; Full HD (1080p) &middot; Best quality (1080p, larger files)</p><p><b>This device only</b>, so a strong laptop can stay on Full HD while an older tablet uses Smooth. Auto records 1080p on modern phones, iPads and laptops, and 720p on slower devices (4 or fewer processor cores, or 3 GB of memory or less). If a look makes it slow, Auto steps down by itself. <b>Best quality</b> is also 1080p but keeps more detail, so the files are larger. Long messages adjust by themselves so they still fit and save.</p></div>
+      <div><h3>DSLR video mode</h3><p class="opts">DSLR Full HD 1080p (recommended) &middot; Fast Live View (instant preview)</p><p><b>Laptop app only, this device only.</b> Shown when a Canon or Nikon camera can be used. Full HD records on the camera itself: turn its dial to <b>Movie</b> (the video icon) and put an SD card in. Fast Live View needs neither, but the picture is lower quality. The look you chose is saved in DSLR Full HD videos too: its colours, but not its glow, dark corners or bars.</p></div>
+      <div><h3>Use laptop microphone for DSLR video</h3><p class="opts">Off &middot; On</p><p>Switch it on only if your DSLR has no microphone attached. The laptop's microphone records the sound instead.</p></div>
+      <div><h3>Starting look</h3><p class="opts">Natural (no filter) &middot; Same as the photos (Extras &rarr; Filter) &middot; or one of 14 looks: Beauty (soft skin), Dreamy glow, Golden hour, Pastel, Ros&eacute;, Fresh mint, Cinema, Neon night, Camcorder, Noir, Film, B&amp;W, Warm, Cool</p><p>The look is part of the saved video. If the browser can't apply looks to video, the look settings don't appear at all.</p></div>
+      <div><h3>Let guests choose a look</h3><p class="opts">On &middot; Off</p><p>Guests get a small <b>Look</b> button before recording. Their choice is for their own message only; the next guest starts from your starting look again.</p></div>
+      <div><h3>Save video mirrored like the preview</h3><p class="opts">On &middot; Off</p><p>On: if the guest sees a mirror picture of themselves on screen (the booth's camera mirror setting), the saved video is mirrored the same way. Off: the saved video is always the right way round, so signs and T-shirt writing read correctly. The back camera on a phone or tablet is not mirrored.</p></div>
+      <div><h3>Guest watches the video before saving</h3><p class="opts">On &middot; Off</p><p>Part of <b>After recording</b>. See the table below for how it works with Retake.</p></div>
+      <div><h3>Guest can retake</h3><p class="opts">On &middot; Off</p><p>Part of <b>After recording</b>. See the table below.</p></div>
+      <div><h3>Show the QR code at the end</h3><p class="opts">On &middot; Off</p><p>Off: the guest sees only your thank-you message and &ldquo;Your message is saved.&rdquo; The video still goes to your gallery.</p></div>
+    </div>
+
+    <h3 style="margin:26px 0 8px; font-size:19px;">Which video quality should I choose?</h3>
+    <table>
+      <tr><th>Situation</th><th>Choose</th></tr>
+      <tr><td>Not sure</td><td><b>Auto</b>. It picks what suits the device.</td></tr>
+      <tr><td>Messages stutter, or the phone or tablet gets hot</td><td><b>Smooth (480p)</b>, or Standard HD (720p) if Smooth looks too soft. Avoid Best quality. Also set the starting look to Natural: a look gives the device extra work, so Natural is the lightest.</td></tr>
+      <tr><td>Strong laptop or iPad, you want the most detail</td><td><b>Best quality</b> (1080p, larger files that take longer to upload), or Full HD (1080p) for a lighter file.</td></tr>
+      <tr><td>Long 60-second messages</td><td>Any choice works. The booth lowers the video rate itself so the file fits (25 MB online, 80 MB with Local Share), so a 60-second message is a little softer than a 15-second one.</td></tr>
+      <tr><td>Canon or Nikon DSLR on the laptop app</td><td><b>DSLR Full HD 1080p</b>, with the dial on Movie and an SD card in.</td></tr>
+    </table>
+
+    <h3 style="margin:26px 0 8px; font-size:19px;">After recording: how the three switches work together</h3>
+    <table>
+      <tr><th>Switches</th><th>What the guest gets</th></tr>
+      <tr><td>Watch: On<br>Retake: On</td><td><b>Default.</b> The message plays back (&ldquo;Happy with it?&rdquo;). The guest taps <b>Save my message</b> or <b>Retake</b>.</td></tr>
+      <tr><td>Watch: On<br>Retake: Off</td><td>The message plays back, then <b>Save my message</b>. No Retake button.</td></tr>
+      <tr><td>Watch: Off<br>Retake: On</td><td>No playback. The screen says &ldquo;Message recorded&rdquo; and the guest taps <b>Save my message</b> or <b>Retake</b>.</td></tr>
+      <tr><td>Watch: Off<br>Retake: Off</td><td>The message saves by itself the moment the guest taps <b>Stop</b>. The quickest line for busy events.</td></tr>
+    </table>
+  </section>
+
+  <section class="part" id="camera">
+    <p class="kicker">Part 4 &middot; Setup &rarr; Camera &rarr; Settings</p>
+    <h2>Camera, picture &amp; sound for video</h2>
+    <p class="why">Video messages have their own camera settings, apart from your photos. Change the brightness, colour, voice clarity or camera exposure for video without touching how photos look.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><div><h3>Open the Video guestbook tab</h3><p>Go to <b>Setup &rarr; Camera &rarr; Settings</b> and tap <b>Video guestbook</b>, next to <b>Photo</b>. The shortcut is <b>Setup &rarr; Extras &rarr; Video guestbook</b> and the <b>Open video camera settings</b> button.</p></div></li>
+      <li><span class="n">2</span><div><h3>Watch the live view</h3><p>The live view above shows the video settings while this tab is open. Your photo settings come back as soon as you leave it.</p></div></li>
+      <li><span class="n">3</span><div><h3>Try it with a test video</h3><p>Tap <b>Record a test video</b>. The guestbook opens with the same controls beside the picture, so you can adjust and record a test. Test videos are never saved.</p></div></li>
+    </ol>
+    <div class="callout"><h3>Where is the tab?</h3><p>It shows only while the video guestbook extra is on for your code. If moving GIFs use the video exposure too (Setup &rarr; Extras &rarr; GIF), the tab is called <b>Video &amp; GIF</b>; with only GIFs it is called <b>Moving GIF</b>.</p></div>
+
+    <h3 style="margin:26px 0 8px; font-size:19px;">What you can change</h3>
+    <div class="set">
+      <div><h3>Camera exposure</h3><p class="opts">Use its own exposure for video (off to start) &middot; Shutter speed &middot; Aperture &middot; ISO &middot; White balance</p><p>For a <b>USB camera in the laptop app</b>, on this device only. Switch on <b>Use its own exposure for video</b> to give video its own values. Photos keep theirs, and the camera goes back to them when you leave the tab or close the guestbook. The shutter stops at 1/25 s, because anything slower can't be filmed at 25 to 30 pictures a second. A value that is on Auto on the camera is left alone, so set it on the camera first. If the camera sets exposure itself, turn its mode dial to <b>M</b>.</p></div>
+      <div><h3>Picture</h3><p class="opts">Brightness &middot; Contrast &middot; Colour &middot; Cool / warm &middot; Sharpness &middot; Reset picture</p><p>Each slider starts at 0, which means no change, and moves from &minus;50 to +50 (Sharpness from 0 to 50). They change video messages only and work together with the look you chose. <b>Reset picture</b> puts every slider back to 0. Saved with your code, so every device on it gets them. Sharpness isn't shown on the iPad app, and there a look keeps its colours but not its glow, dark corners or bars while a picture slider is moved.</p></div>
+      <div><h3>Noise removal</h3><p class="opts">Off &middot; Standard (default) &middot; Strong</p><p><b>Strong</b> keeps the voice and removes most music, air-con and crowd noise. Choose <b>Off</b> if guests will sing or play music. DSLR Full HD videos get a similar clean-up of the camera's own sound; if that can't run, the clip is still saved without it.</p></div>
+      <div><h3>Even out quiet and loud voices</h3><p class="opts">On (default) &middot; Off</p><p>Makes a quiet guest and a loud guest come out at a similar volume.</p></div>
+      <div><h3>Microphone volume</h3><p class="opts">50% to 250%, starting at 100%</p><p>Raise it if voices come out too quiet. Saved with your code.</p></div>
+      <div><h3>Microphone</h3><p class="opts">Automatic &middot; or a microphone from the list</p><p>Choose a particular microphone if the booth has more than one. This device only. On the <b>iPad app</b> the sound settings don't apply yet, because the app records the microphone itself.</p></div>
+    </div>
+    <div class="callout"><h3>A quick way to set it up</h3><p>Stand where guests will stand, tap <b>Record a test video</b>, say a sentence, and check the picture and the sound. Set brightness first, then noise removal. Nothing from a test is saved.</p></div>
+  </section>
+
+  <section class="part" id="event">
+    <p class="kicker">Part 5 &middot; At the event</p>
+    <h2>What guests do</h2>
+    <p class="why">You open the guestbook and hand the device over. Guests do the rest.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><div><h3>Open it</h3><p>Tap <b>Video guestbook</b> in the <b>Extras</b> menu in the bottom bar (during Photo Session, not while a photo session is running). You can also open it from the <b>&#8943; More</b> menu in Setup, or guests can tap the Welcome screen button if you switched it on.</p></div></li>
+      <li><span class="n">2</span><div><h3>The guest sees themselves</h3><p>The screen shows your heading and event name, <b>Up to 30 seconds</b> (or the length you chose) and a question if you added any. A small badge at the top shows the quality, for example <code>1080p HD</code> or <code>DSLR &middot; 1080p HD</code>. On a phone or tablet there is a <b>Flip camera</b> button for the front and back camera, and a <b>Look</b> button if guests may choose a look.</p></div></li>
+      <li><span class="n">3</span><div><h3>Record</h3><p>The guest taps <b>Record a message</b>, sees 3, 2, 1, then talks. A big <b>REC</b> counter shows the seconds left. They tap <b>Stop</b> when done; it also stops by itself at the limit.</p></div></li>
+      <li><span class="n">4</span><div><h3>Watch, save or retake</h3><p>What appears here depends on your <b>After recording</b> switches. With the defaults the guest watches the message, then taps <b>Save my message</b> or <b>Retake</b>.</p></div></li>
+      <li><span class="n">5</span><div><h3>Scan the QR</h3><p>After &ldquo;Saving your message&hellip;&rdquo; the guest sees your thank-you message and a QR code: <b>Scan to watch and keep your message</b>. <b>Next guest</b> clears the screen, and the next guest gets the next question.</p></div></li>
+    </ol>
+    <div class="callout"><h3>Good to know</h3><p>The <b>Close</b> button at the top left leaves the guestbook, and the booth goes back to its own camera. While the guestbook is open the booth pauses its green screen and wave or smile start, so nothing slows the recording and a wave can't start a photo session by accident. If you open it during a running photo session, the booth asks you to finish the session first.</p></div>
+  </section>
+
+  <section class="part" id="gallery">
+    <p class="kicker">Part 6 &middot; Afterwards</p>
+    <h2>Where the messages go</h2>
+    <p class="why">Every message is saved in the event folder like a photo, with a file name ending in <code>_guestbook</code> (an <code>.mp4</code> file, or <code>.webm</code> on some browsers).</p>
+    <table>
+      <tr><th>Where</th><th>What you'll find</th></tr>
+      <tr><td>Online gallery</td><td>A <b>Guestbook</b> tab with the messages, and one button, <b>Download all guestbook videos</b>. The tab appears once the first message is saved. The download saves a few messages per zip so older phones keep up.</td></tr>
+      <tr><td>Laptop and tablet photo pages (offline)</td><td>The same <b>Guestbook</b> tab and download button. Guestbook messages don't show under 360 videos.</td></tr>
+      <tr><td>The guest's QR code</td><td>Opens that guest's own video. With <b>Only their own photos</b> switched on, it still opens their video, not another guest's page.</td></tr>
+      <tr><td>No internet at the time</td><td>On the website the message is kept on the device and sent later, like a photo. The guest's screen says &ldquo;Saved. Scan to see it once the internet is back.&rdquo;</td></tr>
+    </table>
+  </section>
+
+  <section class="part" id="fix">
+    <p class="kicker">Help</p>
+    <h2>If something goes wrong</h2>
+    <table>
+      <tr><th>Problem</th><th>Try this</th></tr>
+      <tr><td>&ldquo;Set an event folder in Setup &rarr; Share (or turn on Local Share)&rdquo;</td><td>The guestbook needs somewhere to save. Set the event folder, or turn on Local Share, then open it again.</td></tr>
+      <tr><td>No Video guestbook button or tab</td><td>The button is in the <b>Extras</b> menu in the bottom bar and shows only during Photo Session. The Setup tab appears only when the extra is on for your code and the device can record video. If it's still missing, message us.</td></tr>
+      <tr><td>The message has no sound (&ldquo;No microphone: this message will have no sound&rdquo;)</td><td>Tap <b>Allow</b> when the device asks to use the microphone, and close other apps that may be using it. On a Mac the laptop app asks too. With a DSLR that has no microphone, switch on <b>Use laptop microphone for DSLR video</b>.</td></tr>
+      <tr><td>Video stutters, or the device gets hot</td><td>In <b>Setup &rarr; Extras &rarr; Video guestbook</b> set <b>Video quality</b> to Smooth (480p) or Standard HD (720p) on that device, and set the starting look to Natural.</td></tr>
+      <tr><td>The video is too dark or too bright</td><td>Open <b>Setup &rarr; Camera &rarr; Settings &rarr; Video guestbook</b> and move <b>Brightness</b> (and <b>Contrast</b>). With a USB camera in the laptop app you can also switch on <b>Use its own exposure for video</b> and change ISO, aperture or shutter. Check it with <b>Record a test video</b>. Your photos don't change.</td></tr>
+      <tr><td>The exposure sliders are missing, or say Auto</td><td>They are for a USB camera in the laptop app. If a value says Auto, set it on the camera first. If the camera sets exposure itself, turn its mode dial to <b>M</b>.</td></tr>
+      <tr><td>Background noise, or voices are too quiet</td><td>In <b>Camera &rarr; Settings &rarr; Video guestbook</b> set <b>Noise removal</b> to Strong, raise <b>Microphone volume</b> and check the right <b>Microphone</b> is chosen. Choose <b>Off</b> if guests will sing or play music.</td></tr>
+      <tr><td>No sound settings on the iPad</td><td>The iPad app records the microphone itself, so the sound settings don't apply there yet. The picture settings, looks and video quality do, except Sharpness.</td></tr>
+      <tr><td>No Video guestbook tab under Camera &rarr; Settings</td><td>It shows only while the video guestbook extra is on for your code. It is called <b>Video &amp; GIF</b> if moving GIFs use the video exposure too.</td></tr>
+      <tr><td>The live view looks darker than before</td><td>Automatic live view brightness is now off, so the live view shows what the camera is really set to. To bring it back, open <b>Setup &rarr; Camera &rarr; Settings</b> and tap <b>Auto setup</b> under <b>Brighter live view</b>. An ISO you set yourself is kept.</td></tr>
+      <tr><td>&ldquo;Switch camera dial to Movie for 1080p HD&rdquo;</td><td>Turn the DSLR dial to <b>Movie</b> (the video icon), check an SD card is in, and tap <b>Retry DSLR 1080p HD</b>. Or tap <b>Use Live View instead</b> to record now at lower quality, or set <b>DSLR video mode</b> to Fast Live View.</td></tr>
+      <tr><td>&ldquo;That message is too big&rdquo;</td><td>Rare now, because long messages adjust themselves to fit. If it still appears, the message went over the size limit (25 MB online, 80 MB with Local Share). Choose a shorter length or a lower <b>Video quality</b>, and record again.</td></tr>
+      <tr><td>&ldquo;Stopped early&rdquo; with a number of seconds</td><td>The recording stopped by itself, usually because the camera or microphone was taken by another app. The guest can save it as it is or tap <b>Retake</b>. Close other apps that use the camera or microphone.</td></tr>
+      <tr><td>&ldquo;Could not save it&rdquo;</td><td>Check the internet. The message is kept until the guest records another, so tap <b>Try saving again</b> (or <b>Record again</b>).</td></tr>
+      <tr><td>Guests don't see the Look button</td><td>Switch on <b>Let guests choose a look</b>. The button is hidden once recording starts, and it isn't offered where the browser can't apply looks to video.</td></tr>
+      <tr><td>No Flip camera button</td><td>It shows on phones and tablets, and on any device that lists more than one camera, before recording starts. It isn't offered for a DSLR.</td></tr>
+      <tr><td>Writing in the video reads backwards</td><td>Turn off <b>Save video mirrored like the preview</b>. Guests still see themselves as in a mirror on screen, but the saved video is the right way round.</td></tr>
+      <tr><td>No QR code at the end</td><td>Check <b>Show the QR code at the end</b> is on. The video is saved either way and is in the gallery under <b>Guestbook</b>.</td></tr>
+      <tr><td>No Retake button</td><td>Switch on <b>Guest can retake</b> under <b>After recording</b>.</td></tr>
+    </table>
+  </section>
+</main>
+
+<footer class="wrap">
+  <div class="help"><div><h3>Need help?</h3><p>Message us what the booth shows and which device you use.</p></div><a class="btn primary" href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message us</a></div>
+  photobooth4u &middot; <a href="/how-to-extras/">Booth extras guide</a> &middot; <a href="/how-to-setup/">Setup guide</a> &middot; <a href="/printers/">Printers</a>
+</footer>
+  <script src="/assets/support-widget.js" defer></script>
+</body>
+</html>

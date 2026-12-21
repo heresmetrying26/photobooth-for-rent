@@ -489,9 +489,10 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-21', title: 'Website: the “Are you ready?” screen now stays off when you switch it off', for: ['website'],
+    date: '2026-12-21', title: 'Website: “Are you ready?” and “No QR” now follow your Setup on every screen', for: ['website'],
     items: [
-      '✅ “Are you ready?” switch fixed: when “Show animated Are you ready? screen” is off in Setup, Session, the screen no longer appears after guests pick a layout or design. The countdown starts straight away. Guests also skip the Change layout button and the filters on that screen, so keep it on if you want those before the first photo.'
+      '✅ “Are you ready?” switch fixed: when “Show animated Are you ready? screen” is off in Setup, Session, the screen no longer appears after guests pick a layout or design. The countdown starts straight away. Guests also skip the Change layout button and the filters on that screen, so keep it on if you want those before the first photo.',
+      '✅ “No QR” now covers the guest screen: when you choose a No QR option in Setup for the photo-ready screen, the QR code is also hidden on a second monitor or a tablet used as the guest screen. Before, only the main booth screen hid it. The laptop app gets both fixes in its next version.'
     ]
   },
   {

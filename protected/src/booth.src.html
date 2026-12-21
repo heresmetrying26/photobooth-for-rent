@@ -76012,7 +76012,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (!(state === 'capturing' && countingDown)) G.cd.style.display = 'none';
           // The guest's photo QR, copied from the result panel.
           const slots = [...qrResults.querySelectorAll('.qr-result')];
-          const showQr = result && slots.length > 0 && !printFirstHolding;
+          const showQr = result && slots.length > 0 && !printFirstHolding && !hideQrOn;   // Setup "No QR" covers the guest monitor too
           G.qrw.classList.toggle('hide', !showQr);
           G.d.body.classList.toggle('is-result', psMode && result);
           G.d.body.classList.toggle('has-qr', psMode && showQr);
@@ -76062,7 +76062,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               });
             }
           }
-          G.film.classList.toggle('hide', showQr);
+          G.film.classList.toggle('hide', showQr || (result && hideQrOn));
           if (G.d && G.d.body) {
             G.d.body.classList.toggle('is-shooting', state === 'capturing');
             G.d.body.classList.toggle('in-review', !!(sess && sess.reviewing));

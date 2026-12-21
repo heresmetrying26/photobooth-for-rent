@@ -12,6 +12,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Trade-off:** with the switch off there is no Change layout and no filter picker before the first photo (the Setup hint now says so).
 - **Tests:** `test-ready-change-layout.mjs` runs the real block from the source and the built page for every mix of switch, booth type, pick and start route.
 
+## 2026-12-21 - "No QR" was ignored on the guest monitor and the tablet guest screen (booth page + tablet bridge; unreleased)
+
+- **Found by:** a read of the Setup checkboxes against the code that uses them (owner ask after the "Are you ready?" report).
+- **Cause:** `hideQrOn` only drove the main screen (`#qrSection.qr-off`). The guest window (`guestRender`) and `tablet-bridge.js` built `showQr` from the `.qr-result` slots, which are made even with the QR hidden.
+- **Fix:** both now need `!hideQrOn`. The guest window also keeps the photo strip row hidden on the result, as it was while the QR showed.
+- **Not changed (gap, not a regression):** the OK-to-post tick, the 1-5 rating and the last-session thumbnail exist on the main screen only, so guests using a second monitor or tablet never see them (their files are tagged _PRIVATE).
+- **Tests:** new `scripts/test-no-qr-guest-screens.mjs` runs the real `showQr` lines from the sources and the built page.
+
 ## 2026-12-21 - Android: camera did not come back after Home; locked booth pins the app (unreleased; needs a new Android build, target next Android version)
 
 - **Report (client Alfie, trial on Samsung Galaxy Tab A11 and Infinix XPAD 20 Pro, Android app in Offline mode):** (1) the booth lock does not stop the tablet's Home button; (2) after Home and back to the booth there is no camera picture until she opens Camera settings and taps Try Again. Not seen on Windows or iPad (not tried there).

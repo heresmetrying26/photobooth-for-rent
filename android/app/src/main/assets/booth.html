@@ -81503,7 +81503,7 @@ async function encodeMp4(framesObj, opts) {
           if (!(state === 'capturing' && countingDown)) G.cd.style.display = 'none';
           // The guest's photo QR, copied from the result panel.
           const slots = [...qrResults.querySelectorAll('.qr-result')];
-          const showQr = result && slots.length > 0 && !printFirstHolding;
+          const showQr = result && slots.length > 0 && !printFirstHolding && !hideQrOn;   // Setup "No QR" covers the guest monitor too
           G.qrw.classList.toggle('hide', !showQr);
           G.d.body.classList.toggle('is-result', psMode && result);
           G.d.body.classList.toggle('has-qr', psMode && showQr);
@@ -81553,7 +81553,7 @@ async function encodeMp4(framesObj, opts) {
               });
             }
           }
-          G.film.classList.toggle('hide', showQr);
+          G.film.classList.toggle('hide', showQr || (result && hideQrOn));
           if (G.d && G.d.body) {
             G.d.body.classList.toggle('is-shooting', state === 'capturing');
             G.d.body.classList.toggle('in-review', !!(sess && sess.reviewing));
@@ -82644,7 +82644,7 @@ async function buildAndPushTabletState() {
   // big QR code, Print and Done ('show'). The tablet follows the same two phases as the booth screen.
   const qrPopPhase = (!ed && result && qrPopOn && !shareStationOn && typeof qrPop !== 'undefined' && qrPop) ? (qrPop.phase || '') : '';
   const slots = T('QR codes', () => [...qrResults.querySelectorAll('.qr-result')], []);
-  const showQr = result && slots.length > 0 && !printFirstHolding && qrPopPhase !== 'wait';
+  const showQr = result && slots.length > 0 && !printFirstHolding && !hideQrOn && qrPopPhase !== 'wait';   // Setup "No QR" covers the tablet too
   const qrs = showQr ? T('QR codes', () => slots.map(sl => {
     const im = sl.querySelector('.qr-img');
     return {

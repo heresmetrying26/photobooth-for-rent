@@ -4,7 +4,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-22 - Laggy booth on a Surface Pro 5: saved desk previews, camera changes (not released)
+## 2026-12-22 - Laggy booth on a Surface Pro 5: saved desk previews, camera changes (Desktop 1.1.200 & website)
 
 - **Symptom:** client report of lag after opening the app with the last event's photos still on the Photographer desk, and a few seconds with no feedback while the camera opened.
 - **Desk cause:** `deskIdbLoad` kept no previews, so every start decoded every saved photo at once (up to 160). In a browser test with 11 MB photos: 34 s and peaks of about 3-6 GB of memory, with occasional out-of-memory crashes on a 7 GB machine.

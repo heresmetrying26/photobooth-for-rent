@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.200', date: '2026-12-22' },
   { version: '1.1.199', date: '2026-12-21' },
   { version: '1.1.198', date: '2026-12-21' },
   { version: '1.1.197', date: '2026-12-21' },
@@ -490,6 +491,14 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-22', title: 'Desktop 1.1.200 & Website: quicker start with saved Photographer Desk photos', for: ['website', 'app'], app: '1.1.200',
+    items: [
+      '⚡ Quicker start: photos left on the Photographer Desk from an earlier event now load much faster when you open the booth. The first opening after this update still takes a little longer, one time only.',
+      '📷 Opening camera now shows on screen while the camera is starting.',
+      '🌙 On lighter laptops such as a Surface Pro, extra low-light processing is now off to keep the booth light. If webcam photos look grainy in a dim room, open Setup, then Camera, then Webcam Image & Focus Controls, and tick Multi-frame low-light stacking.'
+    ]
+  },
   {
     date: '2026-12-21', title: 'Desktop 1.1.199, Android 1.2.119, iPad & iPhone 1.1.122 & Website: a different price for each design, frame or layout', for: ['website', 'app', 'android', 'ipad'], app: '1.1.199', android: '1.2.119', ipad: '1.1.122',
     items: [

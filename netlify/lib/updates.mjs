@@ -492,6 +492,20 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-23', title: '360 Arm Cam 1.0.15 for iPhone: your own intro and outro on every 360 video', for: ['ipad'],
+    items: [
+      '🎬 New: add a short intro and outro to your 360 videos on the iPhone or iPad itself, no laptop needed. Open the 360 Studio, tap Music, then under Intro & Outro choose a video from Photos or Files.',
+      '⏱️ Clips of 2 to 5 seconds work best. If a clip is longer, its first 5 seconds are used. For tall videos, make it 1080 × 1920.',
+      '🎵 If your clip has its own sound, your music plays only during the spin. If the clip is silent, your music plays over it too.',
+      '🖼️ Previews on the Sharing Station now show the middle of each video, so guests can still find theirs when every video starts with the same intro.',
+      '📷 The 0.5× button stays readable on small iPhones, and the app now tells you if the 0.5× camera could not start.',
+      '⬇️ Fixed: Check for Update could offer the main photobooth4u app (1.1.124) instead of the 360 Arm Cam. Please do not install that one over your 360 app.',
+      '🐢 If your music sounds slow in videos recorded at 120 FPS with version 1.0.13 or older, this update fixes that too.',
+      '🧪 Please do one test spin with your intro, outro and music before an event.',
+      '📲 To get it, install it over your current 360 Arm Cam with Sideloadly and the same Apple ID. Your settings stay.'
+    ]
+  },
+  {
     date: '2026-12-22', title: '360 Arm Cam 1.0.16 for Android: steadier GoPro picture, and Diagnostics', for: ['android'],
     items: [
       '🎥 The GoPro live picture no longer breaks into blocks or wrong colours when some of its data is lost on the way to the tablet. The app keeps the last good picture until a full one arrives.',

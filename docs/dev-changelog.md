@@ -16,6 +16,11 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Previews:** station, event page and Event videos stills now come from the middle of the video, or every guest would show the same intro.
 - **Checked:** `SpinRenderer.swift` type-checked and its timeline run on Linux (Swift 5.10) with stand-ins for AVFoundation / Core Image: 9 mixes of look, sound and clips, spin frames identical with and without clips, plus retry, missing, unreadable, too long, too short and silent clips. The other Swift files were only parsed.
 
+## 2026-12-23 - 360 Arm Cam (iPhone): "Update" offered the main app; slow music report from 1.0.12
+
+- **Update card (client screenshot, 1.0.12):** "photobooth4u v1.0.12, update v1.1.124 ready". `isStandaloneSpinArm` compared the bundle ID exactly, and a sideloaded copy has the team ID added. Now a prefix match, or executable `SpinArm360`. Affects every sideloaded 360 Arm Cam up to 1.0.14.
+- **Slow music in slow-mo (client video, 1.0.12 at 120 FPS):** no new bug. The camera turn drops 3.3x at 2.5 s and returns at 43.5 s on top of the look's own speeds: iPhone Photos' automatic Slo-Mo on a ~100 fps file, which slows the sound too. Fixed in 1.0.14 (strict 30 fps export). Until she updates: 60 FPS.
+
 ## 2026-12-23 - 360 with iPhone + laptop: 0.5x after scanning the QR (not released yet; NOT compiled in Xcode, NOT tested on an iPhone)
 
 - **Why (client, Messenger):** only the normal back camera after scanning the laptop QR. Not confirmed with her yet; likely cause: the QR was scanned with the iPhone Camera app, which opens the 360 Send web page. Its Record now is `<input capture>` (UIImagePickerController), which offers no 0.5x as far as we know. The Simple mode hint told people to scan that way.

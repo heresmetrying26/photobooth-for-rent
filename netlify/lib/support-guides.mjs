@@ -310,6 +310,62 @@ export const GUIDE_SECTIONS = [
     "text": "diately feeding into Section 5 (Ready-Made Edits) and Section 6 (Live TV Wall & 2-Step QR) !\nTip: Switch off camera auto-power-off / Eco Standby in your DSLR menu and use an AC dummy battery or full charge before a long event so USB Live View stays awake between guests.\n5\nReady-Made Edits & Rendering (Laptop 360 Desk)\nSpeed ramping, beat-drop soundtrack, and custom Canva PNG overlays\n5.1\nClip Arrives on 360 Desk\nThe laptop chimes and immediately begins rendering the clip using your selected Ready-Made Edit preset .\n5.2\nSpeed Ramping & Boomerang Presets\nChoose from over 30 built-in professional effects:\n• Fast → Ultra Slow-Mo (0.3×) → Fast Forward\n• Boomerang Reverse Loop\n• Strobe Flash + Beat Drop Climax\n5.3\nCustom Canva PNG Overlay Frame\nUnder Frame & Branding , drop in your custom 1080×1920 PNG frame containing the client's wedding monogram, birthday logo, or corporate sponsor branding with a transparent center.\n5.4\nAudio Beat-Drop Synchronization\nSelect your event's MP3 background track. The app automatically aligns the audio beat-drop to hit at the exact second the video switches into dramatic slow motion.\n6\nLive TV Wall & Offline QR Code Sharing\nDisplay live looping videos on external screens and let guests download in seconds\n6.1\nConnect an External TV / Projector\nPlug an HDMI cable from your laptop into the venue's large TV or projector. In photobooth4u, open Live Wall (or go to http://localhost:47777/wall in a second browser window and drag it to the TV).\n6.2\nReal-Time Crowd Cues\nWhile the arm is spinning, the TV wall pulses with \"360 SPINNING 🌀\" . When rendering, it indicates \"RENDERING MAGIC ✨\" to keep the crowd excited.\n6.3\nSeamless High-Def Video Slideshow\nOnce rendering finishes, the branded 360 video immediately plays in high definition on the TV with audio. It loops continuously in a dynamic slideshow with previously finished videos.\n6.4\nGuest Download via 2-Step Offline QR Code\nAlongside the video on the Live Wall (and on the operator's sharing station), guests see the 2-Step QR Code :\nStep 1 (Wi-Fi QR): Guest points phone camera at the Wi-Fi QR → Taps \"Join Network\" to link to your booth Wi-Fi.\nStep 2 (Download QR): Guest scans the video QR → I"
   },
   {
+    "url": "/how-to-360-gopro-android/#answer",
+    "pageUrl": "/how-to-360-gopro-android/",
+    "guide": "GoPro as your 360 Camera on Android · 360 Arm Cam Guide",
+    "heading": "Quick answer",
+    "text": "?\nQuick answer\nWill it work with my tablet and GoPro?\nThe GoPro side is solid: a HERO10 Black or newer works. The tablet side is the one to check. Some Android tablets switch on the GoPro's USB connection and some do not, and the only way to know is to plug it in. That is why there is a 5-minute test further down. Do it before you promise this to a client.\nNew feature. GoPro support is new in 360 Arm Cam 1.0.14. Please test your own tablet and GoPro together before an event."
+  },
+  {
+    "url": "/how-to-360-gopro-android/#need",
+    "pageUrl": "/how-to-360-gopro-android/",
+    "guide": "GoPro as your 360 Camera on Android · 360 Arm Cam Guide",
+    "heading": "What you need",
+    "text": "1\nWhat you need\nEverything on one list\nAn Android tablet with a USB-C port (or a USB-C adapter), and the 360 Arm Cam app updated to 1.0.14 or newer . Open the app and it offers the update by itself, or get it from Downloads .\nA GoPro HERO10 Black or newer , on its latest firmware, with a charged battery.\nAn SD card with free space in the GoPro. Every spin is recorded on the card.\nA USB-C cable that carries data. Many cheap cables only charge. If the GoPro is not found, try the cable that came with the GoPro.\nA way to power the tablet and GoPro for long events, for example a power bank for each, or a powered hub if your tablet allows it."
+  },
+  {
+    "url": "/how-to-360-gopro-android/#models",
+    "pageUrl": "/how-to-360-gopro-android/",
+    "guide": "GoPro as your 360 Camera on Android · 360 Arm Cam Guide",
+    "heading": "Which GoPro works",
+    "text": "2\nWhich GoPro works\nCheck your model here\n| GoPro | Works? | Notes\n| HERO13 Black | Yes | After a spin it can take a few seconds to answer. The app waits for it.\n| HERO12 Black | Yes | Recommended.\n| HERO11 Black / Mini | Yes |\n| HERO10 Black | Yes |\n| HERO9 Black | Maybe | Needs firmware 1.70 or newer, and usually works only over the GoPro's own Wi-Fi. See Not working? for what that means.\n| HERO8 Black and older | No | Too old for this connection.\n| GoPro MAX (original) | No |\n| GoPro MAX 2 | Not yet | It saves its own 360 file type, which the app cannot read yet.\n| GoPro HERO (2024, the small one) | No | Not supported by GoPro for this.\nNot sure which one you have? The name is on the front of the camera, and under Preferences → About on its screen."
+  },
+  {
+    "url": "/how-to-360-gopro-android/#settings",
+    "pageUrl": "/how-to-360-gopro-android/",
+    "guide": "GoPro as your 360 Camera on Android · 360 Arm Cam Guide",
+    "heading": "Set the GoPro first",
+    "text": "3\nSet the GoPro first\nDo this once, on the GoPro itself\n| Setting | Choose\n| Mode | Video\n| Resolution and frame rate | 1080p at 60 or 120 frames per second. 120 gives the smoothest slow motion.\n| Video compression | Standard (H.264) , not High Efficiency\n| Auto Power Off | Never . A sleeping GoPro cannot be woken from the tablet. If it falls asleep you have to press its button.\n| USB Connection | GoPro Connect (Preferences → Connections → USB Connection)\n| SD card | Free space for the whole event. Spins stay on the card until you delete them.\nWhy 1080p? The 360 video is made on the tablet. 1080p keeps the clip small, so it copies fast and renders quickly, and it is plenty sharp for a 360 video on a phone screen."
+  },
+  {
+    "url": "/how-to-360-gopro-android/#steps",
+    "pageUrl": "/how-to-360-gopro-android/",
+    "guide": "GoPro as your 360 Camera on Android · 360 Arm Cam Guide",
+    "heading": "Set up on the arm",
+    "text": "4\nSet up on the arm\nAbout 5 minutes\nA\nFix the GoPro to the arm\nMount it facing the guests and make sure the cable has enough slack to turn with the arm without pulling. Tape or clip the cable along the arm so it cannot swing into the guests.\nB\nSwitch the GoPro on and plug it in\nUse the USB-C data cable from the GoPro to the tablet. Switch the GoPro on first , then plug it in.\nC\nOpen 360 Arm Cam and tap GoPro\nIt is with the other camera choices on the main screen. The first time, a short guide opens. Read it, then tap Got it .\nWithin a few seconds you should see the GoPro's live picture. If the GoPro is not found, the app tells you why and what to try. Tap that message at any time to see the guide again.\nD\nCalibrate and frame the shot\nDo the usual spin calibration, then check the live picture shows your guests properly. The picture and spin settings work as they do with the tablet's own camera, except frame rate: that is set on the GoPro.\nE\nSpin\nStart the arm as usual. The GoPro starts recording, and when the arm stops the clip is copied to the tablet and turned into the 360 video, with the QR for your guest.\nWait for the copy to finish before the next guest. A new spin is ignored until the clip is on the tablet."
+  },
+  {
+    "url": "/how-to-360-gopro-android/#test",
+    "pageUrl": "/how-to-360-gopro-android/",
+    "guide": "GoPro as your 360 Camera on Android · 360 Arm Cam Guide",
+    "heading": "The 5-minute test",
+    "text": "5\nThe 5-minute test\nDo it at home, before the event\nBecause tablets differ, run these checks with the real tablet, GoPro, cable and mount.\nGoPro set up as in step 3 , plugged into the tablet, and GoPro chosen in the app.\nThe live picture appears within a few seconds, and stays on for a few minutes.\nDo 3 spins in a row. Each one should make a 360 video and a working QR.\nScan the QR with your own phone and save the video.\nLeave the GoPro and tablet idle for 10 minutes . The picture should still be there when you come back.\nCheck the battery on both after an hour of use, so you know how long you can run without a power bank.\nIf the live picture never appears, this tablet cannot use a GoPro over a USB cable. That is a limit of some tablets, not something you did wrong. Use a different tablet, or the GoPro's own Wi-Fi (see below)."
+  },
+  {
+    "url": "/how-to-360-gopro-android/#fix",
+    "pageUrl": "/how-to-360-gopro-android/",
+    "guide": "GoPro as your 360 Camera on Android · 360 Arm Cam Guide",
+    "heading": "Not working?",
+    "text": "6\nNot working?\nTap a question\nThe app says no GoPro found\nCheck the GoPro is on and awake. Press its button if the screen is dark.\nUnplug the cable from the tablet and plug it in again, with the GoPro already on.\nTry the other USB-C port or a different cable. Use a cable that carries data.\nOn the GoPro, open Preferences → Connections → USB Connection and choose GoPro Connect , then replug.\nClose the 360 Arm Cam app, open it again, and tap GoPro .\nThe message on the screen often says which of these it thinks is the problem. Follow that one first.\nThe app sees the GoPro but the picture never starts\nSome tablets do not switch on the GoPro's USB connection. Wait a little, then replug once. If it still does not start, this tablet cannot use a GoPro over USB. Use another tablet or the Wi-Fi option below.\nHow do I use the GoPro's Wi-Fi instead of a cable?\nOn the GoPro choose Connections → Connect Device → GoPro App .\nOn the tablet, join the Wi-Fi that the GoPro shows (name and password are on the GoPro's screen).\nOpen 360 Arm Cam and tap GoPro .\nImportant: while the tablet is on the GoPro's Wi-Fi it has no internet, so guests cannot get their QR share . Use this only if you do not need QR sharing, or for tests. A HERO9 Black usually has to work this way.\nIt worked, then the picture froze or the GoPro disappeared\nCheck the cable has not been pulled or twisted by the arm.\nCheck the GoPro has not gone to sleep or run out of battery. Set Auto Power Off to Never .\nCheck the SD card is not full.\nUnplug and replug, then tap GoPro again.\nThe video did not appear after a spin\nAfter the arm stops, the clip has to be copied from the GoPro to the tablet. The screen shows the progress. Give it a little time, especially after a long spin or on a HERO13. If it never finishes, check the SD card has space, then unplug and replug the GoPro and try one more spin. The original clip is still on the GoPro's card."
+  },
+  {
+    "url": "/how-to-360-gopro-android/#limits",
+    "pageUrl": "/how-to-360-gopro-android/",
+    "guide": "GoPro as your 360 Camera on Android · 360 Arm Cam Guide",
+    "heading": "Good to know",
+    "text": "7\nGood to know\nSo nothing surprises you at an event\nThe live picture freezes during a spin. The GoPro cannot show a live picture while it is recording to its card. The picture comes back after the clip is copied.\nRecording starts about a second after the arm starts moving. Tell guests to hold their pose for a moment first.\nSpins are one at a time. The next guest waits until the last clip has been copied and made into a video.\nClips stay on the GoPro's SD card. Delete them after the event so the card does not fill up.\nFrame rate is set on the GoPro, not in the app. The app shows \"GoPro\" where it normally shows 60 or 120.\nThe tablet's own cameras are not affected. Tap 0.5× , 1× or Front any time to go back to them.\nQuestions, or a tablet and GoPro that does or does not work? Message us on Facebook Support with the tablet model and the GoPro model. It helps us tell other clients what works."
+  },
+  {
     "url": "/how-to-extras/#overview",
     "pageUrl": "/how-to-extras/",
     "guide": "Booth extras guide",

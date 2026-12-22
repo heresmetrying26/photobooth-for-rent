@@ -286,7 +286,7 @@ await testAsync('camera power: Always on never rests, Balanced is the default, S
   assert.match(src, /<select class="cam-select" id="camPowerSel"[\s\S]{0,400}value="balanced"[\s\S]{0,200}value="continuous"[\s\S]{0,200}value="saver"/);
 });
 // The real camWantLive wrapper + camBusyHold from the page, run against stand-in globals (camWantLiveCore is the screen-by-screen logic).
-await testAsync('back-to-back guests: a USB camera stays on between guests for 3 minutes, then rests; Save battery, webcams, Setup and the spin arm do not wait', async () => {
+await testAsync('back-to-back guests: the camera (USB or webcam) stays on between guests for 3 minutes, then rests; Save battery, Setup and the spin arm do not wait', async () => {
   const line = n => { const m = new RegExp('^ *(function ' + n + '\\(\\) \\{.*\\})$', 'm').exec(src); assert.ok(m, n + ' found'); return m[1]; };
   const wrapA = src.indexOf('      function camWantLive() {'), wrapB = src.indexOf('      function camWantLiveCore() {');
   assert.ok(wrapA > 0 && wrapB > wrapA, 'camWantLive wrapper found');
@@ -315,7 +315,9 @@ await testAsync('back-to-back guests: a USB camera stays on between guests for 3
   }
   { const { ctx } = mk('balanced'); assert.equal(ctx.camWantLive(), false, 'nobody has shot yet: no stay-on'); }
   { const { ctx, t } = mk('saver'); guestShoots(ctx); t.now += 1000; assert.equal(ctx.camWantLive(), false, 'Save battery rests right after the guest'); }
-  { const { ctx, t } = mk('balanced', { currentDeviceId: 'webcam-1' }); guestShoots(ctx); t.now += 1000; assert.equal(ctx.camWantLive(), false, 'a webcam does not stay on'); }
+  { const { ctx, t } = mk('balanced', { currentDeviceId: 'webcam-1' }); guestShoots(ctx);
+    t.now += 1000; assert.equal(ctx.camWantLive(), true, 'a webcam stays on between guests too');
+    t.now += 180000; assert.equal(ctx.camWantLive(), false, 'and rests after 3 quiet minutes'); }
   { const { ctx, t } = mk('balanced'); guestShoots(ctx); t.now += 1000; ctx.spinArmOpen = true; assert.equal(ctx.camWantLive(), false, 'the spin arm gets the camera'); ctx.spinArmOpen = false; ctx.lanQrOpen = true; assert.equal(ctx.camWantLive(), false, 'the LAN QR screen gets the camera'); }
   { const { ctx, t } = mk('balanced'); guestShoots(ctx); t.now += 1000; ctx.document.hidden = true; assert.equal(ctx.camWantLive(), false, 'page in the background: rests'); }
   { const { ctx, t } = mk('balanced', { tabSetup: { classList: { contains: () => false } } }); guestShoots(ctx); t.now += 1000; assert.equal(ctx.camWantLive(), false, 'Setup open: no stay-on'); }

@@ -19993,6 +19993,19 @@
       color: var(--ink);
     }
 
+    /* Setup > Layout with nothing ticked: the card still in the preview must not look chosen */
+    .none-ticked .layout-btn.active {
+      background: var(--soft, #FAF6F0);
+      border-color: #E4DCCF;
+      color: inherit;
+      box-shadow: none;
+    }
+
+    #guestPickHint.warn {
+      color: #b3301c;
+      font-weight: 700;
+    }
+
     .seg-tabs {
       border-radius: 14px;
     }
@@ -41961,6 +41974,7 @@
       }
 
       goToSessionBtn.addEventListener('click', () => {
+        if (stopIfNothingTicked()) return;
         if (!rawFolderKey()) {
           if (typeof goStep === 'function') goStep(6);
           showDriveFolderError('Type a folder name first.');
@@ -60753,6 +60767,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var frameGridFilter = { q: '', mode: 'all' };
       function isFrameSelectedInGrid(f) {
         if (!f) return false;
+        if (typeof nothingTicked === 'function' && nothingTicked()) return false;
         if (typeof activeFrameId !== 'undefined' && f.id === activeFrameId) return true;
         if (typeof guestPickOn !== 'undefined' && guestPickOn && typeof chooseIds !== 'undefined' && chooseIds.indexOf(f.id) >= 0) return true;
         return false;
@@ -60986,7 +61001,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         layoutPicked = true;
         // With "Let guests choose" on, tapping another card makes it the main layout but keeps the old main ticked,
         // so tapping several cards (also on Android, where the small ✓ is hard to hit) builds up the guests' choices.
-        const prevMain = (guestPickOn && typeof mainLayoutKey === 'function') ? mainLayoutKey() : null;
+        const prevMain = (guestPickOn && typeof mainLayoutKey === 'function' && !nothingTicked()) ? mainLayoutKey() : null;   // nothing ticked: no old choice to keep
+        guestNoneTicked = false;
         const keepPrevMain = function () {
           if (!prevMain || prevMain === key) return;
           if (/^frame:/.test(prevMain)) { if (typeof framesStandAlongsideDesigns === 'function' && framesStandAlongsideDesigns()) return; const pid = prevMain.slice(6); if (frameById(pid) && chooseIds.indexOf(pid) < 0) chooseIds.push(pid); }
@@ -76634,6 +76650,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (state === 'capturing' || printing || flowBusy) return;
         if (tabSession.classList.contains('hidden')) {
           if (!fromGuest) return;
+          if (stopIfNothingTicked()) return;
           if (!rawFolderKey()) {
             if (typeof goStep === 'function') goStep(6);
             showDriveFolderError('Type a folder name first.');
@@ -77174,6 +77191,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var resultBgDataUrl = '';    // cached rendered Welcome background for the result / QR screens
       var guestPickOn = false;
       var guestLayoutSet = [];     // extra layouts guests may pick (besides setupLayout)
+      var guestNoneTicked = false; // the renter unticked the last card too: see nothingTicked()
       var themeId = null;
 
       // ---- Filters ----
@@ -108075,7 +108093,25 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (setupLayout === 'framesheet' && typeof sheetPresets !== 'undefined' && sheetPresets.length > 1 && activeSheetPresetId) return 'sheet:' + activeSheetPresetId;
         return setupLayout;
       }
+      // "Let guests choose layout" with every card unticked. setupLayout still holds the layout in the preview, but it is not offered
+      // and no session can start (stopIfNothingTicked). Any new tick ends it. With 2+ Ready designs each design keeps its own layout.
+      function nothingTicked() {
+        return !!guestNoneTicked && guestPickOn && boothType === 'photo' && guestDesigns.length < 2 && !chooseIds.length && !guestLayoutSet.length;
+      }
+      // Every way to start a session asks this first. True = stopped, and the operator is on Setup > Layout with the reason.
+      function stopIfNothingTicked() {
+        if (!nothingTicked()) return false;
+        var msg = 'Tick at least one layout or frame in Setup (Step 2) first.';
+        if (typeof goStep === 'function') goStep(3);
+        showToast(msg, 5000);
+        try {
+          var api = typeof activeBridgeApi === 'function' ? activeBridgeApi() : null;
+          if (api && typeof tabletGuestOpen === 'function' && tabletGuestOpen()) api.sendEvent({ type: 'toast', msg: msg });
+        } catch (e) { }
+        return true;
+      }
       function isGuestKey(k) {
+        if (nothingTicked()) return false;
         if (k === mainLayoutKey()) return true;
         if (/^frame:/.test(k)) return chooseIds.indexOf(k.slice(6)) >= 0;
         return guestLayoutSet.indexOf(k) >= 0;
@@ -108091,6 +108127,26 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!Array.isArray(guestDesigns)) return;
         var cCopy = chooseList();
         guestDesigns.forEach(function (sl) { if (sl) sl.chooseIds = cCopy.slice(); });
+      }
+      // Makes a card key the main (default) layout and ticks it.
+      function makeMainLayoutKey(nextMain) {
+        if (/^frame:/.test(nextMain)) {
+          activeFrameId = nextMain.slice(6);
+          setupActiveFrameId = activeFrameId;
+          setupLayout = 'myframe';
+          if (chooseIds.indexOf(activeFrameId) < 0) chooseIds.push(activeFrameId);
+          setLayout('myframe');
+        } else if (/^sheet:/.test(nextMain)) {
+          if (typeof loadSheetPreset === 'function') loadSheetPreset(nextMain.slice(6), true);
+          setupLayout = 'framesheet';
+          setupActiveSheetPresetId = nextMain.slice(6);
+          if (guestLayoutSet.indexOf(nextMain) < 0) guestLayoutSet.push(nextMain);
+          setLayout('framesheet');
+        } else {
+          setupLayout = nextMain;
+          if (guestLayoutSet.indexOf(nextMain) < 0) guestLayoutSet.push(nextMain);
+          setLayout(nextMain);
+        }
       }
       function toggleGuestKey(k) {
         var curMain = mainLayoutKey();
@@ -108127,33 +108183,46 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
           return;
         }
+        if (nothingTicked()) {   // the first tick is the new default
+          guestNoneTicked = false;
+          makeMainLayoutKey(k);
+          syncChooseIdsAcrossDesigns();
+          refreshGuestLayoutChoices();
+          syncActiveDesignSlot();
+          if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          return;
+        }
         if (k === curMain) {
           var others = guestChoiceKeys().filter(function (x) { return x !== k; });
-          if (!others.length) { showToast('Keep at least one layout ticked.', 3000); return; }
+          // While frames sit in their own group next to a built-in layout, guestChoiceKeys() leaves them out. Ticked frames are
+          // still choices, so the last built-in layout can be unticked and guests then pick straight from the frames.
+          if (!framesStandAlongsideDesigns()) {
+            orderedMyFrames().forEach(function (f) {
+              var fk = 'frame:' + f.id;
+              if (fk !== k && chooseIds.indexOf(f.id) >= 0 && others.indexOf(fk) < 0) others.push(fk);
+            });
+            guestLayoutSet.forEach(function (x) {   // a ticked Frame collage is left out the same way
+              if (x !== k && others.indexOf(x) < 0 && isCustomFrameKey(x) && hasAnyCustomFrameTarget() && (!/^sheet:/.test(x) || presetById(x.slice(6)))) others.push(x);
+            });
+          }
+          if (!others.length) {
+            if (guestDesigns.length >= 2) { showToast('Each design needs at least one layout. To leave this design out, remove it in Step 1 (Design).', 4500); return; }
+            guestNoneTicked = true;
+            guestLayoutSet = [];
+            chooseIds = [];
+            syncChooseIdsAcrossDesigns();
+            refreshGuestLayoutChoices();
+            syncActiveDesignSlot();
+            if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+            return;
+          }
           if (/^frame:/.test(k)) {
             var remId = k.slice(6);
             chooseIds = chooseIds.filter(function (id) { return id !== remId; });
           } else {
             guestLayoutSet = guestLayoutSet.filter(function (x) { return x !== k; });
           }
-          var nextMain = others[0];
-          if (/^frame:/.test(nextMain)) {
-            activeFrameId = nextMain.slice(6);
-            setupActiveFrameId = activeFrameId;
-            setupLayout = 'myframe';
-            if (chooseIds.indexOf(activeFrameId) < 0) chooseIds.push(activeFrameId);
-            setLayout('myframe');
-          } else if (/^sheet:/.test(nextMain)) {
-            if (typeof loadSheetPreset === 'function') loadSheetPreset(nextMain.slice(6), true);
-            setupLayout = 'framesheet';
-            setupActiveSheetPresetId = nextMain.slice(6);
-            if (guestLayoutSet.indexOf(nextMain) < 0) guestLayoutSet.push(nextMain);
-            setLayout('framesheet');
-          } else {
-            setupLayout = nextMain;
-            if (guestLayoutSet.indexOf(nextMain) < 0) guestLayoutSet.push(nextMain);
-            setLayout(nextMain);
-          }
+          makeMainLayoutKey(others[0]);
           syncChooseIdsAcrossDesigns();
           refreshGuestLayoutChoices();
           syncActiveDesignSlot();
@@ -108173,7 +108242,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       }
       function refreshGuestLayoutChoices() {
+        if (guestNoneTicked && (chooseIds.length || guestLayoutSet.length)) guestNoneTicked = false;   // ticked again some other way (a frame was added ...)
+        var none = nothingTicked();
         layoutGrid.classList.toggle('guest-on', guestPickOn);
+        layoutGrid.classList.toggle('none-ticked', none);
+        guestPickHint.classList.toggle('warn', none);
+        if (typeof scheduleSetupNav === 'function') scheduleSetupNav();   // Step 2 and the start bar say when nothing is ticked
         var main = mainLayoutKey();
         var activeSlot = Array.isArray(guestDesigns) ? guestDesigns[activeDesignIdx] : null;
         if (activeSlot) {
@@ -108183,7 +108257,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         [].forEach.call(layoutGrid.querySelectorAll('[data-tick]'), function (t) {
           var allowed = layoutAllowedForActiveDesign(t.dataset.tick);
           var on = allowed && (guestPickOn ? isGuestKey(t.dataset.tick) : (t.dataset.tick === main));
-          t.classList.toggle('on', on); t.classList.toggle('locked', t.dataset.tick === main);
+          t.classList.toggle('on', on); t.classList.toggle('locked', !none && t.dataset.tick === main);
           t.setAttribute('aria-checked', on ? 'true' : 'false');
           t.setAttribute('aria-disabled', allowed ? 'false' : 'true');
           var cardBtn = t.closest ? t.closest('.layout-btn') : null;
@@ -108215,6 +108289,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof refreshGifLayoutUI === 'function') refreshGifLayoutUI();
           return;
         }
+        if (none) {
+          guestPickHint.textContent = 'Nothing is ticked. Tick \u2713 at least one ready layout or customised frame. A photo session can\u2019t start until you do.';
+          if (typeof refreshGifLayoutUI === 'function') refreshGifLayoutUI();
+          return;
+        }
         var n = guestChoiceKeys(null, true).length;
         var sepNote = shouldSeparateCustomFrames() ? (' (added/customised frames in “' + effectiveCustomFramesLabel() + '”)') : '';
         guestPickHint.innerHTML = 'Tap a card to make it default. Tick ✓ other cards to let guests pick: <b>' + n + ' to choose from</b>' + sepNote + (n < 2 ? ' (tick at least one more)' : '') + '.';
@@ -108223,6 +108302,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       if (tickAllLayoutsBtn) {
         tickAllLayoutsBtn.addEventListener('click', function () {
           var main = mainLayoutKey();
+          guestNoneTicked = false;
           if (allLayoutsTicked()) {
             guestLayoutSet = [];
             chooseIds = (/^frame:/.test(main)) ? [main.slice(6)] : [];
@@ -108247,6 +108327,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       guestPickToggle.addEventListener('change', function () {
         guestPickOn = guestPickToggle.checked;
+        guestNoneTicked = false;
         if (guestPickOn && setupLayout === 'myframe' && activeFrameId && !framesStandAlongsideDesigns() && chooseIds.indexOf(activeFrameId) < 0) chooseIds.push(activeFrameId);
         refreshGuestLayoutChoices();
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
@@ -109151,6 +109232,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         if (flowBusy) { try { showToast('Getting the camera ready\u2026 one moment.', 2500); } catch (e) { } return; }
         if (state === 'capturing') return;
+        if (nothingTicked()) { switchTab('setup'); stopIfNothingTicked(); return; }
         if (!rawFolderKey()) {
           switchTab('setup');
           if (typeof goStep === 'function') goStep(6);
@@ -114995,7 +115077,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           themeId: themeId,
           layout: setupLayout,
           keychainCount: typeof cleanKeychainCount === 'function' ? cleanKeychainCount(keychainCount) : 2,
-          guestPick: guestPickOn, guestLayouts: guestLayoutSet.slice(),
+          guestPick: guestPickOn, guestLayouts: guestLayoutSet.slice(), guestNone: nothingTicked() || undefined,   // only saved when true, so older profiles don't show as changed
           guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
@@ -115931,6 +116013,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (boothType !== 'photo') setupLayout = boothType; else if (setupLayout === 'card' || setupLayout === 'cert') setupLayout = 'strip';
           guestPickOn = !!s.guestPick; guestPickToggle.checked = guestPickOn;
           guestLayoutSet = Array.isArray(s.guestLayouts) ? s.guestLayouts.filter(function (k) { return LAYOUT_DEFS[k] || /^sheet:/.test(k); }) : [];
+          guestNoneTicked = guestPickOn && s.guestNone === true;
           // Older setups: several frames ticked with "Guests choose one" = guests choose, now with the cards ticked.
           if (s.guestPick === undefined && setupLayout === 'myframe' && frameMode === 'choose' && chooseIds.length > 1) { guestPickOn = true; guestPickToggle.checked = true; guestLayoutSet = []; }
           frameMode = 'choose';
@@ -126254,7 +126337,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (added.length) {
           // One new frame: it becomes the layout. Several (or adding another frame): guests can choose between them.
           var prevFid = activeFrameId;
-          if (prevFid && frameById(prevFid) && chooseIds.indexOf(prevFid) < 0) chooseIds.push(prevFid);
+          if (prevFid && frameById(prevFid) && !nothingTicked() && chooseIds.indexOf(prevFid) < 0) chooseIds.push(prevFid);
           var ids = added.map(function (a) { return a.id; });
           activeFrameId = ids[0]; setupActiveFrameId = activeFrameId; spotEdit = null; layoutEdit = null; setupLayout = 'myframe'; layoutPicked = true;
           selFrameOv = (noSpotOverlays.length && added[0].overlays && added[0].overlays.length) ? added[0].overlays.length - 1 : -1;
@@ -127931,7 +128014,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           s1Next.textContent = promptText ? 'Next: Event text →' : 'Next: Layout →';
         }
         var d = LAYOUT_DEFS[setupLayout] || layoutDef();
-        setStepSum(3, d.name);
+        var noLay = typeof nothingTicked === 'function' && nothingTicked();
+        setStepSum(3, noLay ? 'Tick a layout' : d.name, noLay);
         var ex = extrasList();
         setStepSum(4, cameraSummary());
         setStepSum(8, printerSummary());
@@ -127943,8 +128027,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         stepTab(6).classList.toggle('done', folderOk);
         stepTab(7).classList.remove('done');
         var st = document.getElementById('startStatus');
-        st.textContent = folderOk ? 'Ready to start' : 'Add a folder name (step 6)';
-        st.classList.toggle('warn', !folderOk);
+        st.textContent = noLay ? 'Tick a layout or frame (step 2)' : folderOk ? 'Ready to start' : 'Add a folder name (step 6)';
+        st.classList.toggle('warn', noLay || !folderOk);
         // Backdrop & colours summary
         var bs = PRESET_NAMES[backdropPreset] || 'Background';
         document.getElementById('backdropSum').textContent = bs;
@@ -128692,7 +128776,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var ltCache = { sig: '', urls: {} }, ltQueue = [], ltDirty = true, ltTimer = null, ltBusy = false;
       function layoutDesignSig() {
         var s = snapshotSetup({ skipDesignSync: true });
-        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'mallExtra', 'mallTime', 'guestRestart', 'guestReadyBack', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'cdPos', 'cdOpacity', 'qrPop', 'qrPopDelay', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'attractPosterCardOn', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
+        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestNone', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'mallExtra', 'mallTime', 'guestRestart', 'guestReadyBack', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'cdPos', 'cdOpacity', 'qrPop', 'qrPopDelay', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'attractPosterCardOn', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
         var liveDay = (typeof myFrames !== 'undefined' && Array.isArray(myFrames) && myFrames.some(function (fr) { return fr && Array.isArray(fr.fields) && fr.fields.some(function (fd) { return fd && /\{date\}/i.test(fd.t || ''); }); })) ? ('|' + todayISO()) : '';
         return JSON.stringify(s) + '|' + (backgroundImg ? backgroundImg.src.length : 0) + '|' + labelInput.value + liveDay + '|slotNo';
       }

@@ -4,6 +4,18 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - Guests can be offered customised frames only (not released yet)
+
+- **Client:** Classic strip could not be unticked, so it was always offered and the frames were grouped as Customised frames.
+- **Cause:** `toggleGuestKey()` counted the other choices with `guestChoiceKeys()`, which leaves frames out while `shouldSeparateCustomFrames()` is true.
+- **Fix:** ticked frames and a ticked Frame collage now count (single Ready design only). With two or more Ready designs the frames stay grouped, as before.
+- **Nothing ticked:** the last card can be unticked too. `guestNoneTicked` / `nothingTicked()`: `setupLayout` still holds the previewed layout, but it is not offered. The first new tick becomes the main layout. Saved as `guestNone` only when true, so older profiles do not show as changed.
+- **Start block:** `stopIfNothingTicked()` in the Start button, `boothTrigger()` and `beginGuestFlow()`. It opens Setup > Layout with a message (also on a guest tablet). Step 2 and the start bar show it.
+- **Unchanged:** toggle off = one locked layout; 2+ Ready designs = each design keeps at least one layout.
+- **Checked:** headless Chrome (tick / untick paths, restart, start refused, 3 and 9 frames, collage, two designs). NOT tested on a real tablet, iPad or the Laptop app.
+
+---
+
 ## 2026-12-22 - Printer 1 card no longer edits the strip printer's settings (not released yet; NOT tested on a real printer)
 
 - **Client (Messenger, HiTi):** Print alignment on Printer 1 and the strip printer "syncs", with a separate strip printer chosen.

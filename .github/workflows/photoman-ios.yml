@@ -13,7 +13,42 @@ permissions:
   contents: write
 
 jobs:
+  # Runs the app in the iOS Simulator using a separate TEST build with a throwaway licence key (no camera there).
+  # The release IPA (job "build") is only made when this passes.
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo xcode-select -s /Applications/Xcode.app
+      - name: Build for the Simulator
+        run: |
+          set -euo pipefail
+          cp protected/booth.html ios/photobooth4u/booth.html
+          node desktop/scripts/e2e-photoman.mjs keys e2e-out
+          node ios/scripts/make-photoman-variant.mjs
+          node ios/scripts/make-test-build.mjs e2e-out/pub.txt
+          xcodebuild -project ios/photobooth4u.xcodeproj -scheme photobooth4u -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build -quiet build CODE_SIGNING_ALLOWED=NO
+      - name: Test run on an iPad Simulator
+        run: |
+          set -euo pipefail
+          DEV="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print([d["udid"] for r,l in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in l if "iPad" in d["name"]][-1])')"
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+          APP="$(find build/Build/Products -name 'photobooth4u.app' -type d | head -n 1)"
+          codesign -s - -f "$APP"
+          node desktop/scripts/e2e-photoman.mjs ios "$APP" e2e-out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: photoman-test-ios
+          path: e2e-out/*.png
+
   build:
+    needs: test
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4

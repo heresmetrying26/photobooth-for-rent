@@ -4,8 +4,9 @@
 //   node scripts/e2e-photoman.mjs keys <dir>          makes a throwaway key pair; build with PB4U_LICENSE_PUB=<dir>/pub.txt
 //   node scripts/e2e-photoman.mjs run <exe> <dir>     runs that build (never a release build: it cannot accept this key)
 //   node scripts/e2e-photoman.mjs android <apk> <dir> the same on a running Android emulator (android/scripts/make-test-build.mjs)
+//   node scripts/e2e-photoman.mjs ios <app> <dir>     on a booted iOS Simulator (ios/scripts/make-test-build.mjs); it has no camera
 import { generateKeyPairSync, createPrivateKey, sign } from 'node:crypto';
-import { writeFileSync, readFileSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { writeFileSync, readFileSync, mkdirSync, mkdtempSync, existsSync, rmSync } from 'node:fs';
 import { spawn, execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -21,6 +22,9 @@ if (cmd === 'keys') {
 
 const PORT = 9333, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ANDROID = cmd === 'android', PKG = 'com.photobooth4u.photoman';
+const IOS = cmd === 'ios', BUNDLE = 'com.photobooth4u.photoman';
+const simctl = (x, extra) => execFileSync('xcrun', ['simctl', ...x], { encoding: 'utf8', env: { ...process.env, ...extra } }).trim();
+let docs = '';
 const adb = (...x) => execFileSync('adb', x, { encoding: 'utf8' }).trim();
 const errors = [];
 let app = null, log = '';
@@ -31,7 +35,7 @@ function signLicence(mid) {
   const key = createPrivateKey({ key: readFileSync(join(b, 'key.der')), format: 'der', type: 'pkcs8' });
   return head + '.' + sign(null, Buffer.from(head), key).toString('base64url');
 }
-if (!ANDROID) {
+if (!ANDROID && !IOS) {
   const env = { ...process.env, PB4U_SERVER: 'http://127.0.0.1:1', ELECTRON_ENABLE_LOGGING: '1' };   // no talking to the real server
   const args = ['--remote-debugging-port=' + PORT, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
     '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'pm-e2e-'))];
@@ -39,7 +43,7 @@ if (!ANDROID) {
   app = spawn(a, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
   app.stdout.on('data', (d) => { log += d; }); app.stderr.on('data', (d) => { log += d; });
 }
-const stop = () => { if (app) app.kill(); else { try { log = adb('logcat', '-d', '-s', 'PBBooth:E', 'AndroidRuntime:E', 'PBTEST:I'); } catch { /* emulator gone */ } } };
+const stop = () => { if (IOS) return; if (app) app.kill(); else { try { log = adb('logcat', '-d', '-s', 'PBBooth:E', 'AndroidRuntime:E', 'PBTEST:I'); } catch { /* emulator gone */ } } };
 // The test app's debugging socket carries its process number, so it is forwarded again after every start.
 function forward() {
   try { adb('forward', 'tcp:' + PORT, 'localabstract:webview_devtools_remote_' + adb('shell', 'pidof', PKG)); } catch { /* not started yet */ }
@@ -48,6 +52,7 @@ let ws = null, seq = 0;
 const waiting = new Map();
 
 async function connect() {
+  if (IOS) { await sleep(500); return; }
   for (let i = 0; i < 90; i++) {
     try {
       if (ANDROID) forward();
@@ -79,6 +84,20 @@ function send(method, params) {
   });
 }
 async function js(expression) {
+  if (IOS) {                               // the test build runs a dropped file and writes the answer
+    const out = join(docs, 'pbtest-out.json');
+    rmSync(out, { force: true });
+    writeFileSync(join(docs, 'pbtest-cmd.tmp'), expression);
+    execFileSync('mv', [join(docs, 'pbtest-cmd.tmp'), join(docs, 'pbtest-cmd.js')]);
+    for (let i = 0; i < 100; i++) {
+      await sleep(200);
+      if (!existsSync(out)) continue;
+      const r = JSON.parse(readFileSync(out, 'utf8'));
+      if (r.error) throw new Error(r.error.slice(0, 300));
+      return r.value;
+    }
+    throw new Error('the app did not answer');
+  }
   const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
   if (r.exceptionDetails) throw new Error(String(r.exceptionDetails.exception?.description || r.exceptionDetails.text).slice(0, 300));
   return r.result.value;
@@ -91,12 +110,27 @@ async function until(expression, what, seconds = 45) {
   throw new Error(what + ' did not happen');
 }
 async function shot(name) {
+  if (IOS) { try { simctl(['io', 'booted', 'screenshot', join(b, name)]); } catch { /* picture only */ } return; }
   try { writeFileSync(join(b, name), Buffer.from((await send('Page.captureScreenshot')).data, 'base64')); } catch { /* picture only */ }
 }
 
 const count = "parseInt(((document.getElementById('deskQfAll')||{}).textContent||'').replace(/\\D/g,''),10)||0";
 try {
-  if (ANDROID) {
+  if (IOS) {
+    simctl(['install', 'booted', a]);
+    simctl(['launch', 'booted', BUNDLE]);
+    docs = join(simctl(['get_app_container', 'booted', BUNDLE, 'data']), 'Documents');
+    const f = join(docs, 'pbtest-mid');
+    for (let i = 0; i < 60 && !existsSync(f); i++) await sleep(1000);
+    if (!existsSync(f)) throw new Error('the app did not start');
+    console.log('ok   the app started');
+    const lic = signLicence(readFileSync(f, 'utf8').trim());
+    simctl(['terminate', 'booted', BUNDLE]);
+    simctl(['launch', 'booted', BUNDLE], { SIMCTL_CHILD_PBTEST_LIC: lic });
+    await sleep(3000);
+    console.log('ok   activated with the test licence');
+    await js("window.__pmErrors=[];window.addEventListener('error',function(e){window.__pmErrors.push(String(e.message))}),1");
+  } else if (ANDROID) {
     adb('install', '-g', '-r', a);          // -g: camera permission already allowed
     adb('logcat', '-c');
     adb('shell', 'am', 'start', '-n', PKG + '/com.photobooth4u.booth.MainActivity');
@@ -119,8 +153,10 @@ try {
     await sleep(3000); await connect();
   }
   await until("!!document.getElementById('pmCam') && !document.getElementById('pmCam').hidden && !document.getElementById('deskOverlay').hidden", 'the desk and camera opened');
+  if (IOS) console.log('skip the Simulator has no camera');
+  else {
   await until("(function(){var c=document.getElementById('pmCamView');if(!c.width)return false;var d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(var i=0;i<d.length;i+=4000)if(d[i]+d[i+1]+d[i+2]>60)return true;return false})()", 'the camera shows a picture');
-  let n = await js(count);
+  var n = await js(count);
   await js("document.getElementById('pmCamShoot').click(), true");
   await until(count + ' > ' + n, 'Take photo adds it to the Queue', 30);
   n = await js(count); await sleep(1500);
@@ -131,14 +167,15 @@ try {
   }
   await until(count + ' > ' + n, 'the Space key (a clicker) takes a photo', 30);
 
+  }
   // The same requests the Roving DSLR Bridge makes, over the network address the app shows in its QR code.
   let base;
-  if (ANDROID) {
+  if (ANDROID || IOS) {
     const url = await js('window.__PBLocal.roveInfo()');
     if (!url) throw new Error('the app shows no address for the Bridge');
     const u = new URL(url);
-    adb('forward', 'tcp:47999', 'tcp:' + u.port);        // the emulator's network is private to it
-    base = 'http://127.0.0.1:47999' + u.pathname.replace(/\/photos$/, '');
+    if (ANDROID) adb('forward', 'tcp:47999', 'tcp:' + u.port);        // the emulator's network is private to it
+    base = 'http://127.0.0.1:' + (ANDROID ? '47999' : u.port) + u.pathname.replace(/\/photos$/, '');
   } else {
     const info = await js('window.pb4u.roveInfo()');
     if (!info.sendUrl) console.log('skip this machine has no network address for phones; using this computer instead');
@@ -152,6 +189,7 @@ try {
   if (!sent.ok) throw new Error('the Bridge photo was refused: ' + JSON.stringify(sent));
   await until(count + ' > ' + n, 'a photo from the Roving Bridge reaches the Queue', 30);
   await shot('2-desk.png');
+  if (IOS) errors.push(...(await js('window.__pmErrors')));
   if (errors.length) throw new Error('errors on the page: ' + errors.join(' | '));
   if (/ERR_MODULE_NOT_FOUND|Cannot find module|UnhandledPromiseRejection/.test(log)) throw new Error('errors in the start-up log');
   console.log('PASS');

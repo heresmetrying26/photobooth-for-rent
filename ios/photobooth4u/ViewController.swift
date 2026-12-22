@@ -162,6 +162,18 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             }
         }
 
+        // Every start-up asks for the newest licence too, so Admin changes arrive after a restart
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8.0) { [weak self] in
+            guard PBLocal.shared.isOnline() else { return }
+            AppLicence.shared.checkin(force: true) { result in
+                if result == "revoked" {
+                    self?.bootWithLicence()
+                } else if result == "ok" {
+                    self?.pushAuthAndSyncEvent(eventName: "online")
+                }
+            }
+        }
+
         // 6. Trigger seamless cloud sync and WebView liveness verification whenever the iPad wakes or returns to the app
         NotificationCenter.default.addObserver(
             self,
@@ -267,7 +279,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             let isLifetime = (st.payload?["lifetime"] as? NSNumber)?.boolValue ?? false
             let selfTrialOn = ((feat["selfTrial"] as? NSNumber)?.boolValue ?? false) && !isLifetime
             let expMs = (st.payload?["exp"] as? NSNumber)?.int64Value ?? 253402300799000
-            var authJs = "window.__PB=window.__PB||{};window.__PB.arrangePrintOpt=\(arrangeOn ? "true" : "false");window.__PB.extras={\(extrasJs)};window.__PB.selfTrial=\(selfTrialOn ? "true" : "false");window.__PB.exp=\(expMs);window.__PB.trialExp=\(expMs);"
+            var authJs = "window.__PB=window.__PB||{};window.__PB.arrangePrintOpt=\(arrangeOn ? "true" : "false");window.__PB.extras={\(extrasJs)};window.__PB.selfTrial=\(selfTrialOn ? "true" : "false");window.__PB.desktop=window.__PB.desktop||{};window.__PB.desktop.appMode=\(jsonStr(AppLicence.shared.licensedBoothMode()));window.__PB.exp=\(expMs);window.__PB.trialExp=\(expMs);"
             if let lic = AppLicence.shared.currentLicenceString(), !lic.isEmpty,
                let data = try? JSONSerialization.data(withJSONObject: ["licence": lic, "mid": AppLicence.shared.machineId()], options: []),
                let json = String(data: data, encoding: .utf8) {
@@ -383,6 +395,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         userContent.add(self, name: "pbVoiceSpeak")
         userContent.add(self, name: "pbVoiceStop")
         userContent.add(self, name: "pbGuestViewSet")
+        userContent.add(self, name: "pbBoothMode")
         userContent.add(self, name: "pbPrintWebView")
         userContent.add(self, name: "pbUpdateCheck")
         userContent.add(self, name: "pbUpdateStart")
@@ -470,6 +483,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             },
             guestViewSet: function(mode) {
               try { window.webkit.messageHandlers.pbGuestViewSet.postMessage(String(mode || 'all')); } catch (e) {}
+            },
+            setBoothMode: function(mode) {
+              window.webkit.messageHandlers.pbBoothMode.postMessage(String(mode || 'offline'));
             },
             openSpinArm: function(opts) {
               try { window.webkit.messageHandlers.pbSpinArm.postMessage(opts || {}); } catch (e) {}
@@ -1002,7 +1018,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         return """
         <script>
         window.__PB=window.__PB||{};
-        window.__PB.desktop={v:\(jsonStr(AppLicence.shared.appVersion())),os:'ios'};
+        window.__PB.desktop={v:\(jsonStr(AppLicence.shared.appVersion())),os:'ios',appMode:\(jsonStr(AppLicence.shared.licensedBoothMode())),online:\(AppLicence.shared.boothOnline() ? "true" : "false")};
         window.__PB.appAuth={licence:\(jsonStr(licStr)),mid:\(jsonStr(midStr))};
         window.__PB.ios=true;
         window.__PB.iosLowRam=\(isLowRamDevice ? "true" : "false");
@@ -3339,6 +3355,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             VoiceBridge.shared.stop()
         } else if message.name == "pbGuestViewSet", let mode = message.body as? String {
             PBLocal.shared.guestViewSet(mode)
+        } else if message.name == "pbBoothMode", let mode = message.body as? String {
+            AppLicence.shared.setBoothOnline(mode == "online")
+            bootWithLicence()
         } else if message.name == "pbPrintWebView" {
             printWebViewFallback()
         } else if message.name == "pbUpdateCheck" {

@@ -90,6 +90,7 @@ export default safe(async (req, context) => {
       const act = activateOn(trialRec, { mid, name: b.name, os: b.os, ver: b.ver, label: cleanName }, now);
       if (act.error) return json({ error: act.error }, act.status || 400);
       trialRec.trialOs = act.dev.app.os;
+      if (b.boothModes === true) upgradeTrialToDual(trialRec, act.dev.app.os, true);
       await putLicense(store, trialKey, trialRec);
       await saveMap(act.dev.app.lid, trialKey, mid);
       await markTrialDevice(mid, {
@@ -113,7 +114,7 @@ export default safe(async (req, context) => {
         licence: licenceFor(trialKey, trialRec, act.dev, now, false),
         deviceNo: act.dev.no,
         deviceLabel: act.dev.label || cleanName,
-        appMode: 'offline',
+        appMode: effectiveDeviceMode(trialRec, act.dev),
         app: await liveApp()
       });
     }
@@ -261,7 +262,7 @@ export default safe(async (req, context) => {
       }
       return json({ ok: false, revoked: true, reason: 'expired', error: 'This code has expired.' });
     }
-    upgradeTrialToDual(rec, p.os);
+    upgradeTrialToDual(rec, p.os, b.boothModes);
     dev.app.seen = now; dev.seen = now;
     if (b.ver) dev.app.ver = String(b.ver).slice(0, 20);
     if (b.action === 'rename' || typeof b.label === 'string') {

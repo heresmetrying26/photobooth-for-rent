@@ -24200,6 +24200,7 @@ html.fs-open .toast { z-index: 2147483000; }
     }
 
     /* Windows / Mac app: hide what only the website does */
+    .pb-tablet-online .web-only,
     .pb-desktop .web-only {
       display: none !important;
     }
@@ -41843,6 +41844,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
       const DESKTOP_ONLINE = !!(DESKTOP && window.__PB.desktop.online);
       const PUBLIC_ORIGIN = (DESKTOP && window.__PB.desktop.server)
         ? String(window.__PB.desktop.server).replace(/\/+$/, '')
+        : (window.__PB && window.__PB.ios && window.__PB.desktop && window.__PB.desktop.online === true) ? 'https://photobooth4u.netlify.app'   // the iPad page itself runs on localhost
         : location.origin;
       // Android & iPad tablet apps (android/ and ios/): offline kiosks. Photos are saved on the tablet through the app
       // (window.__PBLocal) and guests on the same Wi-Fi open them from the tablet, like the laptop app does.
@@ -41853,7 +41855,28 @@ If you want to offset all timestamps of a track such that the first one is zero,
       // An iPad / tablet that opened the booth from the laptop app over the booth Wi-Fi (http://<laptop>:47777/ipad/<PIN>): the
       // laptop does the camera, the photo folder and the licence; this page only shows the booth (desktop/lib/lan.mjs).
       const LANREMOTE = !DESKTOP && !!(window.__PB && window.__PB.lanRemote && window.__PB.lanRemote.base);
-      const LOCALSHARE = (DESKTOP && !DESKTOP_ONLINE) || TABLET_LOCAL || LANREMOTE;
+      // Tablet apps in Online Mode: only an active TRIAL self-trial, only in an app version that has the switch (it sends desktop.appMode).
+      // Uploads go to the event's Google Drive folder like the website, and a copy stays on the tablet. PayMongo stays off (__PB.offline).
+      const TABLET_ONLINE = !!(TABLET_LOCAL && window.__PB.selfTrial === true && window.__PB.desktop && window.__PB.desktop.online === true);
+      const APP_ONLINE = DESKTOP_ONLINE || TABLET_ONLINE;
+      if (TABLET_ONLINE) {
+        window.__PB.lockFolder = true;   // the server only gives a ticket for the trial's own folder
+        document.documentElement.classList.add('pb-desktop-hw', 'pb-desktop-online', 'pb-tablet-online');
+        // These calls are signed with the app's licence (the laptop app adds it in its own proxy).
+        (function () {
+          var realFetch = window.fetch.bind(window), paths = /^\/api\/(ticket|events|guestview|gdrive|printreq)$/;
+          window.fetch = function (url, init) {
+            if (typeof url === 'string' && paths.test(url) && init && typeof init.body === 'string') {
+              try {
+                var auth = getAppAuth();
+                if (auth) init = Object.assign({}, init, { body: JSON.stringify(Object.assign(JSON.parse(init.body), { licence: auth.licence, mid: auth.mid })) });
+              } catch (e) { }
+            }
+            return realFetch(url, init);
+          };
+        })();
+      }
+      const LOCALSHARE = (DESKTOP && !DESKTOP_ONLINE) || (TABLET_LOCAL && !TABLET_ONLINE) || LANREMOTE;
       // The printer is on the laptop that runs the booth: the laptop app itself, or an iPad whose booth page came from the laptop.
       // Either way prints go to the laptop's own printing service ('/helper'), never to a print dialog on this screen.
       const LAPTOP_PRINT = DESKTOP || LANREMOTE;
@@ -42331,11 +42354,18 @@ If you want to offset all timestamps of a track such that the first one is zero,
         return !!(window._deskActiveCtx || deskResultActive);
       }
       async function saveDesktopLocalCopy(blob, filename, dest) {
-        if (!DESKTOP_ONLINE || !blob || typeof blob.arrayBuffer !== 'function') return false;
+        if (!APP_ONLINE || !blob || typeof blob.arrayBuffer !== 'function') return false;
         try {
           const folderKey = dest ? dest.folderKey : rawFolderKey();
           const subfolder = dest ? dest.subfolder : driveSubfolder();
           const isPhotoman = !!(dest && dest.photoman);
+          if (TABLET_ONLINE) {
+            const L = window.__PBLocal;
+            const body = JSON.stringify({ filename: filename, mimeType: blob.type || 'image/png', imageBase64: await blobToBase64(blob), folderKey: folderKey, subfolder: subfolder || undefined, photoman: isPhotoman || undefined, ticket: 'local' });
+            const d = JSON.parse(await (typeof L.driveAsync === 'function' ? L.driveAsync(body) : L.drive(body)) || '{}');
+            try { tabletSaveNotes(d); } catch (e) { }
+            return !!d.ok;
+          }
           const q = new URLSearchParams();
           q.set('filename', filename || '');
           if (folderKey) q.set('folderKey', folderKey);
@@ -42355,7 +42385,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
       // Tablet app: a web page can't write to the tablet's storage, so the save goes through the app (window.__PBLocal.drive),
       // which answers with the same JSON the Drive script / laptop app would.
       function driveFetch(init, qs) {
-        if (!TABLET_LOCAL) return fetch(driveScriptUrl() + (qs || ''), init);
+        if (!TABLET_LOCAL || TABLET_ONLINE) return fetch(driveScriptUrl() + (qs || ''), init);
         return new Promise(function (resolve, reject) {
           setTimeout(function () {
             try {
@@ -42611,7 +42641,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         if (!res.ok) throw new Error('Drive upload failed (' + res.status + ')');
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Drive upload failed');
-        if (TABLET_LOCAL) { try { tabletSaveNotes(data); } catch (e) { } }
+        if (TABLET_LOCAL && !TABLET_ONLINE) { try { tabletSaveNotes(data); } catch (e) { } }
         // folderUrl is optional on the Apps Script side (older scripts may not
         // return it yet) — everything still works, we just can't show the
         // one persistent folder QR until it's added. See note in the script.
@@ -45651,7 +45681,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
           // shots and the GIF already do. Not awaited: the guest's own QR waits for the upload below, so this runs beside it.
           try { Promise.resolve(saveToBackupFolder(blob, filename, { photoman: false })).catch(function () { }); } catch (e) { }
         }
-        if (DESKTOP_ONLINE) {
+        if (APP_ONLINE) {
           // Online mode on the laptop app: every finished print is also kept in Pictures/photobooth4u/<event>/Prints (solo shots and
           // GIFs already were). Not awaited and it reuses the JPEG already made, so it adds nothing to the wait for the guest's QR.
           try { Promise.resolve(saveDesktopLocalCopy(blob, filename, dest)).catch(function () { }); } catch (e) { }
@@ -45736,7 +45766,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
           if (!blob) return;
           const name = String(jpgName || '').replace(/\.jpe?g$/i, '') + '_master.png';
           let ok = false;
-          if (typeof DESKTOP_ONLINE !== 'undefined' && DESKTOP_ONLINE && typeof saveDesktopLocalCopy === 'function') {
+          if (typeof APP_ONLINE !== 'undefined' && APP_ONLINE && typeof saveDesktopLocalCopy === 'function') {
             // In Desktop Online Mode, keep the lossless PNG master on this laptop only (never upload huge PNGs to Drive).
             ok = await saveDesktopLocalCopy(blob, name, dest);
           } else {
@@ -46192,7 +46222,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
             if (backupDir && backupOk) {
               try { await saveToBackupFolder(blob, cutName, { photoman: isPhotoman }); } catch (e) { }
             }
-            if (DESKTOP_ONLINE) {
+            if (APP_ONLINE) {
               saveDesktopLocalCopy(blob, cutName, dest);
             }
             if (driveReady() || LOCALSHARE) {
@@ -46444,7 +46474,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         if (backupDir && backupOk) {
           try { await saveToBackupFolder(blob, soloFilename, { photoman: isPhotoman }); } catch (e) { }
         }
-        if (DESKTOP_ONLINE) {
+        if (APP_ONLINE) {
           saveDesktopLocalCopy(blob, soloFilename, dest);
         }
         if (driveReady() || LOCALSHARE) {
@@ -51320,7 +51350,7 @@ async function encodeMp4(framesObj, opts) {
           src.session + '_gif' + (src.half === 2 ? '_2' : '') +
           (typeof deviceTag === 'function' ? deviceTag() : '') + (isMp4Out ? '.mp4' : '.gif');
         var dest = { folderKey: (typeof rawFolderKey === 'function' ? rawFolderKey() : ''), subfolder: (typeof driveSubfolder === 'function' ? driveSubfolder() : '') };
-        if (DESKTOP_ONLINE) saveDesktopLocalCopy(blob, gifFilename, dest);
+        if (APP_ONLINE) saveDesktopLocalCopy(blob, gifFilename, dest);
         try { await saveToBackupFolder(blob, gifFilename, {}); } catch (e) { }
 
         var gifResult = null, gifKept = false;
@@ -64095,7 +64125,7 @@ async function encodeMp4(framesObj, opts) {
           if (shareStationOn) triggerShareStationHandoff();
           else scheduleResultReset();
         }
-        if (!LOCALSHARE && !DESKTOP) { showMultipleDownloadsHint(); if (curMode !== 'gif') saveToDevice(); }
+        if (!LOCALSHARE && !DESKTOP && !TABLET_LOCAL) { showMultipleDownloadsHint(); if (curMode !== 'gif') saveToDevice(); }
         maybeAutoPrint();
         if (!shareStationOn && qrPopOn) qrPopBegin();
         try { if (typeof pbPlayResultReveal === 'function') pbPlayResultReveal(); } catch (e) { }
@@ -91146,7 +91176,7 @@ function renderTabletBridgeSetup(info) {
         if (opts.qrUrl) { qrSlot('photo', 'Your photo', ''); fillQrSlot('photo', opts.qrUrl); }
         else if (!opts.noQr) showQRForCurrentPhoto();
         scheduleResultReset();
-        if (!LOCALSHARE && !DESKTOP && !opts.qrUrl && !opts.noQr) { showMultipleDownloadsHint(); saveToDevice(); }
+        if (!LOCALSHARE && !DESKTOP && !TABLET_LOCAL && !opts.qrUrl && !opts.noQr) { showMultipleDownloadsHint(); saveToDevice(); }
         if (!opts.noAutoPrint) maybeAutoPrint();
       }
       var _resetForNextGuest = resetForNextGuest;
@@ -99326,7 +99356,7 @@ function renderTabletBridgeSetup(info) {
         if (driveReady() || LOCALSHARE) {
           var dest = { folderKey: rawFolderKey(), subfolder: driveSubfolder() }, drive = null, lastErr = null;
           var online = LOCALSHARE || navigator.onLine !== false;
-          if (DESKTOP_ONLINE) saveDesktopLocalCopy(blob, filename, dest);
+          if (APP_ONLINE) saveDesktopLocalCopy(blob, filename, dest);
           if (!online) lastErr = new Error('offline');
           for (var a = 0; a < 3 && !drive && online; a++) {
             if (a) await wait(a === 1 ? 1500 : 4000);
@@ -145828,6 +145858,48 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         if (signHint) signHint.textContent = 'Print the sign and put it by the booth. Guests’ phones must be on the same Wi-Fi as this tablet to open the photos; add the Wi-Fi below so the sign and each guest’s QR show how to join.';
         if (!(window.__PB && window.__PB.folderPrefix)) driveFolderKeyInput.placeholder = 'Event name';
         try { document.getElementById('deskPhotos').textContent = window.__PBLocal.photosPath() + (IOS_LOCAL ? ' (a copy of each photo is also in Photos)' : ' (a copy of each photo is also in Pictures/photobooth4u)'); } catch (e) { }
+        // Online / Offline switch: only an active TRIAL self-trial whose code allows both (the app sends this after each check-in).
+        var mBox = document.getElementById('deskModeBox'), mOff = document.getElementById('deskModeOfflineBtn'), mOn = document.getElementById('deskModeOnlineBtn');
+        function tabletMayGoOnline() {
+          var p = window.__PB || {}, m = p.desktop && p.desktop.appMode;
+          return p.selfTrial === true && (m === 'both' || m === 'online') && typeof window.__PBLocal.setBoothMode === 'function';
+        }
+        function setTabletMode(mode) {
+          if (document.querySelector('.app-shell.capturing')) { showToast('Finish the current session before switching modes.'); return; }
+          if (mode === 'online' && navigator.onLine === false) { showToast('Connect this tablet to the internet first, then switch to Online Mode.'); return; }
+          mOff.disabled = mOn.disabled = true;
+          try { window.__PBLocal.setBoothMode(mode); } catch (e) { renderTabletMode(); }   // the app opens the booth again in that mode
+        }
+        function renderTabletMode() {
+          if (!mBox || !mOff || !mOn) return;
+          var may = tabletMayGoOnline();
+          mBox.style.display = (may || TABLET_ONLINE) ? '' : 'none';
+          document.getElementById('deskModeSwitchRow').style.display = '';
+          document.getElementById('deskModeBadge').textContent = TABLET_ONLINE ? 'Online Mode · Google Drive + copy on this tablet' : 'Offline Mode · booth Wi-Fi';
+          document.getElementById('deskModeHint').textContent = TABLET_ONLINE
+            ? 'Photos upload to Google Drive and a copy stays on this tablet. Guests can scan the QR with any internet connection. This tablet must stay online for the QR to work.'
+            : 'Photos stay on this tablet and guests download them over the booth Wi-Fi. Switch to Online Mode to try Google Drive uploads and QR codes that open anywhere.';
+          mOff.classList.toggle('primary', !TABLET_ONLINE); mOff.disabled = !TABLET_ONLINE;
+          mOn.classList.toggle('primary', TABLET_ONLINE); mOn.disabled = TABLET_ONLINE;
+        }
+        if (mOff) mOff.addEventListener('click', function () { setTabletMode('offline'); });
+        if (mOn) mOn.addEventListener('click', function () { setTabletMode('online'); });
+        renderTabletMode();
+        window.addEventListener('pb-trial-change', function () {
+          if (TABLET_ONLINE && !tabletMayGoOnline()) {   // the trial was upgraded, or Admin set it to Offline: go back after any session in progress
+            (function backWhenFree() {
+              if (document.querySelector('.app-shell.capturing')) { setTimeout(backWhenFree, 4000); return; }
+              try { window.__PBLocal.setBoothMode('offline'); } catch (e) { }
+            })();
+            return;
+          }
+          renderTabletMode();
+        });
+        if (TABLET_ONLINE) {
+          if (pl) pl.textContent = 'Copy on this tablet (saved alongside Google Drive)';
+          var lanOff = document.getElementById('deskLan'); if (lanOff) lanOff.style.display = 'none';
+          return;   // the rest is the booth Wi-Fi for offline sharing
+        }
         var lan = document.getElementById('deskLan'), lastBase = null, lastSig = null;
         function renderLan() {
           var base = ''; try { base = window.__PBLocal.lanBase(); } catch (e) { }

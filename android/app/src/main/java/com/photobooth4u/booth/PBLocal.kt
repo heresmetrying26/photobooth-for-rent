@@ -548,6 +548,14 @@ class PBLocal(private val ctx: Context) {
         return guestView
     }
 
+    /** Setup → Offline Mode / Online Mode (self-trials only; MainActivity checks the licence and opens the booth again). */
+    var onBoothModeChange: ((Boolean) -> Unit)? = null
+
+    @JavascriptInterface
+    fun setBoothMode(mode: String?) {
+        onBoothModeChange?.invoke(mode == "online")
+    }
+
     /** Changes screen orientation: "landscape", "vertical" / "portrait", or "either" / "auto" */
     @JavascriptInterface
     fun setOrientation(mode: String?): String {

@@ -444,7 +444,8 @@ class AppLicence {
             "mid": midNow,
             "name": deviceName(),
             "os": "ios",
-            "ver": appVersion()
+            "ver": appVersion(),
+            "boothModes": true
         ]
         if !tn.isEmpty {
             body["trialName"] = tn
@@ -543,6 +544,28 @@ class AppLicence {
         }
     }
 
+    // MARK: - Online Mode (only an active 5-day self-trial whose code allows it; everyone else stays Offline)
+
+    private static let boothOnlineKey = "pb_booth_online"
+
+    /// "offline", or "both" / "online" for a self-trial that may use Google Drive uploads.
+    func licensedBoothMode() -> String {
+        let st = status()
+        guard st.ok, let p = st.payload, let feat = p["feat"] as? [String: Any] else { return "offline" }
+        let lifetime = (p["lifetime"] as? NSNumber)?.boolValue ?? false
+        let selfTrial = (feat["selfTrial"] as? NSNumber)?.boolValue ?? false
+        guard selfTrial, !lifetime, let m = feat["appMode"] as? String, m == "both" || m == "online" else { return "offline" }
+        return m
+    }
+
+    func boothOnline() -> Bool {
+        return UserDefaults.standard.bool(forKey: AppLicence.boothOnlineKey) && licensedBoothMode() != "offline"
+    }
+
+    func setBoothOnline(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: AppLicence.boothOnlineKey)
+    }
+
     func checkin(force: Bool = false, completion: ((String) -> Void)? = nil) {
         stateLock.lock()
         let currentLic = lic
@@ -568,7 +591,8 @@ class AppLicence {
             "action": "checkin",
             "licence": l,
             "mid": machineId(),
-            "ver": appVersion()
+            "ver": appVersion(),
+            "boothModes": true
         ]
         postLicense(body: body, timeout: 15.0) { [weak self] res in
             guard let self = self else { return }

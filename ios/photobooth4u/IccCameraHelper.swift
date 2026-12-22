@@ -3888,7 +3888,10 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
 
         // 3. Offline /api/* fast handler (allows /api/setup, /api/camdiag & /api/updates when online; vouchers and print counts stay local per device)
         if path.hasPrefix("/api/") {
-            if PBLocal.shared.isOnline() && (path.hasPrefix("/api/setup") || path.hasPrefix("/api/camdiag") || path.hasPrefix("/api/updates")) {
+            // Online Mode (self-trials): upload tickets, guest pages and the event gallery too. Payments and print counts stay on the iPad.
+            let onlineModePath = ["/api/ticket", "/api/events", "/api/guestview", "/api/gdrive", "/api/printreq", "/api/gallery"].contains(path)
+                && AppLicence.shared.boothOnline()
+            if PBLocal.shared.isOnline() && (path.hasPrefix("/api/setup") || path.hasPrefix("/api/camdiag") || path.hasPrefix("/api/updates") || onlineModePath) {
                 proxyRemoteApi(clientSock: clientSock, method: method, path: path, query: query, headers: headers, body: body)
             } else {
                 sendJson(clientSock, status: 503, json: ["ok": false, "error": "offline"])

@@ -111,10 +111,13 @@ class MainActivity : AppCompatActivity() {
             bootWithLicence()
         }
     }
+    private var firstCheckin = true     // every start-up asks for the newest licence, so Admin changes arrive after a restart
     private val checkinLoop = object : Runnable {
         override fun run() {
             if (::licence.isInitialized && isNetworkAvailable()) {
-                licence.checkin { res ->
+                val first = firstCheckin
+                firstCheckin = false
+                licence.checkin(force = first) { res ->
                     if (res == "ok") {
                         val st = licence.status()
                         if (st.ok && st.payload != null) {
@@ -139,7 +142,7 @@ class MainActivity : AppCompatActivity() {
                             val newExpMs = if (st.payload.has("exp") && !st.payload.isNull("exp")) st.payload.optLong("exp") else 253402300799000L
                             activeExp = if (st.payload.has("exp") && !st.payload.isNull("exp")) st.payload.optLong("exp") else null
                             activeRenter = st.payload.optString("renter", "")
-                            val js = "window.__PB=window.__PB||{};window.__PB.traditional=$trad;window.__PB.arrangePrintOpt=$arrangeOn;window.__PB.extras={$extrasJs};window.__PB.orientation=" + jsStr(orient) + ";window.__PB.selfTrial=$selfTrialOn;window.__PB.exp=$newExpMs;window.__PB.trialExp=$newExpMs;window.__PB.appAuth={licence:" + jsStr(licStr) + ",mid:" + jsStr(midStr) + "};try{window.dispatchEvent(new Event('pb-mode-change'));window.dispatchEvent(new Event('pb-arrange-print-change'));window.dispatchEvent(new Event('pb-extras-change'));window.dispatchEvent(new Event('pb-orientation-change'));window.dispatchEvent(new Event('pb-trial-change'));window.dispatchEvent(new Event('online'));}catch(e){}"
+                            val js = "window.__PB=window.__PB||{};window.__PB.traditional=$trad;window.__PB.arrangePrintOpt=$arrangeOn;window.__PB.extras={$extrasJs};window.__PB.orientation=" + jsStr(orient) + ";window.__PB.selfTrial=$selfTrialOn;window.__PB.desktop=window.__PB.desktop||{};window.__PB.desktop.appMode=" + jsStr(licensedBoothMode()) + ";window.__PB.exp=$newExpMs;window.__PB.trialExp=$newExpMs;window.__PB.appAuth={licence:" + jsStr(licStr) + ",mid:" + jsStr(midStr) + "};try{window.dispatchEvent(new Event('pb-mode-change'));window.dispatchEvent(new Event('pb-arrange-print-change'));window.dispatchEvent(new Event('pb-extras-change'));window.dispatchEvent(new Event('pb-orientation-change'));window.dispatchEvent(new Event('pb-trial-change'));window.dispatchEvent(new Event('online'));}catch(e){}"
                             runOnUiThread {
                                 if (::webView.isInitialized && !webViewDestroyed) {
                                     try { webView.evaluateJavascript(js, null) } catch (_: Throwable) { }
@@ -381,6 +384,10 @@ class MainActivity : AppCompatActivity() {
         pbLocal.onOrientationChange = { mode ->
             applyOrientation(mode, savePref = true)
         }
+        pbLocal.onBoothModeChange = { online ->
+            getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(PREF_BOOTH_ONLINE, online).apply()
+            runOnUiThread { if (!webViewDestroyed) bootWithLicence() }
+        }
         webView.addJavascriptInterface(pbLocal, "__PBLocal")
         // Android 9 and lower with storage allowed: any photo not yet in the Gallery (taken before this update) goes there now.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
@@ -499,7 +506,7 @@ class MainActivity : AppCompatActivity() {
         if (isAutoUpdatePopupEnabled()) {
             updateHandler.postDelayed(updateLoop, 20_000L)
         }
-        checkinHandler.postDelayed(checkinLoop, 10 * 60_000L)
+        checkinHandler.postDelayed(checkinLoop, 8_000L)
     }
 
     // Applies this tablet's current licence status: shows the activation screen when it
@@ -1487,6 +1494,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadOfflineBooth() {
         offlineLoaded = true
+        boothOnline = wantsBoothOnline()
         runOnUiThread {
             try {
                 val raw = assets.open(ASSET_BOOTH).bufferedReader().use { it.readText() }
@@ -1525,7 +1533,7 @@ class MainActivity : AppCompatActivity() {
                     append("<script>")
                     // window.__PB lets the booth enable GIF, retake, lock, pay, printing features
                     append("window.__PB=window.__PB||{};")
-                    append("window.__PB.desktop={v:").append(jsStr(licence.appVersion())).append(",os:'android'};")
+                    append("window.__PB.desktop={v:").append(jsStr(licence.appVersion())).append(",os:'android',appMode:").append(jsStr(licensedBoothMode())).append(",online:").append(boothOnline).append("};")
                     append("window.__PB.appAuth={licence:").append(jsStr(licence.currentLicenceString() ?: "")).append(",mid:").append(jsStr(licence.machineId())).append("};")
                     // Tells the booth that photos are saved by this app and shared over the booth Wi-Fi
                     append("window.__PB.android=true;")
@@ -1610,6 +1618,11 @@ class MainActivity : AppCompatActivity() {
             // When internet is available, allow /api/setup (for syncing setup, profiles, themes and assets),
             // /api/camdiag, /api/printerdiag, /api/diagmail, /api/ipaddiag and /api/updates. Vouchers (/api/pay) and print counts (/api/prints) stay separate per device.
             if (isNetworkAvailable() && (path.startsWith("/api/setup") || path.startsWith("/api/camdiag") || path.startsWith("/api/printerdiag") || path.startsWith("/api/diagmail") || path.startsWith("/api/ipaddiag") || path.startsWith("/api/updates") || path.startsWith("/api/ticket") || path.startsWith("/api/gdrive") || path.startsWith("/api/station-mail"))) {
+                return null
+            }
+            // Online Mode (self-trials): the Drive relay, the guest pages and the event gallery too. Payments and print counts stay on the tablet.
+            if (boothOnline && isNetworkAvailable() && (host.contains("script.google.com") || host.contains("drive.google.com") ||
+                (isPbHost && (path.startsWith("/api/events") || path.startsWith("/api/guestview") || path.startsWith("/api/printreq") || path.startsWith("/api/gallery"))))) {
                 return null
             }
             return webResponse(
@@ -1717,6 +1730,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val PREF_AUTO_BOOT = "pref_auto_boot"
+
+    // Online Mode (Google Drive uploads) is only for an active 5-day self-trial whose code allows it. Everyone else stays Offline.
+    private val PREF_BOOTH_ONLINE = "pref_booth_online"
+    @Volatile private var boothOnline = false      // the booth page that is open now runs in Online Mode
+    private fun licensedBoothMode(): String {
+        val feat = activeFeat ?: return "offline"
+        if (activeLifetime || !feat.optBoolean("selfTrial", false)) return "offline"
+        val m = feat.optString("appMode", "offline")
+        return if (m == "both" || m == "online") m else "offline"
+    }
+    private fun wantsBoothOnline(): Boolean =
+        licensedBoothMode() != "offline" && getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(PREF_BOOTH_ONLINE, false)
 
     private fun isAutoBootEnabled(): Boolean {
         return getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(PREF_AUTO_BOOT, true)

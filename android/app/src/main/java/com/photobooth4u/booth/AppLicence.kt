@@ -351,7 +351,7 @@ class AppLicence(private val ctx: Context) {
         thread(name = "pb-licence-activate") {
             val body = JSONObject()
                 .put("action", "activate").put("code", c).put("mid", machineId())
-                .put("name", deviceName()).put("os", "android").put("ver", appVersion())
+                .put("name", deviceName()).put("os", "android").put("ver", appVersion()).put("boothModes", true)
             if (tn.isNotEmpty()) body.put("trialName", tn)
             // Reinstall guard: the first trial device ID survives in Auto Backup, so a reinstall still points at the locked ID.
             prefs.getString(KEY_PRIOR_TRIAL_MID, null)?.takeIf { it.isNotBlank() }?.let { body.put("priorTrialMid", it) }
@@ -422,7 +422,7 @@ class AppLicence(private val ctx: Context) {
         if (!force && now - lastTry < CHECK_EVERY_MS && skew == 0L) { cb?.invoke("skip"); return }
         lastTry = now; saveState()
         thread(name = "pb-licence-checkin") {
-            val body = JSONObject().put("action", "checkin").put("licence", l).put("mid", machineId()).put("ver", appVersion())
+            val body = JSONObject().put("action", "checkin").put("licence", l).put("mid", machineId()).put("ver", appVersion()).put("boothModes", true)
             val res = post(body, 15000)
             if (res == null) { mainHandler.post { cb?.invoke("offline") }; return@thread }
             applyClockFrom(res.date)

@@ -30,6 +30,7 @@ process.env.PB_LICENSE_KEY = generateKeyPairSync('ed25519').privateKey.export({ 
 
 const lic = (await import(url('netlify/functions/license.mjs'))).default;
 const admin = (await import(url('netlify/functions/admin.mjs'))).default;
+const ticket = (await import(url('netlify/functions/ticket.mjs'))).default;
 const redeem = (await import(url('netlify/functions/redeem.mjs'))).default;
 const { readLicence, FB_PAGE_URL, SELF_TRIAL_DAYS } = await import(url('netlify/lib/license.mjs'));
 const core = await import(url('netlify/lib/core.mjs'));
@@ -248,7 +249,7 @@ ok(stIos.j.rows.length === 1 && stIos.j.rows[0].label === 'Test_Carlo Studio' &&
 const adminHtmlSrc = readFileSync(join(repo, 'public/admin.html'), 'utf8');
 ok(adminHtmlSrc.includes('SELF_TRIAL_FILTERS') && adminHtmlSrc.includes('Laptop (Win/Mac)') && adminHtmlSrc.includes('Android tablet') && adminHtmlSrc.includes('st-sec-head'), 'public/admin.html renders Self-trial filter group and platform section headers');
 
-// 12. Laptop self-trials get Online + Offline at the next check-in (app restart), once; tablets stay Offline (their apps have no switch).
+// 12. Laptop self-trials get Online + Offline at the next check-in (app restart), once; tablets do only from an app version with the switch (boothModes).
 for (const [os, mid, want] of [['win', 'WIN-DUAL-0001-0001-0001', 'both'], ['mac', 'MAC-DUAL-0001-0001-0001', 'both'], ['android', 'AND-DUAL-0001-0001-0001', 'offline'], ['ios', 'IPD-DUAL-0001-0001-0001', 'offline']]) {
   const a = await post(lic, { action: 'activate', code: 'TRIAL', trialName: 'Dual ' + os, mid, name: 'x', os, ver: '1.1.200', onlineCapable: true });
   const checkin = () => post(lic, { action: 'checkin', licence: a.j.licence, mid, ver: '1.1.200', onlineCapable: true });
@@ -258,11 +259,22 @@ for (const [os, mid, want] of [['win', 'WIN-DUAL-0001-0001-0001', 'both'], ['mac
   await post(admin, { action: 'codemode', code: a.j.code, mode: 'offline' }, T);
   ok((await checkin()).j.appMode === 'offline', os + ' self-trial set back to Offline by Admin stays Offline');
 }
+for (const [os, mid] of [['android', 'AND-DUAL-0002-0002-0002'], ['ios', 'IPD-DUAL-0002-0002-0002']]) {
+  const a = await post(lic, { action: 'activate', code: 'TRIAL', trialName: 'Tab ' + os, mid, name: 'x', os, ver: '1.0.0' });
+  const c = await post(lic, { action: 'checkin', licence: a.j.licence, mid, ver: '9.9.9', boothModes: true });
+  ok(readLicence(c.j.licence).feat.appMode === 'both', os + ' self-trial becomes both once its app is updated');
+  const t = await post(ticket, { licence: c.j.licence, mid, folderKey: 'Test_Tab ' + os });
+  ok(t.status === 200 && !!t.j.ticket, os + ' self-trial can get an upload ticket', t);
+  const other = await post(ticket, { licence: c.j.licence, mid, folderKey: 'Somebody else' });
+  ok(other.status === 403, os + ' self-trial cannot use another folder');
+  const n = await post(lic, { action: 'activate', code: 'TRIAL', trialName: 'New ' + os, mid: mid.replace(/2$/, '3'), name: 'x', os, ver: '9.9.9', boothModes: true });
+  ok(n.j.appMode === 'both' && readLicence(n.j.licence).feat.appMode === 'both', 'a new ' + os + ' self-trial starts with both');
+}
 // Codes made by Admin (paying clients and manual Test_ codes) are not changed.
 const manual = await post(admin, { action: 'create', label: 'Paying Client', days: 30, offlineOpt: true, offlineOnly: true, appMode: 'offline' }, T);
 const manualCode = manual.j.created[0].code;
 const mAct = await post(lic, { action: 'activate', code: manualCode, mid: 'WIN-PAID-0001-0001-0001', name: 'x', os: 'win', ver: '1.1.200', onlineCapable: true });
-const mChk = await post(lic, { action: 'checkin', licence: mAct.j.licence, mid: 'WIN-PAID-0001-0001-0001', ver: '1.1.200', onlineCapable: true });
+const mChk = await post(lic, { action: 'checkin', licence: mAct.j.licence, mid: 'WIN-PAID-0001-0001-0001', ver: '1.1.200', onlineCapable: true, boothModes: true });
 ok(mChk.j.ok === true && mChk.j.appMode === 'offline', 'a client code set to Offline is not changed', { c: manual.j, m: mChk.j.appMode });
 
 await server.stop();

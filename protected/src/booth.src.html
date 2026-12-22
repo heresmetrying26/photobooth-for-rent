@@ -70666,11 +70666,32 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function iosL8050DriverMode(p, o) {
         try { return typeof iosEscprDriverJob === 'function' && iosEscprDriverJob(p) && (o || wifiOpts(p)).escprStyle !== 'rgb'; } catch (e) { return false; }
       }
+      // Other sheets of the L8050 (2026-12-22, a client's 3R sheet would not print from the iPad: every size but 4x6 went out as the plain
+      // RGB job, which the printer takes but never prints over Wi-Fi). An iPad app that has supportsEscprDriverSizes() sends them as
+      // Epson's own driver job too (EscprLpdPrint.swift epsonMediaSizeId: the sizes in the L8050's PPD). Apps without it keep the plain job.
+      function iosEscprDriverSizes() {
+        try { return !!(window.__PBNet && typeof window.__PBNet.supportsEscprDriverSizes === 'function' && window.__PBNet.supportsEscprDriverSizes()); } catch (e) { return false; }
+      }
+      function l8050OtherDriverSheet(paper) {
+        try {
+          if (!paper || paper.receipt || !iosEscprDriverSizes()) return false;
+          const a = Math.min(paper.w, paper.h), b = Math.max(paper.w, paper.h);
+          // 3.5x5, postcard, 4x7 wide, 5x7, 8x10, A4, Letter, A5 (the same sheets as epsonMediaSizeId in EscprLpdPrint.swift)
+          return [[88.9, 127.0], [100, 148], [101.6, 180.6], [127, 177.8], [203.2, 254.0], [210, 297], [215.9, 279.4], [148, 210]].some(function (d) { return Math.abs(a - d[0]) <= 1.5 && Math.abs(b - d[1]) <= 1.5; });
+        } catch (e) { return false; }
+      }
       function l8050DpiFor(paper) {
         try {
           const p = wifiPrinter;
           if (!p || p.dialog || !paper || paper.receipt || !isEpsonL8050(p) || !l8050HiResAvailable()) return 0;
-          if (Math.abs(Math.min(paper.w, paper.h) - 101.6) > 1.5 || Math.abs(Math.max(paper.w, paper.h) - 152.4) > 1.5) return 0;
+          if (Math.abs(Math.min(paper.w, paper.h) - 101.6) > 1.5 || Math.abs(Math.max(paper.w, paper.h) - 152.4) > 1.5) {
+            // Not 4x6: the driver job for the other sheets. 600 dpi up to 5x7 / 4x7 (about 13 megapixels at most, what an iPad page can hold);
+            // 8x10, A4 and Letter stay at 300 dpi, and the app enlarges them.
+            if (!l8050OtherDriverSheet(paper) || Math.max(paper.w, paper.h) > 181) return 0;
+            const o2 = wifiOpts(p);
+            if (!iosL8050DriverMode(p, o2)) return 0;
+            return ((window && window.__PB && window.__PB.iosLowRam) || o2.quality === 'draft') ? 360 : 600;
+          }
           const o = wifiOpts(p);
           const lowIos = !!(window && window.__PB && window.__PB.iosLowRam);
           if (iosL8050DriverMode(p, o)) return (lowIos || o.quality === 'draft') ? 360 : 600;
@@ -73923,7 +73944,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             const med = o.media || eff('media'), qua = o.quality || eff('quality');
             // iPad + L8050 on 4x6 sends Epson's own driver job (unless "older plain job" is chosen): Draft 360 dpi, Normal and High 720 dpi.
             const is4x6 = Math.abs(Math.min(paper.w, hMm) - 101.6) <= 1.5 && Math.abs(Math.max(paper.w, hMm) - 152.4) <= 1.5;
-            const drvJob = iosEscprDriverJob(wifiPrinter) && o.escprStyle !== 'rgb' && is4x6;
+            const drvJob = iosEscprDriverJob(wifiPrinter) && o.escprStyle !== 'rgb' && (is4x6 || l8050OtherDriverSheet(paper));
             const dpiTxt = drvJob ? (qua === 'draft' ? '360' : '720') + ' (Epson driver job)' : (isEpsonL8050(wifiPrinter) || (wifiPrinter && wifiPrinter.epsonL)) ? (qua === 'high720' ? '720' : '360') : String(dpi);
             const ver = (window.__PB && window.__PB.desktop && window.__PB.desktop.v) ? String(window.__PB.desktop.v) : '';
             const dev = (typeof IOS_APP !== 'undefined' && IOS_APP) ? 'iPad app' : (/Android/i.test(navigator.userAgent) ? 'Android app' : 'laptop');

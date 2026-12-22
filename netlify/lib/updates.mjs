@@ -491,6 +491,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-22', title: 'iPad & iPhone 1.1.123: Epson L8050 prints 3R, 5×7 and the other sizes over Wi-Fi, not only 4R', for: ['ipad'], ipad: '1.1.123',
+    items: [
+      '🖨️ Epson L8050 over Wi-Fi: 3R (3.5×5), 5×7, postcard, 4×7 wide, 8×10, A4 and Letter now go out to the printer the same way 4R does. Before, only 4R came out and the other sizes did not print. A5 prints too, with a white margin.',
+      '🧪 Please print one test of each size you use before an event: 3R and 5×7 first, then the bigger sizes. If a picture is a little off-centre or an edge is trimmed, send us a photo of the print with the paper size written next to it.',
+      '📄 Load the matching paper for the size you pick, shiny side up in the rear feeder. 6×8 is not covered yet.',
+      '📲 To get it, install this iPad app over the old one with Sideloadly. Your frames, photos and activation stay. The iPad + Epson L8050 guide has the steps.'
+    ]
+  },
+  {
     date: '2026-12-21', title: 'Desktop 1.1.199, Android 1.2.119, iPad & iPhone 1.1.122 & Website: a different price for each design, frame or layout', for: ['website', 'app', 'android', 'ipad'], app: '1.1.199', android: '1.2.119', ipad: '1.1.122',
     items: [
       '💰 A different price for each design, frame or layout: in Setup, open Session, then Payments, and turn on Multiple payment options. On an option, open Only these designs, frames or layouts and tick the one it is for. Add one option for each, give each its own price, and guests tap the option they want, pay that price and go straight to that design, frame or layout.',

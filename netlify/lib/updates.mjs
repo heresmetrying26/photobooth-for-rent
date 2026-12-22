@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.200', date: '2026-12-22' },
   { version: '1.1.199', date: '2026-12-21' },
   { version: '1.1.198', date: '2026-12-21' },
   { version: '1.1.197', date: '2026-12-21' },
@@ -491,12 +492,21 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-22', title: 'iPad & iPhone 1.1.123: Epson L8050 prints 3R, 5×7 and the other sizes over Wi-Fi, not only 4R', for: ['ipad'], ipad: '1.1.123',
+    date: '2026-12-22', title: 'iPad & iPhone 1.1.123: Epson L8050 prints 3R, 5×7 and the other sizes over Wi-Fi, and shot numbers on design previews', for: ['ipad'], ipad: '1.1.123',
     items: [
       '🖨️ Epson L8050 over Wi-Fi: 3R (3.5×5), 5×7, postcard, 4×7 wide, 8×10, A4 and Letter now go out to the printer the same way 4R does. Before, only 4R came out and the other sizes did not print. A5 prints too, with a white margin.',
       '🧪 Please print one test of each size you use before an event: 3R and 5×7 first, then the bigger sizes. If a picture is a little off-centre or an edge is trimmed, send us a photo of the print with the paper size written next to it.',
       '📄 Load the matching paper for the size you pick, shiny side up in the rear feeder. 6×8 is not covered yet.',
+      '🔢 Shot numbers on previews: the sample pictures of ready designs and custom frames now show a small number in each photo box, so you can see which shot goes where. This is for layouts with two or more shots. A frame’s own artwork or text can cover a number.',
       '📲 To get it, install this iPad app over the old one with Sideloadly. Your frames, photos and activation stay. The iPad + Epson L8050 guide has the steps.'
+    ]
+  },
+  {
+    date: '2026-12-22', title: 'Desktop 1.1.200 & Website: quicker start with saved Photographer Desk photos', for: ['website', 'app'], app: '1.1.200',
+    items: [
+      '⚡ Quicker start: photos left on the Photographer Desk from an earlier event now load much faster when you open the booth. The first opening after this update still takes a little longer, one time only.',
+      '📷 Opening camera now shows on screen while the camera is starting.',
+      '🌙 On lighter laptops such as a Surface Pro, extra low-light processing is now off to keep the booth light. If webcam photos look grainy in a dim room, open Setup, then Camera, then Webcam Image & Focus Controls, and tick Multi-frame low-light stacking.'
     ]
   },
   {

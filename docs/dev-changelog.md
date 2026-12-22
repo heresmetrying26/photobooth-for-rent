@@ -6,10 +6,25 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ## 2026-12-22 - Release iPad & iPhone 1.1.123 (`ios-v1.1.123`, build 132)
 
-- **What this ships:** the L8050 driver job for every sheet with an Epson media-size id, the new iPad bridge flag `supportsEscprDriverSizes`, and the booth page change that goes with it (entry "iPad + Epson L8050: 3.5x5 (3R), 5x7 and the other sheets", below). iPad only: Desktop and Android are not released. Their copy of the booth page changed, but the new code only runs when the iPad flag is present, so they behave as before. The website gets the same gated page.
+- **What this ships:** the L8050 driver job for every sheet with an Epson media-size id, the new iPad bridge flag `supportsEscprDriverSizes`, the booth page change that goes with it, and the shot numbers on sample previews of ready designs and custom frames (entries "iPad + Epson L8050: 3.5x5 (3R), 5x7 and the other sheets" and "Shot numbers on sample previews", below). iPad only: Desktop and Android are not released. Their copy of the booth page changed, but the new code only runs when the iPad flag is present, so they behave as before. The website gets the same gated page.
 - **Versions:** iPad `project.pbxproj` build 131 -> 132, marketing 1.1.122 -> 1.1.123 (both configurations), `AppLicence.swift`.
-- **Client note:** one `NOTES` entry (`for` ipad). `test-updates-notes.mjs` OK.
+- **Client note:** one `NOTES` entry (`for` ipad; it also announces the shot numbers, which the 12-22 desktop note did not). `test-updates-notes.mjs` OK.
 - **Not run (Linux workspace):** the Swift compile (the `ios-v*` build on GitHub is the first one), a real iPad, a real L8050.
+
+## 2026-12-22 - Shot numbers on sample previews (website; iPad in 1.1.123, Desktop and Android on their next release)
+
+- **Request:** a client wants ready designs and customised frames to show which box each shot goes in.
+- **Change (`protected/src/booth.src.html`):** drawn sample shots carry `_slotNo`; `drawImageCover` draws a small number near the bottom of the box (`drawSlotNumber`). Only for layouts with 2 or more shots, never on camera photos. `layoutDesignSig` changed so saved layout thumbnails redraw.
+- **Known:** frame artwork or text over the bottom of a photo box can hide its number.
+
+## 2026-12-22 - Laggy booth on a Surface Pro 5: saved desk previews, camera changes (Desktop 1.1.200 & website)
+
+- **Symptom:** client report of lag after opening the app with the last event's photos still on the Photographer desk, and a few seconds with no feedback while the camera opened.
+- **Desk cause:** `deskIdbLoad` kept no previews, so every start decoded every saved photo at once (up to 160). In a browser test with 11 MB photos: 34 s and peaks of about 3-6 GB of memory, with occasional out-of-memory crashes on a 7 GB machine.
+- **Desk fix:** each preview is saved as `thumb:<id>` beside its photo (signature = added time + edits). Missing previews are made two at a time, newest first. Same test after: about 1 s, about 1 GB. The first start after updating still makes the previews once (about 27 s for 160).
+- **Camera:** `camBusyHold` now covers webcams; "Opening camera…" shows while a guest waits; multi-frame stacking is off by default on `pbLowMemDevice()` (4 threads or fewer: grainier in dim rooms; an operator's own tick is kept); camera-open and Cancel times go into the diagnostics log.
+- **Known, not changed here:** a webcam that has rested once can stay on for good: `camSleepPromise` / `camWaking` are left set when their async body finishes without awaiting, so `camLiveSleep` returns early. Seen in a fake-camera browser test before and after this change. Fixing it would let the webcam rest after 3 quiet minutes, so the next guest waits for it to open.
+- **Not run:** a real Surface, a real webcam, Windows `dist:win` / `smoke-test.ps1`, the Mac build, an Android tablet, `/rush/` with a Rush ID code.
 
 ## 2026-12-21 - Release Desktop 1.1.199 (`desktop-v1.1.199`) / Android 1.2.119 (versionCode 321) / iPad & iPhone 1.1.122 (build 131) & Website
 

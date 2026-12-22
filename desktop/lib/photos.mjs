@@ -1021,6 +1021,7 @@ input[type=file]{display:none}
 <div class="st" id="conn">Connecting to the laptop…</div>
 <div class="card" id="guide" hidden></div>
 <div class="card" id="choices" hidden></div>
+<div class="card" id="wide" hidden><b class="h">Need the 0.5× wide camera?</b>Record now opens the simple iPhone camera, which has no 0.5×. Two ways to get it:<br>1. <a id="wideApp" href="#"><b>Open the 360 Arm Cam app</b></a> (version 1.0.15 or newer). It also starts by itself when the arm spins.<br>2. Record in the iPhone Camera app at 0.5×, come back here and tap Choose a video.</div>
 <label class="alt pick" for="r">🎥 Record now</label><input id="r" type="file" accept="video/*" capture="environment">
 <label class="pick" for="f">Choose a video</label><input id="f" type="file" accept="video/*" multiple>
 <button class="pick ghost" id="cd" type="button">⏱ Start the countdown on the laptop</button>
@@ -1067,6 +1068,7 @@ function attempt(file,row,n){var x=new XMLHttpRequest();x.open("POST",T+"/upload
 function send(file){var row=document.createElement("div");row.className="row";row.innerHTML="<b></b><div class=bar><i></i></div><span></span>";row.querySelector("b").textContent=file.name;$("list").insertBefore(row,$("list").firstChild);attempt(file,row,0)}
 ["f","r"].forEach(function(id){$(id).addEventListener("change",function(e){Array.prototype.forEach.call(e.target.files,send);e.target.value=""})});
 $("cd").onclick=function(){var b=$("cd");b.disabled=true;jpost("/cmd?do=countdown").then(function(j){b.textContent=j&&j.ok?"✓ Countdown started on the laptop":"Could not start it"}).catch(function(){b.textContent="No connection to the laptop"}).then(function(){setTimeout(function(){b.disabled=false;b.textContent="⏱ Start the countdown on the laptop"},3000)})};
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1)){$("wide").hidden=false;$("wideApp").href="pb4uarm://pair?u="+encodeURIComponent(location.origin+T)}
 loadSel();loadCfg();ping();poll();
 setInterval(function(){if(!document.hidden){ping();loadCfg()}},15000);setInterval(function(){if(!document.hidden)poll()},2500);
 (function(){var h=$("hint");var sa=navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);if(sa)return;var ios=/iPhone|iPad|iPod/.test(navigator.userAgent);h.textContent=ios?"Tip: tap the Share button, then Add to Home Screen. Next time you are two taps from sending: open it, tap Record now.":"Tip: open the browser menu, then Add to Home screen. Next time you are two taps from sending: open it, tap Record now.";h.style.display="block"})();

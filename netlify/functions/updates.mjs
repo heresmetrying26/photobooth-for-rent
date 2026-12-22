@@ -20,7 +20,11 @@ export default safe(async (req, context) => {
     // ~360 KB, which a slow or unstable hotspot can cut off mid-download ("Couldn't reach the update server" on a Mac,
     // 2026-12-11). So the app gets only its newest notes; browsers (/updates/) keep the full list.
     const notes = desktopApp ? NOTES.filter((n) => (n.for || []).includes('app')).slice(0, DESKTOP_NOTES) : NOTES;
-    return json({ ok: true, app: windowsDesktop ? windowsApp : app, windowsApp, helper: HELPER, android: ANDROID, rush, ios, spinarmAndroid, spinarmIos, notes });
+    // 360 Arm Cam for iPhone up to 1.0.14 takes itself for the main app when it was installed with Sideloadly (which changes the
+    // bundle ID), and reads `ios`: it offered 1.1.124 of the main app. iOS sends the app's own name ("360%20Arm%20Cam/12
+    // CFNetwork/..."), so that app gets its own version in `ios` too.
+    const spinArmIphone = /^(360(%20| )Arm(%20| )Cam|SpinArm360)\/.*CFNetwork\//i.test(ua);
+    return json({ ok: true, app: windowsDesktop ? windowsApp : app, windowsApp, helper: HELPER, android: ANDROID, rush, ios: spinArmIphone ? spinarmIos : ios, spinarmAndroid, spinarmIos, notes });
   }
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const b = await req.json().catch(() => null);

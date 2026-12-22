@@ -58,6 +58,13 @@ function layTabApply() {
     }
   }
   layTabLabels();
+  // "Guests see only my frames": offered once there is a frame of your own.
+  var only = document.getElementById('framesOnlyRow');
+  if (only) {
+    only.hidden = !(split && typeof myFrames !== 'undefined' && myFrames && myFrames.length);
+    var cb = document.getElementById('framesOnlyToggle');
+    if (cb && typeof guestFramesOnly !== 'undefined') cb.checked = !!guestFramesOnly;
+  }
 }
 
 function layTabSet(tab) {

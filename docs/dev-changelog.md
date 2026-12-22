@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - Guest picker in one row, shot counts, "only my frames" switch (not released yet)
+
+- **Client (Messenger):** B&W and Coloured cards stacked on an iPad held sideways. Cause: in landscape the picker took the camera picture's shape.
+- **Fix:** the picker uses the whole screen; `#pickGrid` is one scrolling row with arrows; `pickShotsText()` on design, frame-group and B&W / Colour cards.
+- **New setting:** `framesOnly` in the saved setup (`framesOnlyKeys()`).
+- **Not changed:** the Laptop app's separate guest screen.
+- **Checked:** headless Chrome at iPad, phone and laptop sizes with a stand-in tall camera. Not tried on a real iPad.
+
 ## 2026-12-23 - iPhone / iPad 360: intro and outro clips (360 Arm Cam iOS 1.0.15; NOT tested on an iPhone)
 
 - **Why (client, Messenger):** intro / outro existed only in the laptop 360 Desk; asked for on iPhone, where she records and edits on the phone.

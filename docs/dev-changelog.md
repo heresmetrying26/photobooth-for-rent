@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - Website: 360 Arm Cam (iPhone) was offered the main app's update
+
+- **Client screenshot (1.0.12):** "photobooth4u v1.0.12, update v1.1.124 ready". The app compares its bundle ID exactly and Sideloadly adds the team ID, so it reads `ios` instead of `spinarmIos` from `/api/updates`.
+- **Fix for installed apps:** `/api/updates` recognises the app by its default User-Agent (CFBundleName) and puts the 360 Arm Cam release in `ios` for it. The app's own check is fixed separately (next 360 Arm Cam version).
+- **Not covered:** the card's title still says photobooth4u until the app is updated, and if the website cannot be reached the app asks GitHub itself and still picks the main app.
+- **Checked:** `scripts/test-updates-spinarm-ios.mjs`. Not tried from a real iPhone.
+
 ## 2026-12-22 - Printer 1 card no longer edits the strip printer's settings (not released yet; NOT tested on a real printer)
 
 - **Client (Messenger, HiTi):** Print alignment on Printer 1 and the strip printer "syncs", with a separate strip printer chosen.

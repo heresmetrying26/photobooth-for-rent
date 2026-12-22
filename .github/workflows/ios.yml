@@ -13,7 +13,11 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -55,7 +59,7 @@ jobs:
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: photobooth4u-ipad-ipa
+          name: photobooth4u-ipad-ipa-${{ matrix.os }}
           path: dist/photobooth4u-kiosk-ipad.ipa
 
       - name: Attach IPA to GitHub Release

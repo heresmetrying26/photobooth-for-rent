@@ -24,6 +24,13 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
         }
     }
 
+    enum EndClipSlot: String, CaseIterable {
+        case intro
+        case outro
+
+        var title: String { self == .intro ? "Intro" : "Outro" }
+    }
+
     // Callbacks into SpinArmViewController
     var onLookChanged: ((SpinStudioLook) -> Void)?
     var onDismiss: (() -> Void)?
@@ -37,12 +44,16 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
     var onClearOverlay: (() -> Void)?
     var onPickMusic: (() -> Void)?
     var onClearMusic: (() -> Void)?
+    var onPickEndClip: ((EndClipSlot, Bool) -> Void)?     // true = from Files, false = from Photos
+    var onClearEndClip: ((EndClipSlot) -> Void)?
     var onRequestColorPicker: ((UIColor, @escaping (UIColor) -> Void) -> Void)?
 
     private var look: SpinStudioLook = SpinStudioLook()
     private var savedPresets: [SpinSavedPreset] = []
     private var customOverlayImage: UIImage? = nil
     private var activeMusicURL: URL? = nil
+    private var endClips: [EndClipSlot: (url: URL, thumb: UIImage?, seconds: Double)] = [:]
+    private var endClipPreparing: EndClipSlot? = nil
     private var activeTab: StudioTab = .presets
     private var activeCategory: String = "all"
     private var editingTextLine: Int = 1 // 1 = title, 2 = subtitle
@@ -111,6 +122,25 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
         subField.text = look.text2
         updateHeader()
         rebuildTabContent()
+    }
+
+    func setEndClips(intro: URL?, outro: URL?, preparing: EndClipSlot?) {
+        for (slot, url) in [(EndClipSlot.intro, intro), (EndClipSlot.outro, outro)] {
+            guard let url = url else {
+                endClips[slot] = nil
+                continue
+            }
+            if endClips[slot]?.url == url { continue }
+            let asset = AVURLAsset(url: url)
+            let sec = CMTimeGetSeconds(asset.duration)
+            let gen = AVAssetImageGenerator(asset: asset)
+            gen.maximumSize = CGSize(width: 160, height: 160)
+            // The middle: clips often start and end on an empty picture.
+            let cg = try? gen.copyCGImage(at: CMTime(seconds: sec * 0.5, preferredTimescale: 600), actualTime: nil)
+            endClips[slot] = (url, cg.map { UIImage(cgImage: $0) }, sec)
+        }
+        endClipPreparing = preparing
+        if activeTab == .music { rebuildTabContent() }
     }
 
     func stopPreviewAudio() {
@@ -1035,6 +1065,67 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
             self?.onClearMusic?()
         })
         contentStack.addArrangedSubview(btnRow)
+
+        contentStack.addArrangedSubview(makeSectionLabel("🎬 Intro & Outro"))
+        contentStack.addArrangedSubview(makeEndClipCard(.intro))
+        contentStack.addArrangedSubview(makeEndClipCard(.outro))
+        let hint = UILabel()
+        hint.text = "Short videos before and after every spin, 2 to 5 seconds each. Best size: 1080 × 1920 for tall videos. Saved on this device and used with every look."
+        hint.font = .systemFont(ofSize: 11.5, weight: .medium)
+        hint.textColor = UIColor(white: 0.72, alpha: 1)
+        hint.numberOfLines = 0
+        contentStack.addArrangedSubview(hint)
+    }
+
+    private func makeEndClipCard(_ slot: EndClipSlot) -> UIView {
+        let clip = endClips[slot]
+        let busy = endClipPreparing == slot
+
+        let thumb = UIImageView(image: clip?.thumb)
+        thumb.contentMode = .scaleAspectFill
+        thumb.clipsToBounds = true
+        thumb.backgroundColor = UIColor(white: 1, alpha: 0.10)
+        thumb.layer.cornerRadius = 7
+        thumb.translatesAutoresizingMaskIntoConstraints = false
+        thumb.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        thumb.heightAnchor.constraint(equalToConstant: 48).isActive = true
+
+        let lbl = UILabel()
+        if busy {
+            lbl.text = "\(slot.title): getting it ready…"
+        } else if let c = clip {
+            lbl.text = "\(slot.title): on (\(String(format: "%.1f", c.seconds)) s)"
+        } else {
+            lbl.text = "\(slot.title): none"
+        }
+        lbl.font = .systemFont(ofSize: 13, weight: .semibold)
+        lbl.textColor = .white
+        lbl.numberOfLines = 2
+        let info = UIStackView(arrangedSubviews: [thumb, lbl])
+        info.axis = .horizontal
+        info.alignment = .center
+        info.spacing = 10
+
+        let btns = UIStackView()
+        btns.axis = .horizontal
+        btns.spacing = 8
+        btns.distribution = .fillEqually
+        btns.addArrangedSubview(makeMiniBtn("Photos") { [weak self] in self?.onPickEndClip?(slot, false) })
+        btns.addArrangedSubview(makeMiniBtn("Files") { [weak self] in self?.onPickEndClip?(slot, true) })
+        if clip != nil {
+            btns.addArrangedSubview(makeMiniBtn("Remove") { [weak self] in self?.onClearEndClip?(slot) })
+        }
+        btns.isUserInteractionEnabled = endClipPreparing == nil
+        btns.alpha = endClipPreparing == nil ? 1 : 0.45
+
+        let card = UIStackView(arrangedSubviews: [info, btns])
+        card.axis = .vertical
+        card.spacing = 8
+        card.isLayoutMarginsRelativeArrangement = true
+        card.layoutMargins = UIEdgeInsets(top: 10, left: 12, bottom: 10, right: 12)
+        card.backgroundColor = cardBg
+        card.layer.cornerRadius = 12
+        return card
     }
 
     // MARK: - Actions & UI Factories

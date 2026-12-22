@@ -4,6 +4,18 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - iPhone / iPad 360: intro and outro clips (not released yet; NOT compiled in Xcode, NOT tested on an iPhone)
+
+- **Why (client, Messenger):** intro / outro existed only in the laptop 360 Desk; asked for on iPhone, where she records and edits on the phone.
+- **Setting:** Studio > Music > Intro & Outro (Photos / Files / Remove). One pair per device, used with every look (`pb4u_spin_sa_intro` / `_outro`, files `endclip_*` in `pb360_overlays`). Not synced from the laptop's per-look clips. No effect in Laptop Desk mode, where the laptop adds its own.
+- **`SpinRenderer.prepareEndClip`:** a picked video is made once into an upright 30 fps MP4, at most 5 s and 1080 x 1920; a silent sound track is dropped.
+- **Render:** still one pass. `AVMutableVideoComposition(asset:applyingCIFiltersWithHandler:)` gives only the first video track, with one size and rotation, so the clip is not put in the composition: the recording's own frames hold its place (`holdPlace`) and the handler draws the clip over them (`EndClipReader`). Flash, zoom and text fade count from the start of the spin.
+- **Shape:** fills when nearly the same shape, else the whole clip over a blurred copy (the laptop crops).
+- **Sound:** own sound is kept, except when the look is muted. Music runs only over the spin next to a clip with sound, and also over a silent clip.
+- **Failure:** missing or unreadable clip is skipped; a failed export is made again without the clips.
+- **Previews:** station, event page and Event videos stills now come from the middle of the video, or every guest would show the same intro.
+- **Checked:** `SpinRenderer.swift` type-checked and its timeline run on Linux (Swift 5.10) with stand-ins for AVFoundation / Core Image: 9 mixes of look, sound and clips, spin frames identical with and without clips, plus retry, missing, unreadable, too long, too short and silent clips. The other Swift files were only parsed.
+
 ## 2026-12-22 - Printer 1 card no longer edits the strip printer's settings (not released yet; NOT tested on a real printer)
 
 - **Client (Messenger, HiTi):** Print alignment on Printer 1 and the strip printer "syncs", with a separate strip printer chosen.

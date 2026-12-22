@@ -37,6 +37,8 @@ final class SpinArmViewController: UIViewController,
         static let colorLook = "pb4u_spin_sa_look"
         static let overlayFile = "pb4u_spin_sa_overlay"
         static let musicFile = "pb4u_spin_sa_music"
+        static let introFile = "pb4u_spin_sa_intro"
+        static let outroFile = "pb4u_spin_sa_outro"
         static let overlayTitle = "pb4u_spin_sa_title"
         static let overlaySub = "pb4u_spin_sa_sub"
         static let saTrigger = "pb4u_spin_sa_trigger"
@@ -69,6 +71,7 @@ final class SpinArmViewController: UIViewController,
     private enum PickerKind {
         case overlayFile
         case musicFile
+        case endClipFile
     }
 
     private enum CalStep {
@@ -131,6 +134,11 @@ final class SpinArmViewController: UIViewController,
     private var saOverlayFilename: String = ""
     private var saOverlayImage: UIImage? = nil
     private var saMusicFilename: String = ""
+    // Intro / outro clips (this device only, used with every look)
+    private var saEndClipFiles: [SpinStudioSheetView.EndClipSlot: String] = [:]
+    private var endClipPickSlot: SpinStudioSheetView.EndClipSlot = .intro
+    private weak var endClipPhotoPicker: PHPickerViewController?
+    private var endClipPreparing: SpinStudioSheetView.EndClipSlot? = nil
     private var saTitleText: String {
         get { studioLook.text1 }
         set { studioLook.text1 = newValue }
@@ -580,6 +588,7 @@ final class SpinArmViewController: UIViewController,
                 saMusicFilename = ""
             }
         }
+        loadEndClips()
         if let stTrig = ud.string(forKey: Keys.saTrigger), ["arm", "manual"].contains(stTrig) {
             saTrigger = (stTrig == "arm" && !isThresholdCalibrated) ? "manual" : stTrig
         } else {
@@ -1659,6 +1668,8 @@ final class SpinArmViewController: UIViewController,
         opts.customOverlayImage = saOverlayImage
         opts.customOverlayKey = !snap.customFrameAssetId.isEmpty ? snap.customFrameAssetId : saOverlayFilename
         opts.musicURL = resolvedMusicURL()
+        opts.introURL = endClipURL(.intro)
+        opts.outroURL = endClipURL(.outro)
         opts.trimStartSec = 0.25
         opts.maxSourceSec = 30.0
         return opts
@@ -3330,6 +3341,133 @@ final class SpinArmViewController: UIViewController,
         refreshSettingsUI()
     }
 
+    // MARK: - Intro / Outro Clips
+
+    private static func endClipKey(_ slot: SpinStudioSheetView.EndClipSlot) -> String {
+        return slot == .intro ? Keys.introFile : Keys.outroFile
+    }
+
+    private func endClipURL(_ slot: SpinStudioSheetView.EndClipSlot) -> URL? {
+        guard let name = saEndClipFiles[slot] else { return nil }
+        let u = PBLocal.shared.overlaysDirectory().appendingPathComponent(name)
+        return FileManager.default.fileExists(atPath: u.path) ? u : nil
+    }
+
+    private func loadEndClips() {
+        for slot in SpinStudioSheetView.EndClipSlot.allCases {
+            let name = UserDefaults.standard.string(forKey: Self.endClipKey(slot)) ?? ""
+            saEndClipFiles[slot] = name.isEmpty ? nil : name
+            if endClipURL(slot) == nil { saEndClipFiles[slot] = nil }
+        }
+        // A replaced or cleared clip stays on disk until now: videos already waiting to render may still need it.
+        guard Self.rawClipsInFlight.isEmpty else { return }
+        let dir = PBLocal.shared.overlaysDirectory()
+        let keep = Set(saEndClipFiles.values)
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        where name.hasPrefix("endclip_") && !keep.contains(name) {
+            try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
+        }
+    }
+
+    private func setEndClip(_ slot: SpinStudioSheetView.EndClipSlot, name: String?) {
+        saEndClipFiles[slot] = name
+        UserDefaults.standard.set(name ?? "", forKey: Self.endClipKey(slot))
+        refreshEndClipCards()
+    }
+
+    private func refreshEndClipCards() {
+        studioSheet.setEndClips(intro: endClipURL(.intro), outro: endClipURL(.outro), preparing: endClipPreparing)
+    }
+
+    private func pickEndClip(_ slot: SpinStudioSheetView.EndClipSlot, fromFiles: Bool) {
+        // One video job at a time: two together can run the phone out of memory.
+        guard endClipPreparing == nil, phase != .recording, phase != .rendering, !isBgRendering else {
+            showToast("Wait until the current video is finished, then add the clip.")
+            return
+        }
+        endClipPickSlot = slot
+        if fromFiles {
+            activePickerKind = .endClipFile
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.movie], asCopy: true)
+            picker.delegate = self
+            picker.allowsMultipleSelection = false
+            present(picker, animated: true)
+        } else {
+            var cfg = PHPickerConfiguration(photoLibrary: .shared())
+            cfg.filter = .videos
+            cfg.selectionLimit = 1
+            cfg.preferredAssetRepresentationMode = .current
+            let picker = PHPickerViewController(configuration: cfg)
+            picker.delegate = self
+            endClipPhotoPicker = picker
+            present(picker, animated: true)
+        }
+    }
+
+    private static func endClipTempURL(ext: String) -> URL {
+        return FileManager.default.temporaryDirectory
+            .appendingPathComponent("pb4u-endclip-src-\(UUID().uuidString)")
+            .appendingPathExtension(ext.isEmpty ? "mp4" : ext)
+    }
+
+    private func didPickEndClipVideo(_ item: NSItemProvider) {
+        guard item.hasItemConformingToTypeIdentifier(UTType.movie.identifier) else {
+            showToast("Could not open that video.")
+            return
+        }
+        let slot = endClipPickSlot
+        endClipPreparing = slot
+        refreshEndClipCards()
+        item.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { [weak self] url, _ in
+            // The file is only there until this block returns.
+            var copy: URL? = nil
+            if let url = url {
+                let tmp = SpinArmViewController.endClipTempURL(ext: url.pathExtension)
+                if (try? FileManager.default.copyItem(at: url, to: tmp)) != nil { copy = tmp }
+            }
+            DispatchQueue.main.async { self?.prepareEndClip(slot, tempCopy: copy) }
+        }
+    }
+
+    /// Makes the picked video (`tempCopy`, removed afterwards) into the intro or outro.
+    private func prepareEndClip(_ slot: SpinStudioSheetView.EndClipSlot, tempCopy: URL?) {
+        guard let src = tempCopy else {
+            endClipPreparing = nil
+            refreshEndClipCards()
+            showToast("Could not open that video. If it is still in iCloud, connect to the internet and try again.")
+            return
+        }
+        endClipPreparing = slot
+        refreshEndClipCards()
+        let sourceSec = CMTimeGetSeconds(AVURLAsset(url: src).duration)
+        SpinRenderer.prepareEndClip(sourceURL: src) { [weak self] result in
+            try? FileManager.default.removeItem(at: src)
+            guard let self = self else {
+                if case .success(let made) = result { try? FileManager.default.removeItem(at: made) }
+                return
+            }
+            self.endClipPreparing = nil
+            switch result {
+            case .failure(let err):
+                self.refreshEndClipCards()
+                self.showToast("Could not use that video: \(err.localizedDescription)")
+            case .success(let made):
+                let name = "endclip_\(slot.rawValue)_\(Int64(Date().timeIntervalSince1970)).mp4"
+                let dest = PBLocal.shared.overlaysDirectory().appendingPathComponent(name)
+                try? FileManager.default.removeItem(at: dest)
+                guard (try? FileManager.default.moveItem(at: made, to: dest)) != nil else {
+                    try? FileManager.default.removeItem(at: made)
+                    self.refreshEndClipCards()
+                    self.showToast("Could not save the clip. Check the free space on this device.")
+                    return
+                }
+                self.setEndClip(slot, name: name)
+                let cut = sourceSec.isFinite && sourceSec > SpinRenderer.endClipMaxSec + 0.2
+                self.showToast(cut ? "✓ \(slot.title) ready (first 5 seconds used)" : "✓ \(slot.title) ready")
+            }
+        }
+    }
+
     private func refreshLiveOverlayPreview() {
         guard isStandaloneMode && !isPairingScan else {
             lastLiveOverlaySig = ""
@@ -3403,6 +3541,10 @@ final class SpinArmViewController: UIViewController,
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
         guard let item = results.first?.itemProvider else { return }
+        if picker === endClipPhotoPicker {
+            didPickEndClipVideo(item)
+            return
+        }
         let loadFallbackUIImage: () -> Void = { [weak self] in
             if item.canLoadObject(ofClass: UIImage.self) {
                 item.loadObject(ofClass: UIImage.self) { [weak self] obj, _ in
@@ -3476,6 +3618,9 @@ final class SpinArmViewController: UIViewController,
             } else {
                 showToast("Could not copy audio file.")
             }
+        case .endClipFile:
+            let tmp = Self.endClipTempURL(ext: src.pathExtension)
+            prepareEndClip(endClipPickSlot, tempCopy: (try? FileManager.default.copyItem(at: src, to: tmp)) != nil ? tmp : nil)
         }
     }
 
@@ -3619,6 +3764,9 @@ final class SpinArmViewController: UIViewController,
         studioSheet.onClearOverlay = { [weak self] in self?.didTapClearOverlay() }
         studioSheet.onPickMusic = { [weak self] in self?.didTapPickMusic() }
         studioSheet.onClearMusic = { [weak self] in self?.didTapClearMusic() }
+        studioSheet.onPickEndClip = { [weak self] slot, fromFiles in self?.pickEndClip(slot, fromFiles: fromFiles) }
+        studioSheet.onClearEndClip = { [weak self] slot in self?.setEndClip(slot, name: nil) }
+        refreshEndClipCards()
         studioSheet.onRequestColorPicker = { [weak self] col, cb in self?.openColorPicker(initial: col, onPick: cb) }
         view.addSubview(studioSheet)
         NSLayoutConstraint.activate([

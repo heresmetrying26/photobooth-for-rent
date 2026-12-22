@@ -10,7 +10,7 @@ import Metal
 /// Beat Flash, 4 built-in designer frames + custom PNG, 40 animated effects (20 procedural
 /// half-res GPU-upscaled particle FX + 20 hardware-decoded H.264 screen-blend loops),
 /// full styled/colored text with fade timing, 6 color grades, quality tiers (1080p/720p/540p),
-/// and background music with smooth fade-in/fade-out.
+/// background music with smooth fade-in/fade-out, and an optional intro / outro clip around the spin.
 final class SpinRenderer {
 
     enum MotionPreset: String, CaseIterable {
@@ -129,6 +129,9 @@ final class SpinRenderer {
         var customOverlayImage: UIImage? = nil
         var customOverlayKey: String = ""
         var musicURL: URL? = nil
+        /// Clips made by `prepareEndClip`, played before and after the spin. nil (or a missing file) = none.
+        var introURL: URL? = nil
+        var outroURL: URL? = nil
         var trimStartSec: Double = 0.25
         var maxSourceSec: Double = 30.0
 
@@ -241,6 +244,14 @@ final class SpinRenderer {
         var originalSoundMix: AVMutableAudioMix? = nil
         var flashTimes: [Double] = []
         var zoomWindows: [(Double, Double)] = []
+
+        // Intro: the recording's own frames hold its place in the video track (a track has one size and one rotation, so another
+        // clip cannot be put in it); the composition handler draws the intro over them. Everything below counts from mainStart.
+        let introClip: EndClipReader? = options.introURL.flatMap { EndClipReader(url: $0) }.flatMap { clip in
+            holdPlace(clip.duration, in: compVideo, at: .zero, from: baseVideoTrack, start: startTime, available: durTime) ? clip : nil
+        }
+        let mainStart = introClip?.duration ?? .zero
+        let mainStartSec = CMTimeGetSeconds(mainStart)
 
         do {
             // Single continuous pass across 100% of the raw clip (ZERO looping/repeating, ZERO cut-off!)
@@ -415,7 +426,7 @@ final class SpinRenderer {
                     duration: CMTime(seconds: seg.srcDur, preferredTimescale: timescale)
                 )
                 let cursor = composition.duration
-                let cursorSec = CMTimeGetSeconds(cursor)
+                let cursorSec = CMTimeGetSeconds(cursor) - mainStartSec
                 try compVideo.insertTimeRange(segRange, of: baseVideoTrack, at: cursor)
                 let segOutSec = max(0.12, seg.outDur)
                 compVideo.scaleTimeRange(
@@ -434,7 +445,7 @@ final class SpinRenderer {
             if let rt = revTrack, let ra = revAsset {
                 let revDur = ra.duration
                 let cursor = composition.duration
-                let turnSec = CMTimeGetSeconds(cursor)
+                let turnSec = CMTimeGetSeconds(cursor) - mainStartSec
                 try compVideo.insertTimeRange(CMTimeRange(start: .zero, duration: revDur), of: rt, at: cursor)
                 let revOut = max(0.25, revOutSec)
                 compVideo.scaleTimeRange(
@@ -444,7 +455,7 @@ final class SpinRenderer {
                 flashTimes.append(turnSec)
             }
 
-            let totalBuiltSec = CMTimeGetSeconds(composition.duration)
+            let totalBuiltSec = CMTimeGetSeconds(composition.duration) - mainStartSec
             if let bz = bestZoom, lowestRate < 0.9 {
                 zoomWindows.append(bz)
             } else if totalBuiltSec > 0.6 {
@@ -455,16 +466,18 @@ final class SpinRenderer {
             // once, as before; slowed, fast or reversed looks play it at real speed and repeat it until the video ends.
             if look.audio == "original",
                let srcAudio = baseAsset.tracks(withMediaType: .audio).first {
-                let videoSec = CMTimeGetSeconds(composition.duration)
+                let mainEnd = composition.duration
+                let videoSec = CMTimeGetSeconds(mainEnd) - mainStartSec
                 if motion == .original && !usesReverse && abs(videoSec - usedSec) < 0.05 {
                     if let compAudio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-                        try? compAudio.insertTimeRange(CMTimeRange(start: startTime, duration: durTime), of: srcAudio, at: .zero)
+                        try? compAudio.insertTimeRange(CMTimeRange(start: startTime, duration: durTime), of: srcAudio, at: mainStart)
                     }
                 } else {
                     originalSoundMix = attachRealSpeedSound(
                         srcAudio: srcAudio,
                         range: CMTimeRange(start: startTime, duration: durTime),
-                        to: composition
+                        to: composition,
+                        over: CMTimeRange(start: mainStart, end: mainEnd)
                     )
                 }
             }
@@ -475,12 +488,27 @@ final class SpinRenderer {
         }
 
         compVideo.preferredTransform = baseVideoTrack.preferredTransform
-        let outTotalSec = max(0.5, CMTimeGetSeconds(composition.duration))
+        let mainEnd = CMTimeRangeGetEnd(compVideo.timeRange)
+        let mainTotalSec = max(0.5, CMTimeGetSeconds(mainEnd) - mainStartSec)
 
-        // Attach background music when audio mode == "music"
+        let outroClip: EndClipReader? = options.outroURL.flatMap { EndClipReader(url: $0) }.flatMap { clip in
+            holdPlace(clip.duration, in: compVideo, at: mainEnd, from: baseVideoTrack, start: startTime, available: durTime) ? clip : nil
+        }
+        let outTotalSec = max(0.5, CMTimeGetSeconds(compVideo.timeRange.duration))
+
+        // A clip with sound of its own is heard as it is (not when the look is muted).
+        if look.audio != "none" {
+            introClip?.addSound(to: composition, at: .zero)
+            outroClip?.addSound(to: composition, at: mainEnd)
+        }
+
+        // Attach background music when audio mode == "music". It starts and ends with the spin next to a clip that has its own
+        // sound, and plays on over a silent clip.
         var audioMix: AVMutableAudioMix? = originalSoundMix
         if look.audio == "music", let musicURL = options.musicURL {
-            audioMix = attachMusic(url: musicURL, to: composition, volume: Float(max(0, min(100, look.volume))) / 100.0)
+            let musicStart = introClip?.hasSound == true ? mainStart : .zero
+            let musicEnd = outroClip?.hasSound == true ? mainEnd : CMTimeRangeGetEnd(compVideo.timeRange)
+            audioMix = attachMusic(url: musicURL, to: composition, over: CMTimeRange(start: musicStart, end: musicEnd), volume: Float(max(0, min(100, look.volume))) / 100.0)
         }
 
         // Pre-bake static Frame & Styled Text layers ONCE into GPU-ready CIImages
@@ -513,7 +541,17 @@ final class SpinRenderer {
                     request.finish(with: src, context: SpinRenderer.sharedCIContext)
                     return
                 }
-                let tSec = CMTimeGetSeconds(request.compositionTime)
+                let tSec = CMTimeGetSeconds(request.compositionTime) - mainStartSec      // counted from the start of the spin
+
+                // 0. Intro / outro: the clip alone, without the look, frame, text or effects of the spin
+                if tSec < -0.001 || tSec > mainTotalSec - 0.001 {
+                    let clip = tSec < 0 ? introClip : outroClip
+                    let clipSec = tSec < 0 ? tSec + mainStartSec : tSec - mainTotalSec
+                    if let img = clip?.frame(at: clipSec, targetSize: renderSize) {
+                        request.finish(with: img, context: SpinRenderer.sharedCIContext)
+                        return
+                    }
+                }
 
                 // 1. Aspect-fill + optional smooth Dynamic Zoom punch-in
                 let sx = renderSize.width / ext.width
@@ -572,7 +610,7 @@ final class SpinRenderer {
                 // 6. Styled Event Text (with optional smooth fade in/out)
                 if let tImg = textCI {
                     if fadeText {
-                        let fadeAlpha = SpinRenderer.computeTextFadeAlpha(t: tSec, total: outTotalSec)
+                        let fadeAlpha = SpinRenderer.computeTextFadeAlpha(t: tSec, total: mainTotalSec)
                         if fadeAlpha > 0.01 {
                             let faded = fadeAlpha < 0.99 ? SpinRenderer.applyAlpha(fadeAlpha, to: tImg) : tImg
                             outImg = faded.composited(over: outImg).cropped(to: canvasRect)
@@ -610,6 +648,8 @@ final class SpinRenderer {
         )
         switch writerResult {
         case .success(let writtenURL):
+            introClip?.close()
+            outroClip?.close()
             opticalReader?.close()
             cleanup(tempReverseURL)
             DispatchQueue.main.async {
@@ -619,6 +659,18 @@ final class SpinRenderer {
             return
         case .failure:
             try? FileManager.default.removeItem(at: outURL)
+            // Never lose the guest's edited video to an intro or outro: make it again without them.
+            if introClip != nil || outroClip != nil {
+                introClip?.close()
+                outroClip?.close()
+                opticalReader?.close()
+                cleanup(tempReverseURL)
+                var plain = options
+                plain.introURL = nil
+                plain.outroURL = nil
+                renderSync(sourceURL: sourceURL, options: plain, progress: progress, completion: completion)
+                return
+            }
         }
 
         // Fallback path: AVAssetExportSession (also decoupled via sourceTrackIDForFrameTiming = Invalid & empty metadata).
@@ -1125,19 +1177,19 @@ final class SpinRenderer {
 
     // MARK: - Background Music
 
-    private static func attachMusic(url: URL, to composition: AVMutableComposition, volume: Float = 0.85) -> AVMutableAudioMix? {
+    private static func attachMusic(url: URL, to composition: AVMutableComposition, over span: CMTimeRange, volume: Float = 0.85) -> AVMutableAudioMix? {
         let mAsset = AVURLAsset(url: url)
         guard let srcAudio = mAsset.tracks(withMediaType: .audio).first,
               let compAudio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
             return nil
         }
-        let targetDur = composition.duration
         let mDur = mAsset.duration
-        guard CMTimeGetSeconds(mDur) > 0.1, CMTimeGetSeconds(targetDur) > 0.1 else { return nil }
+        guard CMTimeGetSeconds(mDur) > 0.1, CMTimeGetSeconds(span.duration) > 0.1 else { return nil }
 
-        var cursor = CMTime.zero
-        while CMTimeCompare(cursor, targetDur) < 0 {
-            let remaining = CMTimeSubtract(targetDur, cursor)
+        let spanEnd = CMTimeRangeGetEnd(span)
+        var cursor = span.start
+        while CMTimeCompare(cursor, spanEnd) < 0 {
+            let remaining = CMTimeSubtract(spanEnd, cursor)
             let chunk = CMTimeCompare(mDur, remaining) <= 0 ? mDur : remaining
             do {
                 try compAudio.insertTimeRange(CMTimeRange(start: .zero, duration: chunk), of: srcAudio, at: cursor)
@@ -1147,14 +1199,15 @@ final class SpinRenderer {
             cursor = CMTimeAdd(cursor, chunk)
         }
 
-        let totalSec = CMTimeGetSeconds(targetDur)
+        let startSec = CMTimeGetSeconds(span.start)
+        let totalSec = CMTimeGetSeconds(span.duration)
         let vol = max(0.05, min(1.0, volume))
         let params = AVMutableAudioMixInputParameters(track: compAudio)
         if totalSec > 1.2 {
             let fadeIn = min(0.5, totalSec * 0.12)
             let fadeOut = min(0.9, totalSec * 0.18)
-            params.setVolumeRamp(fromStartVolume: 0.0, toEndVolume: vol, timeRange: CMTimeRange(start: .zero, duration: CMTime(seconds: fadeIn, preferredTimescale: 600)))
-            let fadeStart = CMTime(seconds: max(fadeIn, totalSec - fadeOut), preferredTimescale: 600)
+            params.setVolumeRamp(fromStartVolume: 0.0, toEndVolume: vol, timeRange: CMTimeRange(start: span.start, duration: CMTime(seconds: fadeIn, preferredTimescale: 600)))
+            let fadeStart = CMTime(seconds: startSec + max(fadeIn, totalSec - fadeOut), preferredTimescale: 600)
             params.setVolumeRamp(fromStartVolume: vol, toEndVolume: 0.0, timeRange: CMTimeRange(start: fadeStart, duration: CMTime(seconds: fadeOut, preferredTimescale: 600)))
         } else {
             params.setVolume(vol, at: .zero)
@@ -1164,14 +1217,249 @@ final class SpinRenderer {
         return mix
     }
 
+    // MARK: - Intro / Outro Clips
+
+    /// Longest intro or outro. Longer clips keep their first 5 s: guests want their spin, and the video must stay under the
+    /// 27 MB cloud upload limit.
+    static let endClipMaxSec: Double = 5.0
+
+    /// Turns a picked video into a small upright 30 fps MP4 of at most `endClipMaxSec`, once, so a render only has to read it.
+    /// A sound track that is silent is left out (many design apps add one), so the music plays on over the clip.
+    static func prepareEndClip(sourceURL: URL, completion: @escaping (Result<URL, Error>) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = prepareEndClipSync(sourceURL: sourceURL)
+            DispatchQueue.main.async { completion(result) }
+        }
+    }
+
+    private static func prepareEndClipSync(sourceURL: URL) -> Result<URL, Error> {
+        let asset = AVURLAsset(url: sourceURL, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        guard let srcVideo = asset.tracks(withMediaType: .video).first else {
+            return .failure(makeError("That file has no video in it."))
+        }
+        let srcSec = CMTimeGetSeconds(srcVideo.timeRange.duration)
+        guard srcSec.isFinite && srcSec >= 0.5 else {
+            return .failure(makeError("That video is too short. Use 1 to 5 seconds."))
+        }
+        let clipSec = min(srcSec, endClipMaxSec)
+        let range = CMTimeRange(start: srcVideo.timeRange.start, duration: CMTime(seconds: clipSec, preferredTimescale: 600))
+
+        let comp = AVMutableComposition()
+        guard let compVideo = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+            return .failure(makeError("Could not open that video."))
+        }
+        do {
+            try compVideo.insertTimeRange(range, of: srcVideo, at: .zero)
+        } catch {
+            return .failure(error)
+        }
+        compVideo.preferredTransform = srcVideo.preferredTransform
+        if let srcAudio = asset.tracks(withMediaType: .audio).first, isAudible(srcAudio, of: asset, range: range) {
+            let soundRange = CMTimeRangeGetIntersection(range, otherRange: srcAudio.timeRange)
+            if CMTimeGetSeconds(soundRange.duration) > 0.05,
+               let compAudio = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+                try? compAudio.insertTimeRange(soundRange, of: srcAudio, at: CMTimeSubtract(soundRange.start, range.start))
+            }
+        }
+
+        let oriented = srcVideo.naturalSize.applying(srcVideo.preferredTransform)
+        let rawW = abs(oriented.width)
+        let rawH = abs(oriented.height)
+        guard rawW.isFinite && rawH.isFinite && rawW > 1 && rawH > 1 else {
+            return .failure(makeError("Could not read the size of that video."))
+        }
+        let scaleDown = min(1.0, 1080.0 / min(rawW, rawH), 1920.0 / max(rawW, rawH))
+        let renderSize = CGSize(
+            width: max(2, (Int((rawW * scaleDown).rounded()) / 2) * 2),
+            height: max(2, (Int((rawH * scaleDown).rounded()) / 2) * 2)
+        )
+        let videoComp = AVMutableVideoComposition(asset: comp) { request in
+            autoreleasepool {
+                request.finish(with: SpinRenderer.fill(request.sourceImage, size: renderSize), context: SpinRenderer.sharedCIContext)
+            }
+        }
+        videoComp.renderSize = renderSize
+        videoComp.frameDuration = CMTime(value: 1, timescale: outputFps)
+        videoComp.sourceTrackIDForFrameTiming = kCMPersistentTrackID_Invalid
+
+        let outURL = FileManager.default.temporaryDirectory.appendingPathComponent("pb4u-endclip-\(UUID().uuidString).mp4")
+        return exportStrict30FpsMP4(
+            composition: comp,
+            videoComp: videoComp,
+            audioMix: nil,
+            renderSize: renderSize,
+            effectiveQuality: 1080,
+            outTotalSec: clipSec,
+            outURL: outURL,
+            progress: nil
+        )
+    }
+
+    /// True when the track has any sound louder than about -50 dB.
+    private static func isAudible(_ track: AVAssetTrack, of asset: AVAsset, range: CMTimeRange) -> Bool {
+        guard let reader = try? AVAssetReader(asset: asset) else { return true }
+        reader.timeRange = range
+        let out = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            AVFormatIDKey: Int(kAudioFormatLinearPCM),
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false
+        ])
+        guard reader.canAdd(out) else { return true }
+        reader.add(out)
+        guard reader.startReading() else { return true }
+        defer { reader.cancelReading() }
+        while let sample = out.copyNextSampleBuffer() {
+            guard let block = CMSampleBufferGetDataBuffer(sample) else { continue }
+            let bytes = CMBlockBufferGetDataLength(block)
+            guard bytes >= 2 else { continue }
+            var pcm = [Int16](repeating: 0, count: bytes / 2)
+            let status = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: pcm.count * 2, destination: &pcm)
+            if status == kCMBlockBufferNoErr && pcm.contains(where: { $0 > 100 || $0 < -100 }) { return true }
+        }
+        return false
+    }
+
+    /// Puts `duration` of the recording's own frames into the video track at `at`. False (and nothing added) if it fails.
+    private static func holdPlace(
+        _ duration: CMTime,
+        in track: AVMutableCompositionTrack,
+        at: CMTime,
+        from source: AVAssetTrack,
+        start: CMTime,
+        available: CMTime
+    ) -> Bool {
+        let used = CMTimeCompare(duration, available) <= 0 ? duration : available
+        do {
+            try track.insertTimeRange(CMTimeRange(start: start, duration: used), of: source, at: at)
+        } catch {
+            return false
+        }
+        if CMTimeCompare(used, duration) < 0 {
+            track.scaleTimeRange(CMTimeRange(start: at, duration: used), toDuration: duration)
+        }
+        return true
+    }
+
+    /// The picture scaled to cover `size`, centred.
+    private static func fill(_ img: CIImage, size: CGSize) -> CIImage {
+        return place(img, size: size, scale: max(size.width / max(1, img.extent.width), size.height / max(1, img.extent.height)))
+    }
+
+    private static func place(_ img: CIImage, size: CGSize, scale: CGFloat) -> CIImage {
+        let ext = img.extent
+        let tx = (size.width - ext.width * scale) * 0.5 - ext.origin.x * scale
+        let ty = (size.height - ext.height * scale) * 0.5 - ext.origin.y * scale
+        return img.transformed(by: CGAffineTransform(a: scale, b: 0, c: 0, d: scale, tx: tx, ty: ty))
+            .cropped(to: CGRect(origin: .zero, size: size))
+    }
+
+    /// Reads a prepared intro or outro in step with the render. Held on its last frame if asked for more.
+    private final class EndClipReader {
+        let duration: CMTime            // whole 30 fps frames
+        let hasSound: Bool
+        private let asset: AVURLAsset
+        private let track: AVAssetTrack
+        private let soundTrack: AVAssetTrack?
+        private var reader: AVAssetReader?
+        private var output: AVAssetReaderTrackOutput?
+        private var lastImage: CIImage?
+        private var lastSec: Double = -1.0
+        private let lock = NSLock()
+
+        init?(url: URL) {
+            guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+            let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+            guard let track = asset.tracks(withMediaType: .video).first else { return nil }
+            let sec = CMTimeGetSeconds(track.timeRange.duration)
+            guard sec.isFinite && sec > 0.2 else { return nil }
+            let frames = Int64((min(sec, SpinRenderer.endClipMaxSec) * Double(SpinRenderer.outputFps)).rounded())
+            self.duration = CMTime(value: frames * 600 / Int64(SpinRenderer.outputFps), timescale: 600)
+            self.asset = asset
+            self.track = track
+            self.soundTrack = asset.tracks(withMediaType: .audio).first
+            self.hasSound = soundTrack != nil
+            restart()
+            if reader == nil { return nil }     // cannot be read: make the video without it
+        }
+
+        func addSound(to composition: AVMutableComposition, at start: CMTime) {
+            guard let src = soundTrack else { return }
+            let range = CMTimeRangeGetIntersection(CMTimeRange(start: .zero, duration: duration), otherRange: src.timeRange)
+            guard CMTimeGetSeconds(range.duration) > 0.05,
+                  let compAudio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { return }
+            try? compAudio.insertTimeRange(range, of: src, at: CMTimeAdd(start, range.start))
+        }
+
+        private func restart() {
+            reader?.cancelReading()
+            reader = nil
+            output = nil
+            lastSec = -1.0
+            guard let r = try? AVAssetReader(asset: asset) else { return }
+            let out = AVAssetReaderTrackOutput(track: track, outputSettings: [
+                kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA)
+            ])
+            out.alwaysCopiesSampleData = false
+            guard r.canAdd(out) else { return }
+            r.add(out)
+            guard r.startReading() else { return }
+            reader = r
+            output = out
+        }
+
+        func frame(at sec: Double, targetSize: CGSize) -> CIImage? {
+            lock.lock()
+            defer { lock.unlock() }
+            if reader == nil || sec < lastSec - 0.05 { restart() }
+            // At the end of the clip copyNextSampleBuffer gives nil and the last picture stays.
+            while lastSec < sec - 0.015, let sample = output?.copyNextSampleBuffer() {
+                autoreleasepool {
+                    if let pb = CMSampleBufferGetImageBuffer(sample) {
+                        lastImage = CIImage(cvPixelBuffer: pb)
+                        lastSec = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample))
+                    }
+                }
+            }
+            guard let img = lastImage, img.extent.width > 0, img.extent.height > 0 else { return nil }
+
+            // Nearly the same shape as the video: fill it. Another shape (a wide clip in a tall video): show all of it over a
+            // blurred copy, so a logo or names are never cut off.
+            let fitScale = min(targetSize.width / img.extent.width, targetSize.height / img.extent.height)
+            let fillScale = max(targetSize.width / img.extent.width, targetSize.height / img.extent.height)
+            if fillScale / fitScale < 1.12 { return SpinRenderer.fill(img, size: targetSize) }
+            let small = CGSize(width: targetSize.width / 8, height: targetSize.height / 8)
+            let back = SpinRenderer.fill(img, size: small)
+                .clampedToExtent()
+                .applyingGaussianBlur(sigma: 5)
+                .cropped(to: CGRect(origin: .zero, size: small))
+            let dim = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0.35)).cropped(to: CGRect(origin: .zero, size: targetSize))
+            return SpinRenderer.place(img, size: targetSize, scale: fitScale)
+                .composited(over: dim)
+                .composited(over: SpinRenderer.fill(back, size: targetSize))
+                .cropped(to: CGRect(origin: .zero, size: targetSize))
+        }
+
+        func close() {
+            lock.lock()
+            reader?.cancelReading()
+            reader = nil
+            output = nil
+            lastImage = nil
+            lock.unlock()
+        }
+    }
+
     // MARK: - Original Sound at Real Speed
 
-    /// Lays the camera's own sound under a re-timed video at real speed: [range] of [srcAudio] repeats until the video
+    /// Lays the camera's own sound under a re-timed video at real speed: [range] of [srcAudio] repeats until [span]
     /// ends, never scaled with the picture. Each join dips (0.3 s out, 0.15 s in) so it does not click, and the track
     /// fades out over the last ~1.2 s. Returns the volume mix, or nil when no sound could be added.
-    private static func attachRealSpeedSound(srcAudio: AVAssetTrack, range: CMTimeRange, to composition: AVMutableComposition) -> AVMutableAudioMix? {
-        let targetDur = composition.duration
-        let totalSec = CMTimeGetSeconds(targetDur)
+    private static func attachRealSpeedSound(srcAudio: AVAssetTrack, range: CMTimeRange, to composition: AVMutableComposition, over span: CMTimeRange) -> AVMutableAudioMix? {
+        let startSec = CMTimeGetSeconds(span.start)
+        let totalSec = CMTimeGetSeconds(span.duration)
+        let spanEnd = CMTimeRangeGetEnd(span)
         let seg = CMTimeRangeGetIntersection(range, otherRange: srcAudio.timeRange)
         let segSec = CMTimeGetSeconds(seg.duration)
         guard totalSec.isFinite, totalSec > 0.1, segSec.isFinite, segSec > 0.1,
@@ -1179,10 +1467,10 @@ final class SpinRenderer {
             return nil
         }
 
-        var cursor = CMTime.zero
+        var cursor = span.start
         var joins: [Double] = []
-        while CMTimeCompare(cursor, targetDur) < 0 {
-            let remaining = CMTimeSubtract(targetDur, cursor)
+        while CMTimeCompare(cursor, spanEnd) < 0 {
+            let remaining = CMTimeSubtract(spanEnd, cursor)
             let chunk = CMTimeCompare(seg.duration, remaining) <= 0 ? seg.duration : remaining
             do {
                 try compAudio.insertTimeRange(CMTimeRange(start: seg.start, duration: chunk), of: srcAudio, at: cursor)
@@ -1190,9 +1478,9 @@ final class SpinRenderer {
                 break
             }
             cursor = CMTimeAdd(cursor, chunk)
-            if CMTimeCompare(cursor, targetDur) < 0 { joins.append(CMTimeGetSeconds(cursor)) }
+            if CMTimeCompare(cursor, spanEnd) < 0 { joins.append(CMTimeGetSeconds(cursor)) }
         }
-        if CMTimeCompare(cursor, .zero) <= 0 {
+        if CMTimeCompare(cursor, span.start) <= 0 {
             composition.removeTrack(compAudio)
             return nil
         }
@@ -1201,8 +1489,8 @@ final class SpinRenderer {
         let params = AVMutableAudioMixInputParameters(track: compAudio)
         let ts: CMTimeScale = 600
         let fadeOut = min(1.2, totalSec * 0.18)
-        let fadeOutStart = max(0.0, totalSec - fadeOut)
-        var lastEnd = 0.0
+        let fadeOutStart = startSec + max(0.0, totalSec - fadeOut)
+        var lastEnd = startSec
         if segSec > 0.6 {
             for j in joins {
                 let dipStart = j - 0.3

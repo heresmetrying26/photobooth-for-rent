@@ -584,7 +584,7 @@ class LocalShareServer {
         sendResponse(sock, status: 404, type: "text/plain", body: Data("Not Found".utf8), headOnly: headOnly)
     }
 
-    // A still of a video near the 1 s mark, longest side 360, kept in the event folder's .thumbs (made again if the video is newer).
+    // A still from the middle of a video (its start can be the same intro for every guest), longest side 360, kept in the event folder's .thumbs (made again if the video is newer).
     // A grid of <video> tiles makes an iPad download part of every big video: later tiles stay black and the tapped one loads slowly.
     private func videoThumbJpeg(_ fileUrl: URL) -> Data? {
         let fm = FileManager.default
@@ -602,7 +602,7 @@ class LocalShareServer {
             gen.maximumSize = CGSize(width: 360, height: 360)
             gen.requestedTimeToleranceBefore = CMTime(seconds: 1, preferredTimescale: 600)
             gen.requestedTimeToleranceAfter = CMTime(seconds: 1, preferredTimescale: 600)
-            var cg: CGImage? = try? gen.copyCGImage(at: CMTime(seconds: 1, preferredTimescale: 600), actualTime: nil)
+            var cg: CGImage? = try? gen.copyCGImage(at: CMTimeMultiplyByFloat64(asset.duration, multiplier: 0.5), actualTime: nil)
             if cg == nil { cg = try? gen.copyCGImage(at: .zero, actualTime: nil) }
             guard let img = cg, let jpg = UIImage(cgImage: img).jpegData(compressionQuality: 0.72) else { return nil }
             try? fm.createDirectory(at: tdir, withIntermediateDirectories: true)
@@ -730,8 +730,9 @@ class LocalShareServer {
             let name = photo.lastPathComponent
             let encName = urlEsc(name)
             let lower = name.lowercased()
-            let isVideo = lower.hasSuffix(".mp4") || lower.hasSuffix(".webm") || lower.hasSuffix(".mov") || lower.hasSuffix(".m4v")
-            if isVideo {
+            // Other videos get a still from /t/, like photos.
+            let isWebm = lower.hasSuffix(".webm")
+            if isWebm {
                 itemsHtml += """
                 <div class="card">
                     <a href="/e/\(folder.slug)/p/\(encName)">

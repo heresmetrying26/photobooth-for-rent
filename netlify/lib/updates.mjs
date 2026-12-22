@@ -492,6 +492,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-22', title: '360 Arm Cam 1.0.15 for Android: GoPro picture fills your frame, and a Rotate button', for: ['android'],
+    items: [
+      '🖼️ The GoPro live picture now fills your portrait, square or landscape frame and shows what the finished video will keep. Before, it was a small wide picture behind the frame.',
+      '🔄 New Rotate button for the GoPro, at the bottom next to the eye button. If the picture is lying on its side, tap it until it is upright. It turns the live picture and the finished video, and the tablet remembers your choice.',
+      '📐 For portrait videos, stand the GoPro on its side on the arm. The whole picture is used, so guests are less likely to be cut off. With the GoPro lying flat, only about the middle third is kept.',
+      '🧪 Please do one short test spin after you change Rotate, and check the finished video. Rotate works in Standalone 360. Clips sent to the Laptop 360 Desk are not turned by it.'
+    ]
+  },
+  {
     date: '2026-12-22', title: 'Android 1.2.120 & Laptop app: Online Mode in the 5-day free trial', for: ['app', 'android'], android: '1.2.120',
     items: [
       '☁️ The 5-day free trial (code TRIAL) can now try Online Mode as well as Offline Mode. In Online Mode photos upload to Google Drive, a copy stays on your device, and guests can open the QR with any internet connection.',

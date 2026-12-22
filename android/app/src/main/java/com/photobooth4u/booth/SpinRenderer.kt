@@ -111,6 +111,8 @@ object SpinRenderer {
         val customOverlayBitmap: Bitmap? = null,
         val customOverlayKey: String = "",
         val musicFile: File? = null,
+        /** The operator's GoPro Rotate setting (90 / 180 / 270, clockwise), used in place of the direction saved in the clip; 0 = go by the clip. */
+        val rotateOverrideDeg: Int = 0,
         val trimStartSec: Double = 0.25,
         val maxSourceSec: Double = 30.0
     )
@@ -154,6 +156,19 @@ object SpinRenderer {
         }, "pb-spin-render").apply { isDaemon = true }.start()
     }
 
+    /**
+     * Clockwise turn for a clip: what the clip says, unless the operator set one with the GoPro Rotate button. It replaces the clip's own
+     * value and is never added to it: a GoPro stood on its side (Orientation = Auto) already saves 90 or 270 in the clip, while its live
+     * picture stays lying down, so adding the operator's 90 would turn the finished video upside down.
+     * A clip stored as a tall picture is already upright, so a quarter turn is not applied to it.
+     */
+    fun resolveClipRotation(clipDeg: Int, overrideDeg: Int, codedW: Int, codedH: Int): Int {
+        val o = ((overrideDeg % 360) + 360) % 360
+        if (o == 0) return clipDeg
+        if (codedH > codedW && o != 180) return clipDeg
+        return o
+    }
+
     private fun renderSync(
         ctx: Context,
         sourceFile: File,
@@ -185,6 +200,7 @@ object SpinRenderer {
         if (srcWidth <= 0 || srcHeight <= 0 || totalDurSec <= 0.15) {
             throw IllegalStateException("Could not read captured video dimensions.")
         }
+        rotationDeg = resolveClipRotation(rotationDeg, options.rotateOverrideDeg, srcWidth, srcHeight)
 
         val studioLook = options.look
         val motion = MotionPreset.fromId(studioLook.preset)

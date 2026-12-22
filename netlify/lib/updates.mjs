@@ -492,6 +492,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-22', title: '360 Arm Cam 1.0.15 for iPhone & iPad: use a GoPro as the 360 camera', for: ['ipad'],
+    items: [
+      '🎥 New: a GoPro can now be the camera of the 360 Arm Cam on an iPhone or iPad. It works with a HERO10 Black or newer (HERO11, HERO12 and HERO13 too). The GoPro records while the arm spins, and when the spin ends the clip is copied to the iPhone or iPad and turned into your 360 video.',
+      '📶 It connects over the GoPro’s own Wi-Fi, because an iPhone or iPad cannot use the GoPro’s USB cable. On the GoPro choose Connections, then Connect Device, then GoPro App. Then join the GoPro’s Wi-Fi in the Settings of your iPhone or iPad, come back to 360 Arm Cam and tap GoPro. A short guide opens the first time, and any time you tap the GoPro message on the screen.',
+      '⚠️ While the iPhone or iPad is on the GoPro’s Wi-Fi, guests cannot scan the QR to download, and it cannot reach your Laptop 360 Desk. Switch back to your normal Wi-Fi to share the video. The screen shows no live picture from the GoPro, so frame the shot on the GoPro’s own screen first.',
+      '🧪 This is new, so please test your iPhone or iPad and GoPro together before an event. On the GoPro choose Video, 1080p at 60 or 120 frames per second with the Standard option, and set Auto Power Off to Never. HERO8 and older, the MAX and the 2024 HERO do not work. The full guide is on our website under Downloads.'
+    ]
+  },
+  {
     date: '2026-12-22', title: '360 Arm Cam 1.0.14 for Android: use a GoPro as the 360 camera', for: ['android'],
     items: [
       '🎥 New: a GoPro can now be the camera of the 360 Arm Cam on an Android tablet. It works with a HERO10 Black or newer (HERO11, HERO12 and HERO13 too). You see the live picture on the tablet, the GoPro records while the arm spins, and when the spin ends the clip is copied to the tablet and turned into your 360 video, with the usual QR share.',

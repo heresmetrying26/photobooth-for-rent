@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-22 - iOS 360 Arm Cam: GoPro as the 360 camera over the GoPro Wi-Fi (unreleased, branch `gopro-360-ios`; planned tag `spinarm-ios-v1.0.15`; NOT tested on a device or a GoPro)
+
+- **Why:** the Android 360 app got a GoPro lens (1.0.14). A client asked about iOS too; `ios/photobooth4u/SpinArmViewController.swift` had no GoPro code (only the Roving DSLR Bridge talks to a GoPro, for photos).
+- **Change:** `SpinArmViewController` has a fourth lens "GoPro" (`LensChoice.gopro`, 4th segment). New class `SpinGoProCamera` at the end of the file: `open()` (state, info, Video preset group 1000, remember the clips already on the card), `ping()`, `startRecording()` (`shutter/start`, 2 tries), `stopRecording()` (`shutter/stop`, 3 tries 0.8 s apart for the HERO13 stall), `newClipPath()` (media list, up to 12 s), `download()` (to `<name>.part`, then renamed; 3 tries; stall guard 25 s; size must match the announced length). Clip goes to `<pending dir>/360_<time>.mp4` and then through the normal `fileOutput(_:didFinishRecordingTo:...)` path, so render, upload and share are unchanged.
+- **Wi-Fi only, by design:** iPadOS / iOS do not bring up the GoPro USB network, so the device must join the GoPro Wi-Fi (camera: Connections > Connect Device > GoPro App; camera is 10.5.5.9). While joined, the device has no internet: no guest QR share and no Laptop 360 Desk link (the render still happens on the device).
+- **No live picture:** the built-in camera session is stopped and a note panel (`goproPanel`) replaces the preview. Tap it for the guide (`showGoProGuide`, once automatically the first time). Exposure lock and tap-to-focus are off in GoPro mode.
+- **Both targets:** the code is in the shared file, so the standalone `SpinArm360` app (tag `spinarm-ios-v*`) and the main photobooth4u iOS app (its 360 Arm Camera) both get it. Only the standalone app is released for now; the main app gets it on its next iPad release (note for that release). Both `Info.plist` Local Network texts now mention the GoPro.
+- **Checks:** built in CI with the "360 Arm Cam iOS app" workflow (manual run, no release) to prove it compiles. Not run on an iPhone / iPad or with a GoPro.
+- **Known limits:** same as Android for recording (start lags the arm by about 1 s, next spin waits for the copy, clips stay on the card, MAX 2 `.360` files not handled), plus no live picture and no QR share while on the GoPro Wi-Fi.
+- **Website:** `/how-to-360-gopro-android/` now has an iPhone & iPad section; `NOTES` has a "360 Arm Cam 1.0.15 for iPhone & iPad" entry.
+
 ## 2026-12-22 - Release 360 Arm Cam Android 1.0.14 (`spinarm-android-v1.0.14`): GoPro as the 360 camera (compiles in CI; NOT tested on a tablet or a GoPro)
 
 - **Why (client, Messenger 2026-12-21):** a 360 booth owner asked whether an Android tablet with a GoPro over OTG works. It did not: `SpinArmActivity` only listed Camera2 front / back lenses, and the booth page's Record 360 panel (GoPro over USB, `/camera/movie/*`) is laptop only (the Android app hides the 360 desk, `spinFab`, and `UsbCameraHelper` has no movie routes).

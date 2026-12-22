@@ -13,6 +13,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Connection:** a still picture (5 s) restarts the stream once per 30 s before `markGone`; keep-alive failures do not count while recording, copying or while pictures arrive; `relink()` finds the same camera again (serial) if the USB network changes during stop / copy; `movieStart` does not wait for a stream restart; the 360 screen keeps the GoPro for 90 s when covered (QR screen).
 - **Diagnostics:** `SpinDiag` (log file `files/diag/spin360.log`, 160 KB, crash stack traces, counters), Settings > Diagnostics (verdict, Send report as .txt, Copy). Never logged: access codes, licence, Wi-Fi, event names, GoPro serial.
 - **Test:** `scripts/test-gopro-stream/Main.kt` with a 20 s 1080p30 10 Mbit clip, 40 of 19,509 datagrams dropped: old way 117 of 598 shown pictures broken, new way 0 broken (139 held). 174 dropped: 400 broken against 0 (417 held).
+- **Read-through of the whole GoPro path (same release):**
+  - `PBLocal.pickLanAddress` could return the tablet's address on the GoPro's USB network (eth0 172.2X.1YZ.5x): always with no Wi-Fi, and with a hotspot on an unlisted interface name or 172.x Wi-Fi. Guest QR and station address then opened nothing. `isGoProLink` skips it, and 10.5.5.x (the GoPro's own Wi-Fi). Checked with 8 cases, old and new code.
+  - Recording clock started before the camera did (webcam off, media list, shutter): fixed-length clips were short. Now `goproRolling`; stop rules wait for it; the screen says Starting the GoPro.
+  - Card list is read after connecting and after each clip, not at the start of a spin; newest clip picked by `cre`.
+  - `readiness()` (SD status 33 / space 54, heat 6, battery 70), tablet storage, `warnAboutClip` (`findDecoderForFormat`, larger than 2000 px), once per screen.
+  - `ACTION_USB_DEVICE_DETACHED` for vendor 0x2672 ends the wait for time-outs (ignored while recording / copying). Stale `.part` files removed at start.
+  - Guide: H.264 advice was wrong for HERO11 and newer (120 fps and 10-bit are HEVC there): now 1080p60, 8-bit. Tablet must be on the arm.
+  - Known limits, not changed: next spin waits for the copy; `Rotate` not applied to Laptop Desk clips; standalone QR links are Wi-Fi only; a tablet that feeds the GoPro cannot charge without a powered hub.
 - **Not known:** how often each GoPro model sends a keyframe in webcam mode. If longer than 3 s, a loss still shows broken pictures after the hold (`held too long` in the report).
 
 ## 2026-12-22 - 360 Arm Cam Android 1.0.15 (`spinarm-android-v1.0.15`): GoPro preview fills the frame, GoPro Rotate button (NOT tested on a tablet or a GoPro)

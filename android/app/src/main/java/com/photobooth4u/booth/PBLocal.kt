@@ -149,11 +149,18 @@ class PBLocal(private val ctx: Context) {
          * Picks the address guests' phones can reach out of (interface name, IPv4) pairs: a private address
          * on a Wi-Fi / hotspot / Ethernet interface; mobile data, VPN and virtual interfaces lose.
          */
+        private val GOPRO_USB = Regex("^172\\.2\\d\\.1\\d\\d\\.5\\d$")
+
+        /** The tablet's own address on a GoPro's USB network (172.2X.1YZ.5x) or on the GoPro's Wi-Fi (10.5.5.x). */
+        fun isGoProLink(name: String, ip: String): Boolean =
+            ip.startsWith("10.5.5.") || (GOPRO_USB.matches(ip) && !name.startsWith("wlan") && !name.startsWith("swlan") && !name.startsWith("ap"))
+
         fun pickLanAddress(candidates: List<Pair<String, String>>): String? {
             var best: String? = null
             var bestScore = -100
             for ((rawName, ip) in candidates) {
                 val name = rawName.lowercase(Locale.ROOT)
+                if (isGoProLink(name, ip)) continue     // the cable to a GoPro (or its own Wi-Fi): guests can never reach the tablet there
                 var score = when {
                     ip.startsWith("192.168.") -> 3
                     ip.startsWith("10.") -> 2

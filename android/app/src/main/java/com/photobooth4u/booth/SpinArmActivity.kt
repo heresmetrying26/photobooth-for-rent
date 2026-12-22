@@ -105,7 +105,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         private const val GOPRO_GUIDE =
             "1. Camera: a HERO10 Black or newer (also the HERO11 Mini, HERO12 and HERO13). A HERO9 Black needs firmware 1.70 and usually works only over Wi-Fi. " +
                 "HERO8 and older, the MAX and the 2024 HERO do not work.\n\n" +
-                "2. On the GoPro: choose Video mode, set 1080p at 60 or 120 fps with the Standard (H.264) option, set Auto Power Off to Never, " +
+                "2. On the GoPro: choose Video mode, 1080p at 60 fps, Bit Depth 8-bit, and the H.264 choice if your GoPro has one. Set Auto Power Off to Never, " +
                 "and use an SD card with free space. The clip is also kept on the GoPro's card.\n\n" +
                 "3. Switch the GoPro on and plug it into the tablet with a USB-C data cable (not a charge-only cable). The live picture shows in a few seconds.\n\n" +
                 "4. For a portrait video, stand the GoPro on its side on the arm. If the live picture is lying down, tap ↻ Rotate until it is upright. " +
@@ -286,6 +286,10 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     @Volatile private var spinVisible = false
     private var lastGoproBusyToastAt = 0L
     private var lastGoproMsg = ""
+    /** The GoPro really is recording (it needs a second or two after the start signal). */
+    private var goproRolling = false
+    private var goproClipWarned = false
+    private var goproUsbReceiver: android.content.BroadcastReceiver? = null
     private val goproExec = Executors.newSingleThreadExecutor { r -> Thread(r, "pb-spin-gopro").also { it.isDaemon = true } }
     private lateinit var goproBox: FrameLayout      // black, whole screen: hides the tablet-camera preview behind the GoPro picture
     private lateinit var goproView: ImageView       // the GoPro picture, laid over the area the finished video keeps
@@ -426,6 +430,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         store = PBLocal.ensureActive(applicationContext)
         PBLocal.ensureShareServer(applicationContext)
         SpinDiag.init(this)
+        watchGoProCable()
         SpinDiag.log("360 screen opened, v" + AppUpdater.installedVersion(this))
         appUpdater = AppUpdater(this)
         val curVer = AppUpdater.installedVersion(this)
@@ -506,6 +511,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         studioSheet.release()
         try { previewExecutor.shutdownNow() } catch (_: Exception) { }
         closeCamera()
+        goproUsbReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) { } }
+        goproUsbReceiver = null
         mainHandler.removeCallbacks(goproLetGo)
         releaseGoPro()
         goproExec.shutdown()      // lets a clip that is still being copied finish; it is rendered the next time the app opens
@@ -1303,6 +1310,13 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                     setGoProNote("")
                     startGoProPreview()
                     showToast(g.name() + " connected")
+                    goproRun {
+                        val warn = g.readiness().ifEmpty { if (filesDir.usableSpace < 1_000_000_000L) "This tablet is almost full: free some storage." else "" }
+                        if (warn.isNotEmpty()) {
+                            SpinDiag.log("Warning: $warn")
+                            mainHandler.post { if (!isFinishing && !isDestroyed) showToast("⚠ $warn") }
+                        }
+                    }
                 } else {
                     setGoProNote(msg + "\n\nTap GoPro again to retry.")
                     scheduleGoProRetry()
@@ -1416,6 +1430,58 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
     }
 
+    /** Says once when the GoPro's settings make clips this tablet cannot decode, or that render slowly. */
+    private fun warnAboutClip(f: File) {
+        if (goproClipWarned) return
+        val ex = android.media.MediaExtractor()
+        var msg = ""
+        try {
+            ex.setDataSource(f.absolutePath)
+            for (i in 0 until ex.trackCount) {
+                val fmt = ex.getTrackFormat(i)
+                val mime = fmt.getString(android.media.MediaFormat.KEY_MIME) ?: continue
+                if (!mime.startsWith("video/")) continue
+                val w = fmt.getInteger(android.media.MediaFormat.KEY_WIDTH)
+                val h = fmt.getInteger(android.media.MediaFormat.KEY_HEIGHT)
+                val profile = if (fmt.containsKey(android.media.MediaFormat.KEY_PROFILE)) fmt.getInteger(android.media.MediaFormat.KEY_PROFILE) else -1
+                fmt.setString(android.media.MediaFormat.KEY_FRAME_RATE, null)
+                val ok = try { android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).findDecoderForFormat(fmt) != null } catch (_: Exception) { true }
+                SpinDiag.log("Clip format: $mime profile $profile, this tablet can decode it: $ok")
+                msg = when {
+                    !ok -> "This tablet may not read the GoPro's clips. On the GoPro set 1080p, 60 fps, Bit Depth 8-bit."
+                    max(w, h) > 2000 -> "The GoPro records in ${w}x$h: set it to 1080p so videos are ready faster."
+                    else -> ""
+                }
+                break
+            }
+        } catch (_: Exception) {
+        } finally {
+            try { ex.release() } catch (_: Exception) { }
+        }
+        if (msg.isEmpty()) return
+        goproClipWarned = true
+        SpinDiag.log("Warning: $msg")
+        mainHandler.post { if (!isFinishing && !isDestroyed) showToast("⚠ $msg") }
+    }
+
+    /** A pulled GoPro cable is noticed at once, instead of after 15 to 30 seconds of a frozen picture. */
+    private fun watchGoProCable() {
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: Intent?) {
+                @Suppress("DEPRECATION")
+                val d = i?.getParcelableExtra<android.hardware.usb.UsbDevice>(android.hardware.usb.UsbManager.EXTRA_DEVICE) ?: return
+                if (d.vendorId != 0x2672) return
+                SpinDiag.log("GoPro cable: Android says unplugged (recording or copying: $goproBusy)")
+                if (goproBusy) return        // a short break while it records: the clip is on its card, movieStop looks for the camera again
+                gopro?.unplugged()
+            }
+        }
+        try {
+            androidx.core.content.ContextCompat.registerReceiver(this, r, android.content.IntentFilter(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+            goproUsbReceiver = r
+        } catch (_: Exception) { }
+    }
+
     private fun logRender(startedAt: Long, res: Result<File>) {
         SpinDiag.renders++
         val err = res.exceptionOrNull()
@@ -1488,6 +1554,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private fun beginGoProRecording() {
         val g = gopro ?: return
         goproBusy = true
+        goproRolling = false
         if (phase == ArmPhase.RENDERING) moveOnScreenRenderToBackground()
         phase = ArmPhase.RECORDING
         recordingStartedAt = System.currentTimeMillis()
@@ -1501,6 +1568,11 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         goproRun {
             try {
                 g.movieStart()
+                // Count from the moment the camera records: with a fixed 8 s the clip used to be 1 to 2 seconds too short.
+                mainHandler.post {
+                    goproRolling = true
+                    if (phase == ArmPhase.RECORDING) { recordingStartedAt = System.currentTimeMillis(); updateUIState() }
+                }
             } catch (e: Exception) {
                 val msg = goproErrorText(e)
                 mainHandler.post {
@@ -1556,7 +1628,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 SpinDiag.log("Clip not saved: $err")
                 null
             }
-            if (done != null) { SpinDiag.clips++; logClip(done) }
+            if (done != null) { SpinDiag.clips++; logClip(done); warnAboutClip(done) }
             val errText = err
             mainHandler.post {
                 goproSaving = false
@@ -1684,6 +1756,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
      *  that cannot be read (recording cut off by a crash) is removed instead of being sent to the station. */
     private fun queueLeftoverStandaloneClips() {
         if (!isStandaloneMode || isFinishing || isDestroyed) return
+        // Half-copied GoPro clips from a closed app (the whole clip is still on the GoPro's card).
+        if (!goproBusy) standaloneRawDir().listFiles()?.filter { it.name.endsWith(".part") }?.forEach { try { it.delete() } catch (_: Exception) { } }
         val leftovers = standaloneRawDir().listFiles()
             ?.filter { it.isFile && it.name.startsWith("raw_360_") && it.name.endsWith(".mp4") }
             ?.filter { it != currentRecordingFile && !rawClipsInFlight.contains(it.absolutePath) }
@@ -1866,6 +1940,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 }
             }
             ArmPhase.RECORDING -> {
+                if (goproMode && !goproRolling) return
                 val recElapsed = (now - recordingStartedAt) / 1000.0
                 if (recElapsed >= armConfig.maxSec) {
                     stopRecording("max_duration")
@@ -3937,7 +4012,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 val el = max(0L, System.currentTimeMillis() - recordingStartedAt)
                 val sec = el / 1000
                 val tenth = (el % 1000) / 100
-                centerTitleLabel.text = String.format(Locale.US, "● REC %02d:%02d.%d", sec / 60, sec % 60, tenth)
+                centerTitleLabel.text = if (goproMode && !goproRolling) "Starting the GoPro…" else String.format(Locale.US, "● REC %02d:%02d.%d", sec / 60, sec % 60, tenth)
                 centerSubLabel.text = if (armConfig.stopMode == "fixed") "Fixed ${armConfig.fixedSec.toInt()}s · ${if (goproMode) "GoPro" else "$activeFps fps"}"
                 else "Auto-stops when arm stops + ${armConfig.tailSec}s tail"
                 stateBanner.text = "Recording 360 spin…"

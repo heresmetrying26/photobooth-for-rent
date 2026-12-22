@@ -496,6 +496,8 @@ export const NOTES = [
     items: [
       '🎥 The GoPro live picture no longer breaks into blocks or wrong colours when some of its data is lost on the way to the tablet. The app keeps the last good picture until a full one arrives.',
       '🔌 Fewer Looking for the GoPro messages: the GoPro stays connected while a guest QR screen is open, and the app restarts a picture that stopped before it gives up on the camera.',
+      '📲 Fixed: with a GoPro on the cable, the guest QR could point to the GoPro instead of your booth Wi-Fi or hotspot, so it did not open. If the tablet has no Wi-Fi or hotspot, the app now says so.',
+      '⏱️ The recording time now counts from the moment the GoPro really records, so an 8 second spin is 8 seconds. The app also warns you about a full or missing SD card, a hot GoPro, a low battery or a video setting that your tablet cannot read, and it notices a pulled cable at once.',
       '🩺 New Diagnostics in Settings: it checks the GoPro, the recordings and the videos, tells you in plain words what it found, and has a Send report button so we can help you faster. The report has no access codes, Wi-Fi details or guest videos.',
       '🧪 Please do a test spin before an event. If the picture still flickers, send us the report.'
     ]

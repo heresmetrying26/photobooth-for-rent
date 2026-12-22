@@ -317,6 +317,7 @@ class GoProCamera(private val ctx: Context) {
         val was = opened
         opened = false
         stopRx()
+        known = null
         if (was) {
             if (movieRec) {
                 movieRec = false
@@ -384,6 +385,8 @@ class GoProCamera(private val ctx: Context) {
 
     @Volatile private var movieRec = false
     @Volatile private var moviePrev: Set<String>? = null
+    /** What is on the camera's card, as last read. */
+    @Volatile private var known: Set<String>? = null
     @Volatile private var movieWasStreaming = false
     @Volatile private var copying = false
 
@@ -395,7 +398,7 @@ class GoProCamera(private val ctx: Context) {
 
     fun isRecording(): Boolean = movieRec
 
-    private class MediaFile(val dir: String, val name: String) {
+    private class MediaFile(val dir: String, val name: String, val created: Long) {
         val key: String get() = "$dir/$name"
     }
 
@@ -407,8 +410,9 @@ class GoProCamera(private val ctx: Context) {
             val dirName = d.optString("d", "")
             val files = d.optJSONArray("fs") ?: continue
             for (k in 0 until files.length()) {
-                val name = files.optJSONObject(k)?.optString("n", "") ?: ""
-                if (name.isNotEmpty()) out.add(MediaFile(dirName, name))
+                val fo = files.optJSONObject(k)
+                val name = fo?.optString("n", "") ?: ""
+                if (name.isNotEmpty()) out.add(MediaFile(dirName, name, fo?.optString("cre", "0")?.toLongOrNull() ?: 0L))
             }
         }
         return out
@@ -429,7 +433,8 @@ class GoProCamera(private val ctx: Context) {
                 stopStream()
                 try { Thread.sleep(350) } catch (_: InterruptedException) { }
             }
-            moviePrev = try { listMedia().map { it.key }.toHashSet() } catch (_: Exception) { null }
+            // The list was read when the camera connected or after the last clip: reading it now, from a full card, would hold up the start.
+            moviePrev = known ?: try { listMedia().map { it.key }.toHashSet() } catch (_: Exception) { null }
             // Make sure the camera is on its Video presets (a shutter press in Photo mode would take a photo, not a video).
             try {
                 getJson("/gopro/camera/presets/set_group?id=1000", 4000)
@@ -476,11 +481,16 @@ class GoProCamera(private val ctx: Context) {
                 try {
                     val videos = listMedia().filter { VIDEO_RE.containsMatchIn(it.name) }
                     val fresh = if (prev != null) videos.filter { it.key !in prev } else videos
-                    if (fresh.isNotEmpty()) { pick = fresh.last(); break }
+                    if (fresh.isNotEmpty()) {
+                        // The newest one, by the camera's own time (names do not sort by age when H.264 and HEVC clips are mixed).
+                        pick = fresh.last().let { l -> fresh.maxByOrNull { it.created }?.takeIf { it.created > l.created } ?: l }
+                        known = videos.map { it.key }.toHashSet()
+                        break
+                    }
                 } catch (_: Exception) { relink() }
                 try { Thread.sleep(450) } catch (_: InterruptedException) { }
             }
-            val clip = pick ?: throw GoErr("CAPTURE", "The GoPro stopped recording, but no new video appeared on it.")
+            val clip = pick ?: throw GoErr("CAPTURE", "The GoPro stopped recording, but no new video appeared on it. " + storageProblem().ifEmpty { "Check its SD card and that it is in Video mode." })
             copying = true
             try { return copyClip(clip, destDir, fileName) } finally { copying = false }
         } finally {
@@ -491,6 +501,37 @@ class GoProCamera(private val ctx: Context) {
                 try { startStream() } catch (_: Exception) { }
             }
         }
+    }
+
+    /** What is wrong with the camera's SD card, or "". */
+    private fun storageProblem(): String = try {
+        val st = getJson("/gopro/camera/state", 4000).optJSONObject("status") ?: JSONObject()
+        val left = st.optLong("54", -1L)       // KB
+        when (st.optInt("33", 0)) {
+            1 -> "The GoPro's SD card is full."
+            2 -> "The GoPro has no SD card."
+            3 -> "The GoPro's SD card has a problem: format it in the GoPro."
+            else -> if (left in 0L..2_000_000L) "The GoPro's SD card is almost full." else ""
+        }
+    } catch (_: Exception) { "" }
+
+    /** Read once after connecting: a warning for the operator, or "". Also reads the card's list, so the first spin starts quickly. */
+    fun readiness(): String {
+        if (!opened || movieRec || copying) return ""
+        val out = ArrayList<String>()
+        try { known = listMedia().map { it.key }.toHashSet() } catch (_: Exception) { }
+        storageProblem().let { if (it.isNotEmpty()) out.add(it) }
+        try {
+            val st = getJson("/gopro/camera/state", 4000).optJSONObject("status") ?: JSONObject()
+            if (st.optInt("6", 0) == 1) out.add("The GoPro is too hot: let it cool down.")
+            if (st.optInt("70", 100) in 1..15) out.add("The GoPro's battery is almost empty.")
+        } catch (_: Exception) { }
+        return out.joinToString(" ")
+    }
+
+    /** Android said the GoPro's cable was pulled out: do not wait for the slow time-outs. */
+    fun unplugged() {
+        if (mode == "usb" && !movieRec && !copying) markGone()
     }
 
     /** The USB network can come back under a new number after a short break: find the same camera again, so a clip is not lost. */
@@ -605,7 +646,7 @@ class GoProCamera(private val ctx: Context) {
                 if (!r.alive) throw GoErr("ERROR", "The tablet could not decode the GoPro picture" + (if (r.err.isNotEmpty()) " (" + r.err + ")" else "") + ".")
                 Thread.sleep(120)
             }
-            if (jpeg == null && !movieWanted) throw GoErr("ERROR", "The GoPro started, but no picture reached the tablet. Unplug and replug the GoPro, then try again.")
+            if (jpeg == null && !movieWanted) throw GoErr("ERROR", "The GoPro started, but no picture reached the tablet. Close photobooth4u and any other app that uses the GoPro, unplug and replug it, then try again.")
         } catch (e: Exception) {
             stopRx()
             throw e

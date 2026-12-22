@@ -4,6 +4,11 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-22 - Release iPad & iPhone 1.1.124 (`ios-v1.1.124`, build 133): Online Mode for self-trials
+
+- **What this ships:** the iPad side of the self-trial Online + Offline switch (entry below) and everything in 1.1.123, which was tagged but never built: GitHub gave the `macos-latest` job no machine.
+- **Build:** `ios.yml` now runs on `macos-15`. The Swift compiled there. **Not run on a real iPad.**
+
 ## 2026-12-22 - Self-trials get Online + Offline (server + Android 1.2.120, `android-v1.2.120`, versionCode 322; iPad code in, NOT released)
 
 - **Server:** `upgradeTrialToDual` (`netlify/lib/license.mjs`) switches an active self-trial from `appMode: 'offline'` to `'both'` once (`rec.trialDual`), at check-in. Windows / Mac: any version. Android / iPad: only when the app sends `boothModes: true` (also applied at activation). Admin can set it back to Offline and it stays. Other codes are not touched.

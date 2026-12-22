@@ -492,6 +492,16 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-22', title: 'iPad & iPhone 1.1.124: Online Mode in the 5-day free trial, plus the Epson L8050 paper sizes', for: ['ipad'], ipad: '1.1.124',
+    items: [
+      '☁️ The 5-day free trial (code TRIAL) on iPad can now try Online Mode as well as Offline Mode. Photos upload to Google Drive, a copy stays on the iPad, and guests can open the QR with any internet connection.',
+      '📱 To use it: install this version, connect to the internet and open the app. After a short moment the Offline Mode and Online Mode buttons show in Setup, in the Share step. The booth still starts in Offline Mode, and your trial end date stays the same.',
+      '🖨️ This version also has everything listed under 1.1.123 below, including the extra Epson L8050 paper sizes over Wi-Fi. Version 1.1.123 was not available to download, so go straight to this one.',
+      '🧪 Please test a photo, the QR and a print before using it at an event. Rental and lifetime codes work as before.',
+      '📲 To get it, install this iPad app over the old one with Sideloadly. Your frames, photos and activation stay.'
+    ]
+  },
+  {
     date: '2026-12-22', title: 'Android 1.2.120 & Laptop app: Online Mode in the 5-day free trial', for: ['app', 'android'], android: '1.2.120',
     items: [
       '☁️ The 5-day free trial (code TRIAL) can now try Online Mode as well as Offline Mode. In Online Mode photos upload to Google Drive, a copy stays on your device, and guests can open the QR with any internet connection.',

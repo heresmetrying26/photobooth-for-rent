@@ -16,9 +16,12 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    # One-off: macos-15 (arm64) runners never picked up the 1.0.15 release build.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: spinarm-ios-v1.0.15
 
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app
@@ -29,12 +32,7 @@ jobs:
       - name: Resolve version
         id: ver
         run: |
-          RAW="${GITHUB_REF_NAME#spinarm-ios-v}"
-          if echo "$RAW" | grep -Eq '^[0-9]+(\.[0-9]+)*$'; then
-            echo "version=$RAW" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=1.0.0" >> "$GITHUB_OUTPUT"
-          fi
+          echo "version=1.0.15" >> "$GITHUB_OUTPUT"
 
       - name: Build SpinArm360 Xcode Target
         run: |
@@ -70,9 +68,8 @@ jobs:
           path: dist/photobooth4u-360-arm-cam-ios.ipa
 
       - name: Attach IPA to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/spinarm-ios-v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: spinarm-ios-v1.0.15
           files: dist/photobooth4u-360-arm-cam-ios.ipa
           make_latest: false

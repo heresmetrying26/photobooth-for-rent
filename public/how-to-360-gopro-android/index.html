@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GoPro as your 360 Camera on Android · 360 Arm Cam Guide · photobooth4u</title>
+  <meta name="description" content="Step-by-step guide: use a GoPro (HERO10 or newer) as the camera of the photobooth4u 360 Arm Cam on an Android tablet, with a USB-C cable. Settings, the first test, and what to do if the GoPro is not found.">
+  <style>
+    :root {
+      --bg: #0d0f12;
+      --card-bg: #161920;
+      --card-border: #232834;
+      --text-main: #f0f2f5;
+      --text-muted: #9ba3b2;
+      --accent-red: #e63946;
+      --accent-gold: #f4a261;
+      --accent-green: #2a9d8f;
+      --accent-blue: #3a86ff;
+      --pill-bg: #1f2430;
+      --highlight: #ffe66d;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.6;
+      padding: 32px 18px 80px;
+    }
+    .container { max-width: 860px; margin: 0 auto; }
+    a { color: var(--accent-blue); }
+
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      margin-bottom: 26px; padding-bottom: 14px; border-bottom: 1px solid var(--card-border);
+    }
+    .topbar .logo { color: #fff; text-decoration: none; font-weight: 800; font-size: 16px; }
+    .topbar .logo span { color: var(--accent-red); font-size: 20px; margin-right: 6px; }
+    .topbar nav { display: flex; gap: 16px; font-size: 13px; font-weight: 700; flex-wrap: wrap; }
+    .topbar nav a { color: var(--text-muted); text-decoration: none; }
+    .topbar nav a.gold { color: var(--accent-gold); }
+
+    header { text-align: center; margin-bottom: 30px; }
+    .brand-tag {
+      display: inline-block; text-transform: uppercase; font-size: 12px; font-weight: 800; letter-spacing: 2px;
+      color: var(--accent-red); background: rgba(230,57,70,.12); padding: 6px 14px; border-radius: 20px;
+      margin-bottom: 14px; border: 1px solid rgba(230,57,70,.25);
+    }
+    h1 {
+      font-size: 34px; font-weight: 800; letter-spacing: -.5px; margin-bottom: 12px;
+      background: linear-gradient(135deg, #fff 40%, #a5b4fc 100%);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .subtitle { font-size: 17px; color: var(--text-muted); max-width: 680px; margin: 0 auto; }
+
+    .toc { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0 0 30px; }
+    .toc a {
+      font-size: 13px; font-weight: 700; text-decoration: none; color: var(--text-main);
+      background: var(--pill-bg); border: 1px solid var(--card-border); border-radius: 999px; padding: 7px 14px;
+    }
+
+    .section-card {
+      background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px;
+      padding: 26px; margin-bottom: 26px; position: relative; overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,.3); scroll-margin-top: 14px;
+    }
+    .section-card::before {
+      content: ""; position: absolute; top: 0; left: 0; width: 4px; height: 100%;
+      background: var(--card-accent, var(--accent-red));
+    }
+    .sec-header { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+    .sec-badge {
+      display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px;
+      border-radius: 12px; background: var(--card-accent, var(--accent-red)); color: #fff;
+      font-size: 18px; font-weight: 800; flex-shrink: 0;
+    }
+    .sec-header h2 { font-size: 21px; font-weight: 700; color: #fff; line-height: 1.25; }
+    .sec-header p { font-size: 13.5px; color: var(--text-muted); }
+    .section-card > p { font-size: 15px; color: var(--text-muted); margin-bottom: 12px; }
+    .section-card b, .section-card strong { color: #fff; }
+
+    .step-list { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+    .step-item {
+      display: flex; align-items: flex-start; gap: 14px; background: rgba(255,255,255,.02);
+      padding: 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,.05);
+    }
+    .step-num {
+      background: var(--pill-bg); color: var(--highlight); font-size: 13px; font-weight: 800;
+      padding: 3px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.1); flex-shrink: 0; margin-top: 2px;
+    }
+    .step-item h3 { font-size: 16px; font-weight: 700; margin-bottom: 4px; color: #fff; }
+    .step-item p { font-size: 14.5px; color: var(--text-muted); line-height: 1.55; }
+    .step-item p + p { margin-top: 6px; }
+
+    .callout {
+      background: rgba(42,157,143,.1); border-left: 3px solid var(--accent-green); padding: 13px 16px;
+      border-radius: 8px; margin-top: 16px; font-size: 14px; color: #bbf7d0;
+    }
+    .callout.warn { background: rgba(244,162,97,.12); border-left-color: var(--accent-gold); color: #fed7aa; }
+    .callout.info { background: rgba(58,134,255,.12); border-left-color: var(--accent-blue); color: #bfdbfe; }
+    .callout b { color: #fff; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 4px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--card-border); vertical-align: top; }
+    th { color: var(--text-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .8px; }
+    td:first-child { color: #fff; font-weight: 700; white-space: nowrap; }
+    td { color: var(--text-muted); }
+    .ok { color: #4ade80; font-weight: 800; }
+    .maybe { color: var(--accent-gold); font-weight: 800; }
+    .no { color: #f87171; font-weight: 800; }
+
+    .check-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    .check-list li {
+      font-size: 14.5px; color: var(--text-muted); padding: 11px 14px 11px 40px; position: relative;
+      background: rgba(255,255,255,.02); border: 1px solid rgba(255,255,255,.05); border-radius: 10px;
+    }
+    .check-list li::before { content: "☐"; position: absolute; left: 14px; top: 9px; color: var(--accent-gold); font-size: 17px; }
+
+    details {
+      background: rgba(255,255,255,.02); border: 1px solid rgba(255,255,255,.06); border-radius: 12px;
+      margin-bottom: 10px; overflow: hidden;
+    }
+    summary { cursor: pointer; padding: 14px 16px; font-weight: 700; font-size: 15px; color: #fff; list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+    summary::before { content: "＋"; color: var(--accent-gold); margin-right: 10px; }
+    details[open] summary::before { content: "－"; }
+    details .ans { padding: 0 16px 14px; font-size: 14.5px; color: var(--text-muted); }
+    details .ans p + p, details .ans ol, details .ans ul { margin-top: 8px; }
+    details .ans ol, details .ans ul { padding-left: 20px; }
+    details .ans li { margin-bottom: 4px; }
+
+    footer { text-align: center; font-size: 13px; color: var(--text-muted); margin-top: 40px; }
+    footer a { color: var(--text-muted); margin: 0 8px; text-decoration: none; }
+
+    @media (max-width: 640px) {
+      body { padding: 18px 12px 60px; }
+      h1 { font-size: 27px; }
+      .section-card { padding: 20px 16px; }
+      td:first-child { white-space: normal; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <div class="topbar">
+    <a class="logo" href="/"><span>●</span>photobooth4u</a>
+    <nav>
+      <a href="/how-to-360-app/">360 Arm Cam Guide</a>
+      <a class="gold" href="/downloads/#spinarm">Downloads</a>
+      <a href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Support</a>
+    </nav>
+  </div>
+
+  <header>
+    <div class="brand-tag">360 Arm Cam · Android</div>
+    <h1>Use a GoPro as your 360 camera</h1>
+    <p class="subtitle">For an Android tablet running the <b>360 Arm Cam</b> app. The GoPro sits on the arm, plugs into the tablet with one USB-C cable, and the app does the rest: start, stop, copy the clip, make the 360 video and the guest QR.</p>
+  </header>
+
+  <div class="toc">
+    <a href="#answer">Quick answer</a>
+    <a href="#need">What you need</a>
+    <a href="#models">Which GoPro</a>
+    <a href="#settings">GoPro settings</a>
+    <a href="#steps">Set up</a>
+    <a href="#test">Test before the event</a>
+    <a href="#fix">Not working?</a>
+    <a href="#limits">Good to know</a>
+  </div>
+
+  <!-- QUICK ANSWER -->
+  <section class="section-card" id="answer" style="--card-accent: var(--accent-red);">
+    <div class="sec-header">
+      <span class="sec-badge">?</span>
+      <div><h2>Quick answer</h2><p>Will it work with my tablet and GoPro?</p></div>
+    </div>
+    <p><b>The GoPro side is solid:</b> a HERO10 Black or newer works. <b>The tablet side is the one to check.</b> Some Android tablets switch on the GoPro's USB connection and some do not, and the only way to know is to plug it in. That is why there is a 5-minute test further down. Do it before you promise this to a client.</p>
+    <div class="callout warn"><b>New feature.</b> GoPro support is new in 360 Arm Cam 1.0.14. Please test your own tablet and GoPro together before an event.</div>
+  </section>
+
+  <!-- WHAT YOU NEED -->
+  <section class="section-card" id="need" style="--card-accent: var(--accent-gold);">
+    <div class="sec-header">
+      <span class="sec-badge">1</span>
+      <div><h2>What you need</h2><p>Everything on one list</p></div>
+    </div>
+    <ul class="check-list">
+      <li><b>An Android tablet</b> with a USB-C port (or a USB-C adapter), and the <b>360 Arm Cam</b> app updated to <b>1.0.14 or newer</b>. Open the app and it offers the update by itself, or get it from <a href="/downloads/#spinarm">Downloads</a>.</li>
+      <li><b>A GoPro HERO10 Black or newer</b>, on its latest firmware, with a charged battery.</li>
+      <li><b>An SD card with free space</b> in the GoPro. Every spin is recorded on the card.</li>
+      <li><b>A USB-C cable that carries data.</b> Many cheap cables only charge. If the GoPro is not found, try the cable that came with the GoPro.</li>
+      <li><b>A way to power the tablet and GoPro</b> for long events, for example a power bank for each, or a powered hub if your tablet allows it.</li>
+    </ul>
+  </section>
+
+  <!-- MODELS -->
+  <section class="section-card" id="models" style="--card-accent: var(--accent-blue);">
+    <div class="sec-header">
+      <span class="sec-badge">2</span>
+      <div><h2>Which GoPro works</h2><p>Check your model here</p></div>
+    </div>
+    <table>
+      <tr><th>GoPro</th><th>Works?</th><th>Notes</th></tr>
+      <tr><td>HERO13 Black</td><td class="ok">Yes</td><td>After a spin it can take a few seconds to answer. The app waits for it.</td></tr>
+      <tr><td>HERO12 Black</td><td class="ok">Yes</td><td>Recommended.</td></tr>
+      <tr><td>HERO11 Black / Mini</td><td class="ok">Yes</td><td></td></tr>
+      <tr><td>HERO10 Black</td><td class="ok">Yes</td><td></td></tr>
+      <tr><td>HERO9 Black</td><td class="maybe">Maybe</td><td>Needs firmware 1.70 or newer, and usually works only over the GoPro's own Wi-Fi. See <a href="#fix">Not working?</a> for what that means.</td></tr>
+      <tr><td>HERO8 Black and older</td><td class="no">No</td><td>Too old for this connection.</td></tr>
+      <tr><td>GoPro MAX (original)</td><td class="no">No</td><td></td></tr>
+      <tr><td>GoPro MAX 2</td><td class="no">Not yet</td><td>It saves its own 360 file type, which the app cannot read yet.</td></tr>
+      <tr><td>GoPro HERO (2024, the small one)</td><td class="no">No</td><td>Not supported by GoPro for this.</td></tr>
+    </table>
+    <div class="callout info">Not sure which one you have? The name is on the front of the camera, and under <b>Preferences &rarr; About</b> on its screen.</div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="section-card" id="settings" style="--card-accent: var(--accent-green);">
+    <div class="sec-header">
+      <span class="sec-badge">3</span>
+      <div><h2>Set the GoPro first</h2><p>Do this once, on the GoPro itself</p></div>
+    </div>
+    <table>
+      <tr><th>Setting</th><th>Choose</th></tr>
+      <tr><td>Mode</td><td><b>Video</b></td></tr>
+      <tr><td>Resolution and frame rate</td><td><b>1080p at 60 or 120 frames per second.</b> 120 gives the smoothest slow motion.</td></tr>
+      <tr><td>Video compression</td><td><b>Standard (H.264)</b>, not High Efficiency</td></tr>
+      <tr><td>Auto Power Off</td><td><b>Never</b>. A sleeping GoPro cannot be woken from the tablet. If it falls asleep you have to press its button.</td></tr>
+      <tr><td>USB Connection</td><td><b>GoPro Connect</b> (Preferences &rarr; Connections &rarr; USB Connection)</td></tr>
+      <tr><td>SD card</td><td>Free space for the whole event. Spins stay on the card until you delete them.</td></tr>
+    </table>
+    <div class="callout"><b>Why 1080p?</b> The 360 video is made on the tablet. 1080p keeps the clip small, so it copies fast and renders quickly, and it is plenty sharp for a 360 video on a phone screen.</div>
+  </section>
+
+  <!-- STEPS -->
+  <section class="section-card" id="steps" style="--card-accent: var(--accent-red);">
+    <div class="sec-header">
+      <span class="sec-badge">4</span>
+      <div><h2>Set up on the arm</h2><p>About 5 minutes</p></div>
+    </div>
+    <ol class="step-list">
+      <li class="step-item">
+        <span class="step-num">A</span>
+        <div>
+          <h3>Fix the GoPro to the arm</h3>
+          <p>Mount it facing the guests and make sure the cable has enough slack to turn with the arm without pulling. Tape or clip the cable along the arm so it cannot swing into the guests.</p>
+        </div>
+      </li>
+      <li class="step-item">
+        <span class="step-num">B</span>
+        <div>
+          <h3>Switch the GoPro on and plug it in</h3>
+          <p>Use the USB-C data cable from the GoPro to the tablet. Switch the GoPro on <b>first</b>, then plug it in.</p>
+        </div>
+      </li>
+      <li class="step-item">
+        <span class="step-num">C</span>
+        <div>
+          <h3>Open 360 Arm Cam and tap <b>GoPro</b></h3>
+          <p>It is with the other camera choices on the main screen. The first time, a short guide opens. Read it, then tap <b>Got it</b>.</p>
+          <p>Within a few seconds you should see the GoPro's live picture. If the GoPro is not found, the app tells you why and what to try. Tap that message at any time to see the guide again.</p>
+        </div>
+      </li>
+      <li class="step-item">
+        <span class="step-num">D</span>
+        <div>
+          <h3>Calibrate and frame the shot</h3>
+          <p>Do the usual spin calibration, then check the live picture shows your guests properly. The picture and spin settings work as they do with the tablet's own camera, except frame rate: that is set on the GoPro.</p>
+        </div>
+      </li>
+      <li class="step-item">
+        <span class="step-num">E</span>
+        <div>
+          <h3>Spin</h3>
+          <p>Start the arm as usual. The GoPro starts recording, and when the arm stops the clip is copied to the tablet and turned into the 360 video, with the QR for your guest.</p>
+          <p><b>Wait for the copy to finish before the next guest.</b> A new spin is ignored until the clip is on the tablet.</p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <!-- TEST -->
+  <section class="section-card" id="test" style="--card-accent: var(--accent-gold);">
+    <div class="sec-header">
+      <span class="sec-badge">5</span>
+      <div><h2>The 5-minute test</h2><p>Do it at home, before the event</p></div>
+    </div>
+    <p>Because tablets differ, run these checks with the real tablet, GoPro, cable and mount.</p>
+    <ul class="check-list">
+      <li>GoPro set up as in <a href="#settings">step 3</a>, plugged into the tablet, and <b>GoPro</b> chosen in the app.</li>
+      <li>The <b>live picture appears</b> within a few seconds, and stays on for a few minutes.</li>
+      <li>Do <b>3 spins in a row.</b> Each one should make a 360 video and a working QR.</li>
+      <li>Scan the QR with <b>your own phone</b> and save the video.</li>
+      <li>Leave the GoPro and tablet idle for <b>10 minutes</b>. The picture should still be there when you come back.</li>
+      <li>Check the <b>battery</b> on both after an hour of use, so you know how long you can run without a power bank.</li>
+    </ul>
+    <div class="callout warn">If the live picture never appears, this tablet cannot use a GoPro over a USB cable. That is a limit of some tablets, not something you did wrong. Use a different tablet, or the GoPro's own Wi-Fi (see below).</div>
+  </section>
+
+  <!-- TROUBLESHOOTING -->
+  <section class="section-card" id="fix" style="--card-accent: var(--accent-blue);">
+    <div class="sec-header">
+      <span class="sec-badge">6</span>
+      <div><h2>Not working?</h2><p>Tap a question</p></div>
+    </div>
+
+    <details>
+      <summary>The app says no GoPro found</summary>
+      <div class="ans">
+        <ol>
+          <li>Check the GoPro is <b>on</b> and awake. Press its button if the screen is dark.</li>
+          <li>Unplug the cable from the tablet and plug it in again, with the GoPro already on.</li>
+          <li>Try the other USB-C port or a different cable. Use a cable that carries data.</li>
+          <li>On the GoPro, open <b>Preferences &rarr; Connections &rarr; USB Connection</b> and choose <b>GoPro Connect</b>, then replug.</li>
+          <li>Close the 360 Arm Cam app, open it again, and tap <b>GoPro</b>.</li>
+        </ol>
+        <p>The message on the screen often says which of these it thinks is the problem. Follow that one first.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>The app sees the GoPro but the picture never starts</summary>
+      <div class="ans">
+        <p>Some tablets do not switch on the GoPro's USB connection. Wait a little, then replug once. If it still does not start, this tablet cannot use a GoPro over USB. Use another tablet or the Wi-Fi option below.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>How do I use the GoPro's Wi-Fi instead of a cable?</summary>
+      <div class="ans">
+        <ol>
+          <li>On the GoPro choose <b>Connections &rarr; Connect Device &rarr; GoPro App</b>.</li>
+          <li>On the tablet, join the Wi-Fi that the GoPro shows (name and password are on the GoPro's screen).</li>
+          <li>Open 360 Arm Cam and tap <b>GoPro</b>.</li>
+        </ol>
+        <p><b>Important:</b> while the tablet is on the GoPro's Wi-Fi it has no internet, so <b>guests cannot get their QR share</b>. Use this only if you do not need QR sharing, or for tests. A HERO9 Black usually has to work this way.</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>It worked, then the picture froze or the GoPro disappeared</summary>
+      <div class="ans">
+        <ul>
+          <li>Check the cable has not been pulled or twisted by the arm.</li>
+          <li>Check the GoPro has not gone to sleep or run out of battery. Set <b>Auto Power Off</b> to <b>Never</b>.</li>
+          <li>Check the SD card is not full.</li>
+          <li>Unplug and replug, then tap <b>GoPro</b> again.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details>
+      <summary>The video did not appear after a spin</summary>
+      <div class="ans">
+        <p>After the arm stops, the clip has to be copied from the GoPro to the tablet. The screen shows the progress. Give it a little time, especially after a long spin or on a HERO13. If it never finishes, check the SD card has space, then unplug and replug the GoPro and try one more spin. The original clip is still on the GoPro's card.</p>
+      </div>
+    </details>
+  </section>
+
+  <!-- GOOD TO KNOW -->
+  <section class="section-card" id="limits" style="--card-accent: var(--accent-green);">
+    <div class="sec-header">
+      <span class="sec-badge">7</span>
+      <div><h2>Good to know</h2><p>So nothing surprises you at an event</p></div>
+    </div>
+    <ul class="check-list">
+      <li><b>The live picture freezes during a spin.</b> The GoPro cannot show a live picture while it is recording to its card. The picture comes back after the clip is copied.</li>
+      <li><b>Recording starts about a second after the arm starts moving.</b> Tell guests to hold their pose for a moment first.</li>
+      <li><b>Spins are one at a time.</b> The next guest waits until the last clip has been copied and made into a video.</li>
+      <li><b>Clips stay on the GoPro's SD card.</b> Delete them after the event so the card does not fill up.</li>
+      <li><b>Frame rate is set on the GoPro,</b> not in the app. The app shows "GoPro" where it normally shows 60 or 120.</li>
+      <li><b>The tablet's own cameras are not affected.</b> Tap <b>0.5×</b>, <b>1×</b> or <b>Front</b> any time to go back to them.</li>
+    </ul>
+    <div class="callout info">Questions, or a tablet and GoPro that does or does not work? Message us on <a href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Facebook Support</a> with the tablet model and the GoPro model. It helps us tell other clients what works.</div>
+  </section>
+
+  <footer>
+    <p>&copy; 2026 photobooth4u · 360 Arm Cam with GoPro on Android</p>
+    <p style="margin-top: 8px;">
+      <a href="/">Home</a> ·
+      <a href="/how-to-360-app/">360 Arm Cam Guide</a> ·
+      <a href="/how-to-360/">All 360 Features</a> ·
+      <a href="/downloads/#spinarm">Downloads</a>
+    </p>
+  </footer>
+
+</div>
+<script src="/assets/support-widget.js" defer></script>
+</body>
+</html>

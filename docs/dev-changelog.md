@@ -4,6 +4,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - 360: less extreme slow motion and smaller videos (Android + iOS; not released, NOT tested on a device)
+
+- **Speed:** built-in slow sections are now 0.5x (were 0.32x-0.45x). The chosen video length no longer stretches them below 0.5x (floor was 0.2x) and no longer eases the fast parts, so a short spin gives a video shorter than the chosen length.
+- **Unchanged:** Super Slow (0.25x) and custom speeds the operator picks. Laptop/web editor.
+- **Size:** video bitrate 1080p 7.5 -> 5 Mbps, 720p 4-4.2 -> 2.8 Mbps, 540p 2.2-2.4 -> 1.6 Mbps (long clips lower).
+
 ## 2026-12-23 - iOS Sharing Station: the next video waits (360 Arm Cam iOS 1.0.15; NOT tested on an iPhone or iPad)
 
 - **Was:** every new file called `openModal(newest)`, replacing the popup a guest was scanning and clearing what they typed. In Gallery mode a file that arrived behind a popup stayed out of the grid. Two videos saved within 8 s were grouped as one session.

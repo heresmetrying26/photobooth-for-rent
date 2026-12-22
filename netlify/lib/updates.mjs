@@ -492,6 +492,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-22', title: '360 Arm Cam 1.0.16 for Android: steadier GoPro picture, and Diagnostics', for: ['android'],
+    items: [
+      '🎥 The GoPro live picture no longer breaks into blocks or wrong colours when some of its data is lost on the way to the tablet. The app keeps the last good picture until a full one arrives.',
+      '🔌 Fewer Looking for the GoPro messages: the GoPro stays connected while a guest QR screen is open, and the app restarts a picture that stopped before it gives up on the camera.',
+      '🩺 New Diagnostics in Settings: it checks the GoPro, the recordings and the videos, tells you in plain words what it found, and has a Send report button so we can help you faster. The report has no access codes, Wi-Fi details or guest videos.',
+      '🧪 Please do a test spin before an event. If the picture still flickers, send us the report.'
+    ]
+  },
+  {
     date: '2026-12-22', title: '360 Arm Cam 1.0.15 for Android: GoPro picture fills your frame, and a Rotate button', for: ['android'],
     items: [
       '🖼️ The GoPro live picture now fills your portrait, square or landscape frame and shows what the finished video will keep. Before, it was a small wide picture behind the frame.',

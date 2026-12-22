@@ -11,6 +11,7 @@ import android.media.MediaFormat
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
+import android.os.Process
 import android.util.Log
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -24,6 +25,9 @@ import java.net.NetworkInterface
 import java.net.SocketAddress
 import java.net.SocketTimeoutException
 import java.net.URL
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * A GoPro (HERO9 Black and newer) used as the booth camera, through the Open GoPro HTTP API (https://github.com/gopro/OpenGoPro).
@@ -55,6 +59,7 @@ class GoProCamera(private val ctx: Context) {
         private const val WIFI_HOST = "10.5.5.9"
         private const val VENDOR_GOPRO = 0x2672   // GoPro's USB vendor number
         private const val MIN_FRAME_GAP_MS = 80L
+        private const val QUEUE_MAX = 60          // about 2 seconds of pictures
         private val USB_RE = Regex("^172\\.(2\\d)\\.(1\\d\\d)\\.\\d{1,3}$")
         private val VIDEO_RE = Regex("\\.(mp4|mov|m4v)$", RegexOption.IGNORE_CASE)
 
@@ -86,6 +91,10 @@ class GoProCamera(private val ctx: Context) {
     @Volatile private var jpegAt = 0L
     @Volatile private var rx: Rx? = null
     @Volatile private var keepGen = 0
+    @Volatile private var firmware = ""
+    @Volatile private var lastRestartAt = 0L
+    /** A recording is about to start: do not keep it waiting for the live picture. */
+    @Volatile private var movieWanted = false
 
     fun isOpen(): Boolean = opened
     fun name(): String = name
@@ -226,13 +235,14 @@ class GoProCamera(private val ctx: Context) {
             ("No GoPro found. Switch the GoPro on and plug it into the tablet with a USB-C data cable (not charge-only). " +
                 "If the tablet does not show the GoPro as a network adapter, use Wi-Fi instead: on the GoPro choose Connections > Connect Device > GoPro App, " +
                 "then join the tablet to the GoPro's Wi-Fi (name and password are on the camera's screen)."))
-        host = f.host; net = f.network; mode = f.mode; name = f.name; serial = f.serial
+        host = f.host; net = f.network; mode = f.mode; name = f.name; serial = f.serial; firmware = f.firmware
         if (mode == "usb") { try { getJson("/gopro/camera/control/wired_usb?p=1") } catch (_: Exception) { } }
         try { getJson("/gopro/camera/analytics/set_client_info", 3000) } catch (_: Exception) { }
         opened = true
         startKeep()
         battery = readBattery()
-        Log.i(TAG, "Connected: " + name + " (" + mode + " " + host + ", firmware " + f.firmware + ")")
+        SpinDiag.init(ctx)
+        SpinDiag.log("Connected: " + name + " by " + mode + ", firmware " + f.firmware + ", battery " + battery + "%")
         try {
             startStream()
         } catch (e: Exception) {
@@ -259,6 +269,20 @@ class GoProCamera(private val ctx: Context) {
         val f = jpeg
         val age = System.currentTimeMillis() - jpegAt
         if (f != null && age < 4000) return f
+        // The picture stopped but the camera may be fine: start the picture again once before the camera is called gone.
+        if (f != null && age > 5000 && System.currentTimeMillis() - lastRestartAt > 30000L) {
+            lastRestartAt = System.currentTimeMillis()
+            SpinDiag.restarts++
+            SpinDiag.log("GoPro picture stood still for " + age + " ms: starting it again")
+            try {
+                synchronized(lock) { if (!movieRec && !movieWanted) { stopStream(); startStream() } }
+                return jpeg
+            } catch (e: Exception) {
+                SpinDiag.log("GoPro picture did not come back: " + (e.message ?: ""))
+                markGone()
+                throw GoErr("GONE", "The GoPro picture stopped. Check the USB cable and that the camera is on.")
+            }
+        }
         if (f != null && age > 6000) { markGone(); throw GoErr("GONE", "The GoPro picture stopped. Check the USB cable and that the camera is on.") }
         return null
     }
@@ -312,6 +336,7 @@ class GoProCamera(private val ctx: Context) {
     }
 
     private fun markGone() {
+        if (opened) { SpinDiag.disconnects++; SpinDiag.log("GoPro connection lost") }
         opened = false
         movieRec = false
         keepGen++
@@ -337,12 +362,14 @@ class GoProCamera(private val ctx: Context) {
             while (keepGen == gen && opened) {
                 try { Thread.sleep(3000) } catch (_: InterruptedException) { }
                 if (keepGen != gen || !opened) break
-                if (copying) { fails = 0; continue }      // a clip is being copied: a slow answer then does not mean the camera is gone
+                // While it records, a HERO13 holds back its answers. Calling it gone then would lose the clip.
+                if (movieRec || copying) { fails = 0; continue }      // a clip is being copied: a slow answer then does not mean the camera is gone
                 try {
                     get("/gopro/camera/keep_alive", 2500)
                     fails = 0
                 } catch (_: Exception) {
                     fails++
+                    if (System.currentTimeMillis() - jpegAt < 3000L) fails = 0      // the picture still arrives: the camera is there
                     if (fails >= 3) { Log.i(TAG, "Camera stopped answering"); markGone(); break }
                 }
             }
@@ -393,7 +420,9 @@ class GoProCamera(private val ctx: Context) {
      */
     fun movieStart() {
         needOpen()
+        movieWanted = true
         synchronized(lock) {
+            movieWanted = false
             if (movieRec) return
             movieWasStreaming = rx?.alive == true
             if (mode == "usb") {
@@ -416,7 +445,7 @@ class GoProCamera(private val ctx: Context) {
                 throw GoErr("CAPTURE", "The GoPro wouldn't start video recording. Switch it to Video mode and check that its SD card has free space.")
             }
             movieRec = true
-            Log.i(TAG, "Movie recording started")
+            SpinDiag.log("Recording started on the GoPro")
         }
     }
 
@@ -433,7 +462,8 @@ class GoProCamera(private val ctx: Context) {
             try {
                 for (n in 1..3) {
                     try { getJson("/gopro/camera/shutter/stop", 6000); break } catch (e: Exception) {
-                        Log.w(TAG, "Stop try " + n + " got no answer", e)
+                        SpinDiag.log("Stop recording, try " + n + ": no answer (" + (e.message ?: e.javaClass.simpleName) + ")")
+                        relink()
                         if (n < 3) { try { Thread.sleep(800) } catch (_: InterruptedException) { } }
                     }
                 }
@@ -447,7 +477,7 @@ class GoProCamera(private val ctx: Context) {
                     val videos = listMedia().filter { VIDEO_RE.containsMatchIn(it.name) }
                     val fresh = if (prev != null) videos.filter { it.key !in prev } else videos
                     if (fresh.isNotEmpty()) { pick = fresh.last(); break }
-                } catch (_: Exception) { }
+                } catch (_: Exception) { relink() }
                 try { Thread.sleep(450) } catch (_: InterruptedException) { }
             }
             val clip = pick ?: throw GoErr("CAPTURE", "The GoPro stopped recording, but no new video appeared on it.")
@@ -463,15 +493,47 @@ class GoProCamera(private val ctx: Context) {
         }
     }
 
+    /** The USB network can come back under a new number after a short break: find the same camera again, so a clip is not lost. */
+    private fun relink() {
+        try {
+            val f = detect() ?: return
+            if (serial.isNotEmpty() && f.serial.isNotEmpty() && f.serial != serial) return
+            host = f.host; net = f.network; mode = f.mode
+        } catch (_: Exception) { }
+    }
+
+    /**
+     * Camera settings that matter for the picture, for Diagnostics (numbers as in the Open GoPro documentation). Asks the camera, so not
+     * for the main thread.
+     */
+    fun diagLines(): List<String> {
+        if (!opened) return listOf("GoPro: not connected" + (usbProblem()?.let { ". $it" } ?: ""))
+        val out = ArrayList<String>()
+        out.add("GoPro: $name, firmware $firmware, by $mode, picture " + (if (jpegAt > 0L) "${System.currentTimeMillis() - jpegAt} ms old" else "none"))
+        if (movieRec || copying) { out.add("GoPro is recording or copying"); return out }
+        try {
+            val j = getJson("/gopro/camera/state", 4000)
+            val st = j.optJSONObject("status") ?: JSONObject()
+            val se = j.optJSONObject("settings") ?: JSONObject()
+            val flicker = when (val v = se.optInt("134", -1)) { 0, 2 -> "60Hz"; 1, 3 -> "50Hz"; else -> "value $v" }
+            out.add("battery " + st.optInt("70", -1) + "%, too hot " + (st.optInt("6", 0) == 1) + ", SD space " + (st.optLong("54", 0L) / 1024L / 1024L) + " GB")
+            out.add("resolution setting " + se.optInt("2", -1) + ", frame rate setting " + se.optInt("3", -1) + ", Anti-Flicker " + flicker + ", Auto Power Off setting " + se.optInt("59", -1))
+        } catch (e: Exception) {
+            out.add("GoPro did not answer: " + (e.message ?: e.javaClass.simpleName))
+        }
+        return out
+    }
+
     /** Copies one clip from the camera into [destDir]; a half-copied clip is never left under the final name. */
     private fun copyClip(clip: MediaFile, destDir: File, fileName: String): File {
         destDir.mkdirs()
         val finalFile = File(destDir, fileName)
         val part = File(destDir, "$fileName.part")
-        val n = net
-        val url = URL("http://" + host + ":" + HTTP_PORT + "/videos/DCIM/" + Uri.encode(clip.dir) + "/" + Uri.encode(clip.name))
         var last: Exception? = null
         for (attempt in 1..3) {
+            val n = net
+            val url = URL("http://" + host + ":" + HTTP_PORT + "/videos/DCIM/" + Uri.encode(clip.dir) + "/" + Uri.encode(clip.name))
+            val t0 = System.currentTimeMillis()
             movieBytes = 0L
             movieTotal = 0L
             val c = (if (n != null) n.openConnection(url) else url.openConnection()) as HttpURLConnection
@@ -498,12 +560,13 @@ class GoProCamera(private val ctx: Context) {
                 if (movieTotal > 0L && movieBytes < movieTotal) throw GoErr("CAPTURE", "The clip copy from the GoPro was cut short.")
                 if (finalFile.exists()) finalFile.delete()
                 if (!part.renameTo(finalFile)) throw GoErr("CAPTURE", "The clip could not be saved on the tablet.")
-                Log.i(TAG, "Movie copied: " + finalFile.name + " (" + (movieBytes / 1024) + " KB)")
+                SpinDiag.log("Clip copied: " + (movieBytes / 1024) + " KB in " + (System.currentTimeMillis() - t0) + " ms")
                 return finalFile
             } catch (e: Exception) {
                 last = e
                 try { part.delete() } catch (_: Exception) { }
-                Log.w(TAG, "Clip copy try " + attempt + " failed", e)
+                SpinDiag.log("Clip copy, try " + attempt + " failed: " + (e.message ?: e.javaClass.simpleName))
+                relink()
                 if (attempt < 3) { try { Thread.sleep(1000) } catch (_: InterruptedException) { } }
             } finally {
                 c.disconnect()
@@ -538,10 +601,11 @@ class GoProCamera(private val ctx: Context) {
             }
             val t0 = System.currentTimeMillis()
             while (jpeg == null && System.currentTimeMillis() - t0 < 14000) {
+                if (movieWanted) return
                 if (!r.alive) throw GoErr("ERROR", "The tablet could not decode the GoPro picture" + (if (r.err.isNotEmpty()) " (" + r.err + ")" else "") + ".")
                 Thread.sleep(120)
             }
-            if (jpeg == null) throw GoErr("ERROR", "The GoPro started, but no picture reached the tablet. Unplug and replug the GoPro, then try again.")
+            if (jpeg == null && !movieWanted) throw GoErr("ERROR", "The GoPro started, but no picture reached the tablet. Unplug and replug the GoPro, then try again.")
         } catch (e: Exception) {
             stopRx()
             throw e
@@ -562,26 +626,38 @@ class GoProCamera(private val ctx: Context) {
         r?.stop()
     }
 
-    /** Receives the camera's UDP video, splits it and decodes it. */
+    /**
+     * Receives the camera's UDP video and shows it. Three threads, so none of them ever holds up the one that empties the network buffer
+     * (before 1.0.16 one thread did everything; while it made a JPEG the buffer could overflow, and lost data gives broken pictures):
+     *  1. receive: takes the packets and puts the pictures together
+     *  2. decode:  lets only good pictures through ([GoProPictureGate]) and decodes them
+     *  3. jpeg:    turns the newest decoded picture into a JPEG
+     */
     private inner class Rx(val port: Int, val network: Network?) {
         @Volatile var alive = true
         @Volatile var err = ""
         private var sock: DatagramSocket? = null
+        private val queue = ArrayBlockingQueue<GoProPicture>(QUEUE_MAX)
+        private val queueLoss = AtomicBoolean(false)
+        private val newest = ArrayBlockingQueue<Yuv>(1)
 
         fun begin() {
             val s = DatagramSocket(null as SocketAddress?)
             try {
                 s.reuseAddress = true
                 try { network?.bindSocket(s) } catch (_: Exception) { }
+                try { s.receiveBufferSize = 4 shl 20 } catch (_: Exception) { }
                 s.bind(InetSocketAddress(port))
                 s.soTimeout = 1000
-                try { s.receiveBufferSize = 1 shl 20 } catch (_: Exception) { }
+                SpinDiag.receiveBuffer = try { s.receiveBufferSize } catch (_: Exception) { 0 }
             } catch (e: Exception) {
                 try { s.close() } catch (_: Exception) { }
                 throw GoErr("ERROR", "The tablet could not listen for the GoPro picture on port " + port + ": " + (e.message ?: e.javaClass.simpleName))
             }
             sock = s
-            Thread({ loop(s) }, "pb-gopro-rx").also { it.isDaemon = true; it.start() }
+            Thread({ receive(s) }, "pb-gopro-rx").also { it.isDaemon = true; it.start() }
+            Thread({ decode() }, "pb-gopro-dec").also { it.isDaemon = true; it.start() }
+            Thread({ jpegs() }, "pb-gopro-jpg").also { it.isDaemon = true; it.start() }
         }
 
         fun stop() {
@@ -589,235 +665,225 @@ class GoProCamera(private val ctx: Context) {
             try { sock?.close() } catch (_: Exception) { }
         }
 
-        private fun loop(s: DatagramSocket) {
-            val demux = TsDemux()
-            val dec = Decoder()
+        private fun receive(s: DatagramSocket) {
+            try { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY) } catch (_: Throwable) { }
+            val demux = GoProTsDemux()
             val buf = ByteArray(2048)
             val pkt = DatagramPacket(buf, buf.size)
+            var packetsSeen = 0L
+            var gapsSeen = 0L
             try {
                 while (alive) {
                     pkt.length = buf.size
                     try { s.receive(pkt) } catch (_: SocketTimeoutException) { continue }
-                    demux.feed(buf, pkt.length) { pes -> dec.onPes(pes, demux.h264) }
+                    demux.feed(buf, pkt.length) { p ->
+                        SpinDiag.pictures++
+                        if (!queue.offer(p)) {              // the decoder fell far behind: start again at the next full picture
+                            queue.clear()
+                            queueLoss.set(true)
+                            SpinDiag.overflows++
+                        }
+                        val n = queue.size
+                        if (n > SpinDiag.queueMax) SpinDiag.queueMax = n
+                        SpinDiag.packets += demux.packets - packetsSeen; packetsSeen = demux.packets
+                        SpinDiag.gaps += demux.gaps - gapsSeen; gapsSeen = demux.gaps
+                    }
                 }
             } catch (e: Exception) {
-                if (alive) { err = e.message ?: e.javaClass.simpleName; Log.w(TAG, "stream stopped", e) }
+                if (alive) { err = e.message ?: e.javaClass.simpleName; SpinDiag.log("GoPro picture stopped: " + err) }
             } finally {
                 alive = false
-                dec.release()
                 try { s.close() } catch (_: Exception) { }
             }
         }
-    }
 
-    /** MPEG-TS: finds the video stream in the PAT / PMT and hands over each picture's data (a PES payload). */
-    private class TsDemux {
-        var pmtPid = -1
-        var videoPid = -1
-        var h264 = true
-        private val pes = ByteArrayOutputStream(256 * 1024)
-        private var hasPes = false
-
-        fun feed(b: ByteArray, len: Int, onPes: (ByteArray) -> Unit) {
-            var o = 0
-            while (o + 188 <= len) {
-                if (b[o] != 0x47.toByte()) { o++; continue }
-                packet(b, o, onPes)
-                o += 188
-            }
-        }
-
-        private fun packet(b: ByteArray, o: Int, onPes: (ByteArray) -> Unit) {
-            val pusi = (b[o + 1].toInt() and 0x40) != 0
-            val pid = ((b[o + 1].toInt() and 0x1F) shl 8) or (b[o + 2].toInt() and 0xFF)
-            val afc = (b[o + 3].toInt() shr 4) and 3
-            if ((afc and 1) == 0) return                      // no payload
-            var p = o + 4
-            if ((afc and 2) != 0) p += 1 + (b[o + 4].toInt() and 0xFF)
-            val end = o + 188
-            if (p >= end) return
-            if (pid == 0) { section(b, p, end, pusi, true); return }
-            if (pid == pmtPid) { section(b, p, end, pusi, false); return }
-            if (pid == videoPid) {
-                if (pusi) { flush(onPes); hasPes = true }
-                if (hasPes) {
-                    if (pes.size() > 6 * 1024 * 1024) { pes.reset(); hasPes = false; return }
-                    pes.write(b, p, end - p)
+        private fun decode() {
+            val gate = GoProPictureGate()
+            var dec = Decoder()
+            var errors = 0
+            var holdsSeen = 0L
+            var forcedSeen = 0L
+            var lastNote = System.currentTimeMillis()
+            var notePictures = SpinDiag.pictures
+            var noteHolds = SpinDiag.holds
+            try {
+                while (alive) {
+                    val p = queue.poll(500, TimeUnit.MILLISECONDS)
+                    val now = System.currentTimeMillis()
+                    if (p != null) {
+                        if (queueLoss.getAndSet(false)) gate.loss(now)
+                        val kind = GoProPictureGate.kind(p.data, p.h264)
+                        if (gate.accept(p, kind, now) && (dec.started() || kind == GoProPictureGate.KEY_WITH_SETTINGS)) {
+                            try {
+                                if (!dec.put(p) { alive }) { SpinDiag.decoderBusy++; gate.loss(now) }
+                                errors = 0
+                            } catch (e: Exception) {        // a decoder that failed is replaced; the new one starts at the next full picture
+                                SpinDiag.decoderErrors++
+                                SpinDiag.log("GoPro picture decoder error: " + (e.message ?: e.javaClass.simpleName))
+                                dec.release()
+                                if (++errors >= 5) throw e
+                                dec = Decoder()
+                                gate.loss(now)
+                            }
+                        }
+                        SpinDiag.holds += gate.holds - holdsSeen; holdsSeen = gate.holds
+                        SpinDiag.forced += gate.forced - forcedSeen; forcedSeen = gate.forced
+                        if (gate.keyGapMs > 0) SpinDiag.keyGapMs = gate.keyGapMs
+                    }
+                    if (now - lastNote > 30000L) {
+                        if (SpinDiag.holds > noteHolds) SpinDiag.log("GoPro picture: data lost " + (SpinDiag.holds - noteHolds) + " times in " + (SpinDiag.pictures - notePictures) + " pictures")
+                        lastNote = now; notePictures = SpinDiag.pictures; noteHolds = SpinDiag.holds
+                    }
                 }
+            } catch (e: Exception) {
+                if (alive) err = e.message ?: e.javaClass.simpleName
+            } finally {
+                stop()
+                dec.release()
             }
         }
 
-        private fun flush(onPes: (ByteArray) -> Unit) {
-            if (hasPes && pes.size() > 0) {
-                val d = pes.toByteArray()
-                pes.reset()
-                val payload = payloadOf(d)
-                if (payload != null) onPes(payload)
-            } else {
-                pes.reset()
-            }
-            hasPes = false
-        }
-
-        private fun payloadOf(d: ByteArray): ByteArray? {
-            if (d.size < 9 || d[0].toInt() != 0 || d[1].toInt() != 0 || d[2].toInt() != 1) return null
-            val start = 9 + (d[8].toInt() and 0xFF)
-            if (start >= d.size) return null
-            return d.copyOfRange(start, d.size)
-        }
-
-        private fun section(b: ByteArray, p0: Int, end: Int, pusi: Boolean, pat: Boolean) {
-            if (!pusi) return
-            val p = p0 + 1 + (b[p0].toInt() and 0xFF)         // after the pointer field
-            if (p + 12 > end) return
-            val secLen = ((b[p + 1].toInt() and 0x0F) shl 8) or (b[p + 2].toInt() and 0xFF)
-            val secEnd = minOf(p + 3 + secLen - 4, end)       // without the CRC
-            if (pat) {
-                var q = p + 8
-                while (q + 4 <= secEnd) {
-                    val prog = ((b[q].toInt() and 0xFF) shl 8) or (b[q + 1].toInt() and 0xFF)
-                    val pid = ((b[q + 2].toInt() and 0x1F) shl 8) or (b[q + 3].toInt() and 0xFF)
-                    if (prog != 0) { pmtPid = pid; return }
-                    q += 4
+        private fun jpegs() {
+            try {
+                while (alive) {
+                    val y = newest.poll(500, TimeUnit.MILLISECONDS) ?: continue
+                    val out = ByteArrayOutputStream(y.w * y.h / 4)
+                    if (YuvImage(y.nv21, ImageFormat.NV21, y.w, y.h, null).compressToJpeg(Rect(0, 0, y.w, y.h), 90, out) && alive) {
+                        jpeg = out.toByteArray()
+                        jpegAt = y.at        // when it was taken, so a photo is never a picture from before the button
+                        SpinDiag.shown++
+                    }
                 }
-            } else {
-                val progInfo = ((b[p + 10].toInt() and 0x0F) shl 8) or (b[p + 11].toInt() and 0xFF)
-                var q = p + 12 + progInfo
-                while (q + 5 <= secEnd) {
-                    val type = b[q].toInt() and 0xFF
-                    val pid = ((b[q + 1].toInt() and 0x1F) shl 8) or (b[q + 2].toInt() and 0xFF)
-                    val esLen = ((b[q + 3].toInt() and 0x0F) shl 8) or (b[q + 4].toInt() and 0xFF)
-                    if (type == 0x1B || type == 0x24) { videoPid = pid; h264 = (type == 0x1B); return }
-                    q += 5 + esLen
-                }
+            } catch (e: Exception) {
+                if (alive) SpinDiag.log("GoPro picture could not be converted: " + (e.message ?: e.javaClass.simpleName))
+                stop()
             }
         }
-    }
 
-    /** The tablet's video decoder; writes each decoded picture to [jpeg]. */
-    private inner class Decoder {
-        private var codec: MediaCodec? = null
-        private var ptsUs = 0L
-        private var lastJpegAt = 0L
-        private val info = MediaCodec.BufferInfo()
+        /** The tablet's video decoder. */
+        private inner class Decoder {
+            private var codec: MediaCodec? = null
+            private var ptsUs = 0L
+            private var lastTakenAt = 0L
+            private val info = MediaCodec.BufferInfo()
 
-        /** The decoder can only begin at a picture that carries the stream settings (SPS for H.264, VPS for HEVC). */
-        private fun hasParams(d: ByteArray, h264: Boolean): Boolean {
-            var i = 0
-            val n = minOf(d.size - 4, 200000)
-            while (i < n) {
-                if (d[i].toInt() == 0 && d[i + 1].toInt() == 0 && d[i + 2].toInt() == 1) {
-                    val t = d[i + 3].toInt() and 0xFF
-                    if (h264 && (t and 0x1F) == 7) return true
-                    if (!h264 && ((t shr 1) and 0x3F) == 32) return true
-                    i += 3
-                } else {
-                    i++
+            fun started(): Boolean = codec != null
+
+            /** False when the decoder had no room for the picture: it was not decoded, so the ones after it would come out broken. */
+            fun put(p: GoProPicture, go: () -> Boolean): Boolean {
+                val c = codec ?: create(p.h264)
+                var i = -1
+                val until = System.currentTimeMillis() + 600L
+                while (i < 0 && go() && System.currentTimeMillis() < until) {
+                    i = c.dequeueInputBuffer(10000)
+                    drain(c)
                 }
+                if (i < 0) return false
+                val ib = c.getInputBuffer(i)
+                if (ib == null || ib.capacity() < p.data.size) {
+                    c.queueInputBuffer(i, 0, 0, ptsUs, 0)
+                    return false
+                }
+                ib.clear()
+                ib.put(p.data)
+                c.queueInputBuffer(i, 0, p.data.size, ptsUs, 0)
+                ptsUs += 33333L
+                drain(c)
+                return true
             }
-            return false
-        }
 
-        fun onPes(d: ByteArray, h264: Boolean) {
-            if (codec == null) {
-                if (!hasParams(d, h264)) return
+            private fun create(h264: Boolean): MediaCodec {
                 val mime = if (h264) "video/avc" else "video/hevc"
                 val fmt = MediaFormat.createVideoFormat(mime, 1920, 1080)
                 fmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 2 * 1024 * 1024)
                 try { fmt.setInteger("low-latency", 1) } catch (_: Exception) { }
                 val c = MediaCodec.createDecoderByType(mime)
+                codec = c
                 c.configure(fmt, null, null, 0)
                 c.start()
-                codec = c
+                return c
             }
-            val c = codec ?: return
-            val i = c.dequeueInputBuffer(20000)
-            if (i >= 0) {
-                val ib = c.getInputBuffer(i)
-                if (ib != null) {
-                    ib.clear()
-                    val n = minOf(d.size, ib.capacity())
-                    ib.put(d, 0, n)
-                    c.queueInputBuffer(i, 0, n, ptsUs, 0)
-                    ptsUs += 33333L
-                } else {
-                    c.queueInputBuffer(i, 0, 0, ptsUs, 0)
-                }
-            }
-            drain(c)
-        }
 
-        private fun drain(c: MediaCodec) {
-            while (true) {
-                val o = c.dequeueOutputBuffer(info, 0)
-                if (o >= 0) {
-                    val now = System.currentTimeMillis()
-                    if (info.size > 0 && now - lastJpegAt >= MIN_FRAME_GAP_MS) {
-                        try {
-                            val img = c.getOutputImage(o)
-                            if (img != null) {
-                                try {
-                                    val j = toJpeg(img)
-                                    if (j != null) { jpeg = j; jpegAt = now; lastJpegAt = now }
-                                } finally {
-                                    img.close()
+            private fun drain(c: MediaCodec) {
+                while (true) {
+                    val o = c.dequeueOutputBuffer(info, 0)
+                    if (o >= 0) {
+                        val now = System.currentTimeMillis()
+                        if (info.size > 0 && now - lastTakenAt >= MIN_FRAME_GAP_MS && newest.isEmpty()) {
+                            try {
+                                val img = c.getOutputImage(o)
+                                if (img != null) {
+                                    try {
+                                        val y = copyYuv(img)
+                                        if (y != null && newest.offer(y)) lastTakenAt = now
+                                    } finally {
+                                        img.close()
+                                    }
                                 }
+                            } catch (e: Exception) {
+                                Log.w(TAG, "could not read a picture", e)
                             }
-                        } catch (e: Exception) {
-                            Log.w(TAG, "could not convert a picture", e)
                         }
+                        c.releaseOutputBuffer(o, false)
+                    } else if (o == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                        break
                     }
-                    c.releaseOutputBuffer(o, false)
-                } else if (o == MediaCodec.INFO_TRY_AGAIN_LATER) {
-                    break
                 }
             }
-        }
 
-        private fun toJpeg(img: Image): ByteArray? {
-            val crop = img.cropRect
-            val w = crop.width() and 1.inv()
-            val h = crop.height() and 1.inv()
-            val planes = img.planes
-            if (w <= 0 || h <= 0 || planes.size < 3) return null
-            val nv21 = ByteArray(w * h * 3 / 2)
-            val yp = planes[0]
-            val yb = yp.buffer
-            var o = 0
-            for (r in 0 until h) {
-                val base = (crop.top + r) * yp.rowStride + crop.left * yp.pixelStride
-                if (yp.pixelStride == 1) {
-                    yb.position(base)
-                    yb.get(nv21, o, w)
-                } else {
-                    for (x in 0 until w) nv21[o + x] = yb.get(base + x * yp.pixelStride)
-                }
-                o += w
-            }
-            val up = planes[1]
-            val vp = planes[2]
-            val ub = up.buffer
-            val vb = vp.buffer
-            for (r in 0 until h / 2) {
-                val uBase = (crop.top / 2 + r) * up.rowStride + (crop.left / 2) * up.pixelStride
-                val vBase = (crop.top / 2 + r) * vp.rowStride + (crop.left / 2) * vp.pixelStride
-                for (x in 0 until w / 2) {
-                    nv21[o++] = vb.get(vBase + x * vp.pixelStride)
-                    nv21[o++] = ub.get(uBase + x * up.pixelStride)
+            fun release() {
+                val c = codec
+                codec = null
+                if (c != null) {
+                    try { c.stop() } catch (_: Exception) { }
+                    try { c.release() } catch (_: Exception) { }
                 }
             }
-            val out = ByteArrayOutputStream(w * h / 4)
-            YuvImage(nv21, ImageFormat.NV21, w, h, null).compressToJpeg(Rect(0, 0, w, h), 90, out)
-            return out.toByteArray()
         }
+    }
 
-        fun release() {
-            val c = codec
-            codec = null
-            if (c != null) {
-                try { c.stop() } catch (_: Exception) { }
-                try { c.release() } catch (_: Exception) { }
+    private class Yuv(val nv21: ByteArray, val w: Int, val h: Int) { val at = System.currentTimeMillis() }
+
+    /** Copies a decoded picture out of the decoder's buffer (row by row, so the decoder gets the buffer back quickly). */
+    private fun copyYuv(img: Image): Yuv? {
+        val crop = img.cropRect
+        val w = crop.width() and 1.inv()
+        val h = crop.height() and 1.inv()
+        val planes = img.planes
+        if (w <= 0 || h <= 0 || planes.size < 3) return null
+        val nv21 = ByteArray(w * h * 3 / 2)
+        val yp = planes[0]
+        val yb = yp.buffer
+        var o = 0
+        for (r in 0 until h) {
+            val base = (crop.top + r) * yp.rowStride + crop.left * yp.pixelStride
+            if (yp.pixelStride == 1) {
+                yb.position(base)
+                yb.get(nv21, o, w)
+            } else {
+                for (x in 0 until w) nv21[o + x] = yb.get(base + x * yp.pixelStride)
+            }
+            o += w
+        }
+        val up = planes[1]
+        val vp = planes[2]
+        val ub = up.buffer
+        val vb = vp.buffer
+        val us = up.pixelStride
+        val vs = vp.pixelStride
+        val half = w / 2
+        val uRow = ByteArray((half - 1) * us + 1)
+        val vRow = ByteArray((half - 1) * vs + 1)
+        for (r in 0 until h / 2) {
+            ub.position((crop.top / 2 + r) * up.rowStride + (crop.left / 2) * us)
+            ub.get(uRow)
+            vb.position((crop.top / 2 + r) * vp.rowStride + (crop.left / 2) * vs)
+            vb.get(vRow)
+            for (x in 0 until half) {
+                nv21[o++] = vRow[x * vs]
+                nv21[o++] = uRow[x * us]
             }
         }
+        return Yuv(nv21, w, h)
     }
 }

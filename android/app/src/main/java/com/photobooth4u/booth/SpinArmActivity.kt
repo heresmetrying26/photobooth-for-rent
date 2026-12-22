@@ -285,10 +285,12 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     @Volatile private var goproPollGen = 0
     @Volatile private var spinVisible = false
     private var lastGoproBusyToastAt = 0L
+    private var lastGoproMsg = ""
     private val goproExec = Executors.newSingleThreadExecutor { r -> Thread(r, "pb-spin-gopro").also { it.isDaemon = true } }
     private lateinit var goproBox: FrameLayout      // black, whole screen: hides the tablet-camera preview behind the GoPro picture
     private lateinit var goproView: ImageView       // the GoPro picture, laid over the area the finished video keeps
     private lateinit var goproRotateBtn: Button
+    private val goproLetGo = Runnable { if (!spinVisible) releaseGoPro() }
     /** GoPro Rotate button: clockwise turn (0 / 90 / 180 / 270) of the live picture and the finished video. 0 = the clip's own direction. */
     private var goproRotateDeg: Int = 0
     private lateinit var goproNote: TextView
@@ -423,6 +425,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
         store = PBLocal.ensureActive(applicationContext)
         PBLocal.ensureShareServer(applicationContext)
+        SpinDiag.init(this)
+        SpinDiag.log("360 screen opened, v" + AppUpdater.installedVersion(this))
         appUpdater = AppUpdater(this)
         val curVer = AppUpdater.installedVersion(this)
         appUpdater.cleanUp { AppUpdater.versionNewer(it, curVer) }
@@ -454,6 +458,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
         if (::appUpdater.isInitialized) appUpdater.onResume()
         spinVisible = true
+        mainHandler.removeCallbacks(goproLetGo)
         if (hasGyro && gyroSensor != null) {
             sensorManager.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_GAME)
         }
@@ -476,7 +481,9 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         spinVisible = false
         if (phase == ArmPhase.RECORDING) stopRecording("background")
         closeCamera()
-        releaseGoPro()
+        // Keep the GoPro for a while: a QR screen over this one used to cut it off, with "Looking for the GoPro" after every guest.
+        mainHandler.removeCallbacks(goproLetGo)
+        if (isFinishing || !goproMode) releaseGoPro() else { goproPollGen++; mainHandler.postDelayed(goproLetGo, 90_000L) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -499,6 +506,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         studioSheet.release()
         try { previewExecutor.shutdownNow() } catch (_: Exception) { }
         closeCamera()
+        mainHandler.removeCallbacks(goproLetGo)
         releaseGoPro()
         goproExec.shutdown()      // lets a clip that is still being copied finish; it is rendered the next time the app opens
         stopCamThread()
@@ -1289,6 +1297,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                     if (msg.isEmpty()) goproRun { try { g.close() } catch (_: Exception) { } }
                     return@post
                 }
+                if (msg.isNotEmpty() && msg != lastGoproMsg) SpinDiag.log("GoPro: $msg")
+                lastGoproMsg = msg
                 if (msg.isEmpty()) {
                     setGoProNote("")
                     startGoProPreview()
@@ -1388,6 +1398,79 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         showToast(if (goproRotateDeg == 0) "Rotate off: the video follows the GoPro's own direction" else "GoPro rotated $goproRotateDeg° (live picture and finished video)")
     }
 
+    /** Size, frame rate and direction of a GoPro clip, for Diagnostics. */
+    private fun logClip(f: File) {
+        val m = android.media.MediaMetadataRetriever()
+        try {
+            m.setDataSource(f.absolutePath)
+            fun g(k: Int) = m.extractMetadata(k) ?: "?"
+            val frames = if (Build.VERSION.SDK_INT >= 28) m.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toDoubleOrNull() else null
+            val ms = m.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toDoubleOrNull() ?: 0.0
+            val fps = if (frames != null && ms > 0) String.format(Locale.US, "%.1f fps", frames * 1000.0 / ms) else "fps ?"
+            SpinDiag.log("Clip: " + g(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH) + "x" + g(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT) +
+                ", $fps, ${ms.toLong()} ms, saved direction " + g(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) + ", Rotate button ${rawClipRotate(f)}")
+        } catch (e: Exception) {
+            SpinDiag.log("Clip could not be read: ${e.message}")
+        } finally {
+            try { m.release() } catch (_: Exception) { }
+        }
+    }
+
+    private fun logRender(startedAt: Long, res: Result<File>) {
+        SpinDiag.renders++
+        val err = res.exceptionOrNull()
+        if (err != null) SpinDiag.renderErrors++
+        SpinDiag.log("Render " + (if (err == null) "done" else "FAILED (${err.javaClass.simpleName}: ${err.message})") + " in ${System.currentTimeMillis() - startedAt} ms")
+    }
+
+    /** Settings > Diagnostics: says in plain words what it found and lets the client send us the report. */
+    private fun openDiagnostics() {
+        showToast("Checking…")
+        val mode = "Mode: " + (if (isStandaloneMode) "Standalone 360" else "Laptop Desk") + ", camera ${lensChoice.label}, step $phase"
+        val look = "Look: ${studioLook.preset}, shape ${studioLook.orient}, quality ${studioLook.quality}, effect ${studioLook.fx}, Beat Flash ${studioLook.flash}, Rotate $goproRotateDeg"
+        val busy = "Waiting renders ${bgRenderQueue.size}, tablet warm $isThermallyThrottled"
+        val g = gopro
+        val inGoPro = goproMode
+        val app = (if (packageName == "com.photobooth4u.spinarm") "360 Arm Cam" else "photobooth4u") + " v" + AppUpdater.installedVersion(this)
+        Thread({
+            val cam = if (inGoPro) (try { g?.diagLines() } catch (_: Exception) { null } ?: (gopro ?: GoProCamera(applicationContext)).diagLines()) else emptyList()
+            val free = "Free storage on the tablet: ${filesDir.usableSpace / 1024L / 1024L} MB"
+            val connected = g?.isOpen() == true
+            val report = SpinDiag.report(app, listOf(mode, look, busy, free) + cam, inGoPro, connected)
+            val short = SpinDiag.verdict(inGoPro, connected) + "\n\n" + cam.joinToString("\n")
+            mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
+                AlertDialog.Builder(this)
+                    .setTitle("Diagnostics")
+                    .setMessage(short.trim() + "\n\nThe report has no access codes, Wi-Fi details or guest videos.")
+                    .setPositiveButton("📤 Send report") { _, _ -> shareDiagnostics(report) }
+                    .setNeutralButton("📋 Copy") { _, _ ->
+                        (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("360 diagnostics", report))
+                        showToast("✓ Report copied. Paste it in Messenger.")
+                    }
+                    .setNegativeButton("Close", null)
+                    .show()
+            }
+        }, "pb-spin-diag").start()
+    }
+
+    private fun shareDiagnostics(report: String) {
+        try {
+            val dir = File(cacheDir, "diag").apply { mkdirs() }
+            dir.listFiles()?.forEach { try { it.delete() } catch (_: Exception) { } }
+            val f = File(dir, "360-diagnostics-" + SimpleDateFormat("MMdd-HHmm", Locale.US).format(Date()) + ".txt")
+            f.writeText(report)
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.updates", f)
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }, "Send the 360 report"))
+        } catch (e: Exception) {
+            showToast("Could not open Share. Use Copy instead.")
+        }
+    }
+
     /** The Rotate setting a raw clip was recorded with, from its name; 0 for clips from the tablet's own camera. */
     private fun rawClipRotate(f: File): Int = RAW_ROTATE_RE.find(f.name)?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
@@ -1469,8 +1552,11 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 g.movieStop(out.parentFile ?: standaloneRawDir(), out.name)
             } catch (e: Exception) {
                 err = goproErrorText(e)
+                SpinDiag.clipErrors++
+                SpinDiag.log("Clip not saved: $err")
                 null
             }
+            if (done != null) { SpinDiag.clips++; logClip(done) }
             val errText = err
             mainHandler.post {
                 goproSaving = false
@@ -1547,6 +1633,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             rotateOverrideDeg = rawClipRotate(rawFile)
         )
 
+        val renderStart = System.currentTimeMillis()
         SpinRenderer.render(applicationContext, rawFile, opts, onProgress = { p ->
             if (onScreenRenderMovedToBackground) {
                 bgRenderPct = (p * 100f).roundToInt()
@@ -1557,6 +1644,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 centerTitleLabel.text = "Rendering ${(p * 100f).roundToInt()}%"
             }
         }) { res ->
+            logRender(renderStart, res)
             val cleanupList = mutableListOf(rawFile)
             val finalSrc = res.getOrElse { err ->
                 showToast("Render fallback (raw saved): ${err.message}")
@@ -1641,11 +1729,13 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             musicFile = job.musicFile,
             rotateOverrideDeg = rawClipRotate(job.rawFile)
         )
+        val renderStart = System.currentTimeMillis()
         SpinRenderer.render(applicationContext, job.rawFile, opts, onProgress = { p ->
             bgRenderPct = (p * 100f).roundToInt()
             updateBgRenderUI()
         }) { res ->
             isBgRendering = false
+            logRender(renderStart, res)
             val cleanupList = mutableListOf(job.rawFile)
             val finalSrc = res.getOrElse { err ->
                 if (!isFinishing && !isDestroyed) showToast("Render fallback (raw saved): ${err.message}")
@@ -2970,6 +3060,10 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         val eventVideosBtn = hudBtn("📁 Event videos: share or save a whole event", "#1F5238") { SpinEventVideosActivity.open(this) }
         eventVideosBtn.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(44)).apply { topMargin = px(10) }
         body.addView(eventVideosBtn)
+
+        val diagBtn = hudBtn("🩺 Diagnostics: check and send a report", "#1E3B52") { openDiagnostics() }
+        diagBtn.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(44)).apply { topMargin = px(8) }
+        body.addView(diagBtn)
 
         // In-App Update Card (Check & Install directly without uninstalling)
         val curVer = AppUpdater.installedVersion(this)

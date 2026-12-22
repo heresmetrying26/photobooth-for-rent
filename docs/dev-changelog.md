@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-22 - 360 Arm Cam Android 1.0.16 (`spinarm-android-v1.0.16`): GoPro live picture guard, longer-lived connection, Diagnostics (NOT tested on a tablet or a GoPro)
+
+- **Why (client screenshots, Messenger 2026-12-22, Test_Rhady, 1.0.15):** live picture with displaced blocks and blown-out colours, and "Looking for the GoPro" over a frozen picture. The blocks are what lost H.264 data looks like: P pictures drawn on top of a missing reference.
+- **Cause in our code:** one thread received UDP, decoded, and made a 1080p JPEG (slow) before it read the socket again, with a 1 MB buffer request; lost packets were never noticed (the TS continuity counter was not read); a picture was also silently skipped when `dequeueInputBuffer` timed out. Lost pieces went to the decoder. That packets were really lost on the client's tablet is inferred from the picture, not measured: the new report will show it (`lost data`, `queue full`, `decoder busy`).
+- **`GoProStream.kt` (no Android classes, testable):** `GoProTsDemux` (continuity counter -> `damaged`), `GoProPictureGate` (after a loss nothing is decoded until a keyframe or SPS/VPS; at most 3 s, `MAX_HOLD_MS`).
+- **`GoProCamera.Rx`:** three threads (receive / decode / jpeg), 4 MB receive buffer request, 60 picture queue, input buffer wait up to 600 ms, decoder replaced after an error. Used by the booth page's GoPro too.
+- **Connection:** a still picture (5 s) restarts the stream once per 30 s before `markGone`; keep-alive failures do not count while recording, copying or while pictures arrive; `relink()` finds the same camera again (serial) if the USB network changes during stop / copy; `movieStart` does not wait for a stream restart; the 360 screen keeps the GoPro for 90 s when covered (QR screen).
+- **Diagnostics:** `SpinDiag` (log file `files/diag/spin360.log`, 160 KB, crash stack traces, counters), Settings > Diagnostics (verdict, Send report as .txt, Copy). Never logged: access codes, licence, Wi-Fi, event names, GoPro serial.
+- **Test:** `scripts/test-gopro-stream/Main.kt` with a 20 s 1080p30 10 Mbit clip, 40 of 19,509 datagrams dropped: old way 117 of 598 shown pictures broken, new way 0 broken (139 held). 174 dropped: 400 broken against 0 (417 held).
+- **Not known:** how often each GoPro model sends a keyframe in webcam mode. If longer than 3 s, a loss still shows broken pictures after the hold (`held too long` in the report).
+
 ## 2026-12-22 - 360 Arm Cam Android 1.0.15 (`spinarm-android-v1.0.15`): GoPro preview fills the frame, GoPro Rotate button (NOT tested on a tablet or a GoPro)
 
 - **Why (client video, Messenger 2026-12-22, Test_Rhady):** GoPro connected over USB, but its picture was `FIT_CENTER` over the whole screen, so a flat 16:9 strip sat behind the 9:16 frame. No way to turn it.

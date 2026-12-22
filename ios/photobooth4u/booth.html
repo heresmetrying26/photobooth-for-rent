@@ -99337,12 +99337,16 @@ function renderTabletBridgeSetup(info) {
       var PBX = (function () {
         if (window.pb4u && (window.pb4u.roveScan || window.pb4u.spinScan)) return window.pb4u;
         var L = window.__PBLocal;
-        if (!(ANDROID_LOCAL && L && (typeof L.roveScan === 'function' || typeof L.spinScan === 'function'))) return null;
+        if (!((ANDROID_LOCAL || (IOS_LOCAL && PHOTOMAN_APP)) && L && (typeof L.roveScan === 'function' || typeof L.spinScan === 'function'))) return null;
         var bytes = function (t) { if (!t) return null; var bin = atob(t), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; };
-        return {
+        var rove = {
           roveInfo: async function () { return { sendUrl: L.roveInfo() || null }; },
           roveScan: async function () { return JSON.parse(L.roveScan() || '[]'); },
-          roveTake: async function (name) { return bytes(L.roveTake ? L.roveTake(String(name || '')) : ''); },
+          roveTake: async function (name) { return bytes(L.roveTake ? L.roveTake(String(name || '')) : ''); }
+        };
+        if (IOS_LOCAL) return rove;   // the iPad / iPhone app only takes phone photos (no 360 inbox or guest print requests)
+        return {
+          roveInfo: rove.roveInfo, roveScan: rove.roveScan, roveTake: rove.roveTake,
           spinInfo: async function () { var s = (L.spinInfo && L.spinInfo()) || ''; return { sendUrl: s || null, previewBase: s || null, dir: L.photosPath ? L.photosPath() + '/360 inbox' : '' }; },
           spinScan: async function () { return JSON.parse((L.spinScan && L.spinScan()) || '[]'); },
           spinShare: async function (name, folderKey, subfolder, outName) { return JSON.parse((L.spinShare && L.spinShare(name, folderKey, subfolder, outName)) || '{"ok":false}'); },

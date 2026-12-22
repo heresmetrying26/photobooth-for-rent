@@ -1174,3 +1174,72 @@ enum PBRunInfo {
         return s
     }
 }
+
+// MARK: - Photos sent by a phone (Roving DSLR Bridge or the phone's browser), same addresses as the Android tablet app.
+extension PBLocal {
+    static let roveMax = 80 * 1024 * 1024
+
+    var roveDir: URL {
+        let d = PBLocal.internalRoot.appendingPathComponent("Roving inbox", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }
+
+    /// The random part of the phone upload address (kept between runs, so a saved QR keeps working).
+    var roveToken: String {
+        let key = "pb4u_rove_token"
+        if let t = UserDefaults.standard.string(forKey: key), t.count >= 8 { return t }
+        let chars = Array("abcdefghijklmnopqrstuvwxyz0123456789")
+        var rng = SystemRandomNumberGenerator()
+        let t = String((0..<12).map { _ in chars.randomElement(using: &rng)! })
+        UserDefaults.standard.set(t, forKey: key)
+        return t
+    }
+
+    /// "" when this device is not on a Wi-Fi network.
+    func roveInfo() -> String {
+        let base = lanBase()
+        return base.isEmpty ? "" : "\(base)/send/\(roveToken)/photos"
+    }
+
+    private func roveIsPhoto(_ name: String) -> Bool {
+        return !name.hasPrefix(".") && ["jpg", "jpeg", "png", "webp"].contains((name as NSString).pathExtension.lowercased())
+    }
+
+    /// A safe, unused file name for a photo a phone sent.
+    func roveNewName(_ raw: String) -> String {
+        var name = (raw as NSString).lastPathComponent
+            .components(separatedBy: CharacterSet(charactersIn: "\\/:*?\"<>|\0\r\n")).joined(separator: "_")
+        name = String(name.suffix(100))
+        while name.hasPrefix(".") { name.removeFirst() }
+        if name.isEmpty { name = "photo.jpg" }
+        if !roveIsPhoto(name) { name = (name as NSString).deletingPathExtension + ".jpg" }
+        return String(Int(Date().timeIntervalSince1970 * 1000), radix: 36) + "_" + String(UUID().uuidString.prefix(4)) + "_" + name
+    }
+
+    /// The photos phones sent that the desk has not taken yet, oldest first, as JSON: [{name, size, mtime}].
+    func roveScan() -> String {
+        let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
+        let files = (try? FileManager.default.contentsOfDirectory(at: roveDir, includingPropertiesForKeys: keys)) ?? []
+        let rows: [[String: Any]] = files.filter { roveIsPhoto($0.lastPathComponent) }.map { f in
+            let v = try? f.resourceValues(forKeys: Set(keys))
+            let ms = Int64((v?.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000)
+            return ["name": f.lastPathComponent, "size": v?.fileSize ?? 0, "mtime": ms]
+        }.sorted { ($0["mtime"] as? Int64 ?? 0) < ($1["mtime"] as? Int64 ?? 0) }
+        guard let data = try? JSONSerialization.data(withJSONObject: Array(rows.prefix(200))) else { return "[]" }
+        return String(data: data, encoding: .utf8) ?? "[]"
+    }
+
+    /// One photo as base64 (it then moves to done/, so it is never taken twice); "" when it is not there.
+    func roveTake(_ raw: String) -> String {
+        let name = (raw as NSString).lastPathComponent
+        let src = roveDir.appendingPathComponent(name)
+        guard roveIsPhoto(name), let data = try? Data(contentsOf: src) else { return "" }
+        let done = roveDir.appendingPathComponent("done", isDirectory: true)
+        try? FileManager.default.createDirectory(at: done, withIntermediateDirectories: true)
+        if (try? FileManager.default.moveItem(at: src, to: done.appendingPathComponent(name))) == nil {
+            try? FileManager.default.removeItem(at: src)
+        }
+        return data.base64EncodedString()
+    }
+}

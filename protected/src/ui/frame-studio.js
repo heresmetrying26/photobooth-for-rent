@@ -1732,7 +1732,7 @@ async function fsSave(s, asCopy) {
       fsProjectDrop(src.id);
     } else {
       if (idx >= 0) myFrames.splice(idx + 1, 0, nf); else myFrames.push(nf);
-      if (prevActive && frameById(prevActive) && chooseIds.indexOf(prevActive) < 0 && myFrames.length > 1) chooseIds.push(prevActive);
+      if (prevActive && frameById(prevActive) && !nothingTicked() && chooseIds.indexOf(prevActive) < 0 && myFrames.length > 1) chooseIds.push(prevActive);
       if (chooseIds.indexOf(id) < 0) chooseIds.push(id);
       if (myFrames.length > 1 && chooseIds.length > 1 && typeof guestPickOn !== 'undefined' && !guestPickOn) {
         guestPickOn = true;

@@ -9,6 +9,23 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **What this ships:** the iPad side of the self-trial Online + Offline switch (entry below) and everything in 1.1.123, which was tagged but never built: GitHub gave the `macos-latest` job no machine.
 - **Build:** `ios.yml` now runs on `macos-15`. The Swift compiled there. **Not run on a real iPad.**
 
+## 2026-12-22 - Occasion design pack: newspaper layouts, receipt formats, colour designs (web + Laptop app; Android / iPad pages rebuilt, not released)
+
+- **Newspaper:** new layout kind `news` (`news1`..`news4`, `newsw2` 1800x1200), renderer and 51 style tables in `protected/src/ui/newspaper.js`. Blackletter masthead font (UnifrakturMaguntia, SIL OFL 1.1) is embedded as a FontFace in `ui/blackletter-font.js`, because the Android offline page gets no Google Fonts.
+- **Design families:** a ready design now only offers layouts of its own family (`receipt`, `news`, `photo`); see `layoutFamily` / `designFamily`.
+- **Receipts:** 10 formats (`occbill` .. `occlist`) in `ui/receipt-occasions.js`; the occasion comes from the art key `occ-*`. Receipt designs are listed in `Receipt` first, then their occasion.
+- **Colour:** 40 designs in `ui/occasion-designs.js`; new decorations in `ui/occasion-art.js`. `bunting` and `stringlights` reserve room through `themeArtTop` (portrait layouts only). Heart elements accept `artPal.heartA` / `heartB`.
+- **Checked:** every new design rendered in Chrome on the desktop page and looked at. Not printed on paper, and not run on an Android tablet or an iPad.
+
+## 2026-12-22 - 360 Arm Cam Android 1.0.15 (`spinarm-android-v1.0.15`): GoPro preview fills the frame, GoPro Rotate button (NOT tested on a tablet or a GoPro)
+
+- **Why (client video, Messenger 2026-12-22, Test_Rhady):** GoPro connected over USB, but its picture was `FIT_CENTER` over the whole screen, so a flat 16:9 strip sat behind the 9:16 frame. No way to turn it.
+- **Preview:** `goproView` now sits in a black full-screen `goproBox` and is placed on the same rectangle as `previewStageBox` (`placeGoProView`, called from `updatePreviewStageLayout`). `applyGoProMatrix` turns and centre-crops the picture the same way as `SpinRenderer.computeCropRotMatrix`. Laptop Desk mode: whole picture, not turned.
+- **Rotate:** `goproRotateBtn` in `lookQuickRow` (GoPro lens + Standalone only), `goproRotateDeg` 0 / 90 / 180 / 270 clockwise, pref `gopro_rotate`. The setting is written into the raw clip's name (`raw_360_<time>_r90.mp4`), so queued clips and clips left by a closed app keep the turn they were recorded with. `Options.rotateOverrideDeg` -> `SpinRenderer.resolveClipRotation`.
+- **It replaces the clip's rotation, never adds to it.** A GoPro on its side with Orientation = Auto should save 90 / 270 in the clip while the webcam picture stays flat; adding would turn the video upside down. 0 = go by the clip (as in 1.0.14). A clip stored as a tall picture ignores 90 / 270.
+- **Checked:** Kotlin 1.9.22 type-check of the whole package against android-34 with stand-ins for androidx / zxing: no errors in `SpinArmActivity` / `SpinRenderer`, no new errors elsewhere. Preview and render maths compared with a plain rotate + crop for 4 turns x 3 shapes: same picture.
+- **Not known until tried on a real GoPro:** what rotation each model saves when it is on its side, and whether an upside-down GoPro (Auto) flips the webcam picture the same way as the clip (matters for 180).
+
 ## 2026-12-22 - Self-trials get Online + Offline (server + Android 1.2.120, `android-v1.2.120`, versionCode 322; iPad code in, NOT released)
 
 - **Server:** `upgradeTrialToDual` (`netlify/lib/license.mjs`) switches an active self-trial from `appMode: 'offline'` to `'both'` once (`rec.trialDual`), at check-in. Windows / Mac: any version. Android / iPad: only when the app sends `boothModes: true` (also applied at activation). Admin can set it back to Offline and it stays. Other codes are not touched.

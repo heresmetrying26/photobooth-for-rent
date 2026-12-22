@@ -42777,6 +42777,12 @@
         receipt2c: { name: 'Receipt Duo colour', shots: 2, kind: 'receipt', color: true, hint: '2 stacked colour photos on receipt paper.' },
         receipt4: { name: 'Receipt Strip 4 (4 shots)', shots: 4, kind: 'receipt', tier: 'receipt', twin: 'receipt4c', hint: '4 shots in a tall receipt. Thermal or photo paper.' },
         receipt4c: { name: 'Receipt 4 colour', shots: 4, kind: 'receipt', color: true, hint: '4 colour shots on receipt paper or 4R.' },
+        // Newspaper front page with the photos in it (code and designs: ui/newspaper.js). A4 shaped, also fits 4R.
+        news1: { name: 'Newspaper (1 photo)', shots: 1, kind: 'news', hint: 'A whole front page with 1 big photo. Best on A4, also fits 4R.' },
+        news2: { name: 'Newspaper (2 photos)', shots: 2, kind: 'news', hint: 'A front page with 2 photos. Best on A4, also fits 4R.' },
+        news3: { name: 'Newspaper (3 photos)', shots: 3, kind: 'news', hint: 'A front page with 3 photos. Best on A4, also fits 4R.' },
+        news4: { name: 'Newspaper (4 photos)', shots: 4, kind: 'news', hint: 'A front page with 1 big photo and 3 small. Best on A4, also fits 4R.' },
+        newsw2: { name: 'Newspaper 6\u00d74 (2 photos)', shots: 2, kind: 'news', wide: true, hint: 'A sideways front page with 2 photos on 4R (6\u00d74).' },
         // Only offered when the booth type (top of Setup) is Trading card / Certificate.
         card: { name: 'Trading card', shots: 1, kind: 'card', hint: 'One collectible card: the guest’s photo, name, a title line and random stats. 2.5 × 3.5 in.' },
         cert: { name: 'Certificate', shots: 1, kind: 'cert', hint: 'A landscape certificate with the guest’s name, an award line, a round photo, a seal and the date.' },
@@ -42803,7 +42809,7 @@
         }
         return false;
       }
-      const LAYOUT_ORDER = ['strip', 'strip4', 'stripxl', 'keychain', 'keychain4', 'grid', 'grid4', 'hero', 'solo', 'duo', 'feature', 'film6', 'land2', 'land2t', 'land3', 'land3b', 'land4', 'receipt', 'receipt1', 'receipt2', 'receipt4', 'receiptc', 'receipt1c', 'receipt2c', 'receipt4c'];
+      const LAYOUT_ORDER = ['strip', 'strip4', 'stripxl', 'keychain', 'keychain4', 'grid', 'grid4', 'hero', 'solo', 'duo', 'feature', 'film6', 'land2', 'land2t', 'land3', 'land3b', 'land4', 'news1', 'news2', 'news3', 'news4', 'newsw2', 'receipt', 'receipt1', 'receipt2', 'receipt4', 'receiptc', 'receipt1c', 'receipt2c', 'receipt4c'];
       // The built-in layouts, plus your frames and Frame collage.
       function layoutOrder() {
         var has = typeof myFrames !== 'undefined' && myFrames && myFrames.length;
@@ -43613,7 +43619,7 @@
           ctx.translate(...visiblePos(rand, w, h));
           ctx.rotate((rand() - 0.5) * 0.8);
           ctx.globalAlpha = rand() * 0.4 + 0.45;
-          ctx.fillStyle = i % 3 === 0 ? P.accent2 : P.accent;
+          ctx.fillStyle = i % 3 === 0 ? apal('heartB', P.accent2) : apal('heartA', P.accent);
           heartPath(ctx, s);
           ctx.fill();
           ctx.restore();
@@ -43625,7 +43631,7 @@
           ctx.translate(...visiblePos(rand, w, h));
           ctx.rotate((rand() - 0.5) * 0.8);
           ctx.globalAlpha = rand() * 0.35 + 0.35;
-          ctx.fillStyle = P.accent2;
+          ctx.fillStyle = apal('heartB', P.accent2);
           heartPath(ctx, s);
           ctx.fill();
           ctx.restore();
@@ -45505,7 +45511,7 @@
         try {
           if (typeof fsLayoutUsesSessionNo === 'function' && fsLayoutUsesSessionNo(layoutKey)) return true;
           const kind = layoutDef(layoutKey).kind;
-          return kind === 'card' || kind === 'receipt';
+          return kind === 'card' || kind === 'receipt' || kind === 'news';
         } catch (e) { return true; }
       }
       function canReusePreviewCanvas(layoutKey, allowSessionAdvance) {
@@ -60593,6 +60599,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           return L.shots.map(function (c) { return pct(bx + c.x / 1800 * bw, by + c.y / 1200 * bh, c.w / 1800 * bw, c.h / 1200 * bh); });
         }
         if (d.kind === 'card') return [pct(14, 14, 72, 48)];
+        if (d.kind === 'news') {
+          // Masthead on top, photos in the middle, story columns below.
+          if (d.wide) return [pct(9, 37, 40, 24), pct(51, 37, 40, 24)];
+          if (d.shots === 1) return [pct(12, 24, 76, 50)];
+          if (d.shots === 2) return [pct(12, 24, 76, 25), pct(12, 51, 76, 25)];
+          if (d.shots === 3) return [pct(12, 24, 76, 30), pct(12, 56, 37, 20), pct(51, 56, 37, 20)];
+          return [pct(12, 24, 76, 30), pct(12, 56, 24, 20), pct(38, 56, 24, 20), pct(64, 56, 24, 20)];
+        }
         if (d.kind === 'cert') return [pct(8, 36, 24, 24)];
         if (d.kind === 'frame') {
           if (key === 'myframe') {
@@ -60612,6 +60626,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (d.kind === 'landscape') return '4R, sideways';
         if (d.kind === 'card') return '2.5\u00d73.5 card, or 4R';
         if (d.kind === 'cert') return 'A4 / Letter, or 4R';
+        if (d.kind === 'news') return d.wide ? '4R, sideways' : 'A4, or 4R';
         if (d.kind === 'receipt') return tierSplitOn() ? (d.tier === 'receipt' ? 'Thermal printer' : 'Photo paper') : (d.color ? 'Photo paper or receipt' : 'Receipt printer');
         if (d.kind === 'frame') return key === 'framesheet' ? ((typeof sheetPaper === 'function' && sheetPaper().name) || '4R') : (isStripLayout(key) ? '2\u00d76 or 2 on 4R' : '4R');
         if (d.keychain) return '2.5\u00d77.5 cm keychain';
@@ -60626,6 +60641,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         { t: 'Keychain', s: '2.5×7.5 cm real size · built from your strip design', keys: ['keychain', 'keychain4'] },
         { t: '4R sheet', s: '4×6 photo paper', keys: ['grid', 'grid4', 'hero', 'solo', 'duo', 'feature', 'film6'] },
         { t: 'Landscape', s: '4R turned sideways', keys: ['land2', 'land2t', 'land3', 'land3b', 'land4'] },
+        { t: 'Newspaper', s: 'A front page with your photos in it \u00b7 A4 or 4R', keys: ['news1', 'news2', 'news3', 'news4', 'newsw2'] },
         { t: 'Receipt & Thermal', s: 'Thermal receipt printer (80/58 mm), or photo paper', keys: ['receipt', 'receipt1', 'receipt2', 'receipt4', 'receiptc', 'receipt1c', 'receipt2c', 'receipt4c'] }
       ];
       let layoutPicked = false;            // the renter tapped a layout (ready designs then ask before changing it)
@@ -60668,13 +60684,23 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (t && t.mine) return 'My themes';
         return t && Array.isArray(t.cats) && t.cats.length ? t.cats[0] : '';
       }
+      // Ready designs come in three families: receipt, newspaper and the rest. Each only offers its own layouts.
+      function layoutFamily(key) {
+        var d = LAYOUT_DEFS[key];
+        return d && (d.kind === 'receipt' || d.kind === 'news') ? d.kind : 'photo';
+      }
+      function designFamily(slot, themeId) {
+        var t = themeForDesignId(themeId);
+        if (t && t.mine) { var lk = t.settings && t.settings.layout; if (lk && LAYOUT_DEFS[lk]) return layoutFamily(lk); }
+        else if (t) return t.receiptStyle ? 'receipt' : layoutFamily(t.layout);
+        var category = (slot && slot.designCategory) || themeCategoryForId(themeId);
+        return category === 'Receipt' ? 'receipt' : category === 'Newspaper' ? 'news' : 'photo';
+      }
       function layoutAllowedForDesign(slot, key) {
-        var def = LAYOUT_DEFS[key];
-        if (!def) return true;
+        if (!LAYOUT_DEFS[key]) return true;
         var themeId = slot && slot.settings && slot.settings.themeId;
         if (!themeId) return true;
-        var category = (slot && slot.designCategory) || themeCategoryForId(themeId);
-        return category === 'Receipt' ? def.kind === 'receipt' : def.kind !== 'receipt';
+        return designFamily(slot, themeId) === layoutFamily(key);
       }
       function layoutAllowedForActiveDesign(key) {
         return layoutAllowedForDesign(Array.isArray(guestDesigns) ? guestDesigns[activeDesignIdx] : null, key);
@@ -62706,6 +62732,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (ld.kind === 'card') return composeCard(layoutKey, targetCanvas, shots);
         if (ld.kind === 'cert') return composeCert(layoutKey, targetCanvas, shots);
         if (ld.kind === 'receipt') return composeReceipt(layoutKey, targetCanvas, shots);
+        if (ld.kind === 'news') return composeNewspaper(layoutKey, targetCanvas, shots);
         const trimmed = (labelInput.value || '').trim();
         const dateText = currentDateLabel();
         const hasBand = !!trimmed || !!dateText || (titleStyle !== 'classic' && !!kickerText.trim());
@@ -62860,11 +62887,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         ['goldnum', 'Gold milestone number — “30 Thirty”']
       ];
       var ART_KEYS = ['awning', 'teddy', 'bunny', 'linefloral', 'roses', 'pampas', 'sprockets', 'crosshair', 'ribbon', 'sparklemin', 'holly', 'boughs', 'ornaments', 'gingerbread', 'xmastree', 'coquette', 'cherries', 'clouds', 'kitty', 'daisy', 'champagne', 'gradcap', 'discoball', 'archtop', 'tropical', 'scrollframe', 'coquettecake', 'bluetoile', 'floralbottom', 'geomfloral', 'goldframe', 'navyfloral', 'pampaswreath'];
+      /*@include ui/blackletter-font.js*/
+      /*@include ui/newspaper.js*/
+      /*@include ui/receipt-occasions.js*/
+      /*@include ui/occasion-art.js*/
       var BLOCK_FONT = "'Fredoka', 'Poppins', sans-serif";
       function styleBandFactor() { return { classic: 1, wedding: 1.6, turns: 1.4, blocks: 1.65, monogram: 2, bignum: 1.6, minimal: 1.35, editorial: 1.45, filmframe: 1.4, scriptstack: 1.75, retroscript: 1.65, arched: 1.95, goldnum: 1.95 }[titleStyle] || 1; }
       function hasArt(k) { return themeArt.indexOf(k) >= 0; }
       function themeArtTop(W) {
         if (hasArt('awning')) return Math.round(W * 0.085);
+        if (hasArt('bunting') || hasArt('stringlights')) return Math.round(W * 0.085);
         if (hasArt('archtop')) return Math.round(W * 0.195);
         if (hasArt('geomfloral')) return Math.round(W * 0.165);
         return 0;
@@ -62947,7 +62979,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         else if (hasArt('archtop')) { maxW = w * 0.74; y += h * 0.04; h *= 0.86; }
         else if (hasArt('gradcap') || hasArt('discoball') || hasArt('champagne') || hasArt('clouds')) maxW = w * 0.64;
         else if (hasArt('coquette') || hasArt('cherries') || hasArt('daisy')) maxW = w * 0.66;
-        else if (hasArt('linefloral') || hasArt('pampas') || hasArt('holly') || hasArt('boughs') || hasArt('ornaments')) maxW = w * 0.64;
+        else if (hasArt('linefloral') || hasArt('pampas') || hasArt('holly') || hasArt('boughs') || hasArt('ornaments') || hasOccSideArt()) maxW = w * 0.64;
         else if (hasArt('roses')) maxW = w * 0.74;
         else if (hasArt('ribbon')) maxW = Math.min(maxW, w * 0.62);
         else if (hasArt('sparklemin')) maxW = Math.min(maxW, w * 0.68);
@@ -63381,6 +63413,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var u = Math.min(W, H);
         ctx.save();
         if (hasArt('awning')) drawAwning(ctx, W, themeArtTop(W));
+        drawOccasionArt(ctx, W, H, band);
         if (hasArt('linefloral')) {
           var r = Math.min(band.h * 0.3, band.w * 0.11);
           drawLineFloralCluster(ctx, band.x + r * 0.5, band.y + band.h - r * 0.35, r, false);
@@ -64930,7 +64963,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         ['kawaii', 'Kawaii Cafe Order Slip'],
         ['digicam', 'Y2K Digicam Film Roll'],
         ['loveletter', 'Coquette Ribbon Love Note'],
-        ['matchamenu', 'Artisan Cafe Menu Receipt']
+        ['occbill', 'Order Bill'], ['occrx', 'Prescription'], ['occlibrary', 'Due Date Card'], ['occlotto', 'Lucky Ticket'], ['occaward', 'Award Slip'], ['occforecast', 'Forecast'], ['occfacts', 'Nutrition Facts'], ['occreport', 'Report Card'], ['occparcel', 'Delivery Label'], ['occlist', 'Wish List'], ['matchamenu', 'Artisan Cafe Menu Receipt']
       ];
       function composeReceipt(layoutKey, targetCanvas, shots) {
         const W = RECEIPT_W, color = !!layoutDef(layoutKey).color;
@@ -65092,6 +65125,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { if (typeof drawDecorLayer === 'function') drawDecorLayer(ctx, targetCanvas.width, targetCanvas.height, rMono); } finally { overlay = ov; }
           return targetCanvas;
         };
+
+        // The occasion receipt formats (ui/receipt-occasions.js).
+        if (typeof RO_FORMATS !== 'undefined' && RO_FORMATS.indexOf(style) >= 0) {
+          return composeOccasionReceipt(style, { W, n, shots, name, kick, dateTxt, timeTxt, order, rNoteU, ink, mono, sans, display, serif, soloPh, fitText, makeHelpers, initCanvas, finishCanvas });
+        }
 
         // ---- 1. NOW PLAYING (MUSIC PLAYER) ----
         if (style === 'player') {
@@ -65925,10 +65963,27 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var cdRow = document.getElementById('colourDigitalRow'), cdTg = document.getElementById('colourDigitalToggle');
         if (cdRow) cdRow.style.display = (isRcLay && !layoutDef().color) ? '' : 'none';
         try { if (cdTg) cdTg.checked = !!(printPrefs && printPrefs.colourDigital); } catch (e) { }   // printPrefs is a let further down
-        var needsKick = isRcLay || titleStyle === 'wedding' || titleStyle === 'turns' || titleStyle === 'blocks' || titleStyle === 'bignum' || titleStyle === 'minimal' || titleStyle === 'editorial' || titleStyle === 'filmframe' || titleStyle === 'retroscript' || titleStyle === 'goldnum';
+        var isNpLay = typeof layoutDef === 'function' && layoutDef() && layoutDef().kind === 'news';
+        var needsKick = isNpLay || isRcLay || titleStyle === 'wedding' || titleStyle === 'turns' || titleStyle === 'blocks' || titleStyle === 'bignum' || titleStyle === 'minimal' || titleStyle === 'editorial' || titleStyle === 'filmframe' || titleStyle === 'retroscript' || titleStyle === 'goldnum';
         document.getElementById('kickerRow').style.display = needsKick ? '' : 'none';
-        kickerInput.placeholder = isRcLay ? 'e.g. LIVE SESSION · STEREO' : ({ wedding: 'e.g. THE WEDDING OF', turns: 'e.g. TURNS ONE', blocks: 'e.g. TURNS ONE', bignum: 'e.g. 18', minimal: 'e.g. STUDIO 4-CUT', editorial: 'e.g. THE ARCHIVE', filmframe: 'e.g. ISO 400 · ROLL 01', retroscript: 'e.g. We just got married!', goldnum: 'e.g. 30 BIRTHDAY' }[titleStyle] || '');
+        refreshNewsFields(isNpLay);
+        kickerInput.placeholder = isNpLay ? 'Headline, e.g. THE PARTY OF THE YEAR' : isRcLay ? 'e.g. LIVE SESSION · STEREO' : ({ wedding: 'e.g. THE WEDDING OF', turns: 'e.g. TURNS ONE', blocks: 'e.g. TURNS ONE', bignum: 'e.g. 18', minimal: 'e.g. STUDIO 4-CUT', editorial: 'e.g. THE ARCHIVE', filmframe: 'e.g. ISO 400 · ROLL 01', retroscript: 'e.g. We just got married!', goldnum: 'e.g. 30 BIRTHDAY' }[titleStyle] || '');
         markStyleTiles();
+      }
+      // Newspaper layouts reuse the two text fields: the small line is the headline, the receipt note is the paper's name.
+      function refreshNewsFields(isNews) {
+        var kl = document.querySelector('#kickerRow .sub-label'), nl = document.querySelector('#receiptNoteRow .sub-label'), ni = document.getElementById('receiptNoteInput');
+        var nh = document.querySelector('#receiptNoteRow .panel-hint');
+        [[kl, 'Headline'], [nl, 'Newspaper name or @handle (optional)'], [nh, 'A name replaces the masthead. Text starting with @ or # prints at the bottom of the page.']].forEach(function (p) {
+          var el = p[0]; if (!el) return;
+          if (el.dataset.was === undefined) el.dataset.was = el.textContent;
+          var next = isNews ? p[1] : el.dataset.was;
+          if (el.textContent !== next) el.textContent = next;
+        });
+        if (ni) {
+          if (ni.dataset.was === undefined) ni.dataset.was = ni.placeholder;
+          ni.placeholder = isNews ? 'e.g. The Reyes Times' : ni.dataset.was;
+        }
       }
       titleStyleSelect.addEventListener('change', function () { titleStyle = titleStyleSelect.value; refreshTitleUI(); redrawAll(); });
       kickerInput.addEventListener('input', function () { kickerText = kickerInput.value.slice(0, 40); scheduleTextPreviewRedraw(); });
@@ -108031,9 +108086,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function toggleGuestKey(k) {
         var curMain = mainLayoutKey();
         if (!layoutAllowedForActiveDesign(k)) {
-          showToast(LAYOUT_DEFS[k] && LAYOUT_DEFS[k].kind === 'receipt'
-            ? 'Receipt layouts are only available for Ready designs selected from the Receipt category.'
-            : 'Receipt-category Ready designs use Receipt layouts.', 3500);
+          var slotId = Array.isArray(guestDesigns) && guestDesigns[activeDesignIdx] && guestDesigns[activeDesignIdx].settings.themeId;
+          var fam = slotId ? designFamily(guestDesigns[activeDesignIdx], slotId) : 'photo';
+          showToast(fam === 'receipt' ? 'Receipt designs use Receipt layouts.'
+            : fam === 'news' ? 'Newspaper designs use Newspaper layouts.'
+            : layoutFamily(k) === 'news' ? 'Newspaper layouts go with a Newspaper design.'
+            : 'Receipt layouts go with a Receipt design.', 3500);
           return;
         }
         if (!guestPickOn) {
@@ -116425,7 +116483,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // ---- Themes: ready-made designs (backdrop + colors + fonts) ----
       // Picking one sets the backdrop, Polaroid color, text color, fonts and text
       // style; everything can still be fine-tuned afterwards.
-      var THEME_CATS = ['All', 'Receipt', 'Minimalist', 'Wedding', 'Birthday', 'Debut', 'Kids Party', 'Baby Shower', 'Graduation', 'Christening', 'Christmas', 'New Year', 'Summer', 'Anniversary', 'Prom', 'Corporate'];
+      var THEME_CATS = ['All', 'Newspaper', 'Receipt', 'Minimalist', 'Wedding', 'Valentines', 'Birthday', 'Debut', 'Kids Party', 'Baby Shower', 'Graduation', 'Christening', 'Christmas', 'New Year', 'Summer', 'Anniversary', 'Prom', 'Corporate'];
       var THEMES = [
         { id: 'charm-up', name: 'Charm Up (Cute Aesthetic)', cats: ['Birthday', 'Debut', 'Wedding', 'Corporate'], tags: 'charm up blush pink cute aesthetic pastel ribbon chic', preset: 'blush', color: '#FFF5F7', frame: '#ffffff', text: '#111827', font: "'Dancing Script', cursive", dateFont: "'Quicksand', sans-serif", titleBg: false, welcomeSampleOn: false, welcomeCardBg: '#ffffff', welcomeCardFontColor: '#111827', welcomeBtnColor: '#F28DA0', welcomeFont: "'Dancing Script', cursive", welcomeDecoStyle: 'ribbon-waves', welcomePalette: 'charm-pink' },
         // ---- Boutique Editorial, Watercolor Floral, Coquette & Landscape Collection ----
@@ -117277,6 +117335,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
         add.forEach(function (t) { THEMES.push(t); });
       })();
+      /*@include ui/occasion-designs.js*/
       var themeCat = 'All';
       var themeCatsEl = document.getElementById('themeCats');
       var themeGridEl = document.getElementById('themeGrid');
@@ -128057,7 +128116,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       document.body.appendChild(tplModal);
       var tplPending = null, tplLayKey = null;
       // Ready designs don't show on your own frames or the receipt (they keep their own look).
-      function layoutKeepsOwnLook(k) { return isFrameLayout(k) || (LAYOUT_DEFS[k] && LAYOUT_DEFS[k].kind === 'receipt'); }
+      function layoutKeepsOwnLook(k) { return isFrameLayout(k) || !!(LAYOUT_DEFS[k] && (LAYOUT_DEFS[k].kind === 'receipt' || LAYOUT_DEFS[k].kind === 'news')); }
       function layoutName(k) { return k === 'myframe' ? 'My frame' : (LAYOUT_DEFS[k] ? LAYOUT_DEFS[k].name : k); }
       function refreshThemeLayoutNote() {
         var el = document.getElementById('themeLayoutNote'); if (!el) return;
@@ -128065,8 +128124,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         el.hidden = !keeps;
         if (keeps) {
           var isRc = LAYOUT_DEFS[setupLayout] && LAYOUT_DEFS[setupLayout].kind === 'receipt';
-          el.textContent = isRc
-            ? ('Your layout is ' + layoutName(setupLayout) + '. Receipt designs apply to it; strip & 4R designs offer to switch layouts.')
+          var isNews = LAYOUT_DEFS[setupLayout] && LAYOUT_DEFS[setupLayout].kind === 'news';
+          el.textContent = isRc || isNews
+            ? ('Your layout is ' + layoutName(setupLayout) + '. ' + (isRc ? 'Receipt' : 'Newspaper') + ' designs apply to it; strip & 4R designs offer to switch layouts.')
             : ('Your layout is ' + layoutName(setupLayout) + ', which keeps its own look, so ready designs don\u2019t change it. Pick a design and it offers to switch to a built-in layout.');
         }
       }
@@ -128103,6 +128163,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           } else {
             tplLayKey = null;
           }
+        } else if (design && LAYOUT_DEFS[design].kind === 'news') {
+          if (LAYOUT_DEFS[mine] && LAYOUT_DEFS[mine].kind === 'news' && design !== mine) {
+            txt.textContent = 'This newspaper design is made for ' + layoutName(design) + ', and also works with ' + layoutName(mine) + '.';
+            opts = [[design, 'Use ' + layoutName(design)], [mine, 'Keep my ' + layoutName(mine)]];
+            tplLayKey = design;
+          } else if (design !== mine) {
+            txt.textContent = 'This is a newspaper design. Switch to ' + layoutName(design) + ' to use it.';
+            opts = [[design, 'Switch to ' + layoutName(design)]];
+            tplLayKey = design;
+          } else tplLayKey = null;
         } else if (layoutKeepsOwnLook(mine)) {
           var target = design && !layoutKeepsOwnLook(design) ? design : 'strip';
           txt.textContent = 'Your layout (' + layoutName(mine) + ') keeps its own look, so this design only shows on a built-in layout.';
@@ -128156,7 +128226,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof renderGuestDesignBar === 'function') renderGuestDesignBar();
         }
         var isRcTheme = !!(t.receiptStyle || (t.layout && LAYOUT_DEFS[t.layout] && LAYOUT_DEFS[t.layout].kind === 'receipt'));
-        if (lay && layoutKeepsOwnLook(lay) && !isRcTheme) setTimeout(function () { showToast(t.name + ' saved: it shows when you pick a built-in layout in 3 \u00b7 Layout.', 5500); }, 3400);
+        if (lay && layoutKeepsOwnLook(lay) && !isRcTheme && layoutFamily(lay) !== 'news') setTimeout(function () { showToast(t.name + ' saved: it shows when you pick a built-in layout in 3 \u00b7 Layout.', 5500); }, 3400);
         scheduleSetupSave();
         if (!labelInput.value.trim()) {
           labelInput.placeholder = 'e.g. ' + (t.sample || 'Sofia’s 7th Birthday');

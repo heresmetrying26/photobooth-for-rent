@@ -108,12 +108,17 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 "2. On the GoPro: choose Video mode, set 1080p at 60 or 120 fps with the Standard (H.264) option, set Auto Power Off to Never, " +
                 "and use an SD card with free space. The clip is also kept on the GoPro's card.\n\n" +
                 "3. Switch the GoPro on and plug it into the tablet with a USB-C data cable (not a charge-only cable). The live picture shows in a few seconds.\n\n" +
-                "4. Spin the arm as usual. The GoPro records, and when the spin ends the clip is copied to the tablet and made into your video. " +
+                "4. For a portrait video, stand the GoPro on its side on the arm. If the live picture is lying down, tap ↻ Rotate until it is upright. " +
+                "The finished video turns the same way.\n\n" +
+                "5. Spin the arm as usual. The GoPro records, and when the spin ends the clip is copied to the tablet and made into your video. " +
                 "The picture freezes while the arm spins, and the next spin has to wait until the copy is done.\n\n" +
-                "5. If the GoPro is not found: unplug and replug it, or try another USB-C port. Some tablets cannot use a GoPro over USB. " +
+                "6. If the GoPro is not found: unplug and replug it, or try another USB-C port. Some tablets cannot use a GoPro over USB. " +
                 "Then use another tablet, or the GoPro's own Wi-Fi (on the GoPro: Connections > Connect Device > GoPro App, then join the tablet to its Wi-Fi), " +
                 "but guests cannot get their QR share while the tablet is on the GoPro's Wi-Fi.\n\n" +
                 "If the note about the GoPro is on the screen, tap it to see this guide again."
+        private const val KEY_GOPRO_ROTATE = "gopro_rotate"
+        /** Rotate setting kept in a raw clip's name, so a clip rendered later (queue, app closed and reopened) keeps the turn it was recorded with. */
+        private val RAW_ROTATE_RE = Regex("_r(90|180|270)\\.mp4$")
         private const val KEY_LENS = "lens"
         private const val KEY_FPS = "fps"
         private const val KEY_SAVE_GALLERY = "save_gallery"
@@ -281,7 +286,11 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     @Volatile private var spinVisible = false
     private var lastGoproBusyToastAt = 0L
     private val goproExec = Executors.newSingleThreadExecutor { r -> Thread(r, "pb-spin-gopro").also { it.isDaemon = true } }
-    private lateinit var goproView: ImageView
+    private lateinit var goproBox: FrameLayout      // black, whole screen: hides the tablet-camera preview behind the GoPro picture
+    private lateinit var goproView: ImageView       // the GoPro picture, laid over the area the finished video keeps
+    private lateinit var goproRotateBtn: Button
+    /** GoPro Rotate button: clockwise turn (0 / 90 / 180 / 270) of the live picture and the finished video. 0 = the clip's own direction. */
+    private var goproRotateDeg: Int = 0
     private lateinit var goproNote: TextView
     private val goproMode: Boolean get() = lensChoice == LensChoice.GOPRO
     private val goproReady: Boolean get() = gopro?.isOpen() == true
@@ -592,6 +601,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         val rawStop = sp.getFloat(KEY_STOP_THRESH, (startThresholdDps * 0.45).toFloat()).toDouble()
         stopThresholdDps = if (rawStop >= 4.0 && rawStop < startThresholdDps) rawStop else max(5.0, startThresholdDps * 0.45)
 
+        goproRotateDeg = sp.getInt(KEY_GOPRO_ROTATE, 0).let { if (it == 90 || it == 180 || it == 270) it else 0 }
         val rawLens = sp.getString(KEY_LENS, LensChoice.ULTRAWIDE.id) ?: LensChoice.ULTRAWIDE.id
         lensChoice = LensChoice.values().firstOrNull { it.id == rawLens } ?: LensChoice.ULTRAWIDE
         if (lensChoice == LensChoice.ULTRAWIDE && ultrawideId == null) lensChoice = LensChoice.WIDE
@@ -1116,7 +1126,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val target = if (isStandaloneMode) {
             // Kept apart from the cache (Android may clear it) so a clip left by a closed screen still renders later.
-            File(standaloneRawDir(), "raw_360_${SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())}.mp4")
+            val turn = if (goproMode && goproRotateDeg != 0) "_r$goproRotateDeg" else ""
+            File(standaloneRawDir(), "raw_360_${SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())}$turn.mp4")
         } else {
             val fKey = PBLocal.spinContext.folderKey.ifEmpty { "360" }.replace(Regex("[^A-Za-z0-9_-]"), "_")
             File(pendingDirectory(), "${stamp}_${fKey}.mp4")
@@ -1260,7 +1271,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private fun startGoPro() {
         if (goproConnecting || goproBusy) return
         val g = gopro ?: GoProCamera(applicationContext).also { gopro = it }
-        goproView.visibility = View.VISIBLE
+        goproBox.visibility = View.VISIBLE
+        updatePreviewStageLayout()
         if (g.isOpen()) {
             setGoProNote("")
             startGoProPreview()
@@ -1312,7 +1324,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private fun startGoProPreview() {
         val g = gopro ?: return
         val gen = ++goproPollGen
-        goproView.visibility = View.VISIBLE
+        goproBox.visibility = View.VISIBLE
         Thread({
             val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
             while (goproPollGen == gen && !isFinishing && !isDestroyed) {
@@ -1324,7 +1336,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                     val f = g.frame()
                     if (f != null) {
                         val bmp = BitmapFactory.decodeByteArray(f, 0, f.size, opts)
-                        if (bmp != null) mainHandler.post { if (goproPollGen == gen) goproView.setImageBitmap(bmp) }
+                        if (bmp != null) mainHandler.post { if (goproPollGen == gen) { goproView.setImageBitmap(bmp); applyGoProMatrix() } }
                     }
                     Thread.sleep(90)
                 } catch (e: GoProCamera.GoErr) {
@@ -1342,10 +1354,47 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }, "pb-spin-gopro-pv").also { it.isDaemon = true; it.start() }
     }
 
+    /**
+     * Turns the live picture by the Rotate setting and fills its area with it, cut the same way SpinRenderer cuts the clip (middle of the
+     * picture, no stretching). Laptop Desk mode shows the whole picture as it is: there the laptop makes the video.
+     */
+    private fun applyGoProMatrix() {
+        val d = goproView.drawable ?: return
+        val bw = d.intrinsicWidth.toFloat()
+        val bh = d.intrinsicHeight.toFloat()
+        val vw = goproView.width.toFloat()
+        val vh = goproView.height.toFloat()
+        if (bw <= 0f || bh <= 0f || vw <= 0f || vh <= 0f) return
+        val deg = if (isStandaloneMode) goproRotateDeg else 0
+        val swap = deg == 90 || deg == 270
+        val w = if (swap) bh else bw
+        val h = if (swap) bw else bh
+        val scale = if (isStandaloneMode) max(vw / w, vh / h) else min(vw / w, vh / h)
+        goproView.imageMatrix = Matrix().apply {
+            postTranslate(-bw / 2f, -bh / 2f)
+            postRotate(deg.toFloat())
+            postScale(scale, scale)
+            postTranslate(vw / 2f, vh / 2f)
+        }
+    }
+
+    /** Rotate button: 0 → 90 → 180 → 270 → 0, remembered on this tablet. */
+    private fun cycleGoProRotate() {
+        if (phase == ArmPhase.RECORDING) { showToast("Stop recording first."); return }
+        goproRotateDeg = (goproRotateDeg + 90) % 360
+        prefs().edit().putInt(KEY_GOPRO_ROTATE, goproRotateDeg).apply()
+        applyGoProMatrix()
+        updateUIState()
+        showToast(if (goproRotateDeg == 0) "Rotate off: the video follows the GoPro's own direction" else "GoPro rotated $goproRotateDeg° (live picture and finished video)")
+    }
+
+    /** The Rotate setting a raw clip was recorded with, from its name; 0 for clips from the tablet's own camera. */
+    private fun rawClipRotate(f: File): Int = RAW_ROTATE_RE.find(f.name)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
     /** Lets the GoPro go (other lens chosen, app in the background). A GoPro that is recording or copying a clip is closed when that is done. */
     private fun releaseGoPro() {
         goproPollGen++
-        goproView.visibility = View.GONE
+        goproBox.visibility = View.GONE
         goproNote.visibility = View.GONE
         val g = gopro ?: return
         if (goproBusy || goproConnecting) return
@@ -1494,7 +1543,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             look = snapLook,
             customOverlayBitmap = overlayBmp,
             customOverlayKey = overlayKey,
-            musicFile = musicFile
+            musicFile = musicFile,
+            rotateOverrideDeg = rawClipRotate(rawFile)
         )
 
         SpinRenderer.render(applicationContext, rawFile, opts, onProgress = { p ->
@@ -1588,7 +1638,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             look = job.look,
             customOverlayBitmap = job.customOverlay,
             customOverlayKey = job.customOverlayKey,
-            musicFile = job.musicFile
+            musicFile = job.musicFile,
+            rotateOverrideDeg = rawClipRotate(job.rawFile)
         )
         SpinRenderer.render(applicationContext, job.rawFile, opts, onProgress = { p ->
             bgRenderPct = (p * 100f).roundToInt()
@@ -2209,13 +2260,18 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
         // GoPro lens: the camera's live picture (a JPEG about 10 times a second) and a note for "looking for the GoPro / not found".
         // Both sit over the (then empty) tablet-camera preview and under the controls added after this.
-        goproView = ImageView(this).apply {
+        goproBox = FrameLayout(this).apply {
             layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-            scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.BLACK)
             visibility = View.GONE
         }
-        root.addView(goproView)
+        goproView = ImageView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            scaleType = ImageView.ScaleType.MATRIX      // see applyGoProMatrix
+            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyGoProMatrix() }
+        }
+        goproBox.addView(goproView)
+        root.addView(goproBox)
         goproNote = TextView(this).apply {
             layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply {
                 leftMargin = px(32); rightMargin = px(32)
@@ -2474,7 +2530,20 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             layoutParams = LinearLayout.LayoutParams(px(44), px(36))
             setOnClickListener { enterCleanPreview(returnToStudio = false) }
         }
+        goproRotateBtn = Button(this).apply {
+            textSize = 12f
+            isAllCaps = false
+            maxLines = 1
+            setTextColor(Color.WHITE)
+            background = pillBg("#B32B3A67", 10, "#4DFFFFFF")
+            contentDescription = "Rotate the GoPro picture and video"
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(36)).apply { rightMargin = px(6) }
+            setPadding(px(12), 0, px(12), 0)
+            visibility = View.GONE
+            setOnClickListener { cycleGoProRotate() }
+        }
         lookQuickRow.addView(lookQuickBtn)
+        lookQuickRow.addView(goproRotateBtn)
         lookQuickRow.addView(previewHudBtn)
         bottomBar.addView(lookQuickRow)
 
@@ -3310,6 +3379,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
         if (!isStandaloneMode) {
             previewStageBox.visibility = View.GONE
+            placeGoProView(0, 0, rootW, rootH)
             return
         }
 
@@ -3374,6 +3444,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         val stageX = availL + (availW - stageW) / 2
         val stageY = availT + (availH - stageH) / 2
 
+        placeGoProView(stageX, stageY, stageW, stageH)      // the GoPro picture fills exactly the area of the finished video
+
         val sig = "$modeKey|$stageX,$stageY,${stageW}x$stageH|${studioLook.orient}"
         if (sig == lastStageLayoutSig) return
         lastStageLayoutSig = sig
@@ -3393,6 +3465,18 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         lp.leftMargin = stageX
         lp.topMargin = stageY
         previewStageBox.layoutParams = lp
+    }
+
+    private fun placeGoProView(x: Int, y: Int, w: Int, h: Int) {
+        if (!::goproView.isInitialized) return
+        val lp = goproView.layoutParams as FrameLayout.LayoutParams
+        if (lp.leftMargin == x && lp.topMargin == y && lp.width == w && lp.height == h) return
+        lp.gravity = Gravity.TOP or Gravity.START
+        lp.leftMargin = x
+        lp.topMargin = y
+        lp.width = w
+        lp.height = h
+        goproView.layoutParams = lp      // the new size is followed by applyGoProMatrix (layout listener)
     }
 
     private fun checkAppUpdate(manual: Boolean) {
@@ -3726,6 +3810,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
 
         lookQuickRow.visibility = if (isStandaloneMode) View.VISIBLE else View.GONE
+        goproRotateBtn.visibility = if (goproMode) View.VISIBLE else View.GONE
+        goproRotateBtn.text = if (goproRotateDeg == 0) "↻ Rotate" else "↻ $goproRotateDeg°"
         if (isStandaloneMode) {
             val motionTag = SpinRenderer.MotionPreset.fromId(studioLook.preset).shortLabel
             val durTag = if (studioLook.targetDuration > 0) " · ${studioLook.targetDuration}s" else ""

@@ -112,6 +112,27 @@ enum EscprJob {
         return nil
     }
 
+    /// Epson's media-size ID for the sheets the L8050 job is laid out for (libescpr2 epson-escpr-media.h, EPS_MSID_*); nil for other sizes.
+    /// It is the first byte of the driver's "setm" command (4x6 = 0x0A, as captured from Epson's Windows driver). The fourth byte of that
+    /// command, 0x63, is EPS_MSID_USER (99, "user defined size") and is the same for every size. Sizes are the ones in the L8050's PPD.
+    static func epsonMediaSizeId(widthMm: Double, heightMm: Double) -> Int? {
+        let a = min(widthMm, heightMm)
+        let b = max(widthMm, heightMm)
+        func near(_ x: Double, _ y: Double) -> Bool {
+            return abs(a - x) <= 1.5 && abs(b - y) <= 1.5
+        }
+        if near(88.9, 127.0) { return 0x0F }               // EPS_MSID_L (3.5 x 5 in, 3R)
+        if near(100.0, 148.0) { return 0x10 }              // EPS_MSID_POSTCARD
+        if near(101.6, 152.4) { return 0x0A }              // EPS_MSID_4X6
+        if near(101.6, 180.6) { return 0x2B }              // EPS_MSID_HIVISION (16:9 wide, 4 x 7.11 in)
+        if near(127.0, 177.8) { return 0x1C }              // EPS_MSID_2L (5 x 7 in)
+        if near(203.2, 254.0) { return 0x0C }              // EPS_MSID_8X10
+        if near(210.0, 297.0) { return 0x00 }              // EPS_MSID_A4
+        if near(215.9, 279.4) { return 0x01 }              // EPS_MSID_LETTER
+        if near(148.0, 210.0) { return 0x03 }              // EPS_MSID_A5 (with margins only: the L8050 has no borderless A5)
+        return nil
+    }
+
     /// Normalizes a UIImage into an upright CGImage only when orientation != .up (canvas JPEGs are already .up).
     private static func uprightCGImage(_ image: UIImage) -> CGImage? {
         if image.imageOrientation == .up, let cg = image.cgImage {
@@ -152,7 +173,8 @@ enum EscprJob {
         let blTopPx: Int
         let useBleed: Bool
 
-        let ep = cfg.borderless ? epsonBorderlessPaper(widthMm: widthMm, heightMm: heightMm) : nil
+        let epAny = epsonBorderlessPaper(widthMm: widthMm, heightMm: heightMm)
+        let ep = cfg.borderless ? epAny : nil
         if cfg.borderless && cfg.l8050Geo && is4x6 {
             paperW = 1440 * scale
             paperH = 2160 * scale
@@ -160,6 +182,20 @@ enum EscprJob {
             blTopPx = 11 * scale                           // 22 at 720 dpi, 11 at 360 dpi
             areaW = 1516 * scale                           // 3032 at 720 dpi, 1516 at 360 dpi
             areaH = 2200 * scale                           // 4400 at 720 dpi, 2200 at 360 dpi
+            marginTop = -blTopPx
+            marginLeft = -blLeftPx
+            useBleed = true
+        } else if cfg.borderless && cfg.l8050Geo && cfg.driverJob, let e = ep {
+            // Any other sheet the L8050 prints borderless (3.5x5, 5x7, 8x10, A4 ...) in the driver job: Epson's sheet size (the L8050's PPD),
+            // and the same extra print area around it that was measured on the 4x6 sheet (Epson's Windows driver, Auto Expand Standard):
+            // 76 dots wider and 40 higher at 360 dpi, the sheet starting 38 dots in from the left and 11 down from the top. Epson publishes
+            // no other L8050 sheet's numbers (the printer reports them itself); the page edge it spills over is the same for every sheet.
+            paperW = e.0 * scale
+            paperH = e.1 * scale
+            blLeftPx = 38 * scale
+            blTopPx = 11 * scale
+            areaW = (e.0 + 76) * scale
+            areaH = (e.1 + 40) * scale
             marginTop = -blTopPx
             marginLeft = -blLeftPx
             useBleed = true
@@ -176,8 +212,13 @@ enum EscprJob {
             marginLeft = -blLeftPx
             useBleed = true
         } else {
-            paperW = Int((shortMm / 25.4 * Double(useDpi)).rounded())
-            paperH = Int((longMm / 25.4 * Double(useDpi)).rounded())
+            if cfg.driverJob, let e = epAny {
+                paperW = e.0 * scale                       // Epson's own sheet size (PPD): 3.5x5 is 1261 x 1800 at 360 dpi
+                paperH = e.1 * scale
+            } else {
+                paperW = Int((shortMm / 25.4 * Double(useDpi)).rounded())
+                paperH = Int((longMm / 25.4 * Double(useDpi)).rounded())
+            }
             let b = border * scale
             areaW = paperW - 2 * b
             areaH = paperH - 2 * b
@@ -365,6 +406,8 @@ enum EscprJob {
 
         let media = UInt8(max(0, min(0xFF, cfg.mediaCode)))
         let quality = UInt8(max(0, min(2, cfg.qualityCode)))
+        // "setm" (sent in the RHV2 job): first byte = Epson's media-size ID. 4x6 always; any other sheet only in the driver job.
+        let setmSizeId: Int? = is4x6 ? 0x0A : (cfg.driverJob ? epsonMediaSizeId(widthMm: widthMm, heightMm: heightMm) : nil)
         // Byte 6 is colorPlane: 0x00 (24-bit RGB dsnd scanlines) or 0x03 (ESC/P-R2 RHV2 16-row bsnd bands).
         hdr.append(contentsOf: [0x1B, 0x71, 0x09, 0x00, 0x00, 0x00])
         hdr.append(contentsOf: ascii("setq"))
@@ -376,13 +419,13 @@ enum EscprJob {
             hdr.append(contentsOf: [0x1B, 0x71, 0x0A, 0x00, 0x00, 0x00])
             hdr.append(contentsOf: ascii("seti"))
             hdr.append(contentsOf: [0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0])
-            if is4x6 {
+            if let sizeId = setmSizeId {
                 hdr.append(contentsOf: [0x1B, 0x6D, 0x01, 0x00, 0x00, 0x00])
                 hdr.append(contentsOf: ascii("seti"))
                 hdr.append(0x00)
                 hdr.append(contentsOf: [0x1B, 0x6D, 0x07, 0x00, 0x00, 0x00])
                 hdr.append(contentsOf: ascii("setm"))
-                hdr.append(contentsOf: [0x0A, useBleed ? 0x01 : 0x00, 0x00, 0x63, 0x00, 0x00, 0x00])
+                hdr.append(contentsOf: [UInt8(sizeId), useBleed ? 0x01 : 0x00, 0x00, 0x63, 0x00, 0x00, 0x00])
             }
             hdr.append(contentsOf: [0x1B, 0x75, 0x02, 0x00, 0x00, 0x00])
             hdr.append(contentsOf: ascii("chku"))
@@ -2171,9 +2214,11 @@ enum EscprNet {
         // A 4x6 sheet goes out as the job Epson's own driver writes (EscprJob.Config.driverJob), with the driver's resolution for each
         // quality: Draft 360 dpi, Normal (driver "Standard") and High 720 dpi. The plain RGB job (dsnd, 360 dpi High) printed on an
         // L8050 over USB from Android but left a client's L8050 "busy" with nothing printed every time over Wi-Fi from the iPad.
-        // The booth sends {"escprStyle":"rgb"} (Setup > Printer > Epson print mode) to go back to it; other sheet sizes keep it.
+        // The booth sends {"escprStyle":"rgb"} (Setup > Printer > Epson print mode) to go back to it.
+        // Every other sheet the L8050 has an Epson size id for (3.5x5, postcard, 4x7, 5x7, 8x10, A4, Letter, A5) goes out the same way
+        // (2026-12-22: a client's 3R sheet never printed as the plain job); only a sheet without an id (6x8 ...) keeps the plain job.
         let style = ((opts["escprStyle"] as? String) ?? "").lowercased()
-        let driverJob = is4x6 && style != "rgb"
+        let driverJob = (is4x6 || EscprJob.epsonMediaSizeId(widthMm: widthMm, heightMm: heightMm) != nil) && style != "rgb"
         let useDpi = driverJob ? (qualityCode == 0 ? 360 : 720) : ((qStr == "high720" && is4x6) ? 720 : 360)
         // Same as the Android app: the L8050 firmware only allows borderless on photo / matte paper; a borderless job with the plain-paper
         // setting stalls or blinks. Plain paper therefore prints with margins.

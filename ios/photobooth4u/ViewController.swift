@@ -622,6 +622,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             supportsL8050HiRes: function() { return true; },
             // L8050 4x6 sent the way Epson's own driver lays the job out; {"escprStyle":"rgb"} goes back to the plain RGB job.
             supportsEscprDriverJob: function() { return true; },
+            // The same driver-style job for the L8050's other sheets (3.5x5, 5x7, 4x7, postcard, 8x10, A4, Letter, A5 with margins).
+            // Apps without this still send those the plain RGB job, which left the printer busy with nothing printed over Wi-Fi.
+            supportsEscprDriverSizes: function() { return true; },
             printEscpr: function(jobId, ip, widthMm, heightMm, copies, pagesJson, optionsJson) {
               try {
                 window.webkit.messageHandlers.pbPrintEscpr.postMessage({

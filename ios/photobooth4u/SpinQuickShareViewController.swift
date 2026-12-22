@@ -869,7 +869,7 @@ final class SpinEventVideosViewController: UIViewController, UITableViewDataSour
         refreshButtons()
     }
 
-    /// A preview picture (one frame near the start), made one at a time in the background and kept for scrolling back.
+    /// A preview picture (one frame from the middle: the start can be the same intro for everyone), made one at a time in the background and kept for scrolling back.
     private func loadThumb(for url: URL, into cell: EventVideoCell) {
         if let img = thumbCache.object(forKey: url as NSURL) {
             cell.thumb.image = img
@@ -878,10 +878,11 @@ final class SpinEventVideosViewController: UIViewController, UITableViewDataSour
         cell.thumb.image = nil
         let path = url.path
         thumbQueue.async { [weak self, weak cell] in
-            let gen = AVAssetImageGenerator(asset: AVAsset(url: url))
+            let asset = AVAsset(url: url)
+            let gen = AVAssetImageGenerator(asset: asset)
             gen.appliesPreferredTrackTransform = true
             gen.maximumSize = CGSize(width: 240, height: 240)
-            guard let cg = try? gen.copyCGImage(at: CMTime(seconds: 0.5, preferredTimescale: 600), actualTime: nil) else { return }
+            guard let cg = try? gen.copyCGImage(at: CMTimeMultiplyByFloat64(asset.duration, multiplier: 0.5), actualTime: nil) else { return }
             let img = UIImage(cgImage: cg)
             self?.thumbCache.setObject(img, forKey: url as NSURL)
             DispatchQueue.main.async {

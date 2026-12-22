@@ -375,6 +375,8 @@ const sampleData = {
     paperFor: (k) => sb2.PAPER[k] || null,
     isReceiptPaper: (k) => !!(sb2.PAPER[k] && sb2.PAPER[k].receipt),
     printerFor: () => '',
+    p1OtherKey: () => '',
+    p1Prefs: () => sb2.printPrefs,
     helperOn: false,
     isInstaxPrinter: () => false,
     printPrefs: { thermalQuality: 'best', fit: 'auto', edges: { t: 0, b: 0, l: 0, r: 0 } },

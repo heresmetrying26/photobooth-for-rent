@@ -27,7 +27,7 @@ for (const n of ['Canon SELPHY CP1500', 'Canon CP1300', 'EPSON L8050 Series', 'E
 assert.equal(fns.shownHelperQuality(undefined, false, 'EPSON L805 Series'), 'best');
 
 // Every place that saves or loads the print settings carries the "picked" flag, or a reload would forget the operator's Best.
-for (const needle of ['pqSet: !!o.pqSet', 'pqSet: !!p.pqSet', 'pqSet: !!printPrefs.pqSet', 'printPrefs.pqSet = !!o.pqSet', 'printPrefs.pqSet = true', "printerQuality: v, pqSet: true"]) {
+for (const needle of ['pqSet: !!o.pqSet', 'pqSet: !!p.pqSet', 'pqSet: !!printPrefs.pqSet', 'printPrefs.pqSet = !!o.pqSet', 'p1Save({ printerQuality: b.dataset.pq, pqSet: true })', "printerQuality: v, pqSet: true"]) {
   assert.ok(src.includes(needle), 'missing: ' + needle);
 }
 

@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-22 - Printer 1 card no longer edits the strip printer's settings (not released yet; NOT tested on a real printer)
+
+- **Client (Messenger, HiTi):** Print alignment on Printer 1 and the strip printer "syncs", with a separate strip printer chosen.
+- **Cause:** with a strip template open, `printPrefs` / `colorAdj` hold the strip printer's profile and the Printer 1 card read and wrote them. Its edge test also went to the strip printer, 2-up.
+- **Fix:** `p1OtherKey()` / `p1Prefs()` / `p1Save()`: the card (alignment, edges, photo size, quality, paper, driver slot, borderless, colour, edge and colour tests) uses Printer 1's profile. Its strip-only rows are hidden then; the strip printer card has them. Print output and saved settings are unchanged.
+- **Note:** values typed into the Printer 1 card while a strip template was open are saved on the strip printer, and stay there.
+- **Checked:** headless Chrome with a mocked print helper, printer names for HiTi, DNP DS-RX1 / DS620, Citizen CX-02, Mitsubishi CP-D80, Sinfonia CS2, Epson L8050, Canon SELPHY; new `test-printer1-card-profile`; `test-print-alignment` 20.
+
 ## 2026-12-22 - 360 Arm Cam Android 1.0.16 (`spinarm-android-v1.0.16`): GoPro live picture guard, longer-lived connection, Diagnostics (NOT tested on a tablet or a GoPro)
 
 - **Why (client screenshots, Messenger 2026-12-22, Test_Rhady, 1.0.15):** live picture with displaced blocks and blown-out colours, and "Looking for the GoPro" over a frozen picture. The blocks are what lost H.264 data looks like: P pictures drawn on top of a missing reference.

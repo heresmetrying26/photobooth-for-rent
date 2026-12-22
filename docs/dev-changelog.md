@@ -14,7 +14,37 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Unchanged:** toggle off = one locked layout; 2+ Ready designs = each design keeps at least one layout.
 - **Checked:** headless Chrome (tick / untick paths, restart, start refused, 3 and 9 frames, collage, two designs). NOT tested on a real tablet, iPad or the Laptop app.
 
----
+## 2026-12-23 - iPhone / iPad 360: intro and outro clips (360 Arm Cam iOS 1.0.15; NOT tested on an iPhone)
+
+- **Why (client, Messenger):** intro / outro existed only in the laptop 360 Desk; asked for on iPhone, where she records and edits on the phone.
+- **Setting:** Studio > Music > Intro & Outro (Photos / Files / Remove). One pair per device, used with every look (`pb4u_spin_sa_intro` / `_outro`, files `endclip_*` in `pb360_overlays`). Not synced from the laptop's per-look clips. No effect in Laptop Desk mode, where the laptop adds its own.
+- **`SpinRenderer.prepareEndClip`:** a picked video is made once into an upright 30 fps MP4, at most 5 s and 1080 x 1920; a silent sound track is dropped.
+- **Render:** still one pass. `AVMutableVideoComposition(asset:applyingCIFiltersWithHandler:)` gives only the first video track, with one size and rotation, so the clip is not put in the composition: the recording's own frames hold its place (`holdPlace`) and the handler draws the clip over them (`EndClipReader`). Flash, zoom and text fade count from the start of the spin.
+- **Shape:** fills when nearly the same shape, else the whole clip over a blurred copy (the laptop crops).
+- **Sound:** own sound is kept, except when the look is muted. Music runs only over the spin next to a clip with sound, and also over a silent clip.
+- **Failure:** missing or unreadable clip is skipped; a failed export is made again without the clips.
+- **Previews:** station, event page and Event videos stills now come from the middle of the video, or every guest would show the same intro.
+- **Checked:** `SpinRenderer.swift` type-checked and its timeline run on Linux (Swift 5.10) with stand-ins for AVFoundation / Core Image: 9 mixes of look, sound and clips, spin frames identical with and without clips, plus retry, missing, unreadable, too long, too short and silent clips. Compiled by GitHub Actions (both iPhone apps).
+- **Release:** `spinarm-ios-v1.0.15` on the owner's request before a test on a real iPhone. The main iPad / iPhone app has the same code but was not released.
+
+## 2026-12-23 - 360 Arm Cam (iPhone): "Update" offered the main app; slow music report from 1.0.12
+
+- **Update card (client screenshot, 1.0.12):** "photobooth4u v1.0.12, update v1.1.124 ready". `isStandaloneSpinArm` compared the bundle ID exactly, and a sideloaded copy has the team ID added. Now a prefix match, or executable `SpinArm360`. Affects every sideloaded 360 Arm Cam up to 1.0.14.
+- **Slow music in slow-mo (client video, 1.0.12 at 120 FPS):** no new bug. The camera turn drops 3.3x at 2.5 s and returns at 43.5 s on top of the look's own speeds: iPhone Photos' automatic Slo-Mo on a ~100 fps file, which slows the sound too. Fixed in 1.0.14 (strict 30 fps export). Until she updates: 60 FPS.
+
+## 2026-12-23 - 360 with iPhone + laptop: 0.5x after scanning the QR (app part in 360 Arm Cam iOS 1.0.15; the send page needs the next Laptop app; NOT tested on an iPhone)
+
+- **Why (client, Messenger):** only the normal back camera after scanning the laptop QR. Not confirmed with her yet; likely cause: the QR was scanned with the iPhone Camera app, which opens the 360 Send web page. Its Record now is `<input capture>` (UIImagePickerController), which offers no 0.5x as far as we know. The Simple mode hint told people to scan that way.
+- **Send page (Laptop app):** on iPhone / iPad a card explains it and opens the app with `pb4uarm://pair?u=<send address>`.
+- **360 Arm Cam (standalone app only):** URL scheme `pb4uarm`; `acceptPairLink` takes private network addresses only, switches to Laptop Desk and pairs. An older app version does not know the link (Safari shows an error).
+- **App:** 0.5x keeps its width on small iPhones; if the ultra-wide camera fails and 1x is used, the button and a message say so.
+- **360 Desk:** hints corrected; the connected phone's lens is shown.
+## 2026-12-23 - Website: 360 Arm Cam (iPhone) was offered the main app's update
+
+- **Client screenshot (1.0.12):** "photobooth4u v1.0.12, update v1.1.124 ready". The app compares its bundle ID exactly and Sideloadly adds the team ID, so it reads `ios` instead of `spinarmIos` from `/api/updates`.
+- **Fix for installed apps:** `/api/updates` recognises the app by its default User-Agent (CFBundleName) and puts the 360 Arm Cam release in `ios` for it. The app's own check is fixed separately (next 360 Arm Cam version).
+- **Not covered:** the card's title still says photobooth4u until the app is updated, and if the website cannot be reached the app asks GitHub itself and still picks the main app.
+- **Checked:** `scripts/test-updates-spinarm-ios.mjs`. Not tried from a real iPhone.
 
 ## 2026-12-22 - Printer 1 card no longer edits the strip printer's settings (not released yet; NOT tested on a real printer)
 

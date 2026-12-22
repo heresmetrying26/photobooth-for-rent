@@ -39150,9 +39150,9 @@ If you want to offset all timestamps of a track such that the first one is zero,
 
           <div class="spin-send" id="spinSend" hidden>
             <div class="spin-qr" id="spinSendQr"></div>
-            <div class="spin-sendtxt"><b>📱 Send from Phone or 360 Arm</b><br><span class="spin-simple-only">Scan with your phone camera (or the <b>photobooth4u</b> iOS app for auto-start on spin) on the same Wi-Fi — videos appear below automatically.<br></span><span class="spin-adv">For <b>auto-start on spin (motion sensor)</b>,
+            <div class="spin-sendtxt"><b>📱 Send from Phone or 360 Arm</b><br><span class="spin-simple-only">For the <b>0.5× wide camera</b> and auto-start on spin, scan inside the iPhone app: <b>360 Arm Cam → Laptop Desk → Pair QR</b>. Scanning with the normal phone camera opens a web page with the 1× camera only. Use the same Wi-Fi. Videos appear below automatically.<br></span><span class="spin-adv">For <b>auto-start on spin (motion sensor)</b>,
               scan this inside the <b>photobooth4u iPhone/iPad app → 360 Arm Camera</b> (free companion, no licence needed).
-              Scanning with the regular phone camera opens the browser <b>360 Send</b> page. Videos saved into the folder below
+              Scanning with the regular phone camera opens the browser <b>360 Send</b> page, which has no 0.5× wide camera on iPhone. Videos saved into the folder below
               also appear here automatically.<br><span
                 id="spinDirTxt" style="font-size:11.5px;opacity:0.85;"></span> <button type="button" class="desk-btn"
                 id="spinDirBtn" style="padding:2px 8px;font-size:11px;">Change
@@ -103060,6 +103060,7 @@ function renderTabletBridgeSetup(info) {
         if (c.arm && c.arm.connected) {
           var armParts = [c.arm.device || 'iPhone/iPad'];
           armParts.push(c.arm.state === 'recording' ? 'recording' : (c.arm.state === 'calibrating' ? 'calibrating' : (c.arm.state === 'uploading' ? 'sending' : 'ready')));
+          if (c.arm.lens) armParts.push('lens ' + c.arm.lens);
           armParts.push(Math.round(c.arm.gyroDps || 0) + '°/s');
           if (c.arm.battery >= 0) armParts.push('🔋' + Math.round(c.arm.battery) + '%');
           rows.push({ ok: true, t: '360 Arm Camera connected', d: armParts.join(' · ') });

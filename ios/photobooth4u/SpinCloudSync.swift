@@ -386,7 +386,9 @@ final class SpinAppUpdateChecker {
     private init() {}
 
     static var isStandaloneSpinArm: Bool {
-        Bundle.main.bundleIdentifier == "com.photobooth4u.spinarm"
+        // Not an exact match: Sideloadly adds the Apple team ID to the bundle ID, so sideloaded copies were offered the main app.
+        (Bundle.main.bundleIdentifier ?? "").hasPrefix("com.photobooth4u.spinarm")
+            || (Bundle.main.infoDictionary?["CFBundleExecutable"] as? String) == "SpinArm360"
     }
 
     static var appDisplayName: String {

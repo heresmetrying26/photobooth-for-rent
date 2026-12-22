@@ -492,6 +492,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-23', title: 'Guest choices side by side, shot numbers, and a switch to show only your frames', for: ['website', 'android', 'ipad'],
+    items: [
+      '↔️ The choices your guests see now sit side by side, with the tablet upright or sideways. When there are more than fit, swipe or tap the small arrows.',
+      '📸 Each choice now shows how many shots it takes.',
+      '🖼️ New switch in Setup, Layout: Guests see only my frames. It hides Ready designs from guests. It shows once you have added a frame of your own.',
+      '💻 This is on the website, and on iPad and Android tablets when they are online. The Laptop app and offline Android get it in a later app update.'
+    ]
+  },
+  {
     date: '2026-12-22', title: '360 Arm Cam 1.0.16 for Android: steadier GoPro picture, and Diagnostics', for: ['android'],
     items: [
       '🎥 The GoPro live picture no longer breaks into blocks or wrong colours when some of its data is lost on the way to the tablet. The app keeps the last good picture until a full one arrives.',

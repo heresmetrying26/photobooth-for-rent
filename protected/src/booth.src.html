@@ -38726,6 +38726,7 @@
     </div>
   </div>
   <div class="toast" id="toast"></div>
+  <div id="camOpeningNote" role="status" hidden style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99990;pointer-events:none;white-space:nowrap;padding:14px 26px;border-radius:999px;background:rgba(0,0,0,.8);color:#fff;font:600 20px/1.3 Manrope,Arial,sans-serif;">Opening camera&#8230;</div>
   <div id="printArea"></div>
   <!-- Rush ID & Photo Print station: only used at /rush/ (see "Rush ID & Photo Print station" in the script) -->
   <div id="rushStation" hidden><iframe id="rushFrame" title="Rush ID & Photo Print"
@@ -53547,12 +53548,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function usbScreenLiveMs() { return camPowerMode() === 'saver' ? 2 * 60 * 1000 : USB_SCREEN_LIVE_MS; }
       function usbPickerLiveMs() { return camPowerMode() === 'saver' ? 0 : USB_PICKER_LIVE_MS; }
       function sonyDeepMs() { return camPowerMode() === 'saver' ? 3 * 60 * 1000 : SONY_DEEP_SLEEP_MS; }
-      // Back-to-back guests (a USB camera only): after a guest has counted down / shot, Balanced keeps live view on for 3 more minutes,
+      // Back-to-back guests (every camera): after a guest has counted down / shot, Balanced keeps live view on for 3 more minutes,
       // so a busy run of guests never switches it off and on between them; it rests once nobody has shot for that long.
       // Save battery has no such wait (it rests right after each guest, as before); Always on never rests.
       var camGuestAt = 0;
       function camBusyHoldMs() { return camPowerMode() === 'balanced' ? 3 * 60 * 1000 : 0; }
-      function camBusyHold() { return currentDeviceId === USB_CAM_ID && !!camGuestAt && Date.now() - camGuestAt < camBusyHoldMs(); }
+      function camBusyHold() { return !!camGuestAt && Date.now() - camGuestAt < camBusyHoldMs(); }
       let usbWantAt = Date.now(), usbPowerBusy = false, usbKeepAt = 0, usbTouchAt = Date.now();
       const USB_SETUP_LIVE_MS = 2 * 60 * 1000;    // Setup > Camera step: the preview pauses after this long without a touch (touch anything to resume)
       const USB_SCREEN_LIVE_MS = 5 * 60 * 1000;   // a welcome screen that shows the camera: same, after this long without a touch
@@ -53606,7 +53607,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof usbTouchAt === 'number' && (Date.now() - usbTouchAt) >= idleMs) return false;
         return true;
       }
-      // Does the booth need the camera picture right now? camWantLiveCore says so for what is on screen; on top of that a USB camera
+      // Does the booth need the camera picture right now? camWantLiveCore says so for what is on screen; on top of that the camera
       // stays on for a few minutes after a guest shot (camBusyHold), but never in Setup, in the background, or while the
       // camera is given up for the spin arm / LAN QR.
       function camWantLive() {
@@ -53771,12 +53772,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               }
             })();
             let wakeTimer = null;
+            const openAt = Date.now();
+            let opened = false;
             try {
-              return await Promise.race([
+              opened = await Promise.race([
                 wakeWork,
                 new Promise(function (resolve) { wakeTimer = setTimeout(function () { resolve(false); }, 16000); })
               ]);
+              return opened;
             } finally {
+              try { if (typeof window.pbDiag === 'function') window.pbDiag('CAM', 'Camera ' + (opened ? 'opened' : 'did not open') + ' after resting: ' + (Date.now() - openAt) + ' ms', null); } catch (e) { }
               if (wakeTimer) clearTimeout(wakeTimer);
             }
           } catch (e) {
@@ -58060,6 +58065,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { pbChoiceDismiss(); } catch (e) { }
         }
         sess.cancelled = true;
+        sess.cancelledAt = Date.now();
         try { if (typeof voiceStop === 'function') voiceStop(); } catch (e) { }
         try { if (typeof pbHideLookUpCue === 'function') pbHideLookUpCue(); } catch (e) { }
         try { if (typeof pbClearReadySplash === 'function') pbClearReadySplash(); } catch (e) { }
@@ -59734,6 +59740,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
       function endCancelledSession() {
         const restart = !!(sess && sess.restart), paidBack = restart && sess ? sess.paidCredit : null;
+        const cancelledAt = sess && sess.cancelledAt;
+        if (cancelledAt) requestAnimationFrame(function () {   // logged once the screen has been drawn again
+          setTimeout(function () {
+            try { if (typeof window.pbDiag === 'function') window.pbDiag('STEP', 'Cancel took ' + (Date.now() - cancelledAt) + ' ms to clear the session', null); } catch (e) { }
+          }, 0);
+        });
         esp32LastCancelAt = Date.now();
         if (typeof cashSend === 'function') { try { cashSend('session_cancel'); } catch (e) { } }
         if (typeof stopFlipAutoPlay === 'function') stopFlipAutoPlay();
@@ -59859,6 +59871,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
       }
 
+      // A rested camera can take a few seconds to open (a webcam on a laptop). Say so, instead of a screen that looks stuck.
+      // Nothing shows when the camera answers at once.
+      var camOpeningWaits = 0;
+      function camOpeningNote(wait) {
+        var el = document.getElementById('camOpeningNote');
+        if (!el) return wait;
+        camOpeningWaits++;
+        var timer = setTimeout(function () { el.hidden = false; }, 250);
+        return Promise.resolve(wait).finally(function () {
+          clearTimeout(timer);
+          if (--camOpeningWaits <= 0) { camOpeningWaits = 0; el.hidden = true; }
+        });
+      }
       async function startSession(skipReady, opts) {
         if (state === 'capturing') return;
         try { captureSessionConsent(); } catch (e) { }
@@ -59870,14 +59895,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var needNativeWake = typeof nativeCamNeedsReopen === 'function' && nativeCamNeedsReopen();
         if (!streamActive || camSleeping || camSleepPromise || needNativeWake) {
           if (skipReady === true || !hasCamSel) {
-            const ok = await camLiveWake();
+            const ok = await camOpeningNote(camLiveWake());
             if (!ok) {
               try { showToast('Camera is not ready. Check Setup → Camera or reconnect the camera.', 5000); } catch (e) { }
               return;
             }
           } else {
             usbWantAt = Date.now() + 5000;
-            readyWakePromise = camLiveWake().then(function (ok) {
+            readyWakePromise = camOpeningNote(camLiveWake()).then(function (ok) {
               if (ok && state === 'capturing' && readyOverlay && readyOverlay.classList.contains('ready-active')) {
                 usbWantAt = Date.now() + 2500;
               }
@@ -59885,7 +59910,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }).catch(function () { return false; });
           }
         } else if (skipReady === true) {
-          await camEnsureLive();   // live view is only on while a guest is using the booth (battery saver)
+          await camOpeningNote(camEnsureLive());   // live view is only on while a guest is using the booth (battery saver)
         }
         // Camera power "Balanced": the camera was kept awake after the last guest, but its live pictures were paused. Bring them back
         // now, while "Get ready" shows, so the screen is not stuck on the previous guest's last frame (camEnsureLive waits for it before the countdown).
@@ -59936,7 +59961,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const okWake = await readyWakePromise;
           if (!okWake && !streamActive) { endCancelledSession(); return; }
         }
-        await camEnsureLive();       // the camera may have rested while "Get ready" waited for Start: bring the picture back before the countdown
+        await camOpeningNote(camEnsureLive());       // the camera may have rested while "Get ready" waited for Start: bring the picture back before the countdown
         // The camera fell off USB while the guest was on Get ready (or before): end the session with a message, not a black countdown.
         if (!sess.cancelled && usbCamGone()) {
           endCancelledSession();
@@ -81712,6 +81737,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // Each photo is stored ONCE under its own key ('blob:<id>'). The 'active' record only holds small details
       // (names, edits, selection), so a new photo costs one write instead of re-saving every photo in the queue.
       var deskIdbBlobSaved = {};
+      // The small preview is kept beside its photo ('thumb:<id>'), so opening the app does not have to decode every saved
+      // photo again. 'sig' ties it to the photo and its edits: a preview made before an edit is never shown for it.
+      function deskThumbSig(it) { return JSON.stringify([it.createdAt || 0, it.adj || null]); }
+      function deskIdbSaveThumb(id, rec) {
+        deskIdbOpen().then(function (db) {
+          if (!db) return;
+          try { db.transaction('queue', 'readwrite').objectStore('queue').put(rec, 'thumb:' + id); } catch (e) { }
+        });
+      }
       function deskIdbKeep() {
         var keep = deskQueue;
         if (keep.length > 160) {
@@ -81754,7 +81788,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           inKeep[it.id] = 1;
           if (it.blob && !deskIdbBlobSaved[it.id]) { store.put(it.blob, 'blob:' + it.id); wrote.push(it.id); }
         });
-        Object.keys(deskIdbBlobSaved).forEach(function (id) { if (!inKeep[id]) { store.delete('blob:' + id); gone.push(id); } });
+        Object.keys(deskIdbBlobSaved).forEach(function (id) { if (!inKeep[id]) { store.delete('blob:' + id); store.delete('thumb:' + id); gone.push(id); } });
         store.put(payload, 'active');
         tx.oncomplete = function () {
           wrote.forEach(function (id) { deskIdbBlobSaved[id] = 1; });
@@ -81808,6 +81842,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 var g = store.get('blob:' + raw.id);
                 g.onsuccess = function () { if (g.result) raw.blob = g.result; left--; fin(); };
                 g.onerror = function () { left--; fin(); };
+                left++;
+                var th = store.get('thumb:' + raw.id);
+                th.onsuccess = function () { raw.preview = th.result || null; left--; fin(); };
+                th.onerror = function () { left--; fin(); };
               });
               fin();
             };
@@ -81820,9 +81858,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           deskSyncHold = true;
           deskSeq = Math.max(deskSeq, Number(data.seq) || 0);
           deskAutoFrom = Number(data.autoFrom) || 0;
+          var fromSaved = 0;
           deskQueue = data.items.map(function (raw) {
             var old = prevById[raw.id];
             var sameAdj = old && JSON.stringify(old.adj || null) === JSON.stringify(raw.adj || null);
+            var pre = raw.preview && raw.preview.t && raw.preview.sig === deskThumbSig(raw) ? raw.preview : null;
+            if (pre && !(sameAdj && old.thumb)) fromSaved++;
             return {
               id: raw.id,
               blob: raw.blob,
@@ -81838,8 +81879,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               h: Number(raw.h) || (old && old.h) || 0,
               orient: raw.orient || (old && old.orient) || deskDetectOrient(raw.w, raw.h),
               createdAt: raw.createdAt || Date.now(),
-              thumb: (sameAdj && old.thumb) ? old.thumb : '',
-              pthumb: (sameAdj && old.pthumb) ? old.pthumb : '',
+              thumb: (sameAdj && old.thumb) ? old.thumb : (pre ? pre.t : ''),
+              pthumb: (sameAdj && old.pthumb) ? old.pthumb : (pre ? pre.p : ''),
               canvas: sameAdj ? old.canvas : null,
               _pvCanvas: sameAdj ? old._pvCanvas : null,
               _pvSig: sameAdj ? old._pvSig : ''
@@ -81847,8 +81888,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           });
           deskSel = (Array.isArray(data.sel) ? data.sel : []).filter(function (id) { return deskQueue.some(function (x) { return x.id === id; }); });
           deskSyncHold = false;
-          deskQueue.forEach(function (it) { if ((!it.thumb || !it.orient) && it.blob && !it.bad) deskThumb(it); });
+          // Make any missing previews two at a time, newest first: decoding every saved photo at once can run the laptop out of memory.
+          var missing = deskQueue.filter(function (it) { return (!it.thumb || !it.orient) && it.blob && !it.bad; });
+          var nextPreview = function () {
+            var it = missing.pop();
+            if (!it) return;
+            if (deskQueue.indexOf(it) < 0) return nextPreview();
+            deskThumb(it).then(nextPreview, nextPreview);
+          };
+          nextPreview(); nextPreview();
           deskRender();
+          // deskThumb starts Auto for the photos it prepares; do the same for the ones that came with a saved preview.
+          if (fromSaved && deskAutoOn && deskOrientMode) deskAutoSoon(400);
         } catch (e) { deskSyncHold = false; }
       }
 
@@ -83027,13 +83078,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
             c.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0, c.width, c.height);
             try { bmp.close(); } catch (e) { }
-            try { await deskMasksReady(c, it.adj); } catch (e) { } try { deskApplyAdj(c, it.adj); } catch (e) { }
+            try { await deskMasksReady(c, it.adj); } catch (e) { }
+            var sig = deskThumbSig(it);
+            try { deskApplyAdj(c, it.adj); } catch (e) { }
             it.thumb = c.toDataURL('image/jpeg', 0.7);
             var k2 = Math.min(1, 150 / Math.max(c.width, c.height));
             c2 = document.createElement('canvas');
             c2.width = Math.max(1, Math.round(c.width * k2)); c2.height = Math.max(1, Math.round(c.height * k2));
             c2.getContext('2d').drawImage(c, 0, 0, c2.width, c2.height);
             it.pthumb = c2.toDataURL('image/jpeg', 0.6);
+            if (deskQueue.some(function (x) { return x.id === it.id; })) deskIdbSaveThumb(it.id, { sig: sig, t: it.thumb, p: it.pthumb });
           } finally {
             try { bmp.close(); } catch (e) { }
             if (typeof pbReleaseCanvas === 'function') { pbReleaseCanvas(c); if (c2) pbReleaseCanvas(c2); }

@@ -22,12 +22,14 @@
       // Stacking copies a full camera picture to a CPU canvas repeatedly during the countdown and then blends
       // them pixel by pixel when the photo is taken. Worth it for a dim-room USB webcam on a laptop, but on iPad
       // and Android tablets it adds GPU->CPU readback stutter, RAM pressure and heat over hours of use. Off by
-      // default on iPad and Android apps until the operator explicitly ticks it.
+      // default on iPad and Android apps, and on low-power laptops (pbLowMemDevice: e.g. Surface Pro, 4 threads), until
+      // the operator explicitly ticks it. Without it, webcam photos in a dim room are grainier.
       function webcamStackOn() {
         const v = camQStore(WEBCAM_STACK_KEY);
         if (v === '1') return true;
         if (v === '0') return false;
         try { if (/PB4uIOS|PB4uAndroid/.test(navigator.userAgent || '')) return false; } catch (e) { }
+        try { if (typeof pbLowMemDevice === 'function' && pbLowMemDevice()) return false; } catch (e) { }
         return true;
       }
       function webcamTipsOn() { return camQStore(WEBCAM_FPS_WARN_KEY) !== '0'; }

@@ -4,6 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-22 - Laggy booth on a Surface Pro 5: saved desk previews, camera changes (Desktop 1.1.200 & website)
+
+- **Symptom:** client report of lag after opening the app with the last event's photos still on the Photographer desk, and a few seconds with no feedback while the camera opened.
+- **Desk cause:** `deskIdbLoad` kept no previews, so every start decoded every saved photo at once (up to 160). In a browser test with 11 MB photos: 34 s and peaks of about 3-6 GB of memory, with occasional out-of-memory crashes on a 7 GB machine.
+- **Desk fix:** each preview is saved as `thumb:<id>` beside its photo (signature = added time + edits). Missing previews are made two at a time, newest first. Same test after: about 1 s, about 1 GB. The first start after updating still makes the previews once (about 27 s for 160).
+- **Camera:** `camBusyHold` now covers webcams; "Opening camera…" shows while a guest waits; multi-frame stacking is off by default on `pbLowMemDevice()` (4 threads or fewer: grainier in dim rooms; an operator's own tick is kept); camera-open and Cancel times go into the diagnostics log.
+- **Known, not changed here:** a webcam that has rested once can stay on for good: `camSleepPromise` / `camWaking` are left set when their async body finishes without awaiting, so `camLiveSleep` returns early. Seen in a fake-camera browser test before and after this change. Fixing it would let the webcam rest after 3 quiet minutes, so the next guest waits for it to open.
+- **Not run:** a real Surface, a real webcam, Windows `dist:win` / `smoke-test.ps1`, the Mac build, an Android tablet, `/rush/` with a Rush ID code.
+
 ## 2026-12-21 - Release Desktop 1.1.199 (`desktop-v1.1.199`) / Android 1.2.119 (versionCode 321) / iPad & iPhone 1.1.122 (build 131) & Website
 
 - **What this ships:** payment option "Only these layouts" (a price for each frame / layout), the entry below. Booth page only; no native, server or `desktop/lib` code changed, no new imported file (SOP item 1 holds).

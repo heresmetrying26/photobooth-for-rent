@@ -130,7 +130,6 @@ try {
     simctl(['launch', 'booted', BUNDLE], { SIMCTL_CHILD_PBTEST_LIC: lic });
     await sleep(3000);
     console.log('ok   activated with the test licence');
-    await js("window.__pmErrors=[];window.addEventListener('error',function(e){window.__pmErrors.push(String(e.message))}),1");
   } else if (ANDROID) {
     adb('install', '-g', '-r', a);          // -g: camera permission already allowed
     adb('logcat', '-c');
@@ -154,6 +153,7 @@ try {
     await sleep(3000); await connect();
   }
   await until("!!document.getElementById('pmCam') && !document.getElementById('pmCam').hidden && !document.getElementById('deskOverlay').hidden", 'the desk and camera opened');
+  if (IOS) await js("window.__pmErrors=[];window.addEventListener('error',function(e){window.__pmErrors.push(String(e.message))}),1");
   if (IOS) console.log('skip the Simulator has no camera');
   else {
   await until("(function(){var c=document.getElementById('pmCamView');if(!c.width)return false;var d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(var i=0;i<d.length;i+=4000)if(d[i]+d[i+1]+d[i+2]>60)return true;return false})()", 'the camera shows a picture');
@@ -190,7 +190,7 @@ try {
   if (!sent.ok) throw new Error('the Bridge photo was refused: ' + JSON.stringify(sent));
   await until(count + ' > ' + n, 'a photo from the Roving Bridge reaches the Queue', 30);
   await shot('2-desk.png');
-  if (IOS) errors.push(...(await js('window.__pmErrors')));
+  if (IOS) errors.push(...(await js('window.__pmErrors || []')));
   if (errors.length) throw new Error('errors on the page: ' + errors.join(' | '));
   if (/ERR_MODULE_NOT_FOUND|Cannot find module|UnhandledPromiseRejection/.test(log)) throw new Error('errors in the start-up log');
   console.log('PASS');

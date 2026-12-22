@@ -44,3 +44,15 @@ edit('ViewController.swift', [
         }`, 'the start'],
 ]);
 console.log('iOS test build ready');
+
+// The Simulator has no camera accessories: asking permission for them there stops the app (a real iPad has the call).
+{
+  const f = join(DIR, 'IccCameraHelper.swift');
+  let s = readFileSync(f, 'utf8');
+  if (!/self\.browser\.requestContentsAuthorization/.test(s) || !/class IccCameraHelper[^{]*\{/.test(s)) { console.error('Test build: IccCameraHelper.swift changed.'); process.exit(1); }
+  s = s.replace(/self\.browser\.request(Contents|Control)Authorization/g, 'self.noAuth')
+    .replace(/self\.browser\.(contents|control)AuthorizationStatus/g, 'ICAuthorizationStatus.authorized')
+    .replace(/class IccCameraHelper[^{]*\{/, (m) => m + '\n    private func noAuth(_ done: @escaping (ICAuthorizationStatus) -> Void) {}');
+  writeFileSync(f, s);
+}
+console.log('iOS test build: camera accessory permission calls skipped');

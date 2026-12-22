@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-22 - Occasion design pack: newspaper layouts, receipt formats, colour designs (web + Laptop app; Android / iPad pages rebuilt, not released)
+
+- **Newspaper:** new layout kind `news` (`news1`..`news4`, `newsw2` 1800x1200), renderer and 51 style tables in `protected/src/ui/newspaper.js`. Blackletter masthead font (UnifrakturMaguntia, SIL OFL 1.1) is embedded as a FontFace in `ui/blackletter-font.js`, because the Android offline page gets no Google Fonts.
+- **Design families:** a ready design now only offers layouts of its own family (`receipt`, `news`, `photo`); see `layoutFamily` / `designFamily`.
+- **Receipts:** 10 formats (`occbill` .. `occlist`) in `ui/receipt-occasions.js`; the occasion comes from the art key `occ-*`. Receipt designs are listed in `Receipt` first, then their occasion.
+- **Colour:** 40 designs in `ui/occasion-designs.js`; new decorations in `ui/occasion-art.js`. `bunting` and `stringlights` reserve room through `themeArtTop` (portrait layouts only). Heart elements accept `artPal.heartA` / `heartB`.
+- **Checked:** every new design rendered in Chrome on the desktop page and looked at. Not printed on paper, and not run on an Android tablet or an iPad.
+
 ## 2026-12-22 - 360 Arm Cam Android 1.0.15 (`spinarm-android-v1.0.15`): GoPro preview fills the frame, GoPro Rotate button (NOT tested on a tablet or a GoPro)
 
 - **Why (client video, Messenger 2026-12-22, Test_Rhady):** GoPro connected over USB, but its picture was `FIT_CENTER` over the whole screen, so a flat 16:9 strip sat behind the 9:16 frame. No way to turn it.

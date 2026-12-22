@@ -4,6 +4,28 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-22 - Release iPad & iPhone 1.1.123 (`ios-v1.1.123`, build 132)
+
+- **What this ships:** the L8050 driver job for every sheet with an Epson media-size id, the new iPad bridge flag `supportsEscprDriverSizes`, the booth page change that goes with it, and the shot numbers on sample previews of ready designs and custom frames (entries "iPad + Epson L8050: 3.5x5 (3R), 5x7 and the other sheets" and "Shot numbers on sample previews", below). iPad only: Desktop and Android are not released. Their copy of the booth page changed, but the new code only runs when the iPad flag is present, so they behave as before. The website gets the same gated page.
+- **Versions:** iPad `project.pbxproj` build 131 -> 132, marketing 1.1.122 -> 1.1.123 (both configurations), `AppLicence.swift`.
+- **Client note:** one `NOTES` entry (`for` ipad; it also announces the shot numbers, which the 12-22 desktop note did not). `test-updates-notes.mjs` OK.
+- **Not run (Linux workspace):** the Swift compile (the `ios-v*` build on GitHub is the first one), a real iPad, a real L8050.
+
+## 2026-12-22 - Shot numbers on sample previews (website; iPad in 1.1.123, Desktop and Android on their next release)
+
+- **Request:** a client wants ready designs and customised frames to show which box each shot goes in.
+- **Change (`protected/src/booth.src.html`):** drawn sample shots carry `_slotNo`; `drawImageCover` draws a small number near the bottom of the box (`drawSlotNumber`). Only for layouts with 2 or more shots, never on camera photos. `layoutDesignSig` changed so saved layout thumbnails redraw.
+- **Known:** frame artwork or text over the bottom of a photo box can hide its number.
+
+## 2026-12-22 - Laggy booth on a Surface Pro 5: saved desk previews, camera changes (Desktop 1.1.200 & website)
+
+- **Symptom:** client report of lag after opening the app with the last event's photos still on the Photographer desk, and a few seconds with no feedback while the camera opened.
+- **Desk cause:** `deskIdbLoad` kept no previews, so every start decoded every saved photo at once (up to 160). In a browser test with 11 MB photos: 34 s and peaks of about 3-6 GB of memory, with occasional out-of-memory crashes on a 7 GB machine.
+- **Desk fix:** each preview is saved as `thumb:<id>` beside its photo (signature = added time + edits). Missing previews are made two at a time, newest first. Same test after: about 1 s, about 1 GB. The first start after updating still makes the previews once (about 27 s for 160).
+- **Camera:** `camBusyHold` now covers webcams; "Opening camera…" shows while a guest waits; multi-frame stacking is off by default on `pbLowMemDevice()` (4 threads or fewer: grainier in dim rooms; an operator's own tick is kept); camera-open and Cancel times go into the diagnostics log.
+- **Known, not changed here:** a webcam that has rested once can stay on for good: `camSleepPromise` / `camWaking` are left set when their async body finishes without awaiting, so `camLiveSleep` returns early. Seen in a fake-camera browser test before and after this change. Fixing it would let the webcam rest after 3 quiet minutes, so the next guest waits for it to open.
+- **Not run:** a real Surface, a real webcam, Windows `dist:win` / `smoke-test.ps1`, the Mac build, an Android tablet, `/rush/` with a Rush ID code.
+
 ## 2026-12-21 - Release Desktop 1.1.199 (`desktop-v1.1.199`) / Android 1.2.119 (versionCode 321) / iPad & iPhone 1.1.122 (build 131) & Website
 
 - **What this ships:** payment option "Only these layouts" (a price for each frame / layout), the entry below. Booth page only; no native, server or `desktop/lib` code changed, no new imported file (SOP item 1 holds).
@@ -94,6 +116,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Fix:** both now need `!hideQrOn`. The guest window also keeps the photo strip row hidden on the result, as it was while the QR showed.
 - **Not changed (gap, not a regression):** the OK-to-post tick, the 1-5 rating and the last-session thumbnail exist on the main screen only, so guests using a second monitor or tablet never see them (their files are tagged _PRIVATE).
 - **Tests:** new `scripts/test-no-qr-guest-screens.mjs` runs the real `showQr` lines from the sources and the built page.
+
+## 2026-12-22 - iPad + Epson L8050: 3.5x5 (3R), 5x7 and the other sheets did not print (released in iPad & iPhone 1.1.123)
+
+- **Report (Pia, iPad 1.1.122, L8050 over Wi-Fi):** 4x6 prints since the driver job (1.1.121), "only 3R didn't print", the iPad says "Printer is busy" when she changes size. Her diagnostics log: every 3.5x5 job is "RGB rows, 360 dpi, media 5, borderless, 721510 bytes", sent in about 0.6 s and logged as finished, then nothing on paper; two more 3.5x5 jobs stopped being read (printer stalled) and the booth page needed a restart.
+- **Cause:** only a 4x6 sheet was sent as the Epson driver job; every other size still went out as the plain RGB job (dsnd), the one the iPad never got printed over Wi-Fi (see the 2026-12-18 notes). Not related to the smear fix.
+- **Change (`EscprLpdPrint.swift`):** the driver job now covers every sheet with an Epson media-size id: 3.5x5, postcard 100x148, 4x7 wide, 5x7, 8x10, A4, Letter (borderless or with margins) and A5 (margins only). `epsonMediaSizeId` gives the id for the `setm` command: 0x0F, 0x10, 0x0A, 0x2B, 0x1C, 0x0C, 0x00, 0x01, 0x03 (libescpr2 `epson-escpr-media.h`). The fourth `setm` byte 0x63 is `EPS_MSID_USER` (99) in the same header, so it stays 0x63 for every size. Sheet sizes are the L8050 PPD's page sizes (points / 72 x 360), which equal the existing `epsonBorderlessPaper` table. Bordered jobs use the 3 mm margin (42 dots at 360 dpi) the PPD and the 4x6 capture show. Draft is 360 dpi, Normal and High 720 dpi, as in the driver capture. The 4x6 job is byte for byte what it was. A sheet without an id (6x8) and Simple mode (`escprStyle: rgb`) still send the plain job.
+- **Not from Epson, carried over from the 4x6 capture:** the borderless print area. Epson publishes it for no L8050 sheet (the printer reports it in its "pm" reply, which this repository has never captured), so every sheet uses what the Windows driver sent for 4x6: area 76 dots wider and 40 higher than the sheet at 360 dpi, sheet 38 dots in from the left and 11 down. Epson's generic table in the same library uses one allowance for every size, which fits that.
+- **Page (`booth.src.html`):** an app that has `supportsEscprDriverSizes()` (new, `ViewController.swift`) gets a 600 dpi page for sheets up to 5x7 / 4x7 (360 for Draft and 3 GB iPads), with the same light sharpen as 4x6. 8x10, A4 and Letter stay at 300 dpi (an iPad cannot hold a 600 dpi page of that size). Older apps ignore all of this and keep their size.
+- **Tests:** `test-ipad-l8050-driver-job.mjs` (sections 7: id and size per sheet against Epson's header and PPD, command-for-command job per sheet, quality and bordered / borderless, hand-worked 3.5x5 numbers), `test-ipad-l8050-sharp.mjs` (29), `simulate-ipad-l8050-print.mjs`. `test-epson-l8050.mjs` already failed before this change (`l8050Offer720 is not defined` in its extracted page code).
+- **Not tried** on a real iPad or L8050, and the Swift is not compiled here (CI builds it). One real 3R print on Pia's iPad is needed; if the picture is shifted or trimmed, the 76 / 40 / 38 / 11 numbers are the thing to adjust (a Windows driver capture of a 3R borderless job, `tools/epson-l8050/capture.ps1`, would give Epson's own).
+- **Guide (`public/how-to-ipad-epson-l8050/`):** replaced in place at the same address. New Step 1 (`#update`: install or update the iPad app with Sideloadly, 7-day rule, where the version shows), new Part 3 (`#sizes`: test print every size, with an honest status per size), a note that any router works with or without internet, and extra troubleshooting rows. Offline QR is now Part 4; all older section ids are kept so the support chat links and `test-epson-l8050` anchor checks still hold. `support-kb.mjs` section list and `support-guides.mjs` (`node scripts/build-support-kb.mjs`) updated. The page tells clients to install an iPad app newer than 1.1.122, so do not deploy it before that build exists.
 
 ## 2026-12-21 - iPad + Epson L8050: sharper 4x6 prints (unreleased; ship with the smear fix below)
 

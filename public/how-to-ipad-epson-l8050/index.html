@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>iPad + Epson L8050 Printing with Offline Guest QR · photobooth4u</title>
-<meta name="description" content="Connect the photobooth4u iPad app to an Epson L8050 and still give guests a QR to save their photos, with no internet. One pocket Wi-Fi router for the printer, the iPad and the guests.">
+<title>iPad + Epson L8050: print every size and keep the guest QR · photobooth4u</title>
+<meta name="description" content="Update the photobooth4u iPad app and connect it to an Epson L8050 so it prints 4R, 3R, 5x7 and more over your router, with or without internet, and guests can still scan a QR to save their photos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500..700;1,500..700&family=Manrope:wght@400..800&display=swap">
 <style>
@@ -48,6 +48,7 @@
   th{font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); background:#f3ece3;}
   tr:last-child td{border-bottom:0;}
   td:first-child{font-weight:700; width:30%;}
+  table.sizes td:nth-child(2){min-width:118px;}
   .tbl-wrap{overflow-x:auto;}
   .yes{color:var(--green); font-weight:800;} .no{color:var(--red); font-weight:800;} .meh{color:var(--amber); font-weight:800;}
   .callout{background:var(--red-soft); border:1px solid #f1cfc5; border-radius:16px; padding:16px 18px; margin-top:14px;}
@@ -87,11 +88,11 @@
 <body>
 <header class="hero"><div class="wrap">
   <a class="brand" href="/"><span class="mark"><i></i><i></i><i></i><i></i></span>photobooth4u</a>
-  <p class="eyebrow">iPad App · Epson L8050 · Offline Mode</p>
-  <h1>Print on an <em>Epson L8050</em> from the iPad, and keep the guest QR</h1>
-  <p class="lead">Set up the photobooth4u iPad app so it prints 4R photos on the Epson L8050 and guests can still scan a QR to save their photos, with the iPad in Offline Mode and no internet at the venue.</p>
+  <p class="eyebrow">iPad App · Epson L8050 · Update and setup guide</p>
+  <h1>Print every size on an <em>Epson L8050</em> from the iPad, and keep the guest QR</h1>
+  <p class="lead">Update the photobooth4u iPad app so it prints 4R, 3R (3.5&times;5), 5&times;7 and the other sizes on the Epson L8050 over your router, with or without internet. Guests can still scan a QR to save their photos. Allow about 20 minutes, then print one test of every size you use.</p>
   <div class="hero-actions">
-    <a class="btn" href="#printer">Start setup</a>
+    <a class="btn" href="#update">Update the app</a>
     <a class="btn alt" href="#fix">Prints not coming out?</a>
   </div>
 </div></header>
@@ -99,9 +100,13 @@
 <main class="wrap">
   <nav class="toc">
     <a href="#need"><b>Step 0</b><span>What you need</span></a>
-    <a href="#printer"><b>Part 1</b><span>Printer on the pocket Wi-Fi</span></a>
+    <a href="#update"><b>Step 1</b><span>Update the iPad app</span></a>
+    <a href="#printer"><b>Part 1</b><span>Printer on the router Wi-Fi</span></a>
     <a href="#app"><b>Part 2</b><span>Add the L8050 in the app</span></a>
-    <a href="#qr"><b>Part 3</b><span>Guest QR, offline</span></a>
+    <a href="#sizes"><b>Part 3</b><span>Test print every size</span></a>
+    <a href="#qr"><b>Part 4</b><span>Guest QR, offline</span></a>
+    <a href="#cellular"><b>Plan B</b><span>Cellular iPad, no router</span></a>
+    <a href="#fix"><b>Help</b><span>If it doesn&rsquo;t print</span></a>
   </nav>
 
   <section class="part" id="answer">
@@ -128,6 +133,14 @@
         <tr><td>Wi-Fi-only iPad on printer&rsquo;s <code>DIRECT-</code> Wi-Fi</td><td><span class="yes">Yes</span></td><td><span class="no">No</span>. Epson blocks guests from opening Offline QR on DIRECT-</td></tr>
       </table>
     </div>
+    <div class="callout ok">
+      <h3>Your own router works too, with or without internet</h3>
+      <p>A pocket router, or the Wi-Fi router already at your home or shop, does the same job. The iPad prints to the L8050 over the local Wi-Fi only, so the router does not need internet. <i>&ldquo;No Internet Connection&rdquo;</i> under its name on the iPad is normal. Only installing the app update in <a href="#update">Step 1</a> needs a computer with internet.</p>
+    </div>
+    <div class="callout amber">
+      <h3>Other sizes need the newest iPad app</h3>
+      <p>On iPad app 1.1.122, only 4R printed on the Epson L8050. Other sizes, such as 3R, did not come out. Install the newest iPad app (newer than 1.1.122) and 3R, 5&times;7, 8&times;10, A4, Letter, postcard and 4&times;7 wide are sent to the printer the same way 4R is. So is A5, with a white margin. 6&times;8 is not covered yet. <a href="#sizes">Part 3</a> has the test prints.</p>
+    </div>
     <div class="callout">
       <h3>Why not the printer&rsquo;s own Wi-Fi (DIRECT-)?</h3>
       <p>Epson&rsquo;s own L8050 manual says that phones and tablets joined to the printer&rsquo;s Wi-Fi Direct <b>cannot talk to each other</b>. So a guest on it cannot reach the iPad, and the photo QR will not open. That Wi-Fi also has no internet, so the iPad keeps jumping back to another saved Wi-Fi and prints fail with <i>&ldquo;Could not reach printer at 192.168.223.1&rdquo;</i>. Use it only for print-only events (see the end of Part 2).</p>
@@ -141,9 +154,9 @@
       <div class="card">
         <h3>Booth kit</h3>
         <ul>
-          <li><b>iPad</b> with the photobooth4u iPad app installed and activated (<a href="/how-to-ipad-offline/">install guide</a>). Update it first: <span class="path">Setup &rarr; 6 Share &rarr; App updates &rarr; Check for updates</span>.</li>
-          <li><b>Epson L8050</b> with ink, and <b>4R (4&times;6) glossy photo paper</b> loaded shiny side up in the rear feeder.</li>
-          <li><b>Pocket Wi-Fi router</b> (no SIM or load needed). Bring the <b>same router</b> to every event: the printer remembers it, so you set this up only once.</li>
+          <li><b>iPad</b> with the photobooth4u iPad app installed and activated (<a href="/how-to-ipad-offline/">install guide</a>), then updated to the newest version in <a href="#update">Step 1</a>. Do not delete the app first: your frames, photos and activation stay.</li>
+          <li><b>Epson L8050</b> with ink, and <b>glossy photo paper</b> loaded shiny side up in the rear feeder: <b>4R (4&times;6)</b> for the first test, then each other size you will print.</li>
+          <li><b>Pocket Wi-Fi router</b> (no SIM or load needed), or your own router at home or in the shop. Bring the <b>same router</b> to every event: the printer remembers it, so you set this up only once.</li>
         </ul>
       </div>
       <div class="card">
@@ -154,6 +167,42 @@
           <li>No WPS button on your router, or using a phone hotspot? Install Epson&rsquo;s free <b>Epson Smart Panel</b> app on the iPad or a phone for Part 1.</li>
         </ul>
       </div>
+    </div>
+  </section>
+
+  <section class="part" id="update">
+    <p class="kicker">Step 1 · About 10 minutes</p>
+    <h2>Install or update the iPad app</h2>
+    <p class="why">The printing change is inside the app itself, so the newest iPad app (<code>.ipa</code>) must be installed over the old one. The in-app <b>Update now</b> button only changes the booth page, not the printing part of the app. Installing over the old app keeps your frames, designs, photos and activation.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><div>
+        <h3>Download the newest iPad app</h3>
+        <p>On a Windows PC or Mac with internet, open <a href="/downloads/">Downloads</a> and download the newest iPad app (<code>.ipa</code>). Do not unzip it. You also need a USB cable and <a href="https://sideloadly.io" target="_blank" rel="noopener">Sideloadly</a> (free).</p>
+      </div></li>
+      <li><span class="n">2</span><div>
+        <h3>Plug the iPad into the computer</h3>
+        <p>Use the USB cable. Unlock the iPad and tap <b>Trust This Computer</b> if asked.</p>
+      </div></li>
+      <li><span class="n">3</span><div>
+        <h3>Install it with Sideloadly</h3>
+        <p>Open Sideloadly and check your iPad shows under <b>iDevice</b>. Drag the <code>.ipa</code> onto the IPA box, type the <b>same Apple ID</b> you used the first time, and click <b>Start</b>. Enter the Apple ID password and the 2FA code if asked. The <a href="/how-to-ipad-offline/">iPad install guide</a> shows each screen.</p>
+      </div></li>
+      <li><span class="n">4</span><div>
+        <h3>Trust it on the iPad</h3>
+        <p>When Sideloadly says <b>Done</b>, open <span class="path">iPad Settings &rarr; General &rarr; VPN &amp; Device Management</span>, tap your Apple ID under <b>Developer App</b> and tap <b>Trust</b>. If asked, also switch on <span class="path">Settings &rarr; Privacy &amp; Security &rarr; Developer Mode</span>.</p>
+      </div></li>
+      <li><span class="n">5</span><div>
+        <h3>Allow Local Network</h3>
+        <p>Open <span class="path">iPad Settings &rarr; photobooth4u</span> and make sure <b>Local Network</b> is ON. Without it, iPadOS blocks printing to the Epson.</p>
+      </div></li>
+      <li><span class="n">6</span><div>
+        <h3>Check the version</h3>
+        <p>Open photobooth4u, then <span class="path">Setup &rarr; 6 Share &rarr; App &amp; device &rarr; App updates &amp; version checks</span>. It shows which version this iPad has. Tap <b>Check for updates</b> (this needs internet, for example a phone hotspot). If it also offers <b>Update now</b> for the booth page, tap that too.</p>
+      </div></li>
+    </ol>
+    <div class="callout ok">
+      <h3>The 7-day rule</h3>
+      <p>A free Apple ID keeps the app working for 7 days. Installing with Sideloadly starts that timer again, so repeat step 3 about once a week, and always before a weekend event.</p>
     </div>
   </section>
 
@@ -189,7 +238,7 @@
       </div></li>
       <li><span class="n">2</span><div>
         <h3>Open the Printer step and pick 4R</h3>
-        <p>In photobooth4u open <span class="path">Setup &rarr; 4 Printer</span>. Under <b>Paper size</b> pick <b>4R (4&times;6)</b>.</p>
+        <p>In photobooth4u open <span class="path">Setup &rarr; 4 Printer</span>. Under <b>Paper size</b> pick <b>4R (4&times;6)</b> for the first test. The other sizes come in <a href="#sizes">Part 3</a>.</p>
       </div></li>
       <li><span class="n">3</span><div>
         <h3>Find or add the printer</h3>
@@ -214,8 +263,36 @@
     </div>
   </section>
 
+  <section class="part" id="sizes">
+    <p class="kicker">Part 3 · After the update</p>
+    <h2>Test print every size</h2>
+    <p class="why">For each size: load that paper <b>shiny side up in the rear feeder</b>, change <b>Paper size</b> in <span class="path">Setup &rarr; 4 Printer</span>, wait until the printer&rsquo;s lights stop blinking, then tap <b>Test print</b>. Check that the whole picture is there, no edge is cut off, there is no white strip at the edge, and the text is sharp.</p>
+    <div class="tbl-wrap">
+      <table class="sizes">
+        <tr><th>Size in the booth</th><th>Paper to load</th><th>Status</th></tr>
+        <tr><td>4R (4&times;6)</td><td>4R glossy</td><td><span class="yes">Works</span></td></tr>
+        <tr><td>3.5&times;5 (3R)</td><td>3R glossy</td><td><span class="meh">New: test this first</span></td></tr>
+        <tr><td>5&times;7</td><td>5&times;7 glossy</td><td><span class="meh">New: test next</span></td></tr>
+        <tr><td>2&times;6 strips</td><td>4R glossy</td><td><span class="meh">Printed on a 4R sheet, then cut. Print one test.</span></td></tr>
+        <tr><td>Postcard, 4&times;7 wide</td><td>Same size, glossy</td><td><span class="meh">New: print one test before an event</span></td></tr>
+        <tr><td>8&times;10, A4, Letter</td><td>Same size, glossy</td><td><span class="meh">New: slower, and a little softer than the small sizes. Print one test before an event.</span></td></tr>
+        <tr><td>A5</td><td>A5 paper</td><td><span class="meh">New, with a white margin (the L8050 has no borderless A5)</span></td></tr>
+        <tr><td>6&times;8</td><td>&ndash;</td><td><span class="no">Not covered yet</span></td></tr>
+      </table>
+    </div>
+    <div class="callout amber">
+      <h3>These sizes need the newest iPad app</h3>
+      <p>Do <a href="#update">Step 1</a> first. On iPad app 1.1.122 only 4R prints on the L8050.</p>
+    </div>
+    <div class="callout">
+      <h3>The first print of each new size is the real test</h3>
+      <p>If the picture is a little off-centre or an edge is trimmed, take a photo of the print with the paper size written next to it and send it to us. We adjust the edges for that size.</p>
+      <p>If the printer says it is busy after you change size, turn it off and on, wait until the lights stop blinking and try again.</p>
+    </div>
+  </section>
+
   <section class="part" id="qr">
-    <p class="kicker">Part 3 · Offline Mode</p>
+    <p class="kicker">Part 4 · Offline Mode</p>
     <h2>Guest QR on the iPad with no internet</h2>
     <p class="why">Guests scan twice: first the <b>Join Wi-Fi QR</b> (to join the pocket Wi-Fi), then their <b>Photo QR</b> on the booth screen.</p>
     <ol class="steps">
@@ -263,7 +340,7 @@
     </ol>
     <div class="callout amber">
       <h3>Wi-Fi-only iPad? Use Plan A (pocket router)</h3>
-      <p>Without a Cellular SIM, leaving Router blank has no mobile data to fall back to. Wi-Fi-only iPads must use a pocket Wi-Fi router (Parts 1&ndash;3 above) for printing + Offline Guest QR.</p>
+      <p>Without a Cellular SIM, leaving Router blank has no mobile data to fall back to. Wi-Fi-only iPads must use a pocket Wi-Fi router (Parts 1&ndash;4 above) for printing + Offline Guest QR.</p>
     </div>
   </section>
 
@@ -279,13 +356,21 @@
         <tr><td>Two printer lights flash together</td><td>The printer could not join the Wi-Fi. Press <span class="key">Wi-Fi</span> to clear it, restart the router, put it next to the printer and try Part 1 again.</td></tr>
         <tr><td>Guests can&rsquo;t open the Photo QR</td><td>The guest&rsquo;s phone must be on the pocket Wi-Fi (not the printer&rsquo;s DIRECT- Wi-Fi). Turn mobile data off for a moment, and turn off AP / client isolation on the router.</td></tr>
         <tr><td>Phone hotspot: only some guests get in</td><td>Phone hotspots take only a few phones at once. Use a pocket router for busy events.</td></tr>
+        <tr><td>4R prints but 3R or another size does not</td><td>The iPad needs the newest app: do <a href="#update">Step 1</a> and check the version in <span class="path">Setup &rarr; 6 Share &rarr; App &amp; device</span>. On iPad app 1.1.122 only 4R prints.</td></tr>
+        <tr><td>Printer busy, nothing comes out, or it hums</td><td>Wait until it is quiet. Turn the printer off and on to clear a half-sent photo, then print again.</td></tr>
+        <tr><td>Picture shifted or an edge cut off on 3R or 5&times;7</td><td>Take a photo of the print with the paper size written next to it and send it to us.</td></tr>
+        <tr><td>The app stops opening after about 7 days</td><td>The free Apple ID certificate expired. Run Sideloadly again with the same Apple ID, <b>without deleting the app</b> (<a href="#update">Step 1</a>).</td></tr>
       </table>
+    </div>
+    <div class="callout ok">
+      <h3>What to send us</h3>
+      <p>Tap <b>Check Printer &amp; QR Ready</b> and screenshot <span class="path">Setup &rarr; 4 Printer</span>. Then open <span class="path">Setup &rarr; 6 Share &rarr; App &amp; device &rarr; Diagnostics: send log to support</span> (or tap <b>Copy log</b> if there is no internet). Send both with the paper size on Messenger.</p>
     </div>
   </section>
 </main>
 
 <footer class="wrap">
-  <div class="help"><div><h3>Still stuck?</h3><p>Message us a photo of the printer&rsquo;s network status sheet and of <b>Setup &rarr; 4 Printer</b> on the iPad.</p></div><a class="btn" href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message us</a></div>
+  <div class="help"><div><h3>Still stuck?</h3><p>Message us a photo of the printer&rsquo;s network status sheet and of <b>Setup &rarr; 4 Printer</b> on the iPad, and tell us the paper size you were printing.</p></div><a class="btn" href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message us</a></div>
   photobooth4u &middot; <a href="/how-to-ipad-l8050-wifi-direct/">L8050 Wi-Fi Direct Guide</a> &middot; <a href="/how-to-ipad-offline/">iPad Offline App Guide</a> &middot; <a href="/how-to-offline-qr/">Offline QR &amp; Booth Wi-Fi</a> &middot; <a href="/how-to-offline-online/">Offline vs Online Mode</a> &middot; <a href="/printers/">Printers</a> &middot; <a href="/downloads/">Downloads</a>
 </footer>
   <script src="/assets/support-widget.js" defer></script>

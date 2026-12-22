@@ -8,7 +8,10 @@
 [build.environment]
   # The trial code is intentionally public (advertised on /about-us), so don't
   # treat it as a leaked secret. ADMIN_PASSWORD and TOKEN_SECRET stay scanned.
-  SECRETS_SCAN_OMIT_KEYS = "TRIAL_PASSWORD"
+  # SECRETS_SCAN_OMIT_KEYS also lists itself: when the same name exists as a site
+  # variable in the Netlify dashboard, the scan reads that variable's value (the
+  # word TRIAL_PASSWORD, which is all over the code) as a secret and fails the build.
+  SECRETS_SCAN_OMIT_KEYS = "TRIAL_PASSWORD,SECRETS_SCAN_OMIT_KEYS"
 
 [functions]
   node_bundler = "esbuild"

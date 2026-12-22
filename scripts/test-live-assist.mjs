@@ -159,24 +159,38 @@ await testAsync('manual: an ISO at or below the photo ISO is saved but nothing i
   try { await sb.run('liveAssistManual(400)'); } finally { sb.stop(); }
   assert.equal(cam.boosted, false); assert.match(sb.els.liveAssistMsg.textContent, /nothing is raised/);
 });
-await testAsync('the panel is shown only for a camera that offers it, and Auto is ON by default', async () => {
+await testAsync('the panel is shown only for a camera that offers it, and Auto is OFF by default', async () => {
   const cam = makeCamera({ shotIso: 400, gm0: 0.2 });
   const sb = makeSandbox(cam);
   try {
     sb.run('liveAssistRender()');
     assert.equal(sb.els.liveAssistBox.style.display, 'block');
-    assert.equal(sb.run('liveAssistMode()'), 'auto');
-    assert.equal(sb.els.liveAssistSel.value, 'auto');
+    assert.equal(sb.run('liveAssistMode()'), 'off');
+    assert.equal(sb.els.liveAssistSel.value, '0');
     assert.equal(sb.run('liveAssistIso()'), 0);
-    assert.match(sb.els.liveAssistMsg.textContent, /^Auto \(on\)/);
+    assert.match(sb.els.liveAssistMsg.textContent, /^Off:/);
     sb.run("camGuideProps = { iso: 400 }; liveAssistRender()");   // a camera connection that does not report it (e.g. the Android camera part)
     assert.equal(sb.els.liveAssistBox.style.display, 'none');
   } finally { sb.stop(); }
 });
-await testAsync('Auto default on connect: dark Canon 2000D auto-tunes ISO without clicking anything once live frames arrive', async () => {
+const chooseAuto = sb => { sb.store.set('pb_live_iso_off_once', '1'); sb.store.set('pb_live_iso', '0'); sb.store.set('pb_live_iso_mode', 'auto'); };
+await testAsync('after the update: Auto that switched itself on goes off once; a set ISO stays; Auto chosen later stays', async () => {
+  for (const [mode, iso, want, wantIso] of [['auto', '1600', 'off', 0], [null, null, 'off', 0], ['manual', '800', 'manual', 800], ['off', '0', 'off', 0]]) {
+    const cam = makeCamera({ shotIso: 400, gm0: 0.15 }), sb = makeSandbox(cam);
+    try {
+      if (mode) { sb.store.set('pb_live_iso_mode', mode); sb.store.set('pb_live_iso', iso); }
+      assert.equal(sb.run('liveAssistIso()'), wantIso); assert.equal(sb.run('liveAssistMode()'), want);
+      sb.usbCam.hasFrame = true; sb.usbCam.frameSeq = 5;
+      await sb.run('liveAssistOnFrame()'); assert.equal(cam.calls.length, 0, 'the camera is left alone');
+      await sb.run('liveAssistAuto()'); assert.equal(sb.run('liveAssistMode()'), 'auto', 'chosen by the operator: stays on');
+    } finally { sb.stop(); }
+  }
+});
+await testAsync('Auto turned on, on connect: dark Canon 2000D auto-tunes ISO without clicking anything once live frames arrive', async () => {
   const cam = makeCamera({ shotIso: 400, gm0: 0.25 });
   const sb = makeSandbox(cam);
   try {
+    chooseAuto(sb);
     sb.usbCam.hasFrame = true; sb.usbCam.frameSeq = 5;
     await sb.run('liveAssistOnFrame()');
     assert.equal(saved(sb).iso, '1600'); assert.equal(saved(sb).mode, 'auto');
@@ -186,17 +200,18 @@ await testAsync('Auto default on connect: dark Canon 2000D auto-tunes ISO withou
     assert.equal(cam.calls.length, nCalls);
   } finally { sb.stop(); }
 });
-await testAsync('Auto default on connect: already-bright Canon makes ZERO liveAssist calls and stays at iso 0', async () => {
+await testAsync('Auto turned on, on connect: already-bright Canon makes ZERO liveAssist calls and stays at iso 0', async () => {
   const cam = makeCamera({ shotIso: 400, gm0: 0.55 });
   const sb = makeSandbox(cam);
   try {
+    chooseAuto(sb);
     sb.usbCam.hasFrame = true; sb.usbCam.frameSeq = 5;
     await sb.run('liveAssistOnFrame()');
     assert.equal(cam.calls.length, 0);
     assert.equal(saved(sb).iso, '0'); assert.equal(saved(sb).mode, 'auto');
   } finally { sb.stop(); }
 });
-await testAsync('Auto default on connect: respects explicit Off, manual ISO, Auto ISO, and skips during countdown/shooting', async () => {
+await testAsync('Auto turned on, on connect: respects explicit Off, manual ISO, Auto ISO, and skips during countdown/shooting', async () => {
   // Explicit Off
   const camOff = makeCamera({ shotIso: 400, gm0: 0.15 });
   const sbOff = makeSandbox(camOff);
@@ -271,7 +286,7 @@ await testAsync('camera power: Always on never rests, Balanced is the default, S
   assert.match(src, /<select class="cam-select" id="camPowerSel"[\s\S]{0,400}value="balanced"[\s\S]{0,200}value="continuous"[\s\S]{0,200}value="saver"/);
 });
 // The real camWantLive wrapper + camBusyHold from the page, run against stand-in globals (camWantLiveCore is the screen-by-screen logic).
-await testAsync('back-to-back guests: a USB camera stays on between guests for 3 minutes, then rests; Save battery, webcams, Setup and the spin arm do not wait', async () => {
+await testAsync('back-to-back guests: the camera (USB or webcam) stays on between guests for 3 minutes, then rests; Save battery, Setup and the spin arm do not wait', async () => {
   const line = n => { const m = new RegExp('^ *(function ' + n + '\\(\\) \\{.*\\})$', 'm').exec(src); assert.ok(m, n + ' found'); return m[1]; };
   const wrapA = src.indexOf('      function camWantLive() {'), wrapB = src.indexOf('      function camWantLiveCore() {');
   assert.ok(wrapA > 0 && wrapB > wrapA, 'camWantLive wrapper found');
@@ -300,7 +315,9 @@ await testAsync('back-to-back guests: a USB camera stays on between guests for 3
   }
   { const { ctx } = mk('balanced'); assert.equal(ctx.camWantLive(), false, 'nobody has shot yet: no stay-on'); }
   { const { ctx, t } = mk('saver'); guestShoots(ctx); t.now += 1000; assert.equal(ctx.camWantLive(), false, 'Save battery rests right after the guest'); }
-  { const { ctx, t } = mk('balanced', { currentDeviceId: 'webcam-1' }); guestShoots(ctx); t.now += 1000; assert.equal(ctx.camWantLive(), false, 'a webcam does not stay on'); }
+  { const { ctx, t } = mk('balanced', { currentDeviceId: 'webcam-1' }); guestShoots(ctx);
+    t.now += 1000; assert.equal(ctx.camWantLive(), true, 'a webcam stays on between guests too');
+    t.now += 180000; assert.equal(ctx.camWantLive(), false, 'and rests after 3 quiet minutes'); }
   { const { ctx, t } = mk('balanced'); guestShoots(ctx); t.now += 1000; ctx.spinArmOpen = true; assert.equal(ctx.camWantLive(), false, 'the spin arm gets the camera'); ctx.spinArmOpen = false; ctx.lanQrOpen = true; assert.equal(ctx.camWantLive(), false, 'the LAN QR screen gets the camera'); }
   { const { ctx, t } = mk('balanced'); guestShoots(ctx); t.now += 1000; ctx.document.hidden = true; assert.equal(ctx.camWantLive(), false, 'page in the background: rests'); }
   { const { ctx, t } = mk('balanced', { tabSetup: { classList: { contains: () => false } } }); guestShoots(ctx); t.now += 1000; assert.equal(ctx.camWantLive(), false, 'Setup open: no stay-on'); }

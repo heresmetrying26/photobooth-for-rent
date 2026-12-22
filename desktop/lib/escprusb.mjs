@@ -294,7 +294,9 @@ export function rhv2CompressChannel(src, n = src.length) {
       } else {
         let k = i + 1;
         while (k < n && (src[k] & 0xff) === r10) k++;
-        j = k; r6c = k - i;
+        // A new colour is one pixel plus a run: Epson's encoder writes the pixels AFTER the first one. Writing the full
+        // count made the printer draw one pixel too many at every new colour, which smeared text sideways (2026-12-21).
+        j = k; r6c = k - i - 1;
       }
       if (ebp === 4 && prevR34 === r6c) {
         if (!emitBits(0, 1) || !emitBits(RHV2_CODE[diff], RHV2_LENG[diff])) { overflow = true; break; }

@@ -457,7 +457,7 @@
       // The camera's live picture follows the photo's exposure, so with a flash, a strobe or mirror glass it looks dark while the photo
       // is fine. Raising the camera's ISO only while live view runs brightens it. The camera part puts the photo's own ISO back before
       // every shot (usbLiveAssistRelease at "Pose", and again right before the shutter), so photos are never taken at the raised ISO.
-      // Auto mode is ON by default: when a supported camera connects and its raw live picture looks dark (< 42% brightness), the booth
+      // Auto mode is off by default. When the operator turns it on and a supported camera connects and its raw live picture looks dark (< 42% brightness), the booth
       // automatically finds the lowest ISO that makes it bright and saves it (already bright cameras are untouched with zero ISO writes).
       // The operator can also click Auto setup anytime, pick any ISO by hand, or pick Off (persisted as mode "off").
       // Top-level names here are var / function (never const / let): the camera connects from earlier code and must never meet a TDZ.
@@ -469,9 +469,14 @@
       var _liveAssistCheckedCam = null;
       var _liveAssistLastTryAt = 0;
       function liveAssistMode() {
-        const m = camQStore(PB_LIVE_ISO_MODE_KEY);
-        if (m === 'off' || m === 'manual' || m === 'auto') return m;
-        return 'auto';   // on by default so dark mirror/flash live views brighten automatically
+        let m = camQStore(PB_LIVE_ISO_MODE_KEY);
+        // Off by default since 2026-12-21. "auto" saved before that was the app's own default, not a choice: switched off once.
+        // An ISO set by hand stays, and Auto chosen after this stays on.
+        if (camQStore('pb_live_iso_off_once') !== '1') {
+          camQSave('pb_live_iso_off_once', '1');
+          if (m === 'auto') { camQSave(PB_LIVE_ISO_KEY, '0'); camQSave(PB_LIVE_ISO_MODE_KEY, 'off'); m = 'off'; }
+        }
+        return m === 'manual' || m === 'auto' ? m : 'off';
       }
       function liveAssistIso() {
         if (liveAssistMode() === 'off') return 0;
@@ -484,6 +489,7 @@
       function liveAssistMsg(t, bad) { const e = document.getElementById('liveAssistMsg'); if (e) { e.textContent = t || ''; e.style.color = bad ? '#b3261e' : ''; } }
       function liveAssistPct(gm) { return Math.round(Math.max(0, Math.min(1, gm)) * 100); }
       function liveAssistShootingNow() {
+        try { if (vgIsOpen()) return true; } catch (e) { }          // the guestbook may be using its own ISO
         if (typeof countingDown !== 'undefined' && countingDown) return true;
         if (typeof usbCam !== 'undefined' && usbCam && (usbCam.shooting || usbCam.holdLive || usbCam.sleeping)) return true;
         if (typeof sess !== 'undefined' && sess && sess.reviewing) return true;

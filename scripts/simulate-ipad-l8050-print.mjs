@@ -47,6 +47,8 @@ function swiftToJs(block) {
   return block.split('\n').map((ln) => {
     let l = ln;
     if (/reserveCapacity/.test(l)) return '';
+    if (/let setmSizeId: Int\? =/.test(l)) return '';   // the size id comes in as setmSizeId (4x6 here)
+    l = l.replace(/^(\s*)if let (\w+) = (\w+) \{\s*$/, '$1if ($3 !== null) { const $2 = $3;');
     if (/let dc = Calendar/.test(l)) return 'const dc = {year: 2026, month: 12, day: 17, hour: 12, minute: 0, second: 0};';
     l = l.replace(/var (\w+): \[UInt8\] = \[\]/, 'const $1 = []');
     l = l.replace(/let (\w+): \w+ =/, 'let $1 =');
@@ -77,7 +79,7 @@ function runBlock(js, outName, ctx) {
 // EscprNet.l8050EscprConfig for a 4x6 glossy borderless print in the "Simple" Epson print mode ({"escprStyle":"rgb"}).
 const L8050_CFG = { dpi: 360, mediaCode: 0x34, qualityCode: 2, borderless: true, l8050Geo: true, sendSetiChku: true, mono: false, sendSetm: false, rhv2: false, driverJob: false };
 // Geometry of the L8050 4x6 borderless branch of streamWithConfig at 360 dpi.
-const GEO = { useDpi: 360, is4x6: true, paperW: 1440, paperH: 2160, blLeftPx: 38, blTopPx: 11, areaW: 1516, areaH: 2200, useBleed: true };
+const GEO = { useDpi: 360, is4x6: true, setmSizeId: 0x0a, paperW: 1440, paperH: 2160, blLeftPx: 38, blTopPx: 11, areaW: 1516, areaH: 2200, useBleed: true };
 GEO.marginTop = -GEO.blTopPx; GEO.marginLeft = -GEO.blLeftPx;
 
 function jobHeader(cfg = L8050_CFG) {
@@ -476,7 +478,7 @@ function guardCopy() {
     [/let useLpdFirst = \(isL8050 && rawOpenNow\) \? false : \(wantLpd \|\|\s*\n\s*\(savedRawPort == 0 && savedLpdPort > 0\) \|\|\s*\n\s*\(!rawOpenNow && PrinterProbe\.isPortOpen\(ip: host, port: lpdPort, timeout: 1\.2\)\)\)/, VC, 'port choice in sendEscprPrint'],
     [/catch let f as EscprNet\.Failure where f\.unreached \{\s*\n\s*if PrinterProbe\.isPortOpen\(ip: host, port: lpdPort/, VC, 'falls back to LPD only when 9100 was never reached'],
     [/rhv2: driverJob \? true : \(\(opts\["rhv2"\] as\? Bool\) \?\? false\)/, SWIFT, 'Simple mode is plain RGB rows (rhv2 off); the driver job is RHV2'],
-    [/let driverJob = is4x6 && style != "rgb"/, SWIFT, 'only {"escprStyle":"rgb"} (or a size other than 4x6) sends the Simple job'],
+    [/let driverJob = \(is4x6 \|\| EscprJob\.epsonMediaSizeId\(widthMm: widthMm, heightMm: heightMm\) != nil\) && style != "rgb"/, SWIFT, 'only {"escprStyle":"rgb"} (or a size Epson has no id for) sends the Simple job'],
     [/default: mediaCode = EscprJob\.mediaEpsonGlossy/, SWIFT, 'L8050 default paper is Epson glossy'],
     [/dsndHdr\[14\] = useRle \? 1 : 0/, SWIFT, 'photo row header layout'],
     [/dst\[pos\] = UInt8\(\(257 - run\) & 0xFF\)/, SWIFT, 'PackBits run code'],

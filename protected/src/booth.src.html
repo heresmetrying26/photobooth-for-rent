@@ -8234,6 +8234,30 @@
       display: none;
     }
 
+    /* Setup > Video guestbook > Adjust with the live camera: the settings beside the picture */
+    .vg-tune {
+      position: absolute; top: 62px; right: 12px; bottom: 12px; width: min(340px, calc(100% - 24px)); overflow-y: auto; z-index: 3;
+      background: var(--panel, #fff); color: var(--ink, #1c1a1e); border-radius: 16px; padding: 10px; box-shadow: 0 10px 40px rgba(0, 0, 0, .4);
+    }
+    .vg-tune[hidden] { display: none; }
+    .vg-ov.tuning .vg-panel { right: 352px; }
+    #gbTune .gb-sl, #gifPicCard .gb-sl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; margin-top: 8px; }
+    #gbTune .gb-sl .lbl, #gifPicCard .gb-sl .lbl { grid-area: 1 / 1; }
+    #gbTune .gb-sl input[type=range], #gifPicCard .gb-sl input[type=range] { grid-area: 2 / 1 / 3 / 3; width: 100%; }
+    #gbTune .fb-card + .fb-card { margin-top: 10px; }
+    .gb-sl output { grid-area: 1 / 2; min-width: 34px; text-align: right; font: 700 12px 'Manrope', sans-serif; }
+    #gifPicPreview { display: block; width: 100%; max-width: 300px; height: auto; margin: 0 0 10px; border-radius: 10px; border: 1px solid var(--line); }
+    #camVideoPane [hidden] { display: none !important; }
+    #camVideoPane .fb-card { margin-bottom: 10px; }
+    #gbTune input[type=range]:disabled { opacity: .45; }
+    .gb-meter { height: 10px; border-radius: 99px; background: rgba(0, 0, 0, .12); overflow: hidden; margin: 6px 0; }
+    .gb-meter i { display: block; height: 100%; width: 0; background: #2e9e5b; border-radius: 99px; transition: width .09s linear; }
+    .gb-meter i.hot { background: #d9822b; }
+    @media (max-width: 720px) {
+      .vg-tune { top: auto; left: 12px; right: 12px; width: auto; bottom: 168px; max-height: 40vh; }
+      .vg-ov.tuning .vg-panel { right: 0; }
+    }
+
     .vg-looks {
       display: flex;
       gap: 8px;
@@ -32766,7 +32790,59 @@
           <div class="camera-tab-pane" id="camSettingsPane" role="tabpanel" aria-labelledby="camSettingsTab" tabindex="0" hidden>
             <p class="panel-label">Camera settings</p>
             <p class="panel-hint">Only controls this camera supports can be changed here. If the app cannot read its settings, you’ll see what to check.</p>
+            <div class="seg-tabs" id="camModeTabs" role="tablist" aria-label="Photo or video settings" style="display:none;">
+              <button type="button" class="on" id="camModePhoto" role="tab" aria-selected="true" aria-controls="camSettingsControls">Photo</button>
+              <button type="button" id="camModeVideo" role="tab" aria-selected="false" aria-controls="camVideoPane">Video guestbook</button>
+            </div>
             <div id="camSettingsControls"></div>
+            <div id="camVideoPane" role="tabpanel" aria-labelledby="camModeVideo" hidden>
+              <p class="panel-hint" id="camVideoLead" style="margin:0 0 8px;">Only for video messages. The live view above shows these settings while this tab is open. Your photo settings come back when you leave it.</p>
+              <button type="button" class="action-btn" id="gbTuneBtn" style="margin:0 0 10px;">Record a test video</button>
+            <div id="gbTuneHome">
+              <div id="gbTune">
+                <div class="fb-card" id="gbExpCard">
+                  <p class="sub-label">Camera exposure</p>
+                  <div id="gbExpBox" style="display:none;">
+                    <label class="switch-row"><span>Use its own exposure for video</span><input type="checkbox" id="gbExpOwn"></label>
+                    <div class="fb-row gb-sl"><span class="lbl">Shutter speed</span><input type="range" id="gbExpShutter" min="0" max="1" step="1" aria-label="Shutter speed for video"><output></output></div>
+                    <div class="fb-row gb-sl"><span class="lbl">Aperture</span><input type="range" id="gbExpF" min="0" max="1" step="1" aria-label="Aperture for video"><output></output></div>
+                    <div class="fb-row gb-sl"><span class="lbl">ISO</span><input type="range" id="gbExpIso" min="0" max="1" step="1" aria-label="ISO for video"><output></output></div>
+                    <div class="fb-row"><span class="lbl">White balance</span><select id="gbExpWb" class="cam-select" aria-label="White balance for video"></select></div>
+                  </div>
+                  <p class="panel-hint" id="gbExpNote" aria-live="polite" style="margin:4px 0 0;"></p>
+                </div>
+                <div class="fb-card" id="gbPicCard">
+                  <p class="sub-label">Picture</p>
+                  <p class="panel-hint" style="margin:4px 0 6px;">Only for video messages. Your photos keep their own settings.</p>
+                  <div class="fb-row gb-sl"><span class="lbl">Brightness</span><input type="range" id="gbPicBright" min="-50" max="50" step="1" value="0" aria-label="Video brightness"><output>0</output></div>
+                  <div class="fb-row gb-sl"><span class="lbl">Contrast</span><input type="range" id="gbPicContrast" min="-50" max="50" step="1" value="0" aria-label="Video contrast"><output>0</output></div>
+                  <div class="fb-row gb-sl"><span class="lbl">Colour</span><input type="range" id="gbPicColor" min="-50" max="50" step="1" value="0" aria-label="Video colour strength"><output>0</output></div>
+                  <div class="fb-row gb-sl"><span class="lbl">Cool / warm</span><input type="range" id="gbPicWarm" min="-50" max="50" step="1" value="0" aria-label="Video cool or warm"><output>0</output></div>
+                  <div class="fb-row gb-sl" id="gbSharpRow"><span class="lbl">Sharpness</span><input type="range" id="gbPicSharp" min="0" max="50" step="1" value="0" aria-label="Video sharpness"><output>0</output></div>
+                  <button type="button" class="after-welcome-jump" id="gbPicReset" style="margin:6px 0 0;">Reset picture</button>
+                  <p class="panel-hint" id="gbPicNote" style="margin:4px 0 0; display:none;"></p>
+                </div>
+                <div class="fb-card" id="gbSoundCard">
+                  <p class="sub-label">Sound</p>
+                  <div id="gbSoundOpts">
+                    <div class="fb-row"><span class="lbl">Noise removal</span>
+                      <select id="gbNoise" class="pillify" aria-label="Background noise removal">
+                        <option value="off">Off</option>
+                        <option value="std" selected>Standard</option>
+                        <option value="strong">Strong</option>
+                      </select>
+                    </div>
+                    <p class="panel-hint" style="margin:2px 0 6px;"><b>Strong</b> keeps the voice and removes most music, air-con and crowd noise. Choose <b>Off</b> if guests will sing or play music.</p>
+                    <label class="switch-row"><span>Even out quiet and loud voices</span><input type="checkbox" id="gbLevel" checked></label>
+                    <div class="fb-row gb-sl"><span class="lbl">Microphone volume</span><input type="range" id="gbMicVol" min="50" max="250" step="10" value="100" aria-label="Microphone volume"><output>100%</output></div>
+                    <div class="fb-row"><span class="lbl">Microphone</span><select id="gbMicDev" class="cam-select" aria-label="Microphone on this device"><option value="">Automatic</option></select></div>
+                    <div id="gbMeterBox" style="display:none;"><div class="gb-meter"><i id="gbMeter"></i></div><p class="panel-hint" id="gbMeterNote" aria-live="polite" style="margin:0;"></p></div>
+                  </div>
+                  <p class="panel-hint" id="gbSoundNative" style="margin:4px 0 0; display:none;">The iPad app records the microphone itself, so these sound settings do not apply here yet.</p>
+                </div>
+              </div>
+            </div>
+            </div>
           </div>
           <div class="camera-tab-pane" id="camFocusPane" role="tabpanel" aria-labelledby="camFocusTab" tabindex="0" hidden>
             <p class="panel-label">Focus &amp; Test</p>
@@ -33051,8 +33127,8 @@
                   <label for="liveAssistSel" style="font-size:12px; font-weight:700; color:var(--ink);">Live view ISO</label>
                   <select id="liveAssistSel"
                     style="padding:5px 8px; font-size:12.5px; border-radius:6px; border:1px solid var(--line);">
-                    <option value="auto">Auto (default — brightens when dark)</option>
-                    <option value="0">Off (the camera’s own brightness)</option>
+                    <option value="0">Off (default: the camera’s own brightness)</option>
+                    <option value="auto">Auto (brightens when dark)</option>
                     <option value="200">200</option>
                     <option value="400">400</option>
                     <option value="800">800</option>
@@ -33064,7 +33140,7 @@
                 </div>
                 <p class="panel-hint" id="liveAssistMsg" aria-live="polite"
                   style="margin:6px 0 0; font-size:11.5px; line-height:1.45;"></p>
-                <p class="panel-hint" style="margin:4px 0 0; font-size:10.5px;">Auto picks the lowest bright ISO when a Canon connects. Tap Auto setup to re-measure anytime.</p>
+                <p class="panel-hint" style="margin:4px 0 0; font-size:10.5px;">Off unless you turn it on. For dark mirror booths or flash setups, tap Auto setup: it picks the lowest ISO that looks bright.</p>
               </div>
             </details>
             <div id="camGuide"
@@ -33746,6 +33822,28 @@
                 <p class="panel-hint" id="gifSlideHint" style="margin:6px 0 0; color:var(--ink-dim);"></p>
               </div>
             </div>
+            <div class="fb-card" id="gifPicCard">
+              <p class="sub-label">GIF picture</p>
+              <p class="panel-hint" style="margin:4px 0 8px;">Only for the photos inside the GIF. Prints and saved photos do not change.</p>
+              <canvas id="gifPicPreview" width="1" height="1" role="img" aria-label="Preview of the GIF picture settings"></canvas>
+              <button type="button" class="action-btn" id="gifPicCamBtn" style="margin:0 0 6px;">Preview with my camera</button>
+              <div class="fb-row gb-sl"><span class="lbl">Brightness</span><input type="range" id="gifPicBright" min="-50" max="50" step="1" value="0" aria-label="Brightness for the GIF"><output></output></div>
+              <div class="fb-row gb-sl"><span class="lbl">Contrast</span><input type="range" id="gifPicContrast" min="-50" max="50" step="1" value="0" aria-label="Contrast for the GIF"><output></output></div>
+              <div class="fb-row gb-sl"><span class="lbl">Colour</span><input type="range" id="gifPicColor" min="-50" max="50" step="1" value="0" aria-label="Colour for the GIF"><output></output></div>
+              <div class="fb-row gb-sl"><span class="lbl">Cool / warm</span><input type="range" id="gifPicWarm" min="-50" max="50" step="1" value="0" aria-label="Cool / warm for the GIF"><output></output></div>
+              <button type="button" class="after-welcome-jump" id="gifPicReset" style="margin:6px 0 0;">Reset picture</button>
+            </div>
+            <div class="fb-card" id="gifCamCard">
+              <p class="sub-label">Camera settings for moving GIFs</p>
+              <div class="fb-row"><span class="lbl">Moving GIFs use</span>
+                <select id="gifCamSelect" class="cam-select" aria-label="Camera settings for moving GIFs">
+                  <option value="photo" selected>Photo settings</option>
+                  <option value="video">Video settings</option>
+                </select>
+              </div>
+              <p class="panel-hint" id="gifCamHint" aria-live="polite" style="margin:6px 0 8px;"></p>
+              <button type="button" class="action-btn" id="gifCamLink" style="margin:0; display:none;">Open video camera settings</button>
+            </div>
           </div>
         </div>
 
@@ -34016,6 +34114,7 @@
                   <option value="smooth">Smooth (480p, lightest)</option>
                   <option value="sd">Standard HD (720p)</option>
                   <option value="hd">Full HD (1080p)</option>
+                  <option value="best">Best quality (1080p, larger files)</option>
                 </select>
               </div>
               <p class="panel-hint" style="margin:4px 0 0;">Applies to this device only. Auto records crisp HD without
@@ -34062,8 +34161,14 @@
               </div>
             </div>
 
+            <div class="fb-card" id="gbCamLinkCard">
+              <p class="sub-label">3 · Picture, sound and camera</p>
+              <p class="panel-hint" style="margin:4px 0 6px;">Brightness, colour, noise removal and the camera&rsquo;s exposure for video are in Camera &rarr; Settings &rarr; Video guestbook.</p>
+              <button type="button" class="action-btn" id="gbCamLink" style="margin:0;">Open video camera settings</button>
+            </div>
+
             <div class="fb-card" id="gbAfterCard">
-              <p class="sub-label">3 · After recording</p>
+              <p class="sub-label">4 · After recording</p>
               <label class="switch-row" style="margin-top:6px;"><span>Guest watches the video before saving</span><input
                   type="checkbox" id="gbPreview" checked></label>
               <label class="switch-row"><span>Guest can retake</span><input type="checkbox" id="gbRetake"
@@ -34076,7 +34181,7 @@
             </div>
 
             <div class="fb-card">
-              <p class="sub-label">4 · Screen wording</p>
+              <p class="sub-label">5 · Screen wording</p>
               <div class="fb-row"><span class="lbl">Event name (optional)</span>
                 <input type="text" class="label-input" id="gbEvent" maxlength="50"
                   placeholder="e.g. Anna &amp; Ben&rsquo;s Wedding"
@@ -34472,7 +34577,7 @@
               <p class="panel-hint" id="readyIntroThemeHint" style="margin:5px 0 0;">Auto automatically matches your Welcome screen animation &amp; colors.</p>
               <button type="button" class="after-welcome-jump" id="readyIntroPreviewBtn" style="margin:8px 0 0;">▶ Preview &ldquo;Are you ready?&rdquo; animation</button>
             </div>
-            <p class="panel-hint" style="margin:6px 0 0;">After guests tap Welcome (or pick a layout), plays a bold &ldquo;ARE YOU READY?&rdquo; reveal into the live mirror with a pulsing &ldquo;Tap to start&rdquo; button (guests can tap anywhere to begin).</p>
+            <p class="panel-hint" style="margin:6px 0 0;">After guests tap Welcome (or pick a layout), plays a bold &ldquo;ARE YOU READY?&rdquo; reveal into the live mirror with a pulsing &ldquo;Tap to start&rdquo; button (guests can tap anywhere to begin). Off: the countdown starts straight away, so guests do not see &ldquo;Change layout&rdquo; or the filters before the first photo.</p>
           </div>
           <details class="more" open>
             <summary>Timer &amp; retake options</summary>
@@ -35345,6 +35450,9 @@
             <div id="payDualRows" style="display:none; margin-top:10px;">
               <p class="panel-hint" style="margin:0 0 8px;">Guests choose between print options with separate labels,
                 prices and layout types.</p>
+              <p class="panel-hint" style="margin:0 0 8px;"><b>Different price for each design, frame or layout?</b> Add one
+                option for each. On each option, open <b>Only these designs, frames or layouts</b> and tick the one it is for.
+                Guests tap the option, pay its price, and go straight to that design, frame or layout.</p>
               <label class="switch-row" style="margin:0 0 10px;">
                 <span>Link each option / voucher to its own printer</span>
                 <input type="checkbox" id="payVoucherPrinterToggle">
@@ -38618,6 +38726,7 @@
     </div>
   </div>
   <div class="toast" id="toast"></div>
+  <div id="camOpeningNote" role="status" hidden style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99990;pointer-events:none;white-space:nowrap;padding:14px 26px;border-radius:999px;background:rgba(0,0,0,.8);color:#fff;font:600 20px/1.3 Manrope,Arial,sans-serif;">Opening camera&#8230;</div>
   <div id="printArea"></div>
   <!-- Rush ID & Photo Print station: only used at /rush/ (see "Rush ID & Photo Print station" in the script) -->
   <div id="rushStation" hidden><iframe id="rushFrame" title="Rush ID & Photo Print"
@@ -40063,6 +40172,7 @@
         id="vgInfo"></span><span><button type="button" class="qs-btn" id="vgFlip" hidden>Flip camera</button></span>
     </div>
     <div class="cap-big" id="vgBig" hidden></div>
+    <div class="vg-tune" id="vgTuneHost" hidden></div>
     <div class="vg-q" id="vgQ" hidden>
       <p class="vg-q-text" id="vgQText"></p>
       <button type="button" class="vg-q-next" id="vgQNext" hidden>Another question</button>
@@ -42859,10 +42969,48 @@
           return o && (o.size === 'strip' || o.size === '4r') ? o.size : null;
         } catch (e) { return null; }
       }
-      function filterPaySize(keys) {
-        var sz = sessionPaySize();
-        if (!sz || !Array.isArray(keys)) return keys;
-        return keys.filter(function (k) { return layoutPaySize(k) === sz; });
+      // The layouts the guest's payment option is limited to (keys such as 'frame:abc', 'strip', 'sheet:x'), or null for any layout.
+      // Set in Setup, Guest payment, on an option: "Only these designs, frames or layouts". That is how each one gets its own price:
+      // one option per layout, each with its own price.
+      function sessionPayLayouts() {
+        try {
+          if (typeof payActive !== 'function' || !payActive() || !payCfg || !payCfg.dual || !sessionPayLabel) return null;
+          var o = payOptionByLabel(sessionPayLabel);
+          var ks = (o && Array.isArray(o.layouts)) ? o.layouts.filter(function (k) { return !/^design:/.test(k); }) : [];
+          return ks.length ? ks : null;
+        } catch (e) { return null; }
+      }
+      // The guest designs the paid option is for (ids from 'design:<id>' keys in the same list), or null.
+      function sessionPayDesigns() {
+        try {
+          if (typeof payActive !== 'function' || !payActive() || !payCfg || !payCfg.dual || !sessionPayLabel) return null;
+          var o = payOptionByLabel(sessionPayLabel);
+          var ds = (o && Array.isArray(o.layouts)) ? o.layouts.filter(function (k) { return /^design:/.test(k); }).map(function (k) { return k.slice(7); }) : [];
+          return ds.length ? ds : null;
+        } catch (e) { return null; }
+      }
+      // Is guest design number i (default: the open one) one of the designs the paid option is for? Then all its layouts are allowed.
+      function payDesignListed(i) {
+        var ds = sessionPayDesigns();
+        if (!ds) return false;
+        try {
+          var sl = guestDesigns[typeof i === 'number' ? i : activeDesignIdx];
+          return !!(sl && ds.indexOf(sl.id) >= 0);
+        } catch (e) { return false; }
+      }
+      // Is this layout one of the option's own layouts? 'myframe' stands for the frame open in Setup / the session.
+      function payLayoutListed(list, k) {
+        if (!Array.isArray(list)) return false;
+        if (list.indexOf(k) >= 0) return true;
+        return k === 'myframe' && typeof activeFrameId !== 'undefined' && !!activeFrameId && list.indexOf('frame:' + activeFrameId) >= 0;
+      }
+      function filterPaySize(keys, designIdx) {
+        if (!Array.isArray(keys)) return keys;
+        var sz = sessionPaySize(), ly = sessionPayLayouts();
+        if (sz) keys = keys.filter(function (k) { return layoutPaySize(k) === sz; });
+        // A design the option is for keeps all of its own layouts; any other design is cut to the option's layouts.
+        if (ly && !payDesignListed(designIdx)) keys = keys.filter(function (k) { return payLayoutListed(ly, k); });
+        return keys;
       }
 
       const LAYOUTS = {
@@ -46557,6 +46705,8 @@
       var gifMp4Repeats = 'auto';   // 'auto' (2x-3x) | '1' | '2' | '3'
       var gifSplit = 'off';         // 'off' (one GIF per session) | 'halves' (two GIFs: first half of the photos, then the second half)
 var gifSlideCard = 'white';   // slideshow card: 'white' | 'cream' | 'black' | 'none'
+var gifPic = { bright: 0, contrast: 0, color: 0, warm: 0 };   // the GIF's own picture settings (camera/gif-settings.js)
+      var gifCam = 'photo';         // camera settings for moving GIF frames: 'photo' | 'video'
 var gifSlideBg = 'white';     // slideshow background: 'white' | 'blush' | 'sunset' | 'ocean' | 'lavender' | 'mint' | 'midnight'
 var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped like the photos) | 'design' (one photo in the event's design / template) | 'ready' (one photo in a one-photo Ready design the operator picks) | 'custom' (operator's uploaded GIF frame design) | 'layout' (event layout, still photos drop in one by one)
 var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of the one-photo Ready design every slide sits in (its own pick, never the chosen layout)
@@ -46900,6 +47050,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
       function refreshGifLayoutUI(opts) {
         var skipCoerce = !!(opts && opts.skipCoerce) || (typeof setupApplying !== 'undefined' && setupApplying);
+        try { gifTuneRefresh(); } catch (e) { }   // picture and camera cards (not there yet while the page starts)
         var sel = document.getElementById('gifLayoutSelect'), gh = document.getElementById('gifLayoutHint');
         var curKey = (typeof mainLayoutKey === 'function') ? mainLayoutKey() : (setupLayout || currentLayout || 'strip');
         var curLayoutName = (typeof pickName === 'function') ? pickName(curKey) : (((typeof layoutDef === 'function' ? layoutDef(curKey) : LAYOUT_DEFS[curKey]) || {}).name || 'chosen layout');
@@ -47939,6 +48090,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
         function grabOne() {
           if (stopped || busy) return;
+          if (typeof gifExpHold === 'function' && gifExpHold()) return;
           if (!gifCamReadyForMotion()) return;
           var src = camFrameSource();
           if (!pbDrawableReady(src)) return;
@@ -47998,6 +48150,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // Capture compressed source frames while keeping memory and CPU bounded for long sessions.
       function captureGifFrame(capture, timeMs) {
         if (capture.busy) return;
+        if (typeof gifExpHold === 'function' && gifExpHold()) return;
         if (!gifCamReadyForMotion()) return;
         var src = camFrameSource();
         if (!pbDrawableReady(src)) return;
@@ -48937,6 +49090,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (item) {
           if (item.isCanvas && item.canvas) {
             drawImageCover(sCtx, item.canvas, 0, 0, sc.width, sc.height);
+            if (typeof gifPicApply === 'function') gifPicApply(sCtx, sc.width, sc.height);
             return;
           } else if (item.blob) {
             try {
@@ -48956,12 +49110,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                   }
                 }
               } catch (e) { }
+              if (typeof gifPicApply === 'function') gifPicApply(sCtx, sc.width, sc.height);
               return;
             } catch (e) { }
           }
         }
         if (fallbackCanvas) {
           drawImageCover(sCtx, fallbackCanvas, 0, 0, sc.width, sc.height);
+          if (typeof gifPicApply === 'function') gifPicApply(sCtx, sc.width, sc.height);
         }
       }
 
@@ -49407,6 +49563,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               var stCtx = stc.getContext('2d', { willReadFrequently: true });
               stCtx.imageSmoothingEnabled = true; stCtx.imageSmoothingQuality = 'high';
               drawImageCover(stCtx, stSrc, 0, 0, stc.width, stc.height);
+              if (typeof gifPicApply === 'function') gifPicApply(stCtx, stc.width, stc.height);
               if (typeof gifSharpenCanvas === 'function') gifSharpenCanvas(stc, 0.35, 3);
             }
             staticSlotCanvases.push(stc);
@@ -49603,6 +49760,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var dst = document.createElement('canvas'); dst.width = tw; dst.height = th;
           var dx = dst.getContext('2d', { willReadFrequently: true }); dx.imageSmoothingEnabled = true; dx.imageSmoothingQuality = 'high';
           dx.drawImage(curImg, 0, 0, cw, ch, 0, 0, tw, th);
+          if (typeof gifPicApply === 'function') gifPicApply(dx, tw, th);
           if (curImg !== src) { curImg.width = 0; curImg.height = 0; }
           if ((src.width > tw * 1.15 || src.height > th * 1.15) && typeof gifSharpenCanvas === 'function') {
             gifSharpenCanvas(dst, 0.45, 2);
@@ -50825,11 +50983,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             htmlEl.classList.add('pb-ios-nativecam', 'pb-nativecam-vg');
             htmlEl.classList.remove('pb-nativecam-stage');
             var mirVg = false; try { mirVg = vgMirror(); } catch (e) { }
-            var curLk = 'none'; try { curLk = vgCurLook(); } catch (e) { }
-            var fkVg = curLk === 'booth' ? (filterKey || 'none') : (curLk || 'none');
-            var skVg = curLk === 'booth' ? !!softSkin : (curLk === 'beauty' || curLk === 'glow' || curLk === 'rose');
-            try { if (typeof syncCustomLutToNative === 'function') syncCustomLutToNative(fkVg); } catch (e) { }
-            try { window.__PBCam.setFilter(fkVg, skVg); } catch (e) { }
+            try { var nlk = vgNativeLook(); window.__PBCam.setFilter(nlk.filter, nlk.soft); } catch (e) { }
             nativeCamPostLayout({
               visible: true,
               x: 0,
@@ -51703,8 +51857,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var androidResumeCamTimer = null;
       var androidResumeFrameTimer = null;
       var androidResumeFreezeRecoveries = 0;
+      var androidResumeBeganAt = 0;   // when the app last came back to the front and the camera started to be reopened (0 = not reopening)
       function releaseBuiltInCameraNow(epoch) {
         if (typeof epoch === 'number' && epoch > 0 && epoch < androidLifecycleEpoch) return;
+        androidResumeBeganAt = 0;
         if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
         if (muteTimer) { clearTimeout(muteTimer); muteTimer = null; }
         if (androidResumeCamTimer) { clearTimeout(androidResumeCamTimer); androidResumeCamTimer = null; }
@@ -51802,8 +51958,28 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
         }, 2000);
       }
+      // How long to wait before try number `attempt` of reopening the camera after the app comes back to the front:
+      // quick at first, then every 3 s.
+      function androidResumeDelayMs(attempt) {
+        return attempt <= 0 ? 450 : attempt === 1 ? 1100 : attempt === 2 ? 1800 : attempt === 3 ? 2500 : 3000;
+      }
+      // The camera did not come back within the time allowed: stop retrying, but never leave a blank picture. The screen
+      // shows the usual camera message with Try Again, and the diagnostics log gets a line.
+      function androidResumeGiveUp(attempt) {
+        const began = androidResumeBeganAt;
+        androidResumeBeganAt = 0;
+        try { usbLog('android-resume-giveup', { attempts: attempt, afterMs: began ? Date.now() - began : 0, deviceId: currentDeviceId || '' }); } catch (e) { }
+        if (streamActive || document.hidden || androidAppPaused) return;
+        try { showCameraError({ name: 'TimeoutError' }); } catch (e) { }
+      }
       function scheduleAndroidCameraResume(retry, fromNative) {
         if (!IS_ANDROID_APP || DESK_STANDALONE) return;
+        // Client 2026-12-21 (Galaxy Tab A11, Infinix XPAD 20 Pro): after Home and back the live view stayed blank until the operator
+        // opened Camera settings and tapped Try Again. A slow tablet can keep the camera busy for longer than the old five tries
+        // (about 8 s in all), which then stopped without a word. Now it keeps trying for this long, every 3 s, and a try that finds
+        // another open still running waits for it instead of using itself up.
+        const GIVE_UP_AFTER_MS = 75000;
+        const STALE_INIT_MS = 12000;
         const attempt = retry === true ? 1 : (typeof retry === 'number' && retry > 0 ? retry : 0);
         if (androidAppPaused) return;
         if (document.hidden && !fromNative) return;
@@ -51813,29 +51989,36 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { if (typeof usbWantAt === 'number') usbWantAt = Date.now(); } catch (e) { }
           // Keep the earlier wakeup if an initial resume timer is already armed (e.g. __pbAppLifecycle('resume') followed by pb-app-resume).
           if (androidResumeCamTimer) return;
+          androidResumeBeganAt = Date.now();
         } else if (androidResumeCamTimer) {
           clearTimeout(androidResumeCamTimer);
           androidResumeCamTimer = null;
         }
-        const delayMs = attempt === 0 ? 450 : attempt === 1 ? 1100 : attempt === 2 ? 1800 : 2500;
+        if (!androidResumeBeganAt) androidResumeBeganAt = Date.now();
+        const delayMs = androidResumeDelayMs(attempt);
         androidResumeCamTimer = setTimeout(async () => {
           androidResumeCamTimer = null;
           if (androidAppPaused) return;
+          // Next try, unless the time allowed has run out.
+          const retryLater = (n) => {
+            if (androidResumeBeganAt && (Date.now() - androidResumeBeganAt) > GIVE_UP_AFTER_MS) { androidResumeGiveUp(attempt); return; }
+            scheduleAndroidCameraResume(n, fromNative);
+          };
           if (document.hidden) {
             // Huawei WebView can lag flipping document.hidden to false after MainActivity.onResume(); retry cleanly.
-            if (fromNative && attempt < 4) scheduleAndroidCameraResume(attempt + 1, true);
+            if (fromNative) retryLater(attempt + 1);
             return;
           }
           if (reconnectTimer) return;
-          // Unwedge a hung initCamera if it was interrupted across pause/resume (>18 s).
-          if (camInitInFlight && typeof camInitStartedAt === 'number' && camInitStartedAt > 0 && (Date.now() - camInitStartedAt) > 18000) {
+          // Unwedge a hung initCamera if it was interrupted across pause/resume.
+          if (camInitInFlight && typeof camInitStartedAt === 'number' && camInitStartedAt > 0 && (Date.now() - camInitStartedAt) > STALE_INIT_MS) {
             camInitGen++;
             camInitInFlight = false;
             usbPowerBusy = false;
             camWaking = null;
           }
           if (camWaking || camInitInFlight) {
-            if (attempt < 4) scheduleAndroidCameraResume(attempt + 1, fromNative);
+            retryLater(Math.max(attempt, 1));   // another open is still running: wait for it, do not use up a try
             return;
           }
           if (cameraSelect && cameraSelect.value === USB_CAM_ID) return;
@@ -51853,6 +52036,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }
           }
           if (streamActive) {
+            androidResumeBeganAt = 0;
             try { if (typeof scpRefresh === 'function') scpRefresh(); } catch (e) { }
             const avLive = (typeof activeCamVideo === 'function' ? activeCamVideo() : video) || video;
             if (avLive && avLive.paused) {
@@ -51861,10 +52045,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             verifyAndroidResumeFrames();
             return;
           }
+          // Every third try does what the operator's Try Again does: list the cameras again with a full check, not the quick one.
+          const hardRetry = attempt >= 2 && (attempt - 2) % 3 === 0;
+          if (hardRetry) camLabelProbed = false;
           if (!cameraSelect || !cameraSelect.value || attempt >= 1) {
             if (!cameraSelect || !cameraSelect.value) camLabelProbed = false;
-            try { await enumerateCameras({ noProbe: !!(cameraSelect && cameraSelect.value) }); } catch (e) { }
-            if (document.hidden || androidAppPaused || streamActive || camInitInFlight) return;
+            try { await enumerateCameras({ noProbe: !!(cameraSelect && cameraSelect.value) && !hardRetry }); } catch (e) { }
+            if (document.hidden || androidAppPaused || streamActive) return;
+            if (camInitInFlight) { retryLater(Math.max(attempt, 1)); return; }
           }
           // Refresh idle timers so returning after being minimized for a while does not immediately re-sleep.
           try { if (typeof usbTouchAt === 'number') usbTouchAt = Date.now(); } catch (e) { }
@@ -51876,13 +52064,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             try { ok = !!(await initCamera((cameraSelect && cameraSelect.value) || null)); } catch (e) { }
           }
           if (ok && streamActive) {
+            androidResumeBeganAt = 0;
             try { if (typeof scpRefresh === 'function') scpRefresh(); } catch (e) { }
             verifyAndroidResumeFrames();
             return;
           }
-          if (!ok && attempt < 4 && !document.hidden && !androidAppPaused && !streamActive && !camInitInFlight && !reconnectTimer) {
-            if (attempt === 0) scheduleAndroidCameraResume(true, fromNative);
-            else scheduleAndroidCameraResume(attempt + 1, fromNative);
+          if (!document.hidden && !androidAppPaused && !streamActive && !reconnectTimer) {
+            try { usbLog('android-resume-retry', { attempt: attempt, hard: hardRetry, deviceId: (cameraSelect && cameraSelect.value) || '' }); } catch (e) { }
+            retryLater(attempt + 1);
           }
         }, delayMs);
       }
@@ -53359,12 +53548,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function usbScreenLiveMs() { return camPowerMode() === 'saver' ? 2 * 60 * 1000 : USB_SCREEN_LIVE_MS; }
       function usbPickerLiveMs() { return camPowerMode() === 'saver' ? 0 : USB_PICKER_LIVE_MS; }
       function sonyDeepMs() { return camPowerMode() === 'saver' ? 3 * 60 * 1000 : SONY_DEEP_SLEEP_MS; }
-      // Back-to-back guests (a USB camera only): after a guest has counted down / shot, Balanced keeps live view on for 3 more minutes,
+      // Back-to-back guests (every camera): after a guest has counted down / shot, Balanced keeps live view on for 3 more minutes,
       // so a busy run of guests never switches it off and on between them; it rests once nobody has shot for that long.
       // Save battery has no such wait (it rests right after each guest, as before); Always on never rests.
       var camGuestAt = 0;
       function camBusyHoldMs() { return camPowerMode() === 'balanced' ? 3 * 60 * 1000 : 0; }
-      function camBusyHold() { return currentDeviceId === USB_CAM_ID && !!camGuestAt && Date.now() - camGuestAt < camBusyHoldMs(); }
+      function camBusyHold() { return !!camGuestAt && Date.now() - camGuestAt < camBusyHoldMs(); }
       let usbWantAt = Date.now(), usbPowerBusy = false, usbKeepAt = 0, usbTouchAt = Date.now();
       const USB_SETUP_LIVE_MS = 2 * 60 * 1000;    // Setup > Camera step: the preview pauses after this long without a touch (touch anything to resume)
       const USB_SCREEN_LIVE_MS = 5 * 60 * 1000;   // a welcome screen that shows the camera: same, after this long without a touch
@@ -53418,7 +53607,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof usbTouchAt === 'number' && (Date.now() - usbTouchAt) >= idleMs) return false;
         return true;
       }
-      // Does the booth need the camera picture right now? camWantLiveCore says so for what is on screen; on top of that a USB camera
+      // Does the booth need the camera picture right now? camWantLiveCore says so for what is on screen; on top of that the camera
       // stays on for a few minutes after a guest shot (camBusyHold), but never in Setup, in the background, or while the
       // camera is given up for the spin arm / LAN QR.
       function camWantLive() {
@@ -53583,12 +53772,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               }
             })();
             let wakeTimer = null;
+            const openAt = Date.now();
+            let opened = false;
             try {
-              return await Promise.race([
+              opened = await Promise.race([
                 wakeWork,
                 new Promise(function (resolve) { wakeTimer = setTimeout(function () { resolve(false); }, 16000); })
               ]);
+              return opened;
             } finally {
+              try { if (typeof window.pbDiag === 'function') window.pbDiag('CAM', 'Camera ' + (opened ? 'opened' : 'did not open') + ' after resting: ' + (Date.now() - openAt) + ' ms', null); } catch (e) { }
               if (wakeTimer) clearTimeout(wakeTimer);
             }
           } catch (e) {
@@ -53656,6 +53849,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           usbCam.shotsDone = false;
           if (camSleeping || camSleepPromise || !streamActive) await camLiveWake();
           else if (paused || usbFreshLivePromise) await usbFreshLive();
+          vgCamVidTick();
+          if (!vgIsOpen() && !vgCamVid) await vgExpRestore();        // the guestbook's own exposure must be off the camera before a photo
         } catch (e) { }
       }
       var usbEnsureLive = camEnsureLive;
@@ -53823,6 +54018,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             const orig = testBtn.textContent;
             testBtn.textContent = 'Shooting…';
             try {
+              await vgCamVidStop();        // a test shot uses the photo settings, never the video ones
               await usbEnsureLive();
               showToast('Taking test shot… smile!', 2000);
               const t0 = Date.now();
@@ -56169,7 +56365,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try {
           // Start the camera transfer first. Show Canon's already-captured Live View frame now,
           // then replace it with the full-resolution still when the camera finishes sending it.
-          const captureRequest = usbCam.camera.captureImageAsFile();
+          const shotCam = usbCam.camera;
+          const captureRequest = gifExpPending() ? gifExpBack().then(function () { return shotCam.captureImageAsFile(); }) : shotCam.captureImageAsFile();   // never a photo with the video settings
           if (standIn && (usbCam.canonDslr || camIsCanon())) {
             const preview = rotateCameraShotCanvas(standIn);
             if (preview !== standIn) pbReleaseCanvas(standIn);
@@ -57313,6 +57510,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           ? setTimeout(function () { if (!(sess && sess.cancelled) && !(sess && sess.cancelAskOpen) && usbPreFocusOk()) usbPreFocus(); }, Math.max(0, shotSec * 1000 + 600 - USB_PREFOCUS_MS))
           : null;
         let flashAt = Date.now();
+        const gifRun = gifExpStart(shotSec * 1000 + 600 - lead, isGif, plannedShots);   // moving GIF on the video settings; the photo settings go back before the shutter
         try {
           await runCountdown(shotSec, index, lead > 600 ? lead - 600 : 0, fireNow, holdCam, voicePlan);
           clearTimeout(preFocusTimer);
@@ -57362,6 +57560,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           await shot;
         } finally {
           clearTimeout(preFocusTimer);
+          gifExpEnd(gifRun);
           try { if (typeof pbHideLookUpCue === 'function') pbHideLookUpCue(); } catch (e) { }
           usbCam.holdLive = false;
         }
@@ -57866,6 +58065,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { pbChoiceDismiss(); } catch (e) { }
         }
         sess.cancelled = true;
+        sess.cancelledAt = Date.now();
         try { if (typeof voiceStop === 'function') voiceStop(); } catch (e) { }
         try { if (typeof pbHideLookUpCue === 'function') pbHideLookUpCue(); } catch (e) { }
         try { if (typeof pbClearReadySplash === 'function') pbClearReadySplash(); } catch (e) { }
@@ -59540,6 +59740,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
       function endCancelledSession() {
         const restart = !!(sess && sess.restart), paidBack = restart && sess ? sess.paidCredit : null;
+        const cancelledAt = sess && sess.cancelledAt;
+        if (cancelledAt) requestAnimationFrame(function () {   // logged once the screen has been drawn again
+          setTimeout(function () {
+            try { if (typeof window.pbDiag === 'function') window.pbDiag('STEP', 'Cancel took ' + (Date.now() - cancelledAt) + ' ms to clear the session', null); } catch (e) { }
+          }, 0);
+        });
         esp32LastCancelAt = Date.now();
         if (typeof cashSend === 'function') { try { cashSend('session_cancel'); } catch (e) { } }
         if (typeof stopFlipAutoPlay === 'function') stopFlipAutoPlay();
@@ -59665,6 +59871,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
       }
 
+      // A rested camera can take a few seconds to open (a webcam on a laptop). Say so, instead of a screen that looks stuck.
+      // Nothing shows when the camera answers at once.
+      var camOpeningWaits = 0;
+      function camOpeningNote(wait) {
+        var el = document.getElementById('camOpeningNote');
+        if (!el) return wait;
+        camOpeningWaits++;
+        var timer = setTimeout(function () { el.hidden = false; }, 250);
+        return Promise.resolve(wait).finally(function () {
+          clearTimeout(timer);
+          if (--camOpeningWaits <= 0) { camOpeningWaits = 0; el.hidden = true; }
+        });
+      }
       async function startSession(skipReady, opts) {
         if (state === 'capturing') return;
         try { captureSessionConsent(); } catch (e) { }
@@ -59676,14 +59895,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var needNativeWake = typeof nativeCamNeedsReopen === 'function' && nativeCamNeedsReopen();
         if (!streamActive || camSleeping || camSleepPromise || needNativeWake) {
           if (skipReady === true || !hasCamSel) {
-            const ok = await camLiveWake();
+            const ok = await camOpeningNote(camLiveWake());
             if (!ok) {
               try { showToast('Camera is not ready. Check Setup → Camera or reconnect the camera.', 5000); } catch (e) { }
               return;
             }
           } else {
             usbWantAt = Date.now() + 5000;
-            readyWakePromise = camLiveWake().then(function (ok) {
+            readyWakePromise = camOpeningNote(camLiveWake()).then(function (ok) {
               if (ok && state === 'capturing' && readyOverlay && readyOverlay.classList.contains('ready-active')) {
                 usbWantAt = Date.now() + 2500;
               }
@@ -59691,7 +59910,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }).catch(function () { return false; });
           }
         } else if (skipReady === true) {
-          await camEnsureLive();   // live view is only on while a guest is using the booth (battery saver)
+          await camOpeningNote(camEnsureLive());   // live view is only on while a guest is using the booth (battery saver)
         }
         // Camera power "Balanced": the camera was kept awake after the last guest, but its live pictures were paused. Bring them back
         // now, while "Get ready" shows, so the screen is not stuck on the previous guest's last frame (camEnsureLive waits for it before the countdown).
@@ -59742,7 +59961,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const okWake = await readyWakePromise;
           if (!okWake && !streamActive) { endCancelledSession(); return; }
         }
-        await camEnsureLive();       // the camera may have rested while "Get ready" waited for Start: bring the picture back before the countdown
+        await camOpeningNote(camEnsureLive());       // the camera may have rested while "Get ready" waited for Start: bring the picture back before the countdown
         // The camera fell off USB while the guest was on Get ready (or before): end the session with a message, not a black countdown.
         if (!sess.cancelled && usbCamGone()) {
           endCancelledSession();
@@ -60678,6 +60897,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof refreshGuestLayoutChoices === 'function') refreshGuestLayoutChoices();
         if (typeof ltCache !== 'undefined' && ltCache) { applyCachedLayoutThumbs(); markLayoutThumbsDirty(); }
         try { refreshTierUI(); } catch (e) { }
+        try { if (typeof refreshLayoutPriceTags === 'function') refreshLayoutPriceTags(); } catch (e) { }   // "₱39" on layouts a payment option is for
         const newGrid = layoutGrid.querySelector('.lay-group-frames .layout-grid');
         if (newGrid && (prevGridScrollTop > 0 || prevGridScrollLeft > 0)) {
           newGrid.scrollTop = prevGridScrollTop;
@@ -60943,6 +61163,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
 
       // ---- Canvas compositing ----
+      // Preview only: a small shot number near the bottom of a photo box, so people see which box each shot goes in.
+      // Only the drawn sample photos carry _slotNo (see sampleShot), so it can never appear on a guest's photo or print.
+      function drawSlotNumber(ctx, n, x, y, w, h) {
+        var m = Math.min(w, h), r = m * 0.14;
+        if (!(r > 0)) return;
+        var cx = x + w / 2, cy = y + h - r - m * 0.08;
+        ctx.save();
+        ctx.shadowColor = 'transparent';
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(20,16,12,.45)'; ctx.fill();
+        ctx.lineWidth = r * 0.12; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 ' + (r * 1.3) + 'px sans-serif';
+        ctx.fillText(String(n), cx, cy + r * 0.08);
+        ctx.restore();
+      }
       function drawImageCover(ctx, img, x, y, w, h, focus) {
         if (BOX_PROBE && BOX_PROBE.set.has(img)) { if (!BOX_PROBE.aspect) BOX_PROBE.aspect = w / h; if (BOX_PROBE.per && !BOX_PROBE.per.has(img)) BOX_PROBE.per.set(img, w / h); }
         if (!pbDrawableReady(img) || !(w > 0) || !(h > 0)) return;
@@ -60991,7 +61227,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (nt && nt.width && nt.height) { ctx.drawImage(nt, 0, 0, nt.width, nt.height, x, y, w, h); return; }
         }
         // Stepped halving shrink for high-res shots drawn into smaller output/receipt boxes (avoids 1-step aliasing).
-        if (!BOX_PROBE && (receiptPrintGrey || isOutputTarget(ctx.canvas) || (ctx.canvas && ctx.canvas._stepShrink))) {
+        if (!BOX_PROBE && !img._slotNo && (receiptPrintGrey || isOutputTarget(ctx.canvas) || (ctx.canvas && ctx.canvas._stepShrink))) {
           let k = 1; try { const m = ctx.getTransform(); k = Math.hypot(m.a, m.b) || 1; } catch (e) { }
           const tw = Math.max(1, Math.round(w * k)), th = Math.max(1, Math.round(h * k));
           if (sw > tw * 2 && sh > th * 2) {
@@ -61016,6 +61252,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+        if (img._slotNo && !BOX_PROBE) drawSlotNumber(ctx, img._slotNo, x, y, w, h);
       }
 
       // "Whole photo": the entire shot fits inside the box (nothing trimmed); the
@@ -65999,6 +66236,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           else applyFilterToCanvas(c);
         }
         c._isShot = true;
+        if (n) c._slotNo = n;
         return c;
       }
       // A frame from the live camera, without the filter (the preview adds it).
@@ -66038,8 +66276,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const effFk = cmpOrig ? 'none' : (filterKey || '');
         const effSoft = cmpOrig ? 0 : (softSkin ? 1 : 0);
         const baseKey = effFk + '|' + effSoft + '|' + ds;
-        const key = cw + 'x' + ch + '|' + baseKey;
         const need = Math.max(0, Number(count) || 0);
+        const key = cw + 'x' + ch + '|' + baseKey + (need > 1 ? '|numbered' : '');
         if (!BOX_PROBE) {
           if (_phCache.baseKey !== baseKey || _phCache.sample !== previewSample) {
             _phCache = { key: '', baseKey: baseKey, sample: previewSample, list: [], buckets: Object.create(null), order: [] };
@@ -70465,13 +70703,41 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       //   - Default "High (360 dpi)" on ESC/P-R (USB, Wi-Fi :9100, or LPD :515): render at 360 dpi (1440 x 2160, 1:1 with setj — no 1.2x upscale blur).
       //   - IPP (USB or Wi-Fi): stay at standard 300 dpi (1200 x 1800 -> 1264 x 1833 bleed). Sending 600 dpi (2526 x 3666, ~9.3 MP)
       //     stalls the L8050's low-RAM embedded IPP JPEG decoder (blinking LED for 10+ min and 0x0507 server-error-busy on retries).
+      //   - iPad app sending Epson's own driver job (the printer gets 720 dpi on High and Normal): 600 dpi (2400 x 3600), the size the
+      //     finished picture already has on an iPad (offlineOutputScale 2x), so nothing is thrown away and the app only enlarges it 1.2x
+      //     (it was 360 dpi on High and 300 on Normal, enlarged 2x / 2.4x: soft). Draft and 3 GB iPads stay at 360.
+      function iosL8050DriverMode(p, o) {
+        try { return typeof iosEscprDriverJob === 'function' && iosEscprDriverJob(p) && (o || wifiOpts(p)).escprStyle !== 'rgb'; } catch (e) { return false; }
+      }
+      // Other sheets of the L8050 (2026-12-22, a client's 3R sheet would not print from the iPad: every size but 4x6 went out as the plain
+      // RGB job, which the printer takes but never prints over Wi-Fi). An iPad app that has supportsEscprDriverSizes() sends them as
+      // Epson's own driver job too (EscprLpdPrint.swift epsonMediaSizeId: the sizes in the L8050's PPD). Apps without it keep the plain job.
+      function iosEscprDriverSizes() {
+        try { return !!(window.__PBNet && typeof window.__PBNet.supportsEscprDriverSizes === 'function' && window.__PBNet.supportsEscprDriverSizes()); } catch (e) { return false; }
+      }
+      function l8050OtherDriverSheet(paper) {
+        try {
+          if (!paper || paper.receipt || !iosEscprDriverSizes()) return false;
+          const a = Math.min(paper.w, paper.h), b = Math.max(paper.w, paper.h);
+          // 3.5x5, postcard, 4x7 wide, 5x7, 8x10, A4, Letter, A5 (the same sheets as epsonMediaSizeId in EscprLpdPrint.swift)
+          return [[88.9, 127.0], [100, 148], [101.6, 180.6], [127, 177.8], [203.2, 254.0], [210, 297], [215.9, 279.4], [148, 210]].some(function (d) { return Math.abs(a - d[0]) <= 1.5 && Math.abs(b - d[1]) <= 1.5; });
+        } catch (e) { return false; }
+      }
       function l8050DpiFor(paper) {
         try {
           const p = wifiPrinter;
           if (!p || p.dialog || !paper || paper.receipt || !isEpsonL8050(p) || !l8050HiResAvailable()) return 0;
-          if (Math.abs(Math.min(paper.w, paper.h) - 101.6) > 1.5 || Math.abs(Math.max(paper.w, paper.h) - 152.4) > 1.5) return 0;
+          if (Math.abs(Math.min(paper.w, paper.h) - 101.6) > 1.5 || Math.abs(Math.max(paper.w, paper.h) - 152.4) > 1.5) {
+            // Not 4x6: the driver job for the other sheets. 600 dpi up to 5x7 / 4x7 (about 13 megapixels at most, what an iPad page can hold);
+            // 8x10, A4 and Letter stay at 300 dpi, and the app enlarges them.
+            if (!l8050OtherDriverSheet(paper) || Math.max(paper.w, paper.h) > 181) return 0;
+            const o2 = wifiOpts(p);
+            if (!iosL8050DriverMode(p, o2)) return 0;
+            return ((window && window.__PB && window.__PB.iosLowRam) || o2.quality === 'draft') ? 360 : 600;
+          }
           const o = wifiOpts(p);
           const lowIos = !!(window && window.__PB && window.__PB.iosLowRam);
+          if (iosL8050DriverMode(p, o)) return (lowIos || o.quality === 'draft') ? 360 : 600;
           if (o.quality === 'high720' && (p.epsonL || p.escpr || (p.ipp && epsonLNetPrinter(p)))) return lowIos ? 360 : 720;
           if ((p.epsonL || p.escpr) && !p.ipp && (o.quality === 'high' || !o.quality)) return 360;
           return 0;
@@ -70752,7 +71018,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const _epsonSheet = !!(paper && !paper.receipt && paper.w <= 60 && Math.abs(paper.h - 152.4) <= 6 && _wp && !_wp.dialog && ((typeof isEpsonL8050 === 'function' && isEpsonL8050(_wp)) || _wp.epsonL || _wp.escpr));
         const _pair = !!(_epsonSheet && !(printPrefs && printPrefs.singleStrip));
         const sheetPaper = _epsonSheet ? Object.assign({}, paper, { w: 101.6, h: 152.4 }) : paper;
-        const dpi = canonDpiFor(sheetPaper) || l8050DpiFor(sheetPaper) || PRINT_DPI;
+        let dpi = canonDpiFor(sheetPaper) || l8050DpiFor(sheetPaper) || PRINT_DPI;
+        if (dpi === 600 && iosL8050DriverMode(_wp) && sheetStripItems().length > 2) dpi = 360;   // many different sheets at once: every page is held in the iPad's memory together
         const sheetDpi = l3210DpiFor(sheetPaper) || dpi;
         return sheetStripItems().map(function (it) {
           const src = stampTrialMark(composeSingleFrame(sheetPieceById(it.f), shotCanvases, it));
@@ -70881,6 +71148,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           txtPrint: txt(p.txtPrint, 24), txtPrinting: txt(p.txtPrinting, 60), txtCopies: txt(p.txtCopies, 40), txtLimit: txt(p.txtLimit, 70)
         };
       }
+      /*@include camera/guestbook-picture.js*/
       // ---- Video guestbook settings (saved with the setup, so every device on the code gets them) ----
       // questions: up to 5, shown to guests one at a time; length: seconds a message may last; event/title/thanks: the words on the screen.
       var GB_LENGTHS = [15, 30, 60];
@@ -70889,7 +71157,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var GB_LOOK_KEYS = ['none', 'booth', 'beauty', 'glow', 'golden', 'pastel', 'rose', 'mint', 'cinema', 'neon', 'camcorder', 'noir', 'film', 'bw', 'warm', 'cool'];
       // preview: the guest watches the recording before saving; retake: the guest may record again; qr: the QR code on the thank-you screen
       // (all three on by default; with preview AND retake off the message saves by itself when the guest taps Stop).
-      var gbPrefs = { questions: [], length: 30, event: '', title: '', thanks: '', look: 'none', pick: true, mirror: true, preview: true, retake: true, qr: true };
+      var gbPrefs = { questions: [], length: 30, event: '', title: '', thanks: '', look: 'none', pick: true, mirror: true, preview: true, retake: true, qr: true,
+        pic: gbCleanPic(null), noise: 'std', level: true, mic: 100 };       // picture (guestbook-picture.js) and sound (guestbook-audio.js)
       function cleanGbPrefs(p) {
         p = p && typeof p === 'object' ? p : {};
         var txt = function (v, n) { return typeof v === 'string' ? v.replace(/[<>]/g, '').trim().slice(0, n) : ''; };
@@ -70898,7 +71167,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return {
           questions: qs, length: GB_LENGTHS.indexOf(len) >= 0 ? len : 30, event: txt(p.event, 50), title: txt(p.title, 50), thanks: txt(p.thanks, 60),
           look: GB_LOOK_KEYS.indexOf(p.look) >= 0 ? p.look : 'none', pick: p.pick !== false, mirror: p.mirror !== false,
-          preview: p.preview !== false, retake: p.retake !== false, qr: p.qr !== false
+          preview: p.preview !== false, retake: p.retake !== false, qr: p.qr !== false,
+          pic: gbCleanPic(p.pic), noise: ['off', 'std', 'strong'].indexOf(p.noise) >= 0 ? p.noise : 'std', level: p.level !== false,
+          mic: Math.max(50, Math.min(250, Math.round(Number(p.mic) || 100)))
         };
       }
       function gbCardRefresh() {
@@ -70930,6 +71201,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         [['gbPreview', 'preview'], ['gbRetake', 'retake'], ['gbQr', 'qr']].forEach(function (k) {
           var el = document.getElementById(k[0]); if (el && el.checked !== gbPrefs[k[1]]) el.checked = gbPrefs[k[1]];
         });
+        try { gbTuneRefresh(); } catch (e) { }
         var gws = document.getElementById('gbWelcomeShortcutToggle'); if (gws && gws.checked !== !!welcomeVgBtn) gws.checked = !!welcomeVgBtn;
         try { if (typeof syncWelcomeShortcutsUI === 'function') syncWelcomeShortcutsUI(); } catch (e) { }
         // Looks need canvas filters (Chrome / Android / Edge); without them the options are not shown.
@@ -73715,7 +73987,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             const med = o.media || eff('media'), qua = o.quality || eff('quality');
             // iPad + L8050 on 4x6 sends Epson's own driver job (unless "older plain job" is chosen): Draft 360 dpi, Normal and High 720 dpi.
             const is4x6 = Math.abs(Math.min(paper.w, hMm) - 101.6) <= 1.5 && Math.abs(Math.max(paper.w, hMm) - 152.4) <= 1.5;
-            const drvJob = iosEscprDriverJob(wifiPrinter) && o.escprStyle !== 'rgb' && is4x6;
+            const drvJob = iosEscprDriverJob(wifiPrinter) && o.escprStyle !== 'rgb' && (is4x6 || l8050OtherDriverSheet(paper));
             const dpiTxt = drvJob ? (qua === 'draft' ? '360' : '720') + ' (Epson driver job)' : (isEpsonL8050(wifiPrinter) || (wifiPrinter && wifiPrinter.epsonL)) ? (qua === 'high720' ? '720' : '360') : String(dpi);
             const ver = (window.__PB && window.__PB.desktop && window.__PB.desktop.v) ? String(window.__PB.desktop.v) : '';
             const dev = (typeof IOS_APP !== 'undefined' && IOS_APP) ? 'iPad app' : (/Android/i.test(navigator.userAgent) ? 'Android app' : 'laptop');
@@ -75977,7 +76249,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (!(state === 'capturing' && countingDown)) G.cd.style.display = 'none';
           // The guest's photo QR, copied from the result panel.
           const slots = [...qrResults.querySelectorAll('.qr-result')];
-          const showQr = result && slots.length > 0 && !printFirstHolding;
+          const showQr = result && slots.length > 0 && !printFirstHolding && !hideQrOn;   // Setup "No QR" covers the guest monitor too
           G.qrw.classList.toggle('hide', !showQr);
           G.d.body.classList.toggle('is-result', psMode && result);
           G.d.body.classList.toggle('has-qr', psMode && showQr);
@@ -76027,7 +76299,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               });
             }
           }
-          G.film.classList.toggle('hide', showQr);
+          G.film.classList.toggle('hide', showQr || (result && hideQrOn));
           if (G.d && G.d.body) {
             G.d.body.classList.toggle('is-shooting', state === 'capturing');
             G.d.body.classList.toggle('in-review', !!(sess && sess.reviewing));
@@ -77413,7 +77685,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var isSelphy = (typeof isSelphyName === 'function' && isSelphyName(targetName));
         var isDyeSub = !isSelphy && typeof isDyeSubPrinter === 'function' && isDyeSubPrinter(targetName) &&
           !(typeof isInstaxPrinter === 'function' && isInstaxPrinter(targetName));
-        var isWinL8050 = !!c._pbWinL8050;
+        var isWinL8050 = !!c._pbWinL8050 || (c._pbDpi === 600 && typeof wifiPrinter !== 'undefined' && iosL8050DriverMode(wifiPrinter));   // the iPad's 600 dpi L8050 page gets the same light sharpen
         if (!isPm && !isSelphy && !isDyeSub && !isWinL8050) return;
         // Dye-sub alone: 0.25, light, because its page now prints pixel for pixel (measured on a 1239 x 1845 DNP sheet: finest detail
         // 0.91 unsharpened, 1.10 at 0.25, 1.18 at 0.35). Photoman and SELPHY keep their amounts.
@@ -81504,6 +81776,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // Each photo is stored ONCE under its own key ('blob:<id>'). The 'active' record only holds small details
       // (names, edits, selection), so a new photo costs one write instead of re-saving every photo in the queue.
       var deskIdbBlobSaved = {};
+      // The small preview is kept beside its photo ('thumb:<id>'), so opening the app does not have to decode every saved
+      // photo again. 'sig' ties it to the photo and its edits: a preview made before an edit is never shown for it.
+      function deskThumbSig(it) { return JSON.stringify([it.createdAt || 0, it.adj || null]); }
+      function deskIdbSaveThumb(id, rec) {
+        deskIdbOpen().then(function (db) {
+          if (!db) return;
+          try { db.transaction('queue', 'readwrite').objectStore('queue').put(rec, 'thumb:' + id); } catch (e) { }
+        });
+      }
       function deskIdbKeep() {
         var keep = deskQueue;
         if (keep.length > 160) {
@@ -81546,7 +81827,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           inKeep[it.id] = 1;
           if (it.blob && !deskIdbBlobSaved[it.id]) { store.put(it.blob, 'blob:' + it.id); wrote.push(it.id); }
         });
-        Object.keys(deskIdbBlobSaved).forEach(function (id) { if (!inKeep[id]) { store.delete('blob:' + id); gone.push(id); } });
+        Object.keys(deskIdbBlobSaved).forEach(function (id) { if (!inKeep[id]) { store.delete('blob:' + id); store.delete('thumb:' + id); gone.push(id); } });
         store.put(payload, 'active');
         tx.oncomplete = function () {
           wrote.forEach(function (id) { deskIdbBlobSaved[id] = 1; });
@@ -81600,6 +81881,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 var g = store.get('blob:' + raw.id);
                 g.onsuccess = function () { if (g.result) raw.blob = g.result; left--; fin(); };
                 g.onerror = function () { left--; fin(); };
+                left++;
+                var th = store.get('thumb:' + raw.id);
+                th.onsuccess = function () { raw.preview = th.result || null; left--; fin(); };
+                th.onerror = function () { left--; fin(); };
               });
               fin();
             };
@@ -81612,9 +81897,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           deskSyncHold = true;
           deskSeq = Math.max(deskSeq, Number(data.seq) || 0);
           deskAutoFrom = Number(data.autoFrom) || 0;
+          var fromSaved = 0;
           deskQueue = data.items.map(function (raw) {
             var old = prevById[raw.id];
             var sameAdj = old && JSON.stringify(old.adj || null) === JSON.stringify(raw.adj || null);
+            var pre = raw.preview && raw.preview.t && raw.preview.sig === deskThumbSig(raw) ? raw.preview : null;
+            if (pre && !(sameAdj && old.thumb)) fromSaved++;
             return {
               id: raw.id,
               blob: raw.blob,
@@ -81630,8 +81918,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               h: Number(raw.h) || (old && old.h) || 0,
               orient: raw.orient || (old && old.orient) || deskDetectOrient(raw.w, raw.h),
               createdAt: raw.createdAt || Date.now(),
-              thumb: (sameAdj && old.thumb) ? old.thumb : '',
-              pthumb: (sameAdj && old.pthumb) ? old.pthumb : '',
+              thumb: (sameAdj && old.thumb) ? old.thumb : (pre ? pre.t : ''),
+              pthumb: (sameAdj && old.pthumb) ? old.pthumb : (pre ? pre.p : ''),
               canvas: sameAdj ? old.canvas : null,
               _pvCanvas: sameAdj ? old._pvCanvas : null,
               _pvSig: sameAdj ? old._pvSig : ''
@@ -81639,8 +81927,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           });
           deskSel = (Array.isArray(data.sel) ? data.sel : []).filter(function (id) { return deskQueue.some(function (x) { return x.id === id; }); });
           deskSyncHold = false;
-          deskQueue.forEach(function (it) { if ((!it.thumb || !it.orient) && it.blob && !it.bad) deskThumb(it); });
+          // Make any missing previews two at a time, newest first: decoding every saved photo at once can run the laptop out of memory.
+          var missing = deskQueue.filter(function (it) { return (!it.thumb || !it.orient) && it.blob && !it.bad; });
+          var nextPreview = function () {
+            var it = missing.pop();
+            if (!it) return;
+            if (deskQueue.indexOf(it) < 0) return nextPreview();
+            deskThumb(it).then(nextPreview, nextPreview);
+          };
+          nextPreview(); nextPreview();
           deskRender();
+          // deskThumb starts Auto for the photos it prepares; do the same for the ones that came with a saved preview.
+          if (fromSaved && deskAutoOn && deskOrientMode) deskAutoSoon(400);
         } catch (e) { deskSyncHold = false; }
       }
 
@@ -82819,13 +83117,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
             c.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0, c.width, c.height);
             try { bmp.close(); } catch (e) { }
-            try { await deskMasksReady(c, it.adj); } catch (e) { } try { deskApplyAdj(c, it.adj); } catch (e) { }
+            try { await deskMasksReady(c, it.adj); } catch (e) { }
+            var sig = deskThumbSig(it);
+            try { deskApplyAdj(c, it.adj); } catch (e) { }
             it.thumb = c.toDataURL('image/jpeg', 0.7);
             var k2 = Math.min(1, 150 / Math.max(c.width, c.height));
             c2 = document.createElement('canvas');
             c2.width = Math.max(1, Math.round(c.width * k2)); c2.height = Math.max(1, Math.round(c.height * k2));
             c2.getContext('2d').drawImage(c, 0, 0, c2.width, c2.height);
             it.pthumb = c2.toDataURL('image/jpeg', 0.6);
+            if (deskQueue.some(function (x) { return x.id === it.id; })) deskIdbSaveThumb(it.id, { sig: sig, t: it.thumb, p: it.pthumb });
           } finally {
             try { bmp.close(); } catch (e) { }
             if (typeof pbReleaseCanvas === 'function') { pbReleaseCanvas(c); if (c2) pbReleaseCanvas(c2); }
@@ -92090,6 +92391,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (fromWel && typeof refreshWelcome === 'function') { try { refreshWelcome(); } catch (e) { } }
       }
 
+      /*@include camera/guestbook-exposure.js*/
+      /*@include camera/gif-settings.js*/
+      /*@include sound/rnnoise-wasm.js*/
+      /*@include sound/guestbook-audio.js*/
       // ---- Video guestbook (included extra "video"): a guest records a short message on the booth, then gets a QR for it ----
       // Kiosk: the operator opens it and hands the device over. Saved in the event folder like a photo (gallery shows it under Guestbook).
       var VG_MAX_BYTES = 25 * 1024 * 1024;
@@ -92104,8 +92409,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           vgDslrMode() !== 'live' && typeof PBX !== 'undefined' && PBX && typeof PBX.vgFinalize === 'function');
       }
       function vgMaxS() { return gbPrefs.length || 30; }           // seconds (Setup: 15 / 30 / 60)
-      function vgIdleTitle() { return gbPrefs.title || 'Leave a video message'; }
-      function vgIdleSub() { return 'Up to ' + vgMaxS() + ' seconds'; }
+      function vgIdleTitle() { return vg.tune ? 'Test your settings' : gbPrefs.title || 'Leave a video message'; }
+      function vgIdleSub() { return vg.tune ? 'Record a short test, then watch it.' : 'Up to ' + vgMaxS() + ' seconds'; }
       var vgOverlay = document.getElementById('vgOverlay'), vgVideo = document.getElementById('vgVideo');
       var vg = { state: 'idle', rec: null, chunks: [], timer: null, tick: null, audio: null, blob: null, url: '', mime: '', qi: 0, nativeRecording: false, hasNativeMic: false, dslrRecording: false, dslrMicRec: null, dslrMicChunks: [], dslrPoll: null };
       function vgAvailable() { return extraOn('video') && (!!window.MediaRecorder || (hasNativeCamBridge() && typeof window.__PBCam.startVideo === 'function')) && (driveReady() || LOCALSHARE); }
@@ -92138,7 +92443,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var st = vg.state, main = vgEl('vgMain'), second = vgEl('vgSecond');
         vgEl('vgQr').hidden = st !== 'done' || !vgEl('vgQr').firstChild;      // no white box when there is no QR code to show
         // Retake (and "Record again" after a failed save) goes when Setup turns Retake off; "Use Live View instead" is not a retake.
-        second.hidden = !(((st === 'review' || st === 'failed') && gbPrefs.retake !== false) || st === 'dslr-fallback');
+        second.hidden = !(((st === 'review' || st === 'failed') && gbPrefs.retake !== false && !vg.tune) || st === 'dslr-fallback');
         main.disabled = st === 'counting' || st === 'saving' || st === 'processing';
         vgQUi();
         try { vgLooksUi(); vgLookApply(); vgBadgeUpdate(); } catch (e) { }
@@ -92146,7 +92451,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           : st === 'recording' ? 'Stop'
           : st === 'processing' ? 'Preparing HD…'
           : st === 'dslr-fallback' ? 'Retry DSLR 1080p HD'
-          : st === 'review' ? 'Save my message'
+          : st === 'review' ? (vg.tune ? 'Done (test is not saved)' : 'Save my message')
           : st === 'saving' ? 'Saving…'
           : st === 'failed' ? 'Try saving again'
           : st === 'done' ? 'Next guest'
@@ -92155,7 +92460,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       // The question for this guest: shown before and while recording. Each guest gets the next one in turn.
       function vgQUi() {
-        var qs = gbPrefs.questions, st = vg.state, show = qs.length > 0 && (st === 'idle' || st === 'counting' || st === 'recording');
+        var qs = gbPrefs.questions, st = vg.state, show = !vg.tune && qs.length > 0 && (st === 'idle' || st === 'counting' || st === 'recording');
         vgEl('vgQ').hidden = !show;
         if (show) vgEl('vgQText').textContent = qs[vg.qi % qs.length];
         vgEl('vgQNext').hidden = !(show && st === 'idle' && qs.length > 1);
@@ -92208,8 +92513,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof scpRefresh === 'function') scpRefresh();
         } catch (e) { }
       }
-      async function openVg() {
-        if (!vgAvailable()) {
+      async function openVg(opt) {
+        vg.tune = !!(opt && opt.tune === true);        // Setup > Adjust with the live camera: the settings beside the picture, tests are never saved
+        if (!vgAvailable() && !vg.tune) {
           if (extraOn('video') && !(driveReady() || LOCALSHARE)) {
             showToast('Set an event folder in Setup → Share (or turn on Local Share) to use Video Guestbook.', 4000);
           }
@@ -92233,7 +92539,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var evN = vgEl('vgEvent'); evN.textContent = gbPrefs.event; evN.hidden = !gbPrefs.event;
           vgOverlay.hidden = false;
           await vgLive();
-          vgUi();
+          vgUi(); vgTuneStart();
           return;
         }
         if (nativeCam.active || hasNativeCamBridge()) {
@@ -92251,12 +92557,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try { await vgEnsureCamera(); } catch (e) { }
         if (!streamActive) { var ok = await initCamera(cameraSelect.value || null); if (!ok) { nativeCam.vgHold = false; if (hasNativeCamBridge() && !nativeCamBypassed()) initCamera(cameraSelect.value || null); return; } }
         try { await vgTuneCamera(); } catch (e) { }
+        await Promise.race([vgExpApply(), wait(6000)]);
         vg.state = 'idle'; vgClearBlob(); vgBig('');
         vgText(vgIdleTitle(), vgIdleSub());
         var ev = vgEl('vgEvent'); ev.textContent = gbPrefs.event; ev.hidden = !gbPrefs.event;
-        await vgLive(); vgOverlay.hidden = false; vgUi();
+        await vgLive(); vgOverlay.hidden = false; vgUi(); vgTuneStart();
       }
       function closeVg() {
+        vgTuneEnd();
+        if (vgCamVid) vgExpApply().then(vgExpUi); else vgExpRestore();
+        vgMicChainClose();
         clearTimeout(vg.timer); clearInterval(vg.tick);
         if (vg.dslrPoll) { clearInterval(vg.dslrPoll); vg.dslrPoll = null; }
         if (vg.dslrRecording) {
@@ -92387,7 +92697,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             audioExt: audioExt,
             mirror: !!(gbPrefs.mirror && vgMirror()),
             maxWidth: QD ? QD.w : 1920,
-            bitrate: QD ? QD.br : 5000000
+            bitrate: vgBitrate(),
+            lutCube: vgLookCube(), sharp: gbPicSharp(gbPrefs.pic),
+            noise: gbPrefs.noise, level: gbPrefs.level, mic: gbPrefs.mic
           });
           if (!finRes || !finRes.ok || !finRes.bytes) throw new Error((finRes && finRes.error) || 'Could not prepare HD video.');
           vg.mime = 'video/mp4';
@@ -92414,7 +92726,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (vgDslrUseLaptopMic() && vg.audio && vg.audio.getAudioTracks().length && window.MediaRecorder) {
           try {
             var am = vgAudioMime();
-            var mr = new MediaRecorder(new MediaStream(vg.audio.getAudioTracks().slice(0, 1)), am ? { mimeType: am, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 });
+            var mr = new MediaRecorder(new MediaStream(vgMicTracks().slice(0, 1)), am ? { mimeType: am, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 });
             mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) vg.dslrMicChunks.push(ev.data); };
             vg.dslrMicRec = mr;
           } catch (e) { vg.dslrMicRec = null; }
@@ -92503,17 +92815,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         if (vgUseNative()) {
           if (!nativeCam.active) { vg.state = 'idle'; vgText('The camera has no picture yet', 'Wait a second and try again.'); vgUi(); return; }
-          var lowN = vgLowPower(), QN = VG_Q[vgQuality()], baseBrN = QN ? QN.br : (lowN ? 3200000 : 4800000);
+          var lowN = vgLowPower(), QN = VG_Q[vgQuality()];
           var maxWN = QN ? QN.w : (lowN ? 1280 : 1920);
-          var bitrateN = vgMaxS() > 30 ? Math.round(baseBrN * 0.65) : baseBrN;
+          var bitrateN = vgBitrate();
           var mirSave = !!(gbPrefs.mirror && vgMirror());
-          var curLkN = 'none'; try { curLkN = vgCurLook(); } catch (e) { }
-          var fkN = curLkN === 'booth' ? (filterKey || 'none') : (curLkN || 'none');
-          var skN = curLkN === 'booth' ? !!softSkin : (curLkN === 'beauty' || curLkN === 'glow' || curLkN === 'rose');
+          var nlkN = vgNativeLook();
           vg.busy = true; vgUi();
           var startRes = null;
           try {
-            startRes = await window.__PBCam.startVideo({ maxWidth: maxWN, bitrate: bitrateN, mirror: mirSave, filter: fkN, softSkin: skN });
+            startRes = await window.__PBCam.startVideo({ maxWidth: maxWN, bitrate: bitrateN, mirror: mirSave, filter: nlkN.filter, softSkin: nlkN.soft });
           } catch (e) { startRes = { ok: false }; }
           vg.busy = false;
           if (!startRes || !startRes.ok) {
@@ -92550,10 +92860,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }
           } catch (e) { }
         }
-        var tracks = vt.slice(0, 1).concat(vg.audio ? vg.audio.getAudioTracks() : []), mime = vgMime();
-        // Bitrate: crisp HD hardware H.264 on phones/iOS/Desktop; scaled down slightly for 60 s clips to keep file sizes friendly.
-        var low = vgLowPower(), QB = VG_Q[vgQuality()], baseBr = QB ? QB.br : (low ? 3200000 : 4800000);
-        var opts = { videoBitsPerSecond: vgMaxS() > 30 ? Math.round(baseBr * 0.65) : baseBr, audioBitsPerSecond: 128000 };
+        var tracks = vt.slice(0, 1).concat(vgMicTracks()), mime = vgMime();
+        if (vg.audio) camTracks = camTracks.concat(vg.audio.getAudioTracks());      // the microphone itself: the cleaned-up sound does not end with it
+        var opts = { videoBitsPerSecond: vgBitrate(), audioBitsPerSecond: 128000 };
         if (mime) opts.mimeType = mime;
         var rec;
         try { rec = new MediaRecorder(new MediaStream(tracks), opts); }
@@ -92589,7 +92898,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (blob.size > vgMaxBytes()) { vg.state = 'idle'; vgText('That message is too big', 'Please record a shorter one.'); vgUi(); await vgLive(); return; }
         vg.blob = blob; vg.url = URL.createObjectURL(blob); vg.state = 'review';
         try { if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (e) { }
-        var gbSee = gbPrefs.preview !== false, gbAgain = gbPrefs.retake !== false;      // Setup > Extras > Video guestbook > After recording
+        var gbSee = gbPrefs.preview !== false || !!vg.tune, gbAgain = gbPrefs.retake !== false;      // Setup > Extras > Video guestbook > After recording
         if (gbSee) {
           vgVideo.srcObject = null; vgVideo.style.transform = ''; vgVideo.src = vg.url; vgVideo.muted = false; vgVideo.controls = true; vgVideo.loop = true;
           try { await vgVideo.play(); } catch (e) { }
@@ -92631,6 +92940,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (vg.nativeRecording) return vgStopNative('user');
           vg.stopBy = 'user'; try { vg.rec.stop(); } catch (e) { } return;
         }
+        if (vg.tune && vg.state === 'review') { vgClearBlob(); vg.state = 'idle'; vgText(vgIdleTitle(), vgIdleSub()); await vgLive(); vgUi(); return; }
         if (vg.state === 'review' || vg.state === 'failed') return vgSave();
         if (vg.state === 'done') { vgClearBlob(); vg.qi++; vg.look = ''; vg.lookOpen = false; vg.dslrLiveFallback = false; vg.state = 'idle'; vgText(vgIdleTitle(), vgIdleSub()); await vgLive(); vgUi(); }
       }
@@ -92650,14 +92960,39 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function vgCamOptions() { return Array.from(cameraSelect.options).filter(function (o) { return o.value && o.value !== USB_CAM_ID; }); }
       // The microphone for the message. A kept one that has ended (another app took it) is dropped and asked for again.
       async function vgGetMic() {
-        if (vg.audio && vg.audio.getAudioTracks().every(function (t) { return t.readyState !== 'live'; })) { try { vg.audio.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } vg.audio = null; }
+        if (vg.audio && vg.audio.getAudioTracks().every(function (t) { return t.readyState !== 'live'; })) { try { vg.audio.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } vg.audio = null; vgMicChainClose(); }
         if (vg.audio) return;
         // Not waited for more than 8 s: a permission box nobody answers must not keep the guestbook from opening
         // (if the microphone arrives later it is still used, or let go of if it is not needed).
-        var p; try { p = navigator.mediaDevices.getUserMedia({ audio: true, video: false }); } catch (e) { return; }
+        var p; try {
+          p = navigator.mediaDevices.getUserMedia({ audio: gbMicConstraints(gbPrefs, vgMicId()), video: false })
+            .catch(function (e) { if (e && e.name === 'NotAllowedError') throw e; return navigator.mediaDevices.getUserMedia({ audio: true, video: false }); });      // the chosen microphone is unplugged
+        } catch (e) { return; }
         var got = await Promise.race([p.catch(function () { return null; }), new Promise(function (r) { setTimeout(function () { r('late'); }, 8000); })]);
-        if (got === 'late') { p.then(function (s) { if (vg.audio) s.getTracks().forEach(function (t) { t.stop(); }); else vg.audio = s; }).catch(function () { }); return; }
+        if (got === 'late') { p.then(function (s) { if (vg.audio) s.getTracks().forEach(function (t) { t.stop(); }); else { vg.audio = s; vgMicChain(); } }).catch(function () { }); return; }
         vg.audio = got || null;
+        await vgMicChain();
+      }
+      var VG_MIC_KEY = 'pb_vg_mic', vgMicSeq = 0;         // which microphone: this device only
+      function vgMicId() { try { return localStorage.getItem(VG_MIC_KEY) || ''; } catch (e) { return ''; } }
+      function vgMicChainClose() { vgMicSeq++; var m = vg.mic; vg.mic = null; if (m) m.close(); }
+      async function vgMicChain() {
+        vgMicChainClose();
+        if (!vg.audio) return;
+        var my = vgMicSeq, m = await gbAudioChain(vg.audio, gbPrefs, !!vg.tune);
+        if (my !== vgMicSeq || !vg.audio) { if (m) m.close(); return; }        // closed or changed meanwhile
+        vg.mic = m;
+      }
+      // What is recorded: the cleaned-up sound, or the microphone itself when there is nothing to do (or the sound engine is not running).
+      function vgMicTracks() {
+        if (vg.mic && vg.mic.running()) return vg.mic.stream.getAudioTracks();
+        return vg.audio ? vg.audio.getAudioTracks() : [];
+      }
+      async function vgMicRestart() {
+        if (!vgIsOpen() || vgUseNative() || vg.state !== 'idle') return;
+        vgMicChainClose();
+        if (vg.audio) { vg.audio.getTracks().forEach(function (t) { t.stop(); }); vg.audio = null; }
+        await vgGetMic();
       }
       // The picture must really be live. A camera that went dead or stayed muted (another app took it, a permission box
       // appeared, the phone slept) is opened again, the same camera the booth is set to.
@@ -92774,8 +93109,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // auto = by device (720p on ordinary phones, up to 1080p on strong devices, and a look steps down by itself if slow).
       // Otherwise the camera size w x h, the look's picture size (cap, px), and the video bitrate (30 s or less; 60 s uses 60 % of it).
       var VG_Q_KEY = 'pb_vg_quality';
-      var VG_Q = { smooth: { w: 854, h: 480, cap: 854, br: 1500000 }, sd: { w: 1280, h: 720, cap: 1280, br: 3200000 }, hd: { w: 1920, h: 1080, cap: 1920, br: 6000000 } };
+      var VG_Q = { smooth: { w: 854, h: 480, cap: 854, br: 1500000 }, sd: { w: 1280, h: 720, cap: 1280, br: 3200000 }, hd: { w: 1920, h: 1080, cap: 1920, br: 6000000 }, best: { w: 1920, h: 1080, cap: 1920, br: 12000000 } };
       function vgQuality() { try { var q = localStorage.getItem(VG_Q_KEY); return VG_Q[q] ? q : 'auto'; } catch (e) { return 'auto'; } }
+      // Bits per second: what the chosen quality asks for, but never more than fits in the largest file that can be saved (25 MB online,
+      // 80 MB on a laptop), so a long message is a little softer instead of "too big". 0.92: recorders overshoot a little.
+      function vgBitrate() {
+        var q = VG_Q[vgQuality()], best = vgQuality() === 'best', base = q ? q.br : (vgLowPower() ? 3200000 : 5500000);
+        if (vgMaxS() > 30 && !best) base *= 0.65;
+        return Math.round(Math.min(base, vgMaxBytes() * 8 * 0.92 / vgMaxS() - 128000));
+      }
       var vgFx = { on: false, raf: 0, vf: 0, last: 0, def: null, cv: null, ctx: null, small: null, lines: null, can: undefined, cap: 0, ms: 0, n: 0, warm: 0, forceOff: false, capTrack: null };
       // Only genuinely resource-constrained devices (<= 4 CPU cores or <= 3 GB RAM) use 720p Auto; modern phones, iOS devices and laptops record 1080p HD.
       function vgLowPower() {
@@ -92818,6 +93160,37 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return { n: 'Photo look', css: cssFallback, cssFallback: liveFilterCss(), lutKey: lk, fx: fx };
       }
       function vgLookDef(k) { return k === 'booth' ? vgBoothLook() : (VG_LOOKS[k] || null); }
+      // A look as the colour table needs it: its CSS part and / or its LUT.
+      function vgLookParts(d) {
+        d = d || {};
+        var lut = d.lutKey && typeof activeFilterLut === 'function' ? activeFilterLut(d.lutKey) : null;
+        return lut ? { css: d.cssFallback ? d.css : '', lut: lut } : { css: d.cssFallback || d.css || '', lut: null };
+      }
+      // iPad / iPhone app: the app draws the looks itself. With picture settings on, look and settings go to it as one colour table.
+      function vgNativeLook() {
+        var k = vgCurLook(), f = k === 'booth' ? (filterKey || 'none') : (k || 'none');
+        var soft = k === 'booth' ? !!softSkin : (k === 'beauty' || k === 'glow' || k === 'rose');
+        if (gbPicColourOn(gbPrefs.pic) && typeof window.__PBCam.setCustomLut === 'function') {
+          var p = vgLookParts(vgLookDef(k)); if (p.lut) p.css = '';             // (soft skin is the app's own step)
+          var l = gbPicLut(gbPrefs.pic, p), sig = 'gbpic@' + l.keySig;
+          if (_lastNativeLutSig !== sig) {
+            _lastNativeLutSig = sig;
+            window.__PBCam.setCustomLut({ id: 'gbpic', size: l.data.size, strength: 1, rgba: lutUint8ToBase64(lutToCubeRgbaBytes(l.data.bytes, l.data.size, 1)) });
+          }
+          return { filter: 'gbpic', soft: soft };
+        }
+        try { syncCustomLutToNative(f); } catch (e) { }
+        return { filter: f, soft: soft };
+      }
+      // DSLR movie: the camera records plain, so look and picture settings are put in while the laptop prepares the file.
+      function vgLookCube() {
+        try {
+          var d = vgLookDef(vgCurLook());
+          if (!gbPicColourOn(gbPrefs.pic) && !(d && (d.css || d.lutKey))) return '';
+          var l = gbPicLut(gbPrefs.pic, vgLookParts(d));
+          return lutToCubeText(l.data.bytes, l.data.size, 1, 'guestbook');
+        } catch (e) { return ''; }
+      }
       function vgLookHas(d) { return !!(d && (d.css || d.lutKey || (d.fx && d.fx.length))); }
       function vgCurLook() { return (gbPrefs.pick && vg.look) || gbPrefs.look || 'none'; }
       // Needs canvas filters and canvas recording (Chrome / Android WebView / Edge). Where missing, looks are simply not offered.
@@ -92879,6 +93252,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           w = cv.width; h = cv.height;
           var x = vgFx.ctx;
           var vgLutInfo = (d.lutKey && typeof activeFilterLut === 'function') ? activeFilterLut(d.lutKey) : null;
+          if (vgFx.pic) {
+            // The guestbook's own picture settings and the look in one table: drawn plain, then coloured once.
+            var pl = gbPicLut(vgFx.pic, vgLookParts(d)), grain = vgLutInfo && vgLutInfo.fx && vgLutInfo.fx.grain;
+            var pfx = { vig: 0, leakMode: 0, grain: grain ? grain / 255 : 0, seed: ((ts * 0.015) % 97) + 1, sharp: gbPicSharp(vgFx.pic) };
+            var put = function () { if (vgFx.flip) { x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(v, 0, 0, w, h); x.restore(); } else x.drawImage(v, 0, 0, w, h); };
+            if (!vgFx.cheap) put();
+            if (vgFx.cheap || typeof lutApplyToCanvasWebgl !== 'function' || !lutApplyToCanvasWebgl(cv, pl.data, pl.keySig, 1, false, pfx)) {
+              var fcss = (gbPicCss(vgFx.pic) + ' ' + (d.cssFallback || d.css || '')).trim();
+              if (fcss) x.filter = fcss;
+              put(); x.filter = 'none';
+            }
+          } else {
           // Only touch x.filter when a CSS filter is actually active (skip duplicate CSS when WebGL LUT will grade the frame).
           var cssStr = vgLutInfo ? (d.css && d.lutKey && !d.cssFallback ? '' : (d.css || '')) : (d.cssFallback || d.css || '');
           var hasCss = !!(cssStr && cssStr !== 'none');
@@ -92894,6 +93279,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               x.filter = 'none';
             }
           }
+          }
           if (d.fx && d.fx.length) d.fx.forEach(function (t) { vgLayer(x, w, h, t); });
           if (vgFx.capTrack && vg.state === 'recording') { try { vgFx.capTrack.requestFrame(); } catch (e) { } }
           // Skip the first 6 warm-up frames before measuring frame cost so GPU shader/texture startup doesn't falsely downscale HD.
@@ -92904,7 +93290,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             vgFx.n = 0; vgFx.ms = 0;
             var curCap = vgFx.cap || autoStartCap;
             if (curCap > floorCap) vgFx.cap = Math.max(floorCap, Math.round(curCap * 0.8));
-            else if (vgLookHas(d)) { vgFx.forceOff = true; showToast('Look switched off so HD video stays smooth on this device.', 4000); setTimeout(function () { try { vgLooksUi(); vgLookApply(); } catch (e) { } }, 0); }
+            else if (vgFx.pic && !vgFx.cheap) vgFx.cheap = true;          // slow graphics: the browser's own brightness / contrast instead of the table (no sharpening), before giving up
+            else if (vgLookHas(d) || vgFx.pic) { vgFx.forceOff = true; showToast('Look and picture settings switched off so HD video stays smooth on this device.', 4000); setTimeout(function () { try { vgLooksUi(); vgLookApply(); } catch (e) { } }, 0); }
           }
         } catch (e) { }
       }
@@ -92924,9 +93311,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // When using native DSLR 1080p movie mode, mirror is applied in FFmpeg — skip the 2D canvas loop unless a live visual look is active!
         var dslrNative = vgUseDslrMovie();
         var flip = !!(!dslrNative && gbPrefs.mirror && vgCanFilter() && vgMirror());
-        var on = !!(live && (vgLookHas(d) || flip));
+        var pic = gbPicOn(gbPrefs.pic) && !vgFx.forceOff && typeof HTMLCanvasElement.prototype.captureStream === 'function' ? gbPrefs.pic : null;
+        var on = !!(live && (vgLookHas(d) || flip || pic));
         if (vg.state === 'recording' && vgFx.on !== on) return;      // never switch the picture while recording
-        vgFx.def = on ? (d || {}) : null; vgFx.on = on; vgFx.flip = flip;
+        vgFx.def = on ? (d || {}) : null; vgFx.on = on; vgFx.flip = flip; vgFx.pic = on ? pic : null;
         cv.hidden = !on;
         vgVideo.style.opacity = on ? '0.001' : '';   // keep video decoding without double-compositing underneath canvas
         cv.style.transform = on && vgMirror() && !flip ? 'scaleX(-1)' : '';      // flipped in the picture itself, or only on screen
@@ -92978,6 +93366,75 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
       // ---- Video guestbook words and length, in Setup -> Extras ----
       function gbChanged() { gbPrefs = cleanGbPrefs(gbPrefs); try { vgRefresh(); } catch (e) { } if (typeof scheduleSetupSave === 'function') scheduleSetupSave(); }
+      // ---- Picture, sound and exposure: Setup > Camera > Settings > Video guestbook. "Record a test video" moves the same controls beside the picture ----
+      var GB_PIC_IDS = { bright: 'gbPicBright', contrast: 'gbPicContrast', color: 'gbPicColor', warm: 'gbPicWarm', sharp: 'gbPicSharp' };
+      function gbSlider(id, v, txt) { var e = vgEl(id); if (document.activeElement !== e || Number(e.value) !== v) e.value = String(v); e.parentNode.querySelector('output').textContent = txt; }
+      function gbTuneRefresh() {
+        Object.keys(GB_PIC_IDS).forEach(function (k) { var v = gbPrefs.pic[k]; gbSlider(GB_PIC_IDS[k], v, (v > 0 && k !== 'sharp' ? '+' : '') + v); });
+        gbSlider('gbMicVol', gbPrefs.mic, gbPrefs.mic + '%');
+        if (vgEl('gbNoise').value !== gbPrefs.noise) vgEl('gbNoise').value = gbPrefs.noise;
+        vgEl('gbLevel').checked = gbPrefs.level;
+        var nat = vgUseNative(), note = '';
+        vgEl('gbSharpRow').style.display = nat ? 'none' : '';
+        vgEl('gbSoundOpts').style.display = nat ? 'none' : ''; vgEl('gbSoundNative').style.display = nat ? '' : 'none';
+        if (nat && gbPicColourOn(gbPrefs.pic)) note = 'On the iPad app, looks keep their colours but not their glow, dark corners or bars while a picture setting is changed.';
+        else if (!nat && typeof HTMLCanvasElement.prototype.captureStream !== 'function') note = 'This browser cannot change the picture of a recording. Use Chrome, Edge or the app.';
+        vgEl('gbPicNote').textContent = note; vgEl('gbPicNote').style.display = note ? '' : 'none';
+        gbSetupPreview();
+        vgExpUi();
+      }
+      // The live view in Setup shows the video picture settings while the Video tab is open (near enough: the browser's own filters).
+      function gbSetupPreview() { var f = vgEl('scpFrame'); if (f) f.style.filter = vgCamVid && extraOn('video') ? gbPicCss(gbPrefs.pic) : ''; }
+      function gbTuneChanged() {
+        gbPrefs = cleanGbPrefs(gbPrefs); gbTuneRefresh();
+        try { if (vgIsOpen()) vgLookApply(); } catch (e) { }
+        if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+      }
+      async function gbMicList() {
+        try {
+          var l = (await navigator.mediaDevices.enumerateDevices()).filter(function (d) { return d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications'; });
+          var sel = vgEl('gbMicDev'), cur = vgMicId(); sel.replaceChildren();
+          [{ deviceId: '', label: 'Automatic' }].concat(l).forEach(function (d, i) { var o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || 'Microphone ' + i; sel.appendChild(o); });
+          sel.value = cur; if (sel.selectedIndex < 0) sel.value = '';
+        } catch (e) { }
+      }
+      function vgTuneStart() {
+        if (!vg.tune) return;
+        vgEl('vgTuneHost').appendChild(vgEl('gbTune')); vgEl('vgTuneHost').hidden = false; vgOverlay.classList.add('tuning');
+        gbTuneRefresh(); gbMicList();
+        if (vgUseNative()) return;
+        vgEl('gbMeterBox').style.display = '';
+        clearInterval(vg.meterT);
+        vg.meterT = setInterval(function () {
+          var m = vg.mic, v = m && m.running() ? m.meter() : 0, bar = vgEl('gbMeter');
+          bar.style.width = Math.round(v * 100) + '%'; bar.classList.toggle('hot', v > .85);
+          var t = !vg.audio ? 'No microphone found, or it is not allowed.' : gbPrefs.noise === 'strong' && m && !m.strong ? 'Strong is not available on this device. Standard is used.' : 'Say something: the bar should reach the middle.';
+          if (vgEl('gbMeterNote').textContent !== t) vgEl('gbMeterNote').textContent = t;
+        }, 90);
+      }
+      function vgTuneEnd() {
+        if (!vg.tune) return;
+        vg.tune = false; clearInterval(vg.meterT);
+        vgEl('gbTuneHome').appendChild(vgEl('gbTune')); vgEl('vgTuneHost').hidden = true; vgOverlay.classList.remove('tuning'); vgEl('gbMeterBox').style.display = 'none';
+        gbTuneRefresh();
+      }
+      vgEl('gbTuneBtn').addEventListener('click', async function () { await openVg({ tune: true }); if (!vgIsOpen()) { vg.tune = false; gbTuneRefresh(); } });
+      Object.keys(GB_PIC_IDS).forEach(function (k) { vgEl(GB_PIC_IDS[k]).addEventListener('input', function () { gbPrefs.pic[k] = Number(this.value); gbTuneChanged(); }); });
+      vgEl('gbPicReset').addEventListener('click', function () { gbPrefs.pic = gbCleanPic(null); gbTuneChanged(); });
+      vgEl('gbNoise').addEventListener('change', function () { gbPrefs.noise = this.value; gbTuneChanged(); vgMicRestart(); });
+      vgEl('gbLevel').addEventListener('change', function () { gbPrefs.level = this.checked; gbTuneChanged(); vgMicRestart(); });
+      vgEl('gbMicVol').addEventListener('input', function () { gbPrefs.mic = Number(this.value); gbTuneChanged(); if (vg.mic) vg.mic.setGain(gbPrefs.mic); });
+      vgEl('gbMicDev').addEventListener('change', function () { try { localStorage.setItem(VG_MIC_KEY, this.value); } catch (e) { } vgMicRestart(); });
+      VG_EXP_FIELDS.forEach(function (f) {
+        var el = vgEl(f[1]);
+        if (f[0] !== 'wb') el.addEventListener('input', function () { el.parentNode.querySelector('output').textContent = camSettingsFormat(f[0], vgExpList(f[0])[Number(el.value)][0]); });
+        el.addEventListener('change', function () { var o = vgExpWant(); o[f[0]] = f[0] === 'wb' ? Number(el.value) : vgExpList(f[0])[Number(el.value)][0]; vgExpSave(o); });
+      });
+      vgEl('gbExpOwn').addEventListener('change', function () { vgExpSave(this.checked ? vgExpPhoto() : {}, this.checked); });
+      vgCamModeInit();
+      function vgCamOpen() { goStep(4); vgEl('camSettingsTab').click(); vgCamMode(true); try { vgEl('camSetupTabs').scrollIntoView({ block: 'start' }); } catch (e) { } }
+      vgEl('gbCamLink').addEventListener('click', vgCamOpen);
+      gifTuneInit();
       vgEl('gbQuestions').addEventListener('input', function () { gbPrefs.questions = this.value.split(/\r?\n/); gbChanged(); vg.qi = 0; vgQUi(); });
       vgEl('gbLength').addEventListener('change', function () { gbPrefs.length = Number(this.value); gbChanged(); });
       vgEl('gbLook').addEventListener('change', function () { gbPrefs.look = this.value; gbChanged(); });
@@ -107218,7 +107675,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (tierFilter) {
           out = out.filter(function (k) { return layoutFitsTier(k, tierFilter); });
         }
-        return filterPaySize(out);
+        if (sessionPayDesigns() && !sessionPayLayouts()) return [];   // an option for chosen designs only: no separate custom frames category
+        return filterPaySize(out, -1);   // -1: custom frames follow the option's own frames, whichever design is open
       }
       function designSlotStandardKeys(slot, idx, tierFilter) {
         var keys = (idx === activeDesignIdx) ? guestChoiceKeys(null, false) : designSlotCandidateKeys(slot, idx);
@@ -107322,6 +107780,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             var b = document.createElement('button');
             b.type = 'button';
             b.className = 'gd-slot' + (i === activeDesignIdx ? ' on' : '');
+            b.dataset.gdId = slot.id || '';
             var curGuestCount = designSlotChoiceCount(slot, i);
             var badgeLay = (framesStandAlongsideDesigns() || sepFrames) ? designSlotFallbackLayout(slot) : slot.layout;
             var badgeText = curGuestCount > 1 ? (curGuestCount + ' layouts') : (LAYOUT_DEFS[badgeLay] ? LAYOUT_DEFS[badgeLay].name : '1 layout');
@@ -107392,6 +107851,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           });
           bar.appendChild(add);
         }
+        try { if (typeof refreshDesignPriceTags === 'function') refreshDesignPriceTags(); } catch (e) { }   // the ₱ of a payment option for this design
         if (renBtn) renBtn.hidden = !showExpanded;
         if (remBtn) remBtn.hidden = isSingle;
         if (clrBtn) clrBtn.hidden = isSingle;
@@ -107725,6 +108185,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (k === main || guestLayoutSet.indexOf(k) >= 0) addKey(k);
           });
         }
+        // A payment option for chosen layouts ("Only these designs, frames or layouts") brings those layouts with it, also when they are not ticked
+        // for guests in Setup, Layout. They are then cut down to the paid option's own list by filterPaySize() below.
+        var payLy = payDesignListed(activeDesignIdx) ? null : sessionPayLayouts();   // an option for this whole design adds nothing from other designs
+        if (payLy) payLy.forEach(function (k) {
+          if (!payLayoutKeyExists(k)) return;
+          if (isCustomFrameKey(k) && standAlone) return;   // custom frames are their own category there
+          addKey(k);
+        });
         var effTier = tierFilter || ((typeof payActive === 'function' && payActive() && payCfg && payCfg.dual && sessionTier) ? sessionTier : null);
         if (effTier === 'receipt') {
           // layoutTier(): B&W receipt layouts and frames tagged thermal are 'receipt'; colour receipts and photo layouts are 'photo'.
@@ -107777,7 +108245,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (k === main || gl.indexOf(k) >= 0) addKey(k);
         });
         keys = keys.filter(function (k) { return k === main || layoutAllowedForDesign(slot, k); });
-        var szKeys = filterPaySize(keys); if (szKeys.length) keys = szKeys;
+        var szKeys = filterPaySize(keys, idx); if (szKeys.length) keys = szKeys;
         return keys.length ? keys : [main];
       }
       function designSlotKeysForTier(slot, idx, tier) {
@@ -107985,16 +108453,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var cfKeys = sepFrames ? selectedCustomFrameKeys(effTier) : [];
         var includeDesigns = guestDesigns.length >= 2 || (sepFrames && cfKeys.length > 0);
         if (includeDesigns) {
+          var payDs = sessionPayDesigns(), payLyTop = sessionPayLayouts();
           guestDesigns.forEach(function (sl, i) {
+            var designPaid = !!(payDs && sl && payDs.indexOf(sl.id) >= 0);
+            if (payDs && !designPaid && !payLyTop) return;   // the paid option is for other designs
             var tks = sepFrames
               ? designSlotStandardKeys(sl, i, effTier)
               : (effTier ? designSlotKeysForTier(sl, i, effTier) : null);
             if (effTier && (!tks || !tks.length)) return;
-            // A design with no layout of the paid option's print size (Strips only / 4R only) is left out.
-            var paySz = sessionPaySize();
+            // A design with no layout of the paid option's print size (Strips only / 4R only) or own layouts is left out.
+            var paySz = sessionPaySize() || payLyTop || designPaid;
             if (paySz) {
               var szAll = tks || (sepFrames ? designSlotStandardKeys(sl, i, null) : designSlotCandidateKeys(sl, i));
-              var szFit = filterPaySize(szAll || []);
+              var szFit = filterPaySize(szAll || [], i);
               if (!szFit.length) return;
               if (tks) tks = szFit;
             }
@@ -108751,7 +109222,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                     }
                     break;
                   }
-                } else if (topOpts.length === 1 && sessionPaySize()) {
+                } else if (topOpts.length === 1 && (sessionPaySize() || sessionPayLayouts() || sessionPayDesigns())) {
                   // Only one design / frame group has the paid option's print size: use it, not the design that was open.
                   var onlyOpt = topOpts[0];
                   if (onlyOpt.kind === 'frame') key = 'frame:' + onlyOpt.frameId;
@@ -108789,13 +109260,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               if (typeof cashSend === 'function') { try { cashSend('session_cancel'); } catch (e) { } }
               return;
             }
-            // After picking a design or layout — or whenever the animated "Are you ready?" intro is enabled —
-            // show the Ready mirror & animated "Tap to start" beat before the countdown begins.
+            // Setup > "Show animated 'Are you ready?' screen" decides. On: after picking a design or layout (and always on a
+            // photo booth) the Ready mirror & "Tap to start" show before the countdown. Off: never, also after a pick.
             var hadPick = didPickTop || keys.length > 1;
             var canBackToPick = hadPick && guestReadyBackOn;
-            var wantReady = hadPick || (typeof readyIntroOn !== 'undefined' && readyIntroOn && boothType === 'photo');
+            var readyOff = typeof readyIntroOn !== 'undefined' && !readyIntroOn;
+            var wantReady = !readyOff && (hadPick || boothType === 'photo');
             sessRestartPending = false;
-            var sessRes = await startSession(wantReady ? false : skipReady, { canBack: canBackToPick });
+            var sessRes = await startSession(readyOff ? true : (wantReady ? false : skipReady), { canBack: canBackToPick });
             if (sessRes === '__back__' && canBackToPick) continue;
             if (sessRestartPending) {                 // the guest pressed Start over: back to Choose your layout (payment kept)
               sessRestartPending = false;      // no resetForNextGuest here: it clears the paid option, which picks the layouts shown
@@ -108981,6 +109453,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             prints: (pn >= 0 && pn <= 5) ? pn : null,
             // Print size guests may pick after paying for this option: '' = any, 'strip' = strips only, '4r' = 4R only.
             size: (o.size === 'strip' || o.size === '4r') ? o.size : '',
+            // Only these designs, frames or layouts (empty = anything): keys such as 'design:gd-1', 'frame:abc', 'strip', 'sheet:x'. One option per layout is how
+            // each layout gets its own price.
+            layouts: (Array.isArray(o.layouts) ? o.layouts : []).filter(function (k, i, a) {
+              return typeof k === 'string' && /^[A-Za-z0-9:_.-]{1,80}$/.test(k) && a.indexOf(k) === i;
+            }).slice(0, 60),
             printer: typeof o.printer === 'string' ? o.printer.replace(/[<>]/g, '').slice(0, 80) : ''
           };
         });
@@ -109436,6 +109913,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 var ico = opt.tier === 'receipt' ? '🧾' : (opt.tier === 'photo' ? '🎨' : '✨');
                 var lbl = opt.label || ('Option ' + (idx + 1));
                 var ph = opt.size === 'strip' ? 'Strips' : (opt.size === '4r' ? '4R' : payTierText(opt.tier));
+                // An option for chosen layouts names them ("1 Grid Shot Receipt", or "3 layouts") so each price reads as that layout's.
+                var lyKeys = payOptionLayoutKeys(opt);
+                if (lyKeys.length) { ph = payKeysLabel(lyKeys); if (ph.length > 24) ph = ph.slice(0, 23) + '…'; }
                 var note = payOptionNote(opt);
                 var balNote = '';
                 if (curCashBal > 0) {
@@ -110052,6 +110532,138 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var lk = !!(window.__PB && window.__PB.lockOpt);
         return lk ? 'Tip: use <b>Lock booth</b> below so guests can’t change the price or switch payments off.' : '';
       }
+      // ---- "Only these designs, frames or layouts" on a payment option: how each design / frame / layout gets its own price ----
+      // Every layout an option can be for, in Setup order: your frames, collages, then the built-in layouts.
+      function payLayoutChoiceKeys() {
+        var out = [];
+        var add = function (k) { if (k && out.indexOf(k) < 0) out.push(k); };
+        try {
+          if (boothType !== 'photo') return out;
+          // Guest designs (only when guests pick between 2 or more): an option for a design covers all of its layouts.
+          if (typeof guestDesigns !== 'undefined' && Array.isArray(guestDesigns) && guestDesigns.length >= 2) guestDesigns.forEach(function (sl) { if (sl && sl.id) add('design:' + sl.id); });
+          if (typeof orderedMyFrames === 'function') orderedMyFrames().forEach(function (f) { if (f) add('frame:' + f.id); });
+          if (typeof sheetPresets !== 'undefined' && Array.isArray(sheetPresets) && sheetPresets.length > 1) sheetPresets.forEach(function (p) { if (p) add('sheet:' + p.id); });
+          else add('framesheet');
+          LAYOUT_GROUPS.forEach(function (g) { g.keys.forEach(function (k) { if (LAYOUT_DEFS[k]) add(k); }); });
+        } catch (e) { }
+        return out;
+      }
+      // Does this layout suit the option's own Layouts allowed (Thermal / Coloured) and Print size choices?
+      function payLayoutFitsOption(k, opt) {
+        try {
+          if (/^design:/.test(k)) return true;
+          if (opt.tier === 'receipt' || opt.tier === 'photo') { if (!layoutFitsTier(k, opt.tier)) return false; }
+          if (opt.tier !== 'receipt' && (opt.size === 'strip' || opt.size === '4r') && layoutPaySize(k) !== opt.size) return false;
+        } catch (e) { }
+        return true;
+      }
+      // Does this layout still exist? (A frame or collage the renter deleted later must not be offered.)
+      function payLayoutKeyExists(k) {
+        try {
+          if (typeof k !== 'string' || !k) return false;
+          if (/^design:/.test(k)) return typeof guestDesigns !== 'undefined' && Array.isArray(guestDesigns) && guestDesigns.some(function (sl) { return !!sl && sl.id === k.slice(7); });
+          if (/^frame:/.test(k)) return typeof frameById === 'function' && !!frameById(k.slice(6));
+          if (/^sheet:/.test(k)) return typeof presetById === 'function' && !!presetById(k.slice(6));
+          if (k === 'framesheet') return true;
+          return typeof LAYOUT_DEFS !== 'undefined' && !!LAYOUT_DEFS[k];
+        } catch (e) { return false; }
+      }
+      // The option's chosen layouts that still exist (a deleted frame drops out by itself).
+      function payOptionLayoutKeys(opt) {
+        return (opt && Array.isArray(opt.layouts) ? opt.layouts : []).filter(payLayoutKeyExists);
+      }
+      // The name of a design, frame or layout an option can be for.
+      function payLayoutKeyName(k) {
+        if (/^design:/.test(k)) {
+          var di = (guestDesigns || []).findIndex(function (sl) { return !!sl && sl.id === k.slice(7); });
+          return (di >= 0 && guestDesigns[di].name) ? guestDesigns[di].name : ('Design ' + (di >= 0 ? di + 1 : 1));
+        }
+        return pickName(k);
+      }
+      // "3 designs", "3 layouts" or "3 choices" for several keys; the name itself for one.
+      function payKeysLabel(ks) {
+        if (ks.length === 1) return payLayoutKeyName(ks[0]);
+        var nd = ks.filter(function (k) { return /^design:/.test(k); }).length;
+        return ks.length + (nd === ks.length ? ' designs' : (nd === 0 ? ' layouts' : ' choices'));
+      }
+      function payLayoutsSummary(opt) {
+        var ks = payOptionLayoutKeys(opt);
+        if (!ks.length) return 'Everything';
+        return payKeysLabel(ks);
+      }
+      // After the option's Thermal / Coloured or Print size changes: drop ticked layouts that no longer suit it.
+      function payPruneLayouts(opt) {
+        if (opt && Array.isArray(opt.layouts)) opt.layouts = opt.layouts.filter(function (k) { return payLayoutFitsOption(k, opt); });
+      }
+      var payLayoutsOpen = {};        // option id -> the "Only these designs, frames or layouts" box is open (kept while the editor redraws)
+      function payLayoutsBoxHtml(opt, idx) {
+        var chosen = Array.isArray(opt.layouts) ? opt.layouts : [];
+        var keys = payLayoutChoiceKeys().filter(function (k) { return payLayoutFitsOption(k, opt) || chosen.indexOf(k) >= 0; });
+        var rowHtml = function (k) {
+          var meta;
+          if (/^design:/.test(k)) meta = '🖼 Design';
+          else {
+            var t = layoutTier(k), sz = layoutPaySize(k);
+            meta = t === 'receipt' ? '🧾 Thermal' : '🎨 Coloured';
+            if (t !== 'receipt' && (sz === 'strip' || sz === '4r')) meta += ' · ' + (sz === 'strip' ? 'Strips' : '4R');
+          }
+          return '<label class="pay-lay-row" style="display:flex; align-items:center; gap:8px; font-size:12px; padding:4px 0; cursor:pointer;">' +
+            '<input type="checkbox" class="pay-opt-lay" data-idx="' + idx + '" data-key="' + payEsc(k) + '"' + (chosen.indexOf(k) >= 0 ? ' checked' : '') + '>' +
+            '<span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + payEsc(payLayoutKeyName(k)) + '</span>' +
+            '<span style="color:var(--muted); font-size:11px; white-space:nowrap;">' + payEsc(meta) + '</span></label>';
+        };
+        // Three groups, each under its own heading when there is more than one: designs, customised frames, layouts.
+        var groups = [
+          { name: 'Designs', ks: keys.filter(function (k) { return /^design:/.test(k); }) },
+          { name: (typeof effectiveCustomFramesLabel === 'function' ? effectiveCustomFramesLabel() : 'Customised frames'), ks: keys.filter(function (k) { return /^frame:/.test(k); }) },
+          { name: 'Layouts', ks: keys.filter(function (k) { return !/^design:|^frame:/.test(k); }) }
+        ].filter(function (g) { return g.ks.length; });
+        var rows = [];
+        groups.forEach(function (g) {
+          if (groups.length > 1) rows.push('<div style="font-size:10px; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; color:var(--muted); margin:8px 0 2px;">' + payEsc(g.name) + '</div>');
+          g.ks.forEach(function (k) { rows.push(rowHtml(k)); });
+        });
+        return '<div>' +
+          '<details class="pay-opt-lay-box" data-id="' + payEsc(opt.id) + '"' + (payLayoutsOpen[opt.id] ? ' open' : '') + ' style="border:1px solid var(--line); border-radius:8px; padding:6px 8px;">' +
+          '<summary style="cursor:pointer; font-size:11px; font-weight:800; color:var(--muted);">Only these designs, frames or layouts: <span style="color:var(--ink);">' + payEsc(payLayoutsSummary(opt)) + '</span></summary>' +
+          '<p class="panel-hint" style="margin:6px 0;">Tick the design, frame or layout this option is for. A guest who pays for it only sees what you tick (a ticked design keeps all of its own layouts). Leave everything unticked to allow all.</p>' +
+          (rows.length ? rows.join('') : '<p class="panel-hint" style="margin:4px 0;">Nothing fits this option’s Thermal / Coloured and Print size choices.</p>') +
+          (chosen.length ? '<button type="button" class="action-btn pay-opt-lay-clear" data-idx="' + idx + '" style="margin-top:6px; font-size:11px; padding:3px 10px; height:auto;">Untick all</button>' : '') +
+          '</details></div>';
+      }
+      // A small price tag on each layout card in Setup, Layout, for layouts that a payment option is limited to ("₱39").
+      function payLayoutPriceTag(key) {
+        try {
+          if (!(payActive() && payCfg && payCfg.dual && Array.isArray(payCfg.options))) return '';
+          var prices = [];
+          payCfg.options.forEach(function (o) {
+            if (o && Array.isArray(o.layouts) && o.layouts.indexOf(key) >= 0 && prices.indexOf(o.price) < 0) prices.push(o.price);
+          });
+          return prices.map(peso).join(' / ');
+        } catch (e) { return ''; }
+      }
+      // The same small tag on each guest design button in Setup, Layout ("3 layouts · ₱60").
+      function refreshDesignPriceTags() {
+        try {
+          [].forEach.call(document.querySelectorAll('#guestDesignSlots .gd-slot[data-gd-id]'), function (b) {
+            var sm = b.querySelector('small'); if (!sm) return;
+            if (sm.dataset.base == null) sm.dataset.base = sm.textContent;
+            var tag = payLayoutPriceTag('design:' + b.dataset.gdId);
+            sm.textContent = sm.dataset.base + (tag ? ' · ' + tag : '');
+          });
+        } catch (e) { }
+      }
+      function refreshLayoutPriceTags() {
+        refreshDesignPriceTags();
+        try {
+          [].forEach.call(document.querySelectorAll('#layoutGrid .layout-btn[data-layout]'), function (b) {
+            var pp = b.querySelector('.lpaper'); if (!pp) return;
+            if (pp.dataset.base == null) pp.dataset.base = pp.textContent;
+            var tag = payLayoutPriceTag(b.dataset.layout);
+            pp.textContent = pp.dataset.base + (tag ? ' · ' + tag : '');
+          });
+        } catch (e) { }
+      }
       function renderPayOptionsEditor() {
         var box = document.getElementById('payOptionsList');
         if (!box) return;
@@ -110069,7 +110681,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var phText = payTierText(opt.tier);
           var tierShort = opt.tier === 'receipt' ? '🧾 Thermal' : (opt.tier === 'photo' ? '🎨 Coloured' : '✨ Any');
           var printsBadge = opt.prints === 0 ? 'Softcopy' : (typeof opt.prints === 'number' && opt.prints > 0 ? (opt.prints + ' print' + (opt.prints > 1 ? 's' : '')) : (payCfg.prints ? payCfg.prints + ' print' + (payCfg.prints > 1 ? 's' : '') : 'Default prints'));
-          var title = 'OPTION ' + optNum + ' · ' + peso(opt.price || 50) + ' · ' + printsBadge + ' · ' + tierShort + (opt.size === 'strip' ? ' · Strips' : (opt.size === '4r' ? ' · 4R' : ''));
+          var title = 'OPTION ' + optNum + ' · ' + peso(opt.price || 50) + ' · ' + printsBadge + ' · ' + tierShort + (opt.size === 'strip' ? ' · Strips' : (opt.size === '4r' ? ' · 4R' : '')) + (payOptionLayoutKeys(opt).length ? ' · ONLY ' + payLayoutsSummary(opt) : '');
           var canRemove = payCfg.options.length > 1;
           return '<div class="pay-opt-card" data-idx="' + idx + '" style="background:var(--panel-2,#f4efe7); border:1px solid var(--line); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px;">' +
             '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
@@ -110109,6 +110721,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               '</select>' +
               (opt.size ? '<p class="panel-hint" style="margin:4px 0 0;">After paying for this option, guests only see ' + (opt.size === 'strip' ? 'strip' : '4R') + ' templates and layouts.</p>' : '') +
               '</div>' : '') +
+            payLayoutsBoxHtml(opt, idx) +
             (printPrefs.voucherPrinter && opt.prints !== 0 ? '<div>' +
               '<label style="display:block; font-size:11px; color:var(--muted); margin-bottom:2px;">Printer for this option</label>' +
               '<select class="mini-select pay-opt-printer" data-idx="' + idx + '" style="width:100%; box-sizing:border-box;">' + voucherPrinterOptionsHtml(opt.printer || '') + '</select>' +
@@ -110185,6 +110798,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var pvpt = document.getElementById('payVoucherPrinterToggle');
         if (pvpt && typeof printPrefs !== 'undefined') pvpt.checked = !!printPrefs.voucherPrinter;
         renderPayOptionsEditor();
+        refreshLayoutPriceTags();
         updatePayMakeTier();
         var qf = document.getElementById('payQrFields'); if (qf) qf.hidden = !payQrOn();
         var vf = document.getElementById('payVoucherFields'); if (vf) vf.hidden = !payVoucherOn();
@@ -110840,9 +111454,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           } else if (target.classList.contains('pay-opt-tier')) {
             payCfg.options[idx].tier = target.value;
             payCfg.options[idx].placeholder = payTierText(target.value);
+            payPruneLayouts(payCfg.options[idx]);
             payChanged();
           } else if (target.classList.contains('pay-opt-size')) {
             payCfg.options[idx].size = (target.value === 'strip' || target.value === '4r') ? target.value : '';
+            payPruneLayouts(payCfg.options[idx]);
+            payChanged();
+          } else if (target.classList.contains('pay-opt-lay')) {
+            // "Only these designs, frames or layouts": tick / untick one for this option.
+            var lo = payCfg.options[idx], lk = target.dataset.key, lcur = Array.isArray(lo.layouts) ? lo.layouts.slice() : [], lat = lcur.indexOf(lk);
+            if (target.checked && lat < 0) lcur.push(lk); else if (!target.checked && lat >= 0) lcur.splice(lat, 1);
+            lo.layouts = lcur;
             payChanged();
           } else if (target.classList.contains('pay-opt-prints')) {
             payCfg.options[idx].prints = target.value === '' ? null : Math.max(0, Math.min(5, Math.floor(Number(target.value))));
@@ -110861,9 +111483,20 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             payChanged();
           }
         });
+        // Keeps the "Only these designs, frames or layouts" box open (or shut) while the editor redraws after every tick. The event does not bubble.
+        pol.addEventListener('toggle', function (e) {
+          var d = e.target;
+          if (d && d.classList && d.classList.contains('pay-opt-lay-box') && d.dataset.id) payLayoutsOpen[d.dataset.id] = !!d.open;
+        }, true);
         pol.addEventListener('click', function (e) {
           var go = e.target.closest('.pay-goto-print');
           if (go) { e.preventDefault(); try { switchTab('setup'); if (typeof goStep === 'function') goStep(8); } catch (err) { } return; }   // 8 = the Printer step
+          var layClr = e.target.closest('.pay-opt-lay-clear');
+          if (layClr) {
+            var li = Number(layClr.dataset.idx);
+            if (payCfg.options && payCfg.options[li]) { payCfg.options[li].layouts = []; payChanged(); }
+            return;
+          }
           var delBtn = e.target.closest('.pay-opt-del');
           if (!delBtn) return;
           var idx = Number(delBtn.dataset.idx);
@@ -114271,7 +114904,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
           reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, mallExtra: mallExtraRounds, mallTime: mallTimeLimitSec, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, sessUi: sessUiAuto ? 'auto' : sessUiPct, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
           shareStation: shareStationOn, shareStationHandoff: shareStationHandoff, shareStationPrivacy: shareStationPrivacy,
-          outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifThemeId: gifThemeId, gifCustomFrame: (typeof cleanGifCustomFrame === 'function' ? cleanGifCustomFrame(gifCustomFrame) : null), gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSplit: gifSplit, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
+          outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifThemeId: gifThemeId, gifCustomFrame: (typeof cleanGifCustomFrame === 'function' ? cleanGifCustomFrame(gifCustomFrame) : null), gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSplit: gifSplit, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifPic: gifPic, gifCam: gifCam, gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
           backdropPreset: pendingCustom ? 'custom' : backdropPreset, backdropColor: backdropColor, elementsChoice: elementsChoice,
           frameColorChoice: frameColorChoice, photoPlacement: photoPlacement, cropFocus: cropFocus,
           label: labelInput.value, font: currentFont, dateFont: currentDateFont, dateOn: dateOn, date: dateInput.value,
@@ -114546,6 +115179,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           gifFormat = (s.gifFormat === 'mp4') ? 'mp4' : 'gif';
           gifMp4Repeats = (['auto', '1', '2', '3'].indexOf(String(s.gifMp4Repeats)) >= 0) ? String(s.gifMp4Repeats) : 'auto';
           gifSplit = s.gifSplit === 'halves' ? 'halves' : 'off';
+          if (typeof gifCleanPic === 'function') gifPic = gifCleanPic(s.gifPic);
+          gifCam = s.gifCam === 'video' ? 'video' : 'photo';
           refreshGifLayoutUI();
           if ([4, 5, 6, 7].indexOf(Number(s.flipSec)) >= 0) { flipSec = Number(s.flipSec); var fsEl = document.getElementById('flipSecSelect'); if (fsEl) fsEl.value = String(flipSec); }
           if ([16, 24, 30, 40].indexOf(Number(s.flipFrames)) >= 0) { flipFrames = Number(s.flipFrames); var ffEl = document.getElementById('flipFramesSelect'); if (ffEl) ffEl.value = String(flipFrames); }
@@ -127124,6 +127759,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (n === 1 && textPaneShown()) { renderFontUI(); refreshThemePalette(); }
         if (n === 3) { queueLayoutThumbs(); try { refreshTierUI(); } catch (e) { } }
         else prewarmLayoutThumbs();
+        if (n === 5) { try { gifTuneRefresh(); } catch (e) { } }
         if (n === 6) { refreshPrintSummary(); devSyncLoad(); if (!rawFolderKey()) setSharePane('share', true); }
         if (n === 8) { try { mountPrintInline(); refreshStep4Printer(); applyTierPrinters(); schedulePrintThumb(); } catch (e) { } }
         if (n === 4) { try { camEnsureLive(); } catch (e) { } }
@@ -127949,7 +128585,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var s = snapshotSetup({ skipDesignSync: true });
         ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'mallExtra', 'mallTime', 'guestRestart', 'guestReadyBack', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'cdPos', 'cdOpacity', 'qrPop', 'qrPopDelay', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'attractPosterCardOn', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
         var liveDay = (typeof myFrames !== 'undefined' && Array.isArray(myFrames) && myFrames.some(function (fr) { return fr && Array.isArray(fr.fields) && fr.fields.some(function (fd) { return fd && /\{date\}/i.test(fd.t || ''); }); })) ? ('|' + todayISO()) : '';
-        return JSON.stringify(s) + '|' + (backgroundImg ? backgroundImg.src.length : 0) + '|' + labelInput.value + liveDay;
+        return JSON.stringify(s) + '|' + (backgroundImg ? backgroundImg.src.length : 0) + '|' + labelInput.value + liveDay + '|slotNo';
       }
       function setLayoutThumb(btn, url) {
         var im = btn.querySelector('img.lt-img');

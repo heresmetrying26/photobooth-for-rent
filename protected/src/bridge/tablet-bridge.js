@@ -866,7 +866,7 @@ async function buildAndPushTabletState() {
   // big QR code, Print and Done ('show'). The tablet follows the same two phases as the booth screen.
   const qrPopPhase = (!ed && result && qrPopOn && !shareStationOn && typeof qrPop !== 'undefined' && qrPop) ? (qrPop.phase || '') : '';
   const slots = T('QR codes', () => [...qrResults.querySelectorAll('.qr-result')], []);
-  const showQr = result && slots.length > 0 && !printFirstHolding && qrPopPhase !== 'wait';
+  const showQr = result && slots.length > 0 && !printFirstHolding && !hideQrOn && qrPopPhase !== 'wait';   // Setup "No QR" covers the tablet too
   const qrs = showQr ? T('QR codes', () => slots.map(sl => {
     const im = sl.querySelector('.qr-img');
     return {

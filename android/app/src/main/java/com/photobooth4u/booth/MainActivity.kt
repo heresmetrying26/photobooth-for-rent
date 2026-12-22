@@ -241,8 +241,28 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var boothLocked = false
 
     inner class LockBridge {
-        @android.webkit.JavascriptInterface fun setLocked(locked: Boolean) { boothLocked = locked }
+        @android.webkit.JavascriptInterface fun setLocked(locked: Boolean) {
+            val changed = boothLocked != locked
+            boothLocked = locked
+            if (changed) runOnUiThread { applyHomeLock(locked) }
+        }
         @android.webkit.JavascriptInterface fun isLocked(): Boolean = boothLocked
+    }
+
+    // Locked booth: ask Android to pin this app (screen pinning) so the Home and Recents buttons do nothing, even on a tablet whose
+    // Home app is not photobooth4u (a trial tablet, client 2026-12-21). Android shows its own "pin this app" prompt when this starts.
+    // Unlocking with the PIN lets go again. A guest who knows Android's unpin gesture (hold Back + Recents) can still leave: stopping
+    // that needs the tablet's Home app set to photobooth4u (Operator menu, Kiosk Home App) or a managed-device setup.
+    // Only called when the lock actually changes, so opening the app with the booth unlocked never asks Android for anything.
+    private fun applyHomeLock(locked: Boolean) {
+        try {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val pinned = am.lockTaskModeState != android.app.ActivityManager.LOCK_TASK_MODE_NONE
+            if (locked && !pinned) startLockTask()
+            else if (!locked && pinned) stopLockTask()
+        } catch (e: Throwable) {
+            Log.w("PBMainActivity", "Home lock not changed: ${e.message}")
+        }
     }
 
     inner class ScreenBridge {

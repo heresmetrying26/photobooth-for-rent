@@ -11,6 +11,9 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.200', date: '2026-12-22' },
+  { version: '1.1.199', date: '2026-12-21' },
+  { version: '1.1.198', date: '2026-12-21' },
   { version: '1.1.197', date: '2026-12-21' },
   { version: '1.1.196', date: '2026-12-18' },
   { version: '1.1.195', date: '2026-12-18' },
@@ -488,6 +491,62 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-22', title: 'iPad & iPhone 1.1.123: Epson L8050 prints 3R, 5×7 and the other sizes over Wi-Fi, and shot numbers on design previews', for: ['ipad'], ipad: '1.1.123',
+    items: [
+      '🖨️ Epson L8050 over Wi-Fi: 3R (3.5×5), 5×7, postcard, 4×7 wide, 8×10, A4 and Letter now go out to the printer the same way 4R does. Before, only 4R came out and the other sizes did not print. A5 prints too, with a white margin.',
+      '🧪 Please print one test of each size you use before an event: 3R and 5×7 first, then the bigger sizes. If a picture is a little off-centre or an edge is trimmed, send us a photo of the print with the paper size written next to it.',
+      '📄 Load the matching paper for the size you pick, shiny side up in the rear feeder. 6×8 is not covered yet.',
+      '🔢 Shot numbers on previews: the sample pictures of ready designs and custom frames now show a small number in each photo box, so you can see which shot goes where. This is for layouts with two or more shots. A frame’s own artwork or text can cover a number.',
+      '📲 To get it, install this iPad app over the old one with Sideloadly. Your frames, photos and activation stay. The iPad + Epson L8050 guide has the steps.'
+    ]
+  },
+  {
+    date: '2026-12-22', title: 'Desktop 1.1.200 & Website: quicker start with saved Photographer Desk photos', for: ['website', 'app'], app: '1.1.200',
+    items: [
+      '⚡ Quicker start: photos left on the Photographer Desk from an earlier event now load much faster when you open the booth. The first opening after this update still takes a little longer, one time only.',
+      '📷 Opening camera now shows on screen while the camera is starting.',
+      '🌙 On lighter laptops such as a Surface Pro, extra low-light processing is now off to keep the booth light. If webcam photos look grainy in a dim room, open Setup, then Camera, then Webcam Image & Focus Controls, and tick Multi-frame low-light stacking.'
+    ]
+  },
+  {
+    date: '2026-12-21', title: 'Desktop 1.1.199, Android 1.2.119, iPad & iPhone 1.1.122 & Website: a different price for each design, frame or layout', for: ['website', 'app', 'android', 'ipad'], app: '1.1.199', android: '1.2.119', ipad: '1.1.122',
+    items: [
+      '💰 A different price for each design, frame or layout: in Setup, open Session, then Payments, and turn on Multiple payment options. On an option, open Only these designs, frames or layouts and tick the one it is for. Add one option for each, give each its own price, and guests tap the option they want, pay that price and go straight to that design, frame or layout.',
+      '💰 Example: add an option called 1 Grid Receipt at 39 and tick that frame, then an option called 2 Grid Receipt at 45 and tick the other frame. A ticked design keeps all of its own layouts, so a Wedding design can have one price and a Birthday design another.',
+      '🏷️ Easy to check: the layout cards and the design buttons in Setup show the price next to them, and on the pay screen each option shows what it is for.',
+      '🖼️ An option with several things ticked shows guests only those to choose from. An option with nothing ticked works as before and lets guests use anything.',
+      '👆 Guests pay before they choose a design or layout, so the price is picked by tapping the option on the pay screen.'
+    ]
+  },
+  {
+    date: '2026-12-21', title: 'Desktop 1.1.198, Android 1.2.118 & iPad & iPhone 1.1.121: Epson L8050 prints sharper and no longer smear sideways, and Android keeps its camera after Home', for: ['app', 'android', 'ipad'], app: '1.1.198', android: '1.2.118', ipad: '1.1.121',
+    items: [
+      '🖨️ Epson L8050 smearing fixed (iPad and laptop app): on 4×6 prints sent straight to the printer, rows of text and picture could smear sideways with broken borders beside them. This is fixed.',
+      '🖨️ Sharper Epson L8050 on iPad: 4×6 photos are now prepared at a finer 600 dpi for the printer and lightly sharpened, so prints stay closer to what you see on screen. Draft quality, Simple mode, iPads with 3 GB of memory and other paper sizes stay as before.',
+      '📱 Android camera after Home: when you press Home and come back to the booth, the camera picture now returns by itself. The booth keeps trying for about a minute instead of giving up after a few seconds.',
+      '🔒 Android locked booth: when the booth is locked with its PIN, the tablet now pins the booth, so Home and Recents do nothing until the PIN is entered. Android shows its own “pin this app” message each time the booth locks.'
+    ]
+  },
+  {
+    date: '2026-12-21', title: 'Desktop 1.1.198, Android 1.2.118, iPad & iPhone 1.1.121 & Website: video guestbook with its own brightness, colour and noise removal, GIF picture settings, and a truer live view', for: ['website', 'app', 'android', 'ipad'], app: '1.1.198', android: '1.2.118', ipad: '1.1.121',
+    items: [
+      '🎥 Own picture settings: Setup, Camera, Settings now has two tabs, Photo and Video. The Video tab has Brightness, Contrast, Colour, Cool / warm and Sharpness, and the live view above shows each change. They change video messages only, never your photos. Tap Record a test video to try it without saving.',
+      '🎙️ Clearer voices: choose Off, Standard or Strong noise removal. Strong keeps the voice and takes out most music, air-con and crowd noise. You can also raise the microphone volume and choose which microphone to use. On the iPad app the sound settings do not apply yet.',
+      '✨ Best quality: a new video quality choice for 1080p with more detail and larger files. Long messages adjust by themselves so they still fit and save.',
+      '🎞️ GIFs get their own picture settings too: Setup, Extras, Output mode now has Brightness, Contrast, Colour and Cool / warm for the photos inside the GIF, with a preview from your camera. Prints and saved photos do not change.',
+      '📷 USB cameras in the laptop app (1.1.198) get two more things: sliders for a separate shutter, aperture, ISO and white balance for video messages, and the chosen look saved in Full HD camera videos.',
+      '🎞️ Moving GIFs too dark when you use a flash? With a USB camera you can set Moving GIFs use to Video settings. The camera uses your video settings during the countdown, then goes back to your photo settings before each photo. Use a countdown of 5 seconds or more. This works in the laptop app 1.1.198.',
+      '💡 Automatic live view brightness is now off, so the live view shows what your camera is really set to. If your booth is dark or uses a flash and you want it back, open Setup, Camera, Settings and tap Auto setup under Brighter live view. An ISO you set yourself is kept.'
+    ]
+  },
+  {
+    date: '2026-12-21', title: 'Desktop 1.1.198, Android 1.2.118, iPad & iPhone 1.1.121 & Website: “Are you ready?” and “No QR” now follow your Setup on every screen', for: ['website', 'app', 'android', 'ipad'], app: '1.1.198', android: '1.2.118', ipad: '1.1.121',
+    items: [
+      '✅ “Are you ready?” switch fixed: when “Show animated Are you ready? screen” is off in Setup, Session, the screen no longer appears after guests pick a layout or design. The countdown starts straight away. Guests also skip the Change layout button and the filters on that screen, so keep it on if you want those before the first photo.',
+      '✅ “No QR” now covers the guest screen: when you choose a No QR option in Setup for the photo-ready screen, the QR code is also hidden on a second monitor or a tablet used as the guest screen. Before, only the main booth screen hid it. Both fixes are in the laptop app 1.1.198, Android 1.2.118 and iPad 1.1.121.'
+    ]
+  },
   {
     date: '2026-12-21', title: 'Desktop 1.1.197: faster roving photo queue, sharper Windows Epson L8050 prints, natural print colour, “OK to post” folder, and guest list & ratings', for: ['app'], app: '1.1.197',
     items: [

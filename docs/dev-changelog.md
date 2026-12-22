@@ -4,6 +4,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-22 - Shot numbers on sample previews (website; apps on next release)
+
+- **Request:** a client wants ready designs and customised frames to show which box each shot goes in.
+- **Change (`protected/src/booth.src.html`):** drawn sample shots carry `_slotNo`; `drawImageCover` draws a small number near the bottom of the box (`drawSlotNumber`). Only for layouts with 2 or more shots, never on camera photos. `layoutDesignSig` changed so saved layout thumbnails redraw.
+- **Known:** frame artwork or text over the bottom of a photo box can hide its number.
+
 ## 2026-12-22 - Laggy booth on a Surface Pro 5: saved desk previews, camera changes (Desktop 1.1.200 & website)
 
 - **Symptom:** client report of lag after opening the app with the last event's photos still on the Photographer desk, and a few seconds with no feedback while the camera opened.

@@ -61163,6 +61163,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
 
       // ---- Canvas compositing ----
+      // Preview only: a small shot number near the bottom of a photo box, so people see which box each shot goes in.
+      // Only the drawn sample photos carry _slotNo (see sampleShot), so it can never appear on a guest's photo or print.
+      function drawSlotNumber(ctx, n, x, y, w, h) {
+        var m = Math.min(w, h), r = m * 0.14;
+        if (!(r > 0)) return;
+        var cx = x + w / 2, cy = y + h - r - m * 0.08;
+        ctx.save();
+        ctx.shadowColor = 'transparent';
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(20,16,12,.45)'; ctx.fill();
+        ctx.lineWidth = r * 0.12; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 ' + (r * 1.3) + 'px sans-serif';
+        ctx.fillText(String(n), cx, cy + r * 0.08);
+        ctx.restore();
+      }
       function drawImageCover(ctx, img, x, y, w, h, focus) {
         if (BOX_PROBE && BOX_PROBE.set.has(img)) { if (!BOX_PROBE.aspect) BOX_PROBE.aspect = w / h; if (BOX_PROBE.per && !BOX_PROBE.per.has(img)) BOX_PROBE.per.set(img, w / h); }
         if (!pbDrawableReady(img) || !(w > 0) || !(h > 0)) return;
@@ -61211,7 +61227,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (nt && nt.width && nt.height) { ctx.drawImage(nt, 0, 0, nt.width, nt.height, x, y, w, h); return; }
         }
         // Stepped halving shrink for high-res shots drawn into smaller output/receipt boxes (avoids 1-step aliasing).
-        if (!BOX_PROBE && (receiptPrintGrey || isOutputTarget(ctx.canvas) || (ctx.canvas && ctx.canvas._stepShrink))) {
+        if (!BOX_PROBE && !img._slotNo && (receiptPrintGrey || isOutputTarget(ctx.canvas) || (ctx.canvas && ctx.canvas._stepShrink))) {
           let k = 1; try { const m = ctx.getTransform(); k = Math.hypot(m.a, m.b) || 1; } catch (e) { }
           const tw = Math.max(1, Math.round(w * k)), th = Math.max(1, Math.round(h * k));
           if (sw > tw * 2 && sh > th * 2) {
@@ -61236,6 +61252,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+        if (img._slotNo && !BOX_PROBE) drawSlotNumber(ctx, img._slotNo, x, y, w, h);
       }
 
       // "Whole photo": the entire shot fits inside the box (nothing trimmed); the
@@ -66219,6 +66236,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           else applyFilterToCanvas(c);
         }
         c._isShot = true;
+        if (n) c._slotNo = n;
         return c;
       }
       // A frame from the live camera, without the filter (the preview adds it).
@@ -66258,8 +66276,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const effFk = cmpOrig ? 'none' : (filterKey || '');
         const effSoft = cmpOrig ? 0 : (softSkin ? 1 : 0);
         const baseKey = effFk + '|' + effSoft + '|' + ds;
-        const key = cw + 'x' + ch + '|' + baseKey;
         const need = Math.max(0, Number(count) || 0);
+        const key = cw + 'x' + ch + '|' + baseKey + (need > 1 ? '|numbered' : '');
         if (!BOX_PROBE) {
           if (_phCache.baseKey !== baseKey || _phCache.sample !== previewSample) {
             _phCache = { key: '', baseKey: baseKey, sample: previewSample, list: [], buckets: Object.create(null), order: [] };
@@ -128546,7 +128564,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var s = snapshotSetup({ skipDesignSync: true });
         ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'mallExtra', 'mallTime', 'guestRestart', 'guestReadyBack', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'cdPos', 'cdOpacity', 'qrPop', 'qrPopDelay', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'attractPosterCardOn', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
         var liveDay = (typeof myFrames !== 'undefined' && Array.isArray(myFrames) && myFrames.some(function (fr) { return fr && Array.isArray(fr.fields) && fr.fields.some(function (fd) { return fd && /\{date\}/i.test(fd.t || ''); }); })) ? ('|' + todayISO()) : '';
-        return JSON.stringify(s) + '|' + (backgroundImg ? backgroundImg.src.length : 0) + '|' + labelInput.value + liveDay;
+        return JSON.stringify(s) + '|' + (backgroundImg ? backgroundImg.src.length : 0) + '|' + labelInput.value + liveDay + '|slotNo';
       }
       function setLayoutThumb(btn, url) {
         var im = btn.querySelector('img.lt-img');

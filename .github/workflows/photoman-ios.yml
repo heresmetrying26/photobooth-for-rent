@@ -41,6 +41,22 @@ jobs:
           APP="$(find build/Build/Products -name 'photobooth4u.app' -type d | head -n 1)"
           codesign -s - -f "$APP"
           node desktop/scripts/e2e-photoman.mjs ios "$APP" e2e-out
+      - name: Why it stopped (only when the test failed)
+        if: failure()
+        run: |
+          sleep 20
+          ls ~/Library/Logs/DiagnosticReports/ | head
+          for f in ~/Library/Logs/DiagnosticReports/photobooth4u*; do [ -f "$f" ] && { python3 - "$f" <<'PY'
+          import json,sys
+          body=open(sys.argv[1]).read().split('\n',1)[1]
+          j=json.loads(body)
+          print('CRASH', j.get('exception'), j.get('termination'), j.get('asi'))
+          imgs=j.get('usedImages',[])
+          for fr in j['threads'][j.get('faultingThread',0)]['frames'][:25]:
+              print('CRASH', imgs[fr['imageIndex']].get('name'), fr.get('symbol'), fr.get('sourceFile',''), fr.get('sourceLine',''))
+          PY
+          break; }; done
+          xcrun simctl spawn booted log show --last 4m --style compact --predicate 'process == "photobooth4u" AND (eventMessage CONTAINS[c] "PBTEST" OR eventMessage CONTAINS[c] "fatal" OR eventMessage CONTAINS[c] "exception")' | tail -30
       - if: always()
         uses: actions/upload-artifact@v4
         with:

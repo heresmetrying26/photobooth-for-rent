@@ -197,6 +197,9 @@ try {
 } catch (e) {
   await shot('fail.png');
   stop();
+  try {                                   // what the screen showed, for the log
+    console.log('STATE ' + await js("JSON.stringify({url:location.href.slice(0,80),ready:document.readyState,flag:window.__PB_PHOTOMAN,ios:!!(window.__PB&&window.__PB.ios),local:!!window.__PBLocal,extras:window.__PB&&window.__PB.extras,pmCam:!!document.getElementById('pmCam')&&!document.getElementById('pmCam').hidden,desk:!!document.getElementById('deskOverlay')&&!document.getElementById('deskOverlay').hidden,errors:window.__pmErrors,text:(document.body&&document.body.innerText||'').replace(/\\s+/g,' ').slice(0,300)})"));
+  } catch (x) { console.log('STATE unavailable: ' + x.message); }
   console.log('FAIL: ' + e.message + '\nPage errors: ' + errors.join(' | ') + '\n--- app log ---\n' + log.slice(-3000));
   process.exit(1);
 }

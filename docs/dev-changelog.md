@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - iOS Sharing Station: the next video waits (360 Arm Cam iOS 1.0.15; NOT tested on an iPhone or iPad)
+
+- **Was:** every new file called `openModal(newest)`, replacing the popup a guest was scanning and clearing what they typed. In Gallery mode a file that arrived behind a popup stayed out of the grid. Two videos saved within 8 s were grouped as one session.
+- **Now (`ios/photobooth4u/station.html`):** other sessions wait in `waiting` until Done, close, the ready button or the 35 s countdown. Two `video` items need the same number to group. The iPad booth app uses the same page.
+- **Checked:** headless Chrome with a stand-in list (16 checks: back to back, double tap, countdown, photo sessions, Gallery, deleted and old files).
+- **Not changed:** the Android and web station pages.
+
 ## 2026-12-23 - Guests can be offered customised frames only (not released yet)
 
 - **Client:** Classic strip could not be unticked, so it was always offered and the frames were grouped as Customised frames.

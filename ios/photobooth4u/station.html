@@ -241,12 +241,36 @@
     }
 
     /* Floats over the video corner, so it takes no room in the popup's share column */
-    .pending-note {
-      display: none;
+    .corner-stack {
       position: absolute;
       top: 12px;
       left: 12px;
       z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      pointer-events: none
+    }
+
+    /* The next guest's video is waiting behind this popup */
+    .ready-btn {
+      display: none;
+      pointer-events: auto;
+      padding: 11px 18px;
+      border: 0;
+      border-radius: 999px;
+      background: #ffd60a;
+      color: #18161D;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, .5)
+    }
+
+    .pending-note {
+      display: none;
       padding: 7px 14px;
       border-radius: 999px;
       background: rgba(24, 22, 29, .92);
@@ -834,7 +858,10 @@
   <div class="modal-overlay" id="modal">
     <div class="modal">
       <button type="button" class="close-btn" id="mClose">✕</button>
-      <div class="pending-note" id="mPending"></div>
+      <div class="corner-stack">
+        <button type="button" class="ready-btn" id="mReady"></button>
+        <div class="pending-note" id="mPending"></div>
+      </div>
       <div class="modal-media" id="mMedia"></div>
       <div class="modal-share">
         <h2 id="mShareTitle">Scan to save</h2>
@@ -890,7 +917,11 @@
     // Guests/operators can also toggle Gallery Mode anytime via the header button or ?gallery=1.
     var isGalleryMode = /[?&](gallery=1|mode=gallery)\b/i.test(location.search);
     var privacyOnly = !isGalleryMode;
-    var hasLoaded = false, lastKnownTop = null;
+    var hasLoaded = false;
+    // Back-to-back guests: a new video never replaces the one on screen. It waits here, oldest first and one per
+    // session, until that popup is closed, times out, or someone taps the "ready" button.
+    var waiting = [], nextTimer = null, gridStale = false, openedAt = 0;
+    var seenNames = Object.create(null), topMtime = 0;
     var emptyPollCount = 0;
 
     function applyStationViewMode() {
@@ -1012,8 +1043,64 @@
       });
     }
 
+    function findFile(name) { return files.find(function (x) { return x.name === name; }); }
+
+    function sameSession(a, b) {
+      if (getSessionPrefix(a.name) === getSessionPrefix(b.name)) return true;
+      // A print, its GIF and solo shots are saved seconds apart. Two 360 videos with different numbers are two guests.
+      if (a.kind === 'video' && b.kind === 'video') return false;
+      return Math.abs((a.mtime || 0) - (b.mtime || 0)) < 8000;
+    }
+
+    // Drops this session, and anything deleted since, from the waiting line.
+    function dropWaiting(it) {
+      waiting = waiting.filter(function (name) {
+        var f = findFile(name);
+        return !!f && !(it && sameSession(it, f));
+      });
+    }
+
+    function renderReady() {
+      var btn = document.getElementById('mReady');
+      var first = waiting.length ? findFile(waiting[0]) : null;
+      btn.style.display = first ? 'block' : 'none';
+      if (!first) return;
+      var word = first.kind === 'video' ? 'video' : first.kind === 'guestbook' ? 'message' : 'photo';
+      btn.textContent = waiting.length === 1
+        ? '✨ Next ' + word + ' ready: tap to see'
+        : '✨ ' + waiting.length + ' more ready: tap for the next';
+    }
+
+    function showNextWaiting() {
+      clearTimeout(nextTimer);
+      nextTimer = null;
+      if (activeItem) return;
+      dropWaiting(null);
+      var next = waiting.length ? findFile(waiting[0]) : null;
+      if (next) openModal(next);
+    }
+
+    // Files not listed before. Same session as the popup: refresh it. Another guest: wait in line.
+    function takeArrivals(arrivals) {
+      arrivals.sort(function (a, b) { return (a.mtime || 0) - (b.mtime || 0); });
+      arrivals.forEach(function (f) {
+        if (activeItem ? sameSession(activeItem, f) : !waiting.length) {
+          openModal(f);
+          return;
+        }
+        var i = waiting.findIndex(function (name) { var w = findFile(name); return !!w && sameSession(w, f); });
+        if (i < 0) waiting.push(f.name);
+        else waiting[i] = f.name;
+      });
+      dropWaiting(activeItem);
+      renderReady();
+    }
+
     function openModal(it, sessionItems) {
       activeItem = it;
+      openedAt = Date.now();
+      dropWaiting(it);
+      renderReady();
       var m = document.getElementById('modal');
       var med = document.getElementById('mMedia');
       var qr = document.getElementById('mQr');
@@ -1023,9 +1110,7 @@
       var shareDescription = document.getElementById('mShareDescription');
       var pillsBox = document.getElementById('mSessionPills');
 
-      var items = sessionItems || (files && files.filter(function (f) {
-        return getSessionPrefix(f.name) === getSessionPrefix(it.name) || Math.abs((f.mtime || 0) - (it.mtime || 0)) < 8000;
-      })) || [it];
+      var items = sessionItems || (files && files.filter(function (f) { return sameSession(it, f); })) || [it];
 
       var sessionPrefix = getSessionPrefix(it.name);
       var sessionUrl = it.sessionUrl ? (location.origin + it.sessionUrl) : (location.origin + '/e/' + SLUG + '/s/' + encodeURIComponent(sessionPrefix));
@@ -1113,7 +1198,13 @@
         document.getElementById('standbyView').style.display = 'flex';
         document.getElementById('stGrid').style.display = 'none';
         document.getElementById('stControls').style.display = 'none';
+      } else if (gridStale) {
+        render();
       }
+      gridStale = false;
+      // A short gap, so a double tap on Done cannot skip the next guest and they see that the popup changed.
+      clearTimeout(nextTimer);
+      nextTimer = waiting.length ? setTimeout(showNextWaiting, 600) : null;
     }
 
     function resetTimer() {
@@ -1413,6 +1504,11 @@
 
     document.getElementById('mClose').addEventListener('click', closeModal);
     document.getElementById('mDone').addEventListener('click', closeModal);
+    document.getElementById('mReady').addEventListener('click', function () {
+      if (Date.now() - openedAt < 600) return; // a double tap must not jump over a guest
+      closeModal();
+      showNextWaiting();
+    });
     document.getElementById('modal').addEventListener('click', function (e) {
       if (e.target === this) closeModal();
     });
@@ -1473,7 +1569,9 @@
             SLUG = j.slug;
             files = [];
             hasLoaded = false;
-            lastKnownTop = null;
+            seenNames = Object.create(null);
+            topMtime = 0;
+            waiting = [];
             emptyPollCount = 0;
             var wb = document.getElementById('wrongEventBar');
             if (wb) wb.style.display = 'none';
@@ -1521,22 +1619,25 @@
           }
 
           if (changed || isFirst) {
-            if (isGalleryMode && !activeItem) render();
-            if (newest) {
-              var isFresh = newest.mtime && (Date.now() - newest.mtime < 120000); // taken within last 2 mins
-              var isNewArrival = !lastKnownTop || newest.name !== lastKnownTop;
-
-              if (isNewArrival) {
-                lastKnownTop = newest.name;
-                if (!isFirst) {
-                  playChime();
-                  openModal(newest);
-                } else if (isFresh) {
-                  // Opened station right after session: auto-show current session!
-                  openModal(newest);
-                }
-              }
+            if (isGalleryMode) {
+              if (activeItem) gridStale = true;
+              else render();
             }
+            // New = not listed before and not much older than what was (old files copied in later never pop up).
+            var arrivals = files.filter(function (f) { return !seenNames[f.name] && (f.mtime || 0) >= topMtime - 180000; });
+            files.forEach(function (f) {
+              seenNames[f.name] = true;
+              topMtime = Math.max(topMtime, f.mtime || 0);
+            });
+            if (isFirst) {
+              // Opened station right after a session (taken within last 2 mins): show it.
+              if (newest && newest.mtime && Date.now() - newest.mtime < 120000) openModal(newest);
+            } else if (arrivals.length) {
+              playChime();
+              takeArrivals(arrivals);
+            }
+            dropWaiting(null); // a deleted video leaves the line
+            renderReady();
           }
         }
       } catch (e) { }

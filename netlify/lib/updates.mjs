@@ -515,6 +515,7 @@ export const NOTES = [
       '⏱️ Clips of 2 to 5 seconds work best. If a clip is longer, its first 5 seconds are used. For tall videos, make it 1080 × 1920.',
       '🎵 If your clip has its own sound, your music plays only during the spin. If the clip is silent, your music plays over it too.',
       '🖼️ Previews on the Sharing Station now show the middle of each video, so guests can still find theirs when every video starts with the same intro.',
+      '📺 Sharing Station: the next guest’s video no longer takes over the screen while someone is still scanning. It moves on when they tap Done or Next video ready, or when the countdown ends.',
       '📷 The 0.5× button stays readable on small iPhones, and the app now tells you if the 0.5× camera could not start.',
       '⬇️ Fixed: Check for Update could offer the main photobooth4u app (1.1.124) instead of the 360 Arm Cam. Please do not install that one over your 360 app.',
       '🐢 If your music sounds slow in videos recorded at 120 FPS with version 1.0.13 or older, this update fixes that too.',

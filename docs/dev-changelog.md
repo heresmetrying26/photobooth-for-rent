@@ -16,6 +16,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Previews:** station, event page and Event videos stills now come from the middle of the video, or every guest would show the same intro.
 - **Checked:** `SpinRenderer.swift` type-checked and its timeline run on Linux (Swift 5.10) with stand-ins for AVFoundation / Core Image: 9 mixes of look, sound and clips, spin frames identical with and without clips, plus retry, missing, unreadable, too long, too short and silent clips. The other Swift files were only parsed.
 
+## 2026-12-23 - 360 with iPhone + laptop: 0.5x after scanning the QR (not released yet; NOT compiled in Xcode, NOT tested on an iPhone)
+
+- **Why (client, Messenger):** only the normal back camera after scanning the laptop QR. Not confirmed with her yet; likely cause: the QR was scanned with the iPhone Camera app, which opens the 360 Send web page. Its Record now is `<input capture>` (UIImagePickerController), which offers no 0.5x as far as we know. The Simple mode hint told people to scan that way.
+- **Send page (Laptop app):** on iPhone / iPad a card explains it and opens the app with `pb4uarm://pair?u=<send address>`.
+- **360 Arm Cam (standalone app only):** URL scheme `pb4uarm`; `acceptPairLink` takes private network addresses only, switches to Laptop Desk and pairs. An older app version does not know the link (Safari shows an error).
+- **App:** 0.5x keeps its width on small iPhones; if the ultra-wide camera fails and 1x is used, the button and a message say so.
+- **360 Desk:** hints corrected; the connected phone's lens is shown.
+
 ## 2026-12-22 - Printer 1 card no longer edits the strip printer's settings (not released yet; NOT tested on a real printer)
 
 - **Client (Messenger, HiTi):** Print alignment on Printer 1 and the strip printer "syncs", with a separate strip printer chosen.

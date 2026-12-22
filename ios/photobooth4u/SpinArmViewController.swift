@@ -388,6 +388,7 @@ final class SpinArmViewController: UIViewController,
 
         loadPreferences()
         buildUI()
+        NotificationCenter.default.addObserver(self, selector: #selector(didReceivePairLink(_:)), name: Self.pairLinkNotification, object: nil)
         refreshLensSegments()
         refreshPendingQueueFromDisk()
         // After the camera has started, so the first render does not compete with camera start-up.
@@ -619,6 +620,40 @@ final class SpinArmViewController: UIViewController,
             hasSeenCalibrationIntro = true
             ud.set(true, forKey: Keys.calIntroSeen)
         }
+    }
+
+    static let pairLinkNotification = Notification.Name("pb4u_spin_arm_pair_link")
+
+    /// The laptop's send page opened this app with its address (`pb4uarm://pair?u=http://<laptop>:47777/send/<token>`), so the QR
+    /// can be scanned with the normal iPhone camera. Only an address on the booth's own network is accepted.
+    static func acceptPairLink(_ link: URL) {
+        guard link.scheme?.lowercased() == "pb4uarm",
+              let raw = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "u" })?.value,
+              let base = normalizeSendUrl(raw),
+              let host = URL(string: base)?.host?.lowercased(),
+              host.hasSuffix(".local") || host.range(of: #"^(10|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))(\.\d{1,3}){2,3}$"#, options: .regularExpression) != nil
+        else { return }
+        UserDefaults.standard.set(base, forKey: Keys.sendUrl)
+        UserDefaults.standard.set(false, forKey: Keys.standaloneMode)
+        NotificationCenter.default.post(name: pairLinkNotification, object: base)
+    }
+
+    @objc private func didReceivePairLink(_ note: Notification) {
+        guard let base = note.object as? String else { return }
+        guard phase != .recording else {
+            // Saved: used the next time this screen opens.
+            showToast("Recording now. Scan the laptop QR again when it is finished.")
+            return
+        }
+        sendUrl = base
+        isStandaloneMode = false
+        lastConfigSig = ""
+        isPairingScan = false
+        updateQRScanVisibility()
+        verifyPairAndFetchConfig(url: base, silent: false)
+        configureCameraSession()
+        refreshSettingsUI()
+        updateUIState()
     }
 
     private static func normalizeSendUrl(_ raw: String) -> String? {
@@ -1083,6 +1118,11 @@ final class SpinArmViewController: UIViewController,
                 self.activeFps = finalFps
                 self.fpsBadge.text = "\(finalFps) FPS"
                 self.updateAeAfButtonUI()
+                // 0.5× was asked for but the phone gave another camera: say so instead of showing 0.5× over a 1× picture.
+                if !scanning && choice == .ultrawide && activeDevice.deviceType != .builtInUltraWideCamera && self.lensChoice == .ultrawide {
+                    self.lensSeg.selectedSegmentIndex = 1
+                    self.showToast("0.5× could not start, so this is 1×. Tap 0.5× to try again.")
+                }
             }
         }
     }
@@ -3833,13 +3873,16 @@ final class SpinArmViewController: UIViewController,
         lensSeg.setTitleTextAttributes([.foregroundColor: UIColor.white, .font: UIFont.systemFont(ofSize: 11.5, weight: .bold)], for: .selected)
         lensSeg.setTitleTextAttributes([.foregroundColor: UIColor(white: 0.85, alpha: 1), .font: UIFont.systemFont(ofSize: 11.5, weight: .semibold)], for: .normal)
         lensSeg.backgroundColor = UIColor(white: 1, alpha: 0.12)
+        lensSeg.setContentCompressionResistancePriority(UILayoutPriority(999), for: .horizontal)     // 0.5× stays readable on small iPhones
         lensSeg.addTarget(self, action: #selector(didChangeLens), for: .valueChanged)
         lensSeg.translatesAutoresizingMaskIntoConstraints = false
 
         fpsBadge.text = "\(targetFps) FPS"
         fpsBadge.font = .monospacedDigitSystemFont(ofSize: 11, weight: .bold)
         fpsBadge.textColor = UIColor(red: 0.35, green: 0.78, blue: 0.98, alpha: 1)
-        fpsBadge.setContentCompressionResistancePriority(.required, for: .horizontal)
+        fpsBadge.adjustsFontSizeToFitWidth = true
+        fpsBadge.minimumScaleFactor = 0.6
+        fpsBadge.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         fpsBadge.translatesAutoresizingMaskIntoConstraints = false
 
         aeLockBtn.setTitle("🔓 AE", for: .normal)

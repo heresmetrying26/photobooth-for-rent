@@ -492,6 +492,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-22', title: 'Android 1.2.120 & Laptop app: Online Mode in the 5-day free trial', for: ['app', 'android'], android: '1.2.120',
+    items: [
+      '☁️ The 5-day free trial (code TRIAL) can now try Online Mode as well as Offline Mode. In Online Mode photos upload to Google Drive, a copy stays on your device, and guests can open the QR with any internet connection.',
+      '💻 Windows and Mac trials: connect to the internet and restart the app. No update is needed. Then switch in Setup, in the Share step.',
+      '📱 Android trials: install this update, connect to the internet and open the app. After a short moment the Offline Mode and Online Mode buttons show in Setup, in the Share step.',
+      '🧪 The booth still starts in Offline Mode, and your trial end date stays the same. Please test a photo, the QR and a print in Online Mode before using it at an event. Rental and lifetime codes work as before.'
+    ]
+  },
+  {
     date: '2026-12-22', title: '360 Arm Cam 1.0.14 for Android: use a GoPro as the 360 camera', for: ['android'],
     items: [
       '🎥 New: a GoPro can now be the camera of the 360 Arm Cam on an Android tablet. It works with a HERO10 Black or newer (HERO11, HERO12 and HERO13 too). You see the live picture on the tablet, the GoPro records while the arm spins, and when the spin ends the clip is copied to the tablet and turned into your 360 video, with the usual QR share.',

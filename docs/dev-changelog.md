@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-22 - Self-trials get Online + Offline (server + Android 1.2.120, `android-v1.2.120`, versionCode 322; iPad code in, NOT released)
+
+- **Server:** `upgradeTrialToDual` (`netlify/lib/license.mjs`) switches an active self-trial from `appMode: 'offline'` to `'both'` once (`rec.trialDual`), at check-in. Windows / Mac: any version. Android / iPad: only when the app sends `boothModes: true` (also applied at activation). Admin can set it back to Offline and it stays. Other codes are not touched.
+- **Booth page:** `TABLET_ONLINE` (self-trial + `__PB.desktop.online`) makes `LOCALSHARE` false, so uploads take the website path; `saveDesktopLocalCopy` keeps a copy through `__PBLocal.drive`. A small `fetch` wrapper signs ticket / events / guestview / gdrive / printreq with the app licence. `__PB.offline` stays true: no PayMongo, print counts stay on the tablet.
+- **Apps:** `setBoothMode` saves the choice and opens the booth again; the native side only honours it for an active self-trial. Both apps now also check in 8 s after start-up (before: only after 10 minutes).
+- **Checked:** `test-offline-trial.mjs`, and the page in Chromium with fake Android / iPad bridges (trial online / offline, client code, old app). **Not run on a real tablet.**
+- **iPad:** source is in, but GitHub had no macOS runner (ios-v1.1.123 was cancelled for the same reason). Swift not compiled yet; needs a version bump, a client note and an `ios-v*` tag.
+
 ## 2026-12-22 - Release 360 Arm Cam Android 1.0.14 (`spinarm-android-v1.0.14`): GoPro as the 360 camera (compiles in CI; NOT tested on a tablet or a GoPro)
 
 - **Why (client, Messenger 2026-12-21):** a 360 booth owner asked whether an Android tablet with a GoPro over OTG works. It did not: `SpinArmActivity` only listed Camera2 front / back lenses, and the booth page's Record 360 panel (GoPro over USB, `/camera/movie/*`) is laptop only (the Android app hides the 360 desk, `spinFab`, and `UsbCameraHelper` has no movie routes).

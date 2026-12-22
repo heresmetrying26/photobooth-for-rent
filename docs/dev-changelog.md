@@ -13,6 +13,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Start block:** `stopIfNothingTicked()` in the Start button, `boothTrigger()` and `beginGuestFlow()`. It opens Setup > Layout with a message (also on a guest tablet). Step 2 and the start bar show it.
 - **Unchanged:** toggle off = one locked layout; 2+ Ready designs = each design keeps at least one layout.
 - **Checked:** headless Chrome (tick / untick paths, restart, start refused, 3 and 9 frames, collage, two designs). NOT tested on a real tablet, iPad or the Laptop app.
+- **With `framesOnly` on:** ticks are read with `tickedKeys()`, not `guestChoiceKeys()`. Everything unticked by hand still blocks the start; a built-in main layout with no frame ticked still offers all frames.
+
+## 2026-12-23 - Guest picker in one row, shot counts, "only my frames" switch (not released yet)
+
+- **Client (Messenger):** B&W and Coloured cards stacked on an iPad held sideways. Cause: in landscape the picker took the camera picture's shape.
+- **Fix:** the picker uses the whole screen; `#pickGrid` is one scrolling row with arrows; `pickShotsText()` on design, frame-group and B&W / Colour cards.
+- **New setting:** `framesOnly` in the saved setup (`framesOnlyKeys()`).
+- **Not changed:** the Laptop app's separate guest screen.
+- **Checked:** headless Chrome at iPad, phone and laptop sizes with a stand-in tall camera. Not tried on a real iPad.
 
 ## 2026-12-23 - iPhone / iPad 360: intro and outro clips (360 Arm Cam iOS 1.0.15; NOT tested on an iPhone)
 

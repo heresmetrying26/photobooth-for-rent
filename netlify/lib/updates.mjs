@@ -500,6 +500,15 @@ export const NOTES = [
     ]
   },
   {
+    date: '2026-12-23', title: 'Guest choices side by side, shot numbers, and a switch to show only your frames', for: ['website', 'android', 'ipad'],
+    items: [
+      '↔️ The choices your guests see now sit side by side, with the tablet upright or sideways. When there are more than fit, swipe or tap the small arrows.',
+      '📸 Each choice now shows how many shots it takes.',
+      '🖼️ New switch in Setup, Layout: Guests see only my frames. It hides Ready designs from guests. It shows once you have added a frame of your own.',
+      '💻 This is on the website, and on iPad and Android tablets when they are online. The Laptop app and offline Android get it in a later app update.'
+    ]
+  },
+  {
     date: '2026-12-23', title: '360 Arm Cam 1.0.15 for iPhone: your own intro and outro on every 360 video', for: ['ipad'],
     items: [
       '🎬 New: add a short intro and outro to your 360 videos on the iPhone or iPad itself, no laptop needed. Open the 360 Studio, tap Music, then under Intro & Outro choose a video from Photos or Files.',

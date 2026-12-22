@@ -16318,6 +16318,7 @@
     }
 
     .pick-shots {
+      text-align: center;
       font: 700 clamp(10.5px, 1.4vmin, 12.5px) 'Manrope', sans-serif;
       color: rgba(255, 255, 255, .8);
       background: rgba(255, 255, 255, .14);
@@ -16364,6 +16365,86 @@
       max-height: min(36vh, calc(var(--stage-h, 600px) * 0.48));
     }
 
+    /* The guest's choices always sit side by side in one row (portrait or landscape), swiped sideways.
+       Subtle arrows show there is more. */
+    .pick-row {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      width: 100%;
+      max-width: 1040px;
+      min-height: 0;
+    }
+
+    #pickGrid {
+      position: relative;
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      overflow-x: auto;
+      touch-action: pan-x pan-y;
+      padding: 10px 12px 22px;
+      scrollbar-width: none;
+    }
+
+    #pickGrid::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* centred when everything fits, and still scrollable from the first card when it does not */
+    #pickGrid > :first-child {
+      margin-left: auto;
+    }
+
+    #pickGrid > :last-child {
+      margin-right: auto;
+    }
+
+    #pickGrid .pick-btn {
+      flex: 0 0 clamp(150px, 22vw, 220px);
+    }
+
+    #pickGrid.pg-many .pick-btn {
+      flex-basis: clamp(132px, 17vw, 180px);
+    }
+
+    #pickGrid.tier-mode .pick-btn.tier-card-btn {
+      flex: 1 1 0;
+      max-width: 310px;
+      min-width: 0;
+    }
+
+    .pick-arrow {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      padding: 0 0 4px;
+      border: 1px solid rgba(255, 255, 255, .22);
+      border-radius: 50%;
+      background: rgba(20, 18, 24, .6);
+      color: #fff;
+      font: 400 27px/1 'Manrope', sans-serif;
+      opacity: .75;
+      cursor: pointer;
+    }
+
+    .pick-arrow[hidden] {
+      display: none;
+    }
+
+    .pick-arrow.prev {
+      left: 0;
+    }
+
+    .pick-arrow.next {
+      right: 0;
+    }
+
     .pick-btn.tier-card-btn.tier-bw {
       border-color: rgba(254, 243, 199, .34);
     }
@@ -16374,6 +16455,10 @@
 
     .pick-grid.tier-bw-step .pick-btn img {
       filter: grayscale(1) contrast(1.06);
+    }
+
+    #framesOnlyRow[hidden] {
+      display: none;
     }
 
     .pick-acts {
@@ -32527,6 +32612,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
             <button type="button" data-laytab="frames" role="tab" aria-selected="false">Customised frames<small id="layTabFramesSum"></small></button>
           </div>
           <p class="panel-hint lay-tab-note" id="layTabNote"></p>
+          <label class="lay-guest-toggle" id="framesOnlyRow" style="margin:0 0 10px;" hidden><input type="checkbox" id="framesOnlyToggle"> <span>Guests see only my frames (hide Ready designs)</span></label>
           <div class="lay-groups" id="layoutGrid"></div>
           <div class="frame-details-wrap" id="frameDetailsWrap" style="display:none;">
             <div class="frame-ctx" id="frameCtx" style="display:none;"></div>
@@ -37072,7 +37158,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
               <p class="pick-title" id="pickTitle">Choose your layout</p>
               <p class="pick-sub" id="pickSub">Tap a design to start your session</p>
             </div>
-            <div class="pick-grid" id="pickGrid"></div>
+            <div class="pick-row">
+              <button type="button" class="pick-arrow prev" id="pickPrevBtn" aria-label="More choices on the left" hidden>&#8249;</button>
+              <div class="pick-grid" id="pickGrid"></div>
+              <button type="button" class="pick-arrow next" id="pickNextBtn" aria-label="More choices on the right" hidden>&#8250;</button>
+            </div>
             <div class="pick-acts">
               <button type="button" class="pick-back-btn" id="pickBackBtn" hidden>&larr; Back</button>
               <button type="button" class="pick-cancel-btn" id="pickCancelBtn">&#10005; Cancel</button>
@@ -55879,6 +55969,9 @@ async function encodeMp4(framesObj, opts) {
           document.body.style.setProperty('--live-ui-padb', padB ? (padB / liveUiK).toFixed(1) + 'px' : '');
           document.body.classList.toggle('live-ui-padb', !!padB);
         } catch (e) { }
+        // Layout / design picker: use the whole screen, not the camera picture's shape. With a tall camera picture on a
+        // landscape tablet the stage was a narrow column, so the choices stacked instead of sitting side by side.
+        try { if (pickOpen && state !== 'capturing' && document.body.classList.contains('stage-full') && window.innerWidth && window.innerHeight) sa = window.innerWidth / window.innerHeight; } catch (e) { }
         var showingStrip = false;
         try { showingStrip = (state === 'result' || !!(sess && sess.reviewing)) && previewCanvas.width > 0 && previewCanvas.style.display !== 'none'; } catch (e) { }
         if (showingStrip) sa = previewCanvas.width / previewCanvas.height;   // the finished strip fills the stage
@@ -118816,6 +118909,7 @@ async function gbAudioChain(raw, p, wantMeter) {
       var guestDesigns = [];
       var activeDesignIdx = 0;
       var includeFramesInDesignPick = true;
+      var guestFramesOnly = false;   // Setup > Layout: guests see only my own frames, no Ready designs or built-in layouts
       var customFramesLabel = 'Customised frames';
       var gdFramesLabelOpen = false;   // the label box stays tucked away until "Rename category" is tapped (or a custom label is already saved)
       var themeMultiMode = false;
@@ -118848,6 +118942,7 @@ async function gbAudioChain(raw, p, wantMeter) {
       // took from the ready template it started from ("Burgundy Line Florals") must not head a screen that lists nothing but
       // the renter's own frames, so that screen gets the frames label ("Customised frames", or their own label) instead.
       function pickTitleForDesign(slot, keys) {
+        if (typeof framesOnlyKeys === 'function' && framesOnlyKeys(null).length) return '';
         if (!isCustomNamedDesign(slot)) return '';
         if (!slot.customNamed && Array.isArray(keys) && keys.length && keys.every(function (k) { return isCustomFrameKey(k); })) return '';
         return slot.name;
@@ -118962,6 +119057,23 @@ async function gbAudioChain(raw, p, wantMeter) {
           try { await preloadBgImage(bg); } catch (e) { }
         }
         applyDesignSlotSync(slot, idx, forGuest, opts);
+      }
+      // What guests may pick with "only my frames" on: the ticked frames (all of them when none is ticked) and ticked
+      // collage sheets. Empty = the switch is off, or nothing fits (then the booth offers its normal choices, so a session still runs).
+      function framesOnlyKeys(tierFilter) {
+        if (!guestFramesOnly) return [];
+        if (boothType !== 'photo' || typeof myFrames === 'undefined' || !myFrames || !myFrames.length) return [];
+        if (sessionPayDesigns() && !sessionPayLayouts()) return [];   // a paid option for chosen Ready designs only
+        var main = (setupLayout === 'myframe' && activeFrameId) ? activeFrameId : '';
+        var frames = orderedMyFrames();
+        var picked = frames.filter(function (f) { return f && (f.id === main || (guestPickOn && chooseIds.indexOf(f.id) >= 0)); });
+        if (!picked.length) picked = frames;
+        var keys = picked.map(function (f) { return 'frame:' + f.id; });
+        if (guestPickOn) guestLayoutSet.forEach(function (k) { if (k === 'framesheet' || /^sheet:/.test(k)) keys.push(k); });
+        keys = filterPaySize(keys, -1);
+        var tier = tierFilter || ((typeof payActive === 'function' && payActive() && payCfg && payCfg.dual && sessionTier) ? sessionTier : null);
+        if (tier) keys = keys.filter(function (k) { return layoutFitsTier(k, tier); });
+        return keys;
       }
       function selectedCustomFrameKeys(tierFilter) {
         if (!includeFramesInDesignPick || !hasAnyCustomFrameTarget()) return [];
@@ -119331,6 +119443,18 @@ async function gbAudioChain(raw, p, wantMeter) {
         } catch (e) { }
         return true;
       }
+      // The cards that are ticked, except one. Not guestChoiceKeys(): that is what guests are offered, which leaves frames out while they
+      // sit in their own group, and lists every frame when "Guests see only my frames" is on. Cards of the same kind come first.
+      function tickedKeys(except) {
+        var std = LAYOUT_ORDER.filter(function (x) { return LAYOUT_DEFS[x] && !isCustomFrameKey(x) && guestLayoutSet.indexOf(x) >= 0 && layoutAllowedForActiveDesign(x); }), own = [];
+        if (!framesStandAlongsideDesigns()) {
+          orderedMyFrames().forEach(function (f) { if (chooseIds.indexOf(f.id) >= 0) own.push('frame:' + f.id); });
+          guestLayoutSet.forEach(function (x) {   // Frame collage
+            if (isCustomFrameKey(x) && hasAnyCustomFrameTarget() && (!/^sheet:/.test(x) || presetById(x.slice(6)))) own.push(x);
+          });
+        }
+        return (isCustomFrameKey(except) ? own.concat(std) : std.concat(own)).filter(function (x) { return x !== except; });
+      }
       function isGuestKey(k) {
         if (nothingTicked()) return false;
         if (k === mainLayoutKey()) return true;
@@ -119414,18 +119538,7 @@ async function gbAudioChain(raw, p, wantMeter) {
           return;
         }
         if (k === curMain) {
-          var others = guestChoiceKeys().filter(function (x) { return x !== k; });
-          // While frames sit in their own group next to a built-in layout, guestChoiceKeys() leaves them out. Ticked frames are
-          // still choices, so the last built-in layout can be unticked and guests then pick straight from the frames.
-          if (!framesStandAlongsideDesigns()) {
-            orderedMyFrames().forEach(function (f) {
-              var fk = 'frame:' + f.id;
-              if (fk !== k && chooseIds.indexOf(f.id) >= 0 && others.indexOf(fk) < 0) others.push(fk);
-            });
-            guestLayoutSet.forEach(function (x) {   // a ticked Frame collage is left out the same way
-              if (x !== k && others.indexOf(x) < 0 && isCustomFrameKey(x) && hasAnyCustomFrameTarget() && (!/^sheet:/.test(x) || presetById(x.slice(6)))) others.push(x);
-            });
-          }
+          var others = tickedKeys(k);
           if (!others.length) {
             if (guestDesigns.length >= 2) { showToast('Each design needs at least one layout. To leave this design out, remove it in Step 1 (Design).', 4500); return; }
             guestNoneTicked = true;
@@ -119500,6 +119613,17 @@ async function gbAudioChain(raw, p, wantMeter) {
         }
         if (guestDesigns.length) renderGuestDesignBar();
         if (typeof refreshFrameGridFilterChips === 'function') refreshFrameGridFilterChips();
+        if (none) {
+          guestPickHint.textContent = 'Nothing is ticked. Tick \u2713 at least one ' + (guestFramesOnly ? 'of your frames' : 'ready layout or customised frame') + '. A photo session can\u2019t start until you do.';
+          if (typeof refreshGifLayoutUI === 'function') refreshGifLayoutUI();
+          return;
+        }
+        var onlyN = framesOnlyKeys(null).length;
+        if (onlyN) {
+          guestPickHint.innerHTML = '<b>Only your frames</b> are offered to guests: <b>' + onlyN + (onlyN === 1 ? ' choice' : ' choices') + '</b>. Ready designs are hidden from them.';
+          if (typeof refreshGifLayoutUI === 'function') refreshGifLayoutUI();
+          return;
+        }
         if (!guestPickOn) {
           var selName = (main === 'myframe' || /^frame:/.test(main))
             ? (function () { var fid = /^frame:/.test(main) ? main.slice(6) : activeFrameId; var f = (myFrames || []).find(function (fr) { return fr.id === fid; }); return f ? (f.name || ('Frame ' + ((myFrames.indexOf(f)) + 1))) : 'Your frame'; })()
@@ -119507,11 +119631,6 @@ async function gbAudioChain(raw, p, wantMeter) {
               ? presetById(activeSheetPresetId).name
               : (LAYOUT_DEFS[main] ? LAYOUT_DEFS[main].name : main);
           guestPickHint.innerHTML = '<b>Single layout locked (' + selName + ')</b>. Guests start directly with this layout without a choice screen. Turn on <b>Let guests choose layout</b> (or click <b>Tick all layouts</b>) to offer multiple options.';
-          if (typeof refreshGifLayoutUI === 'function') refreshGifLayoutUI();
-          return;
-        }
-        if (none) {
-          guestPickHint.textContent = 'Nothing is ticked. Tick \u2713 at least one ready layout or customised frame. A photo session can\u2019t start until you do.';
           if (typeof refreshGifLayoutUI === 'function') refreshGifLayoutUI();
           return;
         }
@@ -119546,6 +119665,15 @@ async function gbAudioChain(raw, p, wantMeter) {
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
         });
       }
+      var framesOnlyToggle = document.getElementById('framesOnlyToggle');
+      if (framesOnlyToggle) framesOnlyToggle.addEventListener('change', function () {
+        guestFramesOnly = framesOnlyToggle.checked;
+        try { if (typeof G !== 'undefined' && G) G.pkSig = ''; } catch (e) { }
+        refreshGuestLayoutChoices();
+        if (guestFramesOnly) layTabSet('frames');
+        showToast(guestFramesOnly ? 'Guests now see only your frames.' : 'Ready designs are offered to guests again.', 3000);
+        if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+      });
       guestPickToggle.addEventListener('change', function () {
         guestPickOn = guestPickToggle.checked;
         guestNoneTicked = false;
@@ -119554,6 +119682,7 @@ async function gbAudioChain(raw, p, wantMeter) {
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       });
       function guestChoiceKeys(tierFilter, mergeStandaloneFrames) {
+        if (framesOnlyKeys(null).length) return framesOnlyKeys(tierFilter);
         var sepOn = shouldSeparateCustomFrames(tierFilter);
         var includeAllFrames = !!(mergeStandaloneFrames && (framesStandAlongsideDesigns() || sepOn));
         var standAlone = !mergeStandaloneFrames && (framesStandAlongsideDesigns() || sepOn);
@@ -119846,6 +119975,7 @@ async function gbAudioChain(raw, p, wantMeter) {
       }
       function guestTopDesignOptions(tierFilter) {
         ensureGuestDesigns();
+        if (framesOnlyKeys(null).length) return [];   // no Ready design cards: straight to the frames
         var opts = [];
         var effTier = tierFilter || ((typeof payActive === 'function' && payActive() && payCfg && payCfg.dual && sessionTier) ? sessionTier : null);
         var sepFrames = shouldSeparateCustomFrames(effTier);
@@ -119896,7 +120026,7 @@ async function gbAudioChain(raw, p, wantMeter) {
         if (typeof payActive === 'function' && payActive() && payCfg && payCfg.dual && sessionTier) return null;
         ensureGuestDesigns();
         var sepAny = shouldSeparateCustomFrames();
-        if (guestDesigns.length < 2 && !sepAny) {
+        if (framesOnlyKeys(null).length || (guestDesigns.length < 2 && !sepAny)) {
           var allKeys = guestChoiceKeys(null, true);
           var bwKeys = guestChoiceKeys('receipt', true);
           var colKeys = guestChoiceKeys('photo', true);
@@ -119928,19 +120058,22 @@ async function gbAudioChain(raw, p, wantMeter) {
         var colTop = guestTopDesignOptions('photo');
         if (!bwTop.length || !colTop.length) return null;
         function sideInfo(topList, tier) {
-          var count = 0, repKey = '', repSlot = null, repIdx = 0;
+          var count = 0, repKey = '', repSlot = null, repIdx = 0, allKeys = [];
           topList.forEach(function (o) {
             if (o.kind === 'frame') {
               count++;
+              allKeys.push(o.key);
               if (!repKey && layoutTier(o.key) === tier) repKey = o.key;
             } else if (o.kind === 'framecat') {
               var fks = o.keys || [];
               count += fks.length;
+              allKeys = allKeys.concat(fks);
               var strictF = fks.find(function (k) { return layoutTier(k) === tier; });
               if (!repKey && strictF) repKey = strictF;
             } else {
               var tks = o.tierKeys || designSlotKeysForTier(o.slot, o.idx, tier);
               count += tks.length;
+              allKeys = allKeys.concat(tks);
               var strict = tks.find(function (k) { return layoutTier(k) === tier; });
               if (!repKey && strict) { repKey = strict; repSlot = o.slot; repIdx = o.idx; }
             }
@@ -119958,6 +120091,7 @@ async function gbAudioChain(raw, p, wantMeter) {
           var multiTop = topList.length >= 2;
           return {
             top: topList,
+            keys: allKeys,
             displayCount: multiTop ? topList.length : count,
             unit: multiTop ? 'design' : 'layout',
             repKey: repKey,
@@ -120103,7 +120237,7 @@ async function gbAudioChain(raw, p, wantMeter) {
             key: 'tier:receipt',
             tier: 'receipt',
             name: 'B&W designs',
-            countText: summary.bw.displayCount + ' ' + summary.bw.unit + (summary.bw.displayCount === 1 ? '' : 's'),
+            countText: [summary.bw.displayCount + ' ' + summary.bw.unit + (summary.bw.displayCount === 1 ? '' : 's'), pickShotsText(summary.bw.keys)].filter(Boolean).join(' \u00b7 '),
             badgeText: '🧾 Black & white',
             badgeCls: 'thermal',
             cardCls: 'tier-bw',
@@ -120115,7 +120249,7 @@ async function gbAudioChain(raw, p, wantMeter) {
             key: 'tier:photo',
             tier: 'photo',
             name: 'Coloured designs',
-            countText: summary.col.displayCount + ' ' + summary.col.unit + (summary.col.displayCount === 1 ? '' : 's'),
+            countText: [summary.col.displayCount + ' ' + summary.col.unit + (summary.col.displayCount === 1 ? '' : 's'), pickShotsText(summary.col.keys)].filter(Boolean).join(' \u00b7 '),
             badgeText: '🎨 Full colour',
             badgeCls: 'color',
             cardCls: 'tier-col',
@@ -120229,10 +120363,11 @@ async function gbAudioChain(raw, p, wantMeter) {
             if (o.kind === 'design') {
               var nLay = Array.isArray(o.tierKeys) ? o.tierKeys.length : designSlotChoiceCount(o.slot, o.idx);
               var fbLay = (Array.isArray(o.tierKeys) && o.tierKeys.length) ? o.tierKeys[0] : designSlotFallbackLayout(o.slot);
-              shBadge.textContent = nLay > 1 ? (nLay + ' layouts') : (pickName(fbLay) || 'Ready');
+              var dKeys = Array.isArray(o.tierKeys) ? o.tierKeys : (shouldSeparateCustomFrames() ? designSlotStandardKeys(o.slot, o.idx) : designSlotCandidateKeys(o.slot, o.idx));
+              shBadge.textContent = [nLay > 1 ? (nLay + ' layouts') : (pickName(fbLay) || 'Ready'), pickShotsText(dKeys)].filter(Boolean).join(' \u00b7 ');
             } else if (o.kind === 'framecat') {
               var fcCount = (o.keys || []).length;
-              shBadge.textContent = fcCount + (fcCount === 1 ? ' frame' : ' frames');
+              shBadge.textContent = [fcCount + (fcCount === 1 ? ' frame' : ' frames'), pickShotsText(o.keys)].filter(Boolean).join(' \u00b7 ');
             } else {
               var shots = typeof frameShotCount === 'function' ? frameShotCount(o.frame) : 4;
               shBadge.textContent = shots + (shots === 1 ? ' shot' : ' shots');
@@ -120361,8 +120496,46 @@ async function gbAudioChain(raw, p, wantMeter) {
           }
         });
       }
+      // Side arrows on the choice row: each shows only while there is more to scroll that way.
+      var pickPrevBtn = document.getElementById('pickPrevBtn'), pickNextBtn = document.getElementById('pickNextBtn');
+      function pickArrowsSync() {
+        if (!pickPrevBtn || !pickNextBtn) return;
+        var max = pickGrid.scrollWidth - pickGrid.clientWidth;
+        pickPrevBtn.hidden = !(max > 4 && pickGrid.scrollLeft > 4);
+        pickNextBtn.hidden = !(max > 4 && pickGrid.scrollLeft < max - 4);
+      }
+      [[pickPrevBtn, -1], [pickNextBtn, 1]].forEach(function (a) {
+        if (a[0]) a[0].addEventListener('click', function (e) {
+          e.stopPropagation();
+          // a moment later: started inside the click itself, a mouse click can cut the smooth scroll off after a few pixels
+          setTimeout(function () { pickGrid.scrollBy({ left: a[1] * pickGrid.clientWidth * 0.7, behavior: 'smooth' }); }, 60);
+        });
+      });
+      pickGrid.addEventListener('scroll', pickArrowsSync, { passive: true });
+      pickGrid.addEventListener('wheel', function (e) {   // a laptop mouse wheel moves the row sideways
+        if (pickGrid.scrollWidth <= pickGrid.clientWidth + 4 || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || pickGrid.scrollHeight > pickGrid.clientHeight + 4) return;
+        e.preventDefault(); pickGrid.scrollLeft += e.deltaY;
+      }, { passive: false });
+      if (typeof ResizeObserver === 'function') new ResizeObserver(pickArrowsSync).observe(pickGrid);
+      if (typeof MutationObserver === 'function') new MutationObserver(function () { pickGrid.scrollLeft = 0; requestAnimationFrame(pickArrowsSync); }).observe(pickGrid, { childList: true });
+      // How many shots a choice takes; "3–4 shots" when the choices behind one card differ.
+      function pickKeyShots(k) {
+        if (/^frame:/.test(k)) return frameShotCount(typeof frameById === 'function' ? frameById(k.slice(6)) : null);
+        if (/^sheet:/.test(k)) return presetShotCount(typeof presetById === 'function' ? presetById(k.slice(6)) : null);
+        if (k === 'framesheet') return sheetShots();
+        return LAYOUT_DEFS[k] ? LAYOUT_DEFS[k].shots : 4;
+      }
+      function pickShotsText(keys) {
+        var n = [];
+        (keys || []).forEach(function (k) { try { var s = pickKeyShots(k); if (s > 0) n.push(s); } catch (e) { } });
+        if (!n.length) return '';
+        var lo = Math.min.apply(null, n), hi = Math.max.apply(null, n);
+        return lo === hi ? lo + (lo === 1 ? ' shot' : ' shots') : lo + '\u2013' + hi + ' shots';
+      }
       function markPick() {
         [...pickGrid.children].forEach(function (b, i) { b.classList.toggle('sel', i === pickIdx); });
+        var on = pickGrid.children[pickIdx];   // a clicker or arrow key moved the highlight: keep it in view
+        if (on && pickGrid.scrollWidth > pickGrid.clientWidth + 4) pickGrid.scrollTo({ left: on.offsetLeft - (pickGrid.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
         guestPickRender();
       }
       function pickStart() {
@@ -120394,6 +120567,7 @@ async function gbAudioChain(raw, p, wantMeter) {
         document.body.classList.remove('picking');
         if (state !== 'capturing') document.body.classList.remove('shooting');
         try { refreshPrintFab(); } catch (e) { }
+        try { applyStageAspect(); } catch (e) { }   // the picker used the whole screen: back to the camera picture's shape
         try { if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (e) { }
         try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
         try { if (typeof usbSyncStageCanvases === 'function') usbSyncStageCanvases(); } catch (e) { }
@@ -130004,6 +130178,13 @@ function layTabApply() {
     }
   }
   layTabLabels();
+  // "Guests see only my frames": offered once there is a frame of your own.
+  var only = document.getElementById('framesOnlyRow');
+  if (only) {
+    only.hidden = !(split && typeof myFrames !== 'undefined' && myFrames && myFrames.length);
+    var cb = document.getElementById('framesOnlyToggle');
+    if (cb && typeof guestFramesOnly !== 'undefined') cb.checked = !!guestFramesOnly;
+  }
 }
 
 function layTabSet(tab) {
@@ -133072,7 +133253,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           layout: setupLayout,
           keychainCount: typeof cleanKeychainCount === 'function' ? cleanKeychainCount(keychainCount) : 2,
           guestPick: guestPickOn, guestLayouts: guestLayoutSet.slice(), guestNone: nothingTicked() || undefined,   // only saved when true, so older profiles don't show as changed
-          guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, customFramesLabel: customFramesLabel,
+          guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, framesOnly: !!guestFramesOnly, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
           reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, mallExtra: mallExtraRounds, mallTime: mallTimeLimitSec, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, sessUi: sessUiAuto ? 'auto' : sessUiPct, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
@@ -134029,6 +134210,8 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           }
           if (!(opts && opts.skipDesignSync)) {
             includeFramesInDesignPick = true;
+            guestFramesOnly = !!s.framesOnly;
+            try { layTabApply(); } catch (e) { }
             customFramesLabel = typeof s.customFramesLabel === 'string' ? s.customFramesLabel.slice(0, 28) : 'Customised frames';
             if (Array.isArray(s.guestDesigns) && s.guestDesigns.length) {
               var maxGd = typeof MAX_GUEST_DESIGNS === 'number' ? MAX_GUEST_DESIGNS : 24;

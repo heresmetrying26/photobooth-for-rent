@@ -118,6 +118,7 @@ const count = "parseInt(((document.getElementById('deskQfAll')||{}).textContent|
 try {
   if (IOS) {
     simctl(['install', 'booted', a]);
+    for (const what of ['camera', 'microphone', 'photos-add']) { try { simctl(['privacy', 'booted', 'grant', what, BUNDLE]); } catch { console.log('skip could not pre-allow ' + what); } }
     simctl(['launch', 'booted', BUNDLE]);
     docs = join(simctl(['get_app_container', 'booted', BUNDLE, 'data']), 'Documents');
     const f = join(docs, 'pbtest-mid');

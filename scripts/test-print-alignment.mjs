@@ -81,7 +81,7 @@ test('Bongalow 4R promise: Scale 98 % + Vertical +1 mm lands in the same place w
 
 test('Middle cut in the page: the two-strip sheet uses the printer\'s own value, Reset to 0 keeps it, both settings screens show it', () => {
   assert.match(html, /const midCutMm = cutsSheet \? cleanEdges\(printPrefs && printPrefs\.edges\)\.m : 0;\s*const cutLoss = cutsSheet \? Math\.round\(midCutMm \/ 25\.4 \* dpi\) : 0;/);
-  assert.ok(html.includes("if (b.id === 'edgeAdjReset') printPrefs.edges = cleanEdges({ m: cleanEdges(printPrefs.edges).m });"), 'Print settings Reset keeps it');
+  assert.ok(/const e = cleanEdges\(p1Prefs\(\)\.edges\);\s*if \(b\.id === 'edgeAdjReset'\) p1Save\(\{ edges: cleanEdges\(\{ m: e\.m \}\) \}\);/.test(html), 'Print settings Reset keeps it');
   assert.ok(html.includes("saveOptsForPrinter(pName, { edges: cleanEdges({ m: cleanEdges(optsOfPrinter(pName).edges).m }) })"), 'printer card Reset keeps it');
   assert.ok(/if \(cutsSheet\) body\.appendChild\(buildMidCutRow\(/.test(html), 'printer card: only for a printer that cuts the sheet');
   assert.ok(/mcBox\.classList\.toggle\('hidden', !\(paired && selfCuts\)\)/.test(html), 'Print settings: only two strips on a sheet the printer cuts');

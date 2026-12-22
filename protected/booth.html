@@ -73641,6 +73641,22 @@ async function encodeMp4(framesObj, opts) {
         var s = printerMap['strip:' + key];
         return s && !isCutQueueName(s) ? s : '';
       }
+      // The Printer 1 card shows and changes Printer 1's own settings. With a separate strip printer and a strip template open,
+      // printPrefs and colorAdj hold the STRIP printer's profile (it is the one that prints), so the card must not use them:
+      // it did, and Print alignment looked "synced" between the two printers (client with a HiTi, 2026-12-22).
+      function p1OtherKey() {   // Printer 1's name while the strip printer's profile is the live one, else ''
+        try {
+          const strip = printSize ? printerMap['strip:' + printSize] || '' : '';
+          const p1 = strip ? wholePrinterFor(printSize) : '';
+          return p1 && p1 !== strip && liveKey() === strip ? p1 : '';
+        } catch (e) { return ''; }
+      }
+      function p1Prefs() { const n = p1OtherKey(); return n ? Object.assign({}, printPrefs, optsOfPrinter(n)) : printPrefs; }
+      function p1Save(patch) {
+        const n = p1OtherKey();
+        if (n) saveOptsForPrinter(n, patch); else Object.assign(printPrefs, patch);
+        printPrefsChanged();
+      }
       function printerFor(key) {
         if (!key) return '';
         var k = printerKey(key);
@@ -76830,7 +76846,7 @@ async function encodeMp4(framesObj, opts) {
           const tqBox = document.getElementById('thermalQualityBox');
           if (tqBox) {
             tqBox.classList.toggle('hidden', !(paper && isReceiptPaper(printSize)));
-            const tq = printPrefs.thermalQuality || 'best';
+            const tq = p1Prefs().thermalQuality || 'best';
             [...document.querySelectorAll('#thermalQualityRow [data-tq]')].forEach(b => b.classList.toggle('active', b.dataset.tq === tq));
             document.getElementById('thermalQualityHint').textContent = {
               best: 'Clean Atkinson retro halftoning with smooth skin, clean white highlights and crisp details.',
@@ -76840,16 +76856,17 @@ async function encodeMp4(framesObj, opts) {
             try { thermalSmoothUI(); } catch (e) { }
           }
         } catch (e) { }
-        const pname = printSize ? printerFor(printSize) : '';
+        const other = p1OtherKey(), pp = p1Prefs();   // the card is Printer 1's, whatever is printing
+        const pname = other || (printSize ? printerFor(printSize) : '');
         const usesHelper = !!(paper && helperOn && pname && !isInstaxPrinter(pname));
         try {
           // Windows / Mac laptop app: the driver's own quality, media type & paper slot for the printer chosen for this paper size.
           const pqBox = document.getElementById('printerQualityBox');
           if (pqBox) {
             pqBox.classList.toggle('hidden', !usesHelper);
-            const pq = shownHelperQuality(printPrefs.printerQuality, printPrefs.pqSet, pname);
+            const pq = shownHelperQuality(pp.printerQuality, pp.pqSet, pname);
             [...document.querySelectorAll('#printerQualityRow [data-pq]')].forEach(b => b.classList.toggle('active', b.dataset.pq === pq));
-            const canonStd = !printPrefs.pqSet && pq === 'normal' && canonInkjetName(pname);
+            const canonStd = !pp.pqSet && pq === 'normal' && canonInkjetName(pname);
             document.getElementById('printerQualityHint').textContent = (pname && isDyeSubPrinter(pname) && !isInstaxPrinter(pname))
               ? dyeSubQualityNote(pname)
               : (canonStd
@@ -76863,7 +76880,7 @@ async function encodeMp4(framesObj, opts) {
             if (usesHelper && mediaSel) {
               const caps = capsChecks[pname];
               if (!caps) fetchPrinterCaps(pname);
-              const curMt = printPrefs.mediaType || '';
+              const curMt = pp.mediaType || '';
               if (document.activeElement !== mediaSel) {
                 mediaSel.innerHTML = '';
                 const addM = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; mediaSel.appendChild(o); };
@@ -76882,7 +76899,7 @@ async function encodeMp4(framesObj, opts) {
                   mRow.style.display = mv ? '' : 'none';
                   mBtn.dataset.media = mv;
                   mBtn.textContent = mv ? (((caps.mediaLabels && caps.mediaLabels[mv]) || 'Matte') + ' · Best quality') : '';
-                  mBtn.classList.toggle('active', !!mv && curMt === mv && (printPrefs.printerQuality || 'best') === 'best');
+                  mBtn.classList.toggle('active', !!mv && curMt === mv && (pp.printerQuality || 'best') === 'best');
                 }
               } catch (e) { }
               if (mediaHint) {
@@ -76894,12 +76911,12 @@ async function encodeMp4(framesObj, opts) {
             }
             const dpSel = document.getElementById('driverPaperSelect'), dpHint = document.getElementById('driverPaperHint');
             if (usesHelper && dpSel && paper) {
-              const allowTwoUp = typeof stripTwoUp === 'function' ? (stripTwoUp(printSize) && !sizedPhoto()) : true;
+              const allowTwoUp = other ? false : typeof stripTwoUp === 'function' ? (stripTwoUp(printSize) && !sizedPhoto()) : true;
               const pk = paperCheckKey(pname, paper, allowTwoUp);
               const pChk = paperChecks[pk];
               if (!pChk) checkPaper(pname, paper, allowTwoUp);
-              const curDp = driverPaperFor(pname, printSize);
-              const curShown = driverPaperShown(pname, printSize);
+              const curDp = driverPaperFor(pname, printSize, other ? false : undefined);
+              const curShown = driverPaperShown(pname, printSize, other ? false : undefined);
               if (document.activeElement !== dpSel) {
                 dpSel.innerHTML = '';
                 const addP = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; dpSel.appendChild(o); };
@@ -76913,7 +76930,7 @@ async function encodeMp4(framesObj, opts) {
               }
               if (dpHint) {
                 dpHint.textContent = (curDp === 'driver' && isHitiPrinter(pname))
-                  ? ('Prints with the Paper Size set in the HiTi’s Printing preferences, like DSLRBooth: “6x4” = whole 4R, “6x4-Split (6x2 2 prints)” = two 2×6 strips. ' + hitiPaperAdvice(pname, paper, allowTwoUp || isDoubleStripDesign())).trim()
+                  ? ('Prints with the Paper Size set in the HiTi’s Printing preferences, like DSLRBooth: “6x4” = whole 4R, “6x4-Split (6x2 2 prints)” = two 2×6 strips. ' + hitiPaperAdvice(pname, paper, allowTwoUp || (!other && isDoubleStripDesign()))).trim()
                   : curDp === 'driver'
                   ? 'Keeping this printer\u2019s Windows / Mac driver default paper & cut settings untouched for ' + paper.name + '.'
                   : curDp
@@ -76936,8 +76953,8 @@ async function encodeMp4(framesObj, opts) {
         }
         if (!show) return;
         const sizes = photoSizeChoices();
-        if (printPrefs.fit === 'size' && !sizes.includes(printPrefs.photoSize)) printPrefs.fit = 'auto';      // that size does not fit this paper
-        const cur = printPrefs.fit === 'size' ? 'size:' + printPrefs.photoSize : printPrefs.fit === 'fill' ? 'fill' : 'auto';
+        if (pp.fit === 'size' && !sizes.includes(pp.photoSize)) pp.fit = 'auto';      // that size does not fit this paper
+        const cur = pp.fit === 'size' ? 'size:' + pp.photoSize : pp.fit === 'fill' ? 'fill' : 'auto';
         const opts = [['auto', 'Fit the page']].concat(sizes.map(k => ['size:' + k, paperFor(k).name]), [['fill', 'Fill the page']]);
         photoSizeRow.innerHTML = '';
         opts.forEach(o => {
@@ -76946,11 +76963,11 @@ async function encodeMp4(framesObj, opts) {
           photoSizeRow.appendChild(b);
         });
         photoFitHint.textContent = cur === 'fill' ? 'The photo covers the whole page. The edges may be cut off.'
-          : cur.indexOf('size:') === 0 ? 'The photo prints at real ' + paperFor(printPrefs.photoSize).name + ' size, in the middle of the ' + paper.name + ' paper. The rest of the paper stays white.'
+          : cur.indexOf('size:') === 0 ? 'The photo prints at real ' + paperFor(pp.photoSize).name + ' size, in the middle of the ' + paper.name + ' paper. The rest of the paper stays white.'
             : 'The photo is as big as the paper allows. Nothing is cut off; if the shapes differ there are white borders.';
         const ssRow = document.getElementById('singleStripRow'), ssTog = document.getElementById('singleStripToggle');
         if (ssRow && ssTog) {
-          const stripOnWide = !!(paper && (isStripLayout() || layoutDef().kind === 'receipt') && paper.w / paper.h >= 0.5);
+          const stripOnWide = !other && !!(paper && (isStripLayout() || layoutDef().kind === 'receipt') && paper.w / paper.h >= 0.5);
           ssRow.classList.toggle('hidden', !stripOnWide);
           ssTog.checked = !!(printPrefs && printPrefs.singleStrip);
           // Cut line: only when two strips share the sheet (1 strip per sheet is off).
@@ -76989,7 +77006,7 @@ async function encodeMp4(framesObj, opts) {
         if (pdBox) {
           const isLarge = !!(usesHelper && paper && Math.max(paper.w, paper.h) >= 300);
           pdBox.classList.toggle('hidden', !isLarge);
-          const pd = Number(printPrefs.posterDpi) === 200 ? '200' : '0';
+          const pd = Number(pp.posterDpi) === 200 ? '200' : '0';
           [...document.querySelectorAll('#posterDpiRow [data-pdpi]')].forEach(b => b.classList.toggle('active', b.dataset.pdpi === pd));
           const pdHint = document.getElementById('posterDpiHint');
           if (pdHint) pdHint.textContent = pd === '200'
@@ -77002,7 +77019,7 @@ async function encodeMp4(framesObj, opts) {
         // A class, not the hidden attribute: .switch-row's display:flex beat [hidden], so the dead switch showed on Windows.
         document.getElementById('borderlessRow').classList.toggle('hidden', !bl);
         borderlessHint.hidden = !bl;
-        borderlessToggle.checked = !!printPrefs.borderless;
+        borderlessToggle.checked = !!pp.borderless;
         let hint = 'Prints edge-to-edge without margins or scaling on supported photo printers.';
         try {
           if (wifiPrinter && wifiPrinter.escp2) hint = 'This printer requires standard page margins; borderless mode is not supported by this model.';
@@ -77038,7 +77055,8 @@ async function encodeMp4(framesObj, opts) {
       function refreshEdgeAdjUI() {
         const grid = document.getElementById('edgeAdjGrid');
         if (!grid) return;
-        const e = printPrefs.edges = cleanEdges(printPrefs.edges);
+        const e = cleanEdges(p1Prefs().edges);
+        if (!p1OtherKey()) printPrefs.edges = e;
         const fmt = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' mm';
         if (!grid.children.length) {
           EDGE_SIDES.forEach(([k, name]) => {
@@ -77060,10 +77078,9 @@ async function encodeMp4(framesObj, opts) {
         if (aGrid) {
           aGrid.innerHTML = '';
           aGrid.appendChild(buildAlignGrid(e, (k, d) => {
-            const cur = cleanEdges(printPrefs.edges);
+            const cur = cleanEdges(p1Prefs().edges);
             cur[k] = cur[k] + d;
-            printPrefs.edges = cleanEdges(cur);
-            printPrefsChanged();
+            p1Save({ edges: cleanEdges(cur) });
             refreshEdgeAdjUI();
           }));
           const aHint = document.getElementById('alignAdjHint');
@@ -77133,10 +77150,10 @@ async function encodeMp4(framesObj, opts) {
         edgeTesting = true;
         try {
           try { wifiRelink(); wifiSyncForSize(); } catch (e) { }
-          const pname = printerFor(printSize);
+          const other = p1OtherKey(), pname = other || printerFor(printSize);
           if (useStation()) { await sendToStation([edgeTestSheet(paper, 'Print station')], paper, 1); showToast('Edge test sent to the print station.', 4500); return; }
           if (helperOn && pname) {
-            const ok = await printViaHelper([edgeTestSheet(paper, pname)], paper, pname);
+            const ok = await printViaHelper([edgeTestSheet(paper, pname)], paper, pname, other ? { sizeKey: printSize, twoUp: false } : undefined);
             if (ok) showToast('Edge test sent to ' + pname + '. Read the first bar you can see on each side, then set Edges.', 7000);
             return;
           }
@@ -77162,54 +77179,45 @@ async function encodeMp4(framesObj, opts) {
       document.getElementById('edgeAdjGrid').addEventListener('click', (ev) => {
         const b = ev.target.closest('button');
         if (!b) return;
-        if (b.id === 'edgeAdjReset') printPrefs.edges = cleanEdges({ m: cleanEdges(printPrefs.edges).m });
+        const e = cleanEdges(p1Prefs().edges);
+        if (b.id === 'edgeAdjReset') p1Save({ edges: cleanEdges({ m: e.m }) });
         else {
-          const k = b.dataset.edge, e = cleanEdges(printPrefs.edges);
+          const k = b.dataset.edge;
           if (!k) return;
           e[k] = e[k] + Number(b.dataset.step || 0);
-          printPrefs.edges = cleanEdges(e);
+          p1Save({ edges: cleanEdges(e) });
         }
-        printPrefsChanged();
         refreshEdgeAdjUI();
       });
       photoSizeRow.addEventListener('click', (e) => {
         const b = e.target.closest('.print-size-btn');
         if (!b) return;
         const v = b.dataset.pick || 'auto';
-        if (v.indexOf('size:') === 0) { printPrefs.fit = 'size'; printPrefs.photoSize = v.slice(5); }
-        else printPrefs.fit = v;
-        printPrefsChanged();
+        p1Save(v.indexOf('size:') === 0 ? { fit: 'size', photoSize: v.slice(5) } : { fit: v });
       });
       document.getElementById('thermalQualityRow').addEventListener('click', (e) => {
         const b = e.target.closest('[data-tq]');
         if (!b) return;
-        printPrefs.thermalQuality = b.dataset.tq;
-        printPrefsChanged();
+        p1Save({ thermalQuality: b.dataset.tq });
       });
       document.getElementById('printerQualityRow').addEventListener('click', (e) => {
         const b = e.target.closest('[data-pq]');
         if (!b) return;
-        printPrefs.printerQuality = b.dataset.pq;
-        printPrefs.pqSet = true;
-        printPrefsChanged();
+        p1Save({ printerQuality: b.dataset.pq, pqSet: true });
       });
       const printerMatteBtn = document.getElementById('printerMatteHighBtn');
       if (printerMatteBtn) printerMatteBtn.addEventListener('click', () => {
         if (!printerMatteBtn.dataset.media) return;
-        printPrefs.mediaType = printerMatteBtn.dataset.media;
-        printPrefs.printerQuality = 'best';
-        printPrefs.pqSet = true;
-        printPrefsChanged();
+        p1Save({ mediaType: printerMatteBtn.dataset.media, printerQuality: 'best', pqSet: true });
       });
       const printerMediaSel = document.getElementById('printerMediaSelect');
       if (printerMediaSel) printerMediaSel.addEventListener('change', () => {
-        printPrefs.mediaType = printerMediaSel.value || '';
-        printPrefsChanged();
+        p1Save({ mediaType: printerMediaSel.value || '' });
       });
       const driverPaperSel = document.getElementById('driverPaperSelect');
       if (driverPaperSel) driverPaperSel.addEventListener('change', () => {
-        const pname = printSize ? printerFor(printSize) : '';
-        const k = driverPaperKey(pname, printSize);
+        const other = p1OtherKey(), pname = other || (printSize ? printerFor(printSize) : '');
+        const k = driverPaperKey(pname, printSize, other ? false : undefined);
         if (k) {
           if (driverPaperSel.value) driverPaperMap[k] = driverPaperSel.value;
           else delete driverPaperMap[k];
@@ -77239,10 +77247,9 @@ async function encodeMp4(framesObj, opts) {
       if (posterDpiRow) posterDpiRow.addEventListener('click', (e) => {
         const b = e.target.closest('[data-pdpi]');
         if (!b) return;
-        printPrefs.posterDpi = Number(b.dataset.pdpi) === 200 ? 200 : 0;
-        printPrefsChanged();
+        p1Save({ posterDpi: Number(b.dataset.pdpi) === 200 ? 200 : 0 });
       });
-      borderlessToggle.addEventListener('change', () => { printPrefs.borderless = borderlessToggle.checked; printPrefsChanged(); });
+      borderlessToggle.addEventListener('change', () => { p1Save({ borderless: borderlessToggle.checked }); });
       // Printer margins: only the Windows Print Helper / laptop app draws the page itself, so only there can this be set.
       document.getElementById('printPreviewBtn').addEventListener('click', () => showPrintPreview(false, opCopies || 1, true));
       // A small live picture of the page, rebuilt a moment after any change while Print settings is open.
@@ -86715,7 +86722,8 @@ function renderTabletBridgeSetup(info) {
         } catch (e) { return ''; }
       }
       function liveKey() { return colorAdjKeyNow === null ? colorAdjPrinter() : colorAdjKeyNow; }
-      function viewKey() { return colorAdjView === null ? liveKey() : colorAdjView; }
+      function cardKey() { return p1OtherKey() || liveKey(); }   // the colour box opens on the card's printer (Printer 1)
+      function viewKey() { return colorAdjView === null ? cardKey() : colorAdjView; }
       function viewingLive() { return viewKey() === liveKey(); }
       function viewAdj() { return viewingLive() ? colorAdj : Object.assign(zeroAdj(), colorAdjMap[viewKey()] || {}); }
       function saveProfileMaps() {
@@ -86821,6 +86829,7 @@ function renderTabletBridgeSetup(info) {
         var lbl = document.getElementById('colorAdjFor');
         if (lbl) lbl.textContent = viewingLive()
           ? (lk ? 'Applies to ' + lk + ', the printer for this paper size.' : 'Applies to the printer chosen for this paper size.')
+          : vk === p1OtherKey() ? 'Applies to ' + vk + ' (Printer 1), for whole-page templates. The strip printer keeps its own colour.'
           : 'Editing ' + vk + ', which this paper size does not use. Its colour is used when you print on it.';
         var cp = document.getElementById('btnCopyColorAdj');
         if (cp) {
@@ -86961,7 +86970,7 @@ function renderTabletBridgeSetup(info) {
         var note = document.getElementById('colorTestNote'), say = function (t) { if (note) note.textContent = t; };
         if (colorTesting) return;
         if (!printSize) { say('Choose a paper size first.'); return; }
-        if (!viewingLive()) { say('Tap the printer marked \u201cin use\u201d above first: the test prints on that printer.'); return; }
+        if (viewKey() !== cardKey()) { say('Tap the printer marked \u201cin use\u201d above first: the test prints on that printer.'); return; }
         var paper = paperFor(printSize);
         if (!paper || paper.receipt) { say('The colour test is for photo paper. Thermal rolls have their own darkness test.'); return; }
         var src = colorTestPhoto();
@@ -86972,7 +86981,7 @@ function renderTabletBridgeSetup(info) {
         try {
           colorTestBase = Object.assign(zeroAdj(), viewAdj());
           cv = colorTestSheet(paper, src, colorTestBase);
-          var pname = printerFor(printSize), ok = false;
+          var pname = p1OtherKey() || printerFor(printSize), ok = false;
           if (helperOn && pname) ok = await printViaHelper([cv], paper, pname, { sizeKey: printSize, twoUp: false });
           else {
             var wp = wifiForSize(printSize);
@@ -87048,7 +87057,7 @@ function renderTabletBridgeSetup(info) {
         if (chips) chips.addEventListener('click', function (e) {
           var b = e.target.closest('[data-printer]');
           if (!b) return;
-          colorAdjView = b.dataset.printer === liveKey() ? null : b.dataset.printer;
+          colorAdjView = b.dataset.printer === cardKey() ? null : b.dataset.printer;
           updateColorAdjUI();
         });
         var cp = document.getElementById('btnCopyColorAdj');

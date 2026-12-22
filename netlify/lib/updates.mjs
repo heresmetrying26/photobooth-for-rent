@@ -492,6 +492,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-22', title: '360 Arm Cam 1.0.14 for Android: use a GoPro as the 360 camera', for: ['android'],
+    items: [
+      '🎥 New: a GoPro can now be the camera of the 360 Arm Cam on an Android tablet. It works with a HERO10 Black or newer (HERO11, HERO12 and HERO13 too). You see the live picture on the tablet, the GoPro records while the arm spins, and when the spin ends the clip is copied to the tablet and turned into your 360 video, with the usual QR share.',
+      '🔌 To use it: switch the GoPro on, plug it into the tablet with a USB-C cable that carries data (not a charge-only cable), then tap the new GoPro button with the other camera choices. A short guide opens the first time, and any time you tap the GoPro message on the screen. The full guide is on our website under Downloads. On the GoPro, choose Video, 1080p at 60 or 120 frames per second with the Standard option, and set Auto Power Off to Never.',
+      '⚠️ Not every tablet can use a GoPro over a USB cable. If the app cannot find the GoPro, it now says why and what to try. HERO9 Black usually needs the GoPro’s own Wi-Fi instead, and the guest QR share does not work while the tablet is on that Wi-Fi. HERO8 and older, the MAX and the 2024 HERO do not work.',
+      '🧪 This is new, so please test your tablet and GoPro together before an event. The picture freezes while the arm spins, and the next spin has to wait until the clip has been copied.'
+    ]
+  },
+  {
     date: '2026-12-22', title: 'iPad & iPhone 1.1.123: Epson L8050 prints 3R, 5×7 and the other sizes over Wi-Fi, and shot numbers on design previews', for: ['ipad'], ipad: '1.1.123',
     items: [
       '🖨️ Epson L8050 over Wi-Fi: 3R (3.5×5), 5×7, postcard, 4×7 wide, 8×10, A4 and Letter now go out to the printer the same way 4R does. Before, only 4R came out and the other sizes did not print. A5 prints too, with a white margin.',

@@ -775,6 +775,7 @@ class UsbCameraHelper(private val ctx: Context) {
         val all = usb.deviceList.values.filter { isCamera(it) }
         if (all.isEmpty()) {
             if (usb.deviceList.values.any { it.vendorId == VENDOR_DJI }) throw CamErr("NOCAMERA", "The DJI Osmo is plugged in, but the tablet app cannot remote-control it as a DSLR. $DJI_HINT")
+            gopro.usbProblem()?.let { throw CamErr("NOCAMERA", it) }     // a GoPro is plugged in but its USB network is not up: say why
             throw CamErr("NOCAMERA", "No camera found. Plug the camera into the tablet with a data USB cable (not charge-only) and switch it on.")
         }
         var seen = ""

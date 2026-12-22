@@ -4,14 +4,17 @@ import android.content.Context
 import android.graphics.ImageFormat
 import android.graphics.Rect
 import android.graphics.YuvImage
+import android.hardware.usb.UsbManager
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.Uri
 import android.util.Log
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.HttpURLConnection
@@ -50,8 +53,10 @@ class GoProCamera(private val ctx: Context) {
         private const val RES_1080 = 12      // Open GoPro webcam resolution: 4 = 480p, 7 = 720p, 12 = 1080p
         private const val FOV_LINEAR = 4     // 0 wide, 2 narrow, 3 superview, 4 linear (no fish-eye)
         private const val WIFI_HOST = "10.5.5.9"
+        private const val VENDOR_GOPRO = 0x2672   // GoPro's USB vendor number
         private const val MIN_FRAME_GAP_MS = 80L
         private val USB_RE = Regex("^172\\.(2\\d)\\.(1\\d\\d)\\.\\d{1,3}$")
+        private val VIDEO_RE = Regex("\\.(mp4|mov|m4v)$", RegexOption.IGNORE_CASE)
 
         private fun webcamError(code: Int): String = when (code) {
             1 -> "the camera could not switch preset"
@@ -174,16 +179,53 @@ class GoProCamera(private val ctx: Context) {
         return null
     }
 
+    /**
+     * For when no GoPro answered: what the tablet can see of a GoPro on its USB port, in plain words. Null when no GoPro is plugged in.
+     * The commonest reason on a tablet is that the GoPro is seen but Android never switches its USB network on (the Open GoPro
+     * project's issue tracker has Moto and Xperia phones that do this, while Pixel and Samsung phones work). Android lets an app read a
+     * USB device's maker and interface types without asking the user, so no permission is needed here.
+     */
+    fun usbProblem(): String? {
+        try {
+            val um = ctx.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return null
+            val gp = um.deviceList.values.firstOrNull { it.vendorId == VENDOR_GOPRO } ?: return null
+            var network = false
+            var rndis = false
+            for (i in 0 until gp.interfaceCount) {
+                val f = gp.getInterface(i)
+                val c = f.interfaceClass
+                val s = f.interfaceSubclass
+                if (c == 2 && (s == 0x0D || s == 0x06)) network = true                              // USB network (NCM / ECM)
+                if (c == 0xE0 || (c == 2 && s == 2 && f.interfaceProtocol == 0xFF)) rndis = true     // RNDIS, the older USB network
+            }
+            return when {
+                network ->
+                    "The tablet can see the GoPro's USB network but has not switched it on. Wait a few seconds, then unplug and replug the GoPro or try " +
+                        "another USB-C port. If it stays like this, this tablet cannot use a GoPro over USB: use the GoPro's Wi-Fi instead " +
+                        "(on the GoPro choose Connections > Connect Device > GoPro App, then join the tablet to its Wi-Fi)."
+                rndis ->
+                    "This GoPro uses an older kind of USB network (as the HERO9 does) that tablets usually cannot use. " +
+                        "Use the GoPro's Wi-Fi instead, or a HERO10 or newer."
+                else ->
+                    "The GoPro is plugged in but is not offering its USB network (it may be in file-transfer mode). On the GoPro open " +
+                        "Preferences > Connections > USB Connection, choose GoPro Connect, then unplug and replug it. " +
+                        "Works with HERO9 Black (firmware 1.70 or newer) and newer; not with HERO8 and older, MAX or the 2024 HERO."
+            }
+        } catch (_: Exception) {
+            return null
+        }
+    }
+
     // ================================================================ the booth's calls
 
     fun open(): JSONObject = synchronized(lock) {
         if (opened) {
             try { get("/gopro/camera/keep_alive", 2500); return@synchronized infoJson() } catch (_: Exception) { markGone() }
         }
-        val f = detect() ?: throw GoErr("NOCAMERA",
-            "No GoPro found. Switch the GoPro on and plug it into the tablet with a USB-C data cable (not charge-only). " +
+        val f = detect() ?: throw GoErr("NOCAMERA", usbProblem() ?:
+            ("No GoPro found. Switch the GoPro on and plug it into the tablet with a USB-C data cable (not charge-only). " +
                 "If the tablet does not show the GoPro as a network adapter, use Wi-Fi instead: on the GoPro choose Connections > Connect Device > GoPro App, " +
-                "then join the tablet to the GoPro's Wi-Fi (name and password are on the camera's screen).")
+                "then join the tablet to the GoPro's Wi-Fi (name and password are on the camera's screen)."))
         host = f.host; net = f.network; mode = f.mode; name = f.name; serial = f.serial
         if (mode == "usb") { try { getJson("/gopro/camera/control/wired_usb?p=1") } catch (_: Exception) { } }
         try { getJson("/gopro/camera/analytics/set_client_info", 3000) } catch (_: Exception) { }
@@ -211,6 +253,7 @@ class GoProCamera(private val ctx: Context) {
     /** The newest picture (JPEG), or null when none has arrived yet. */
     fun frame(): ByteArray? {
         needOpen()
+        if (movieRec) return null     // recording on the card: the live picture is off, and must not be started again
         val r = rx
         if (r == null || !r.alive) synchronized(lock) { startStream() }
         val f = jpeg
@@ -251,6 +294,10 @@ class GoProCamera(private val ctx: Context) {
         opened = false
         stopRx()
         if (was) {
+            if (movieRec) {
+                movieRec = false
+                try { getJson("/gopro/camera/shutter/stop", 3000) } catch (_: Exception) { }
+            }
             try {
                 if (mode == "usb") { getJson("/gopro/webcam/stop", 3000); getJson("/gopro/webcam/exit", 3000) }
                 else getJson("/gopro/camera/stream/stop", 3000)
@@ -266,6 +313,7 @@ class GoProCamera(private val ctx: Context) {
 
     private fun markGone() {
         opened = false
+        movieRec = false
         keepGen++
         stopRx()
     }
@@ -289,6 +337,7 @@ class GoProCamera(private val ctx: Context) {
             while (keepGen == gen && opened) {
                 try { Thread.sleep(3000) } catch (_: InterruptedException) { }
                 if (keepGen != gen || !opened) break
+                if (copying) { fails = 0; continue }      // a clip is being copied: a slow answer then does not mean the camera is gone
                 try {
                     get("/gopro/camera/keep_alive", 2500)
                     fails = 0
@@ -298,6 +347,169 @@ class GoProCamera(private val ctx: Context) {
                 }
             }
         }, "pb-gopro-keep").also { it.isDaemon = true; it.start() }
+    }
+
+    // ================================================================ recording to the camera's card (360 booth)
+    //
+    // The same way the laptop app does it (desktop/lib/cam-gopro.mjs): the camera records a normal video on its own card, at whatever
+    // resolution and frame rate is set on the camera (so 60 / 120 / 240 fps slow motion works, which the live webcam picture
+    // cannot do: it is 1080p at 30 fps), and when the spin ends the new clip is copied to the tablet over the same link.
+
+    @Volatile private var movieRec = false
+    @Volatile private var moviePrev: Set<String>? = null
+    @Volatile private var movieWasStreaming = false
+    @Volatile private var copying = false
+
+    /** Bytes of the clip copied so far, and its total size (0 until the camera says), while [movieStop] copies it to the tablet. */
+    @Volatile var movieBytes = 0L
+        private set
+    @Volatile var movieTotal = 0L
+        private set
+
+    fun isRecording(): Boolean = movieRec
+
+    private class MediaFile(val dir: String, val name: String) {
+        val key: String get() = "$dir/$name"
+    }
+
+    private fun listMedia(): List<MediaFile> {
+        val out = ArrayList<MediaFile>()
+        val dirs = getJson("/gopro/media/list", 5000).optJSONArray("media") ?: return out
+        for (i in 0 until dirs.length()) {
+            val d = dirs.optJSONObject(i) ?: continue
+            val dirName = d.optString("d", "")
+            val files = d.optJSONArray("fs") ?: continue
+            for (k in 0 until files.length()) {
+                val name = files.optJSONObject(k)?.optString("n", "") ?: ""
+                if (name.isNotEmpty()) out.add(MediaFile(dirName, name))
+            }
+        }
+        return out
+    }
+
+    /**
+     * Starts a video on the camera's own card. Over USB the camera cannot send its live webcam picture and record at the same
+     * time, so the live picture is switched off first; [movieStop] puts it back.
+     */
+    fun movieStart() {
+        needOpen()
+        synchronized(lock) {
+            if (movieRec) return
+            movieWasStreaming = rx?.alive == true
+            if (mode == "usb") {
+                stopStream()
+                try { Thread.sleep(350) } catch (_: InterruptedException) { }
+            }
+            moviePrev = try { listMedia().map { it.key }.toHashSet() } catch (_: Exception) { null }
+            // Make sure the camera is on its Video presets (a shutter press in Photo mode would take a photo, not a video).
+            try {
+                getJson("/gopro/camera/presets/set_group?id=1000", 4000)
+                try { Thread.sleep(250) } catch (_: InterruptedException) { }
+            } catch (_: Exception) { }
+            try {
+                getJson("/gopro/camera/shutter/start", 6000)
+            } catch (_: Exception) {
+                if (movieWasStreaming) {
+                    movieWasStreaming = false
+                    try { startStream() } catch (_: Exception) { }
+                }
+                throw GoErr("CAPTURE", "The GoPro wouldn't start video recording. Switch it to Video mode and check that its SD card has free space.")
+            }
+            movieRec = true
+            Log.i(TAG, "Movie recording started")
+        }
+    }
+
+    /**
+     * Stops the video, waits for the new clip to show up on the camera and copies it to [destDir] as [fileName].
+     * Takes as long as the copy does (a 15 second 1080p clip is a few seconds over USB). Returns the finished file.
+     * The clip is left on the camera's card too, as a back-up.
+     */
+    fun movieStop(destDir: File, fileName: String): File {
+        needOpen()
+        try {
+            // A HERO13 was seen to hold its web server for a few seconds around the end of a recording, so a stop that gets no
+            // answer is asked again (stopping twice does no harm); if none is answered the media list below still decides.
+            try {
+                for (n in 1..3) {
+                    try { getJson("/gopro/camera/shutter/stop", 6000); break } catch (e: Exception) {
+                        Log.w(TAG, "Stop try " + n + " got no answer", e)
+                        if (n < 3) { try { Thread.sleep(800) } catch (_: InterruptedException) { } }
+                    }
+                }
+            } finally { movieRec = false }
+            try { Thread.sleep(450) } catch (_: InterruptedException) { }
+            val prev = moviePrev
+            var pick: MediaFile? = null
+            val t0 = System.currentTimeMillis()
+            while (System.currentTimeMillis() - t0 < 12000) {
+                try {
+                    val videos = listMedia().filter { VIDEO_RE.containsMatchIn(it.name) }
+                    val fresh = if (prev != null) videos.filter { it.key !in prev } else videos
+                    if (fresh.isNotEmpty()) { pick = fresh.last(); break }
+                } catch (_: Exception) { }
+                try { Thread.sleep(450) } catch (_: InterruptedException) { }
+            }
+            val clip = pick ?: throw GoErr("CAPTURE", "The GoPro stopped recording, but no new video appeared on it.")
+            copying = true
+            try { return copyClip(clip, destDir, fileName) } finally { copying = false }
+        } finally {
+            moviePrev = null
+            if (movieWasStreaming && opened) {
+                movieWasStreaming = false
+                try { Thread.sleep(300) } catch (_: InterruptedException) { }
+                try { startStream() } catch (_: Exception) { }
+            }
+        }
+    }
+
+    /** Copies one clip from the camera into [destDir]; a half-copied clip is never left under the final name. */
+    private fun copyClip(clip: MediaFile, destDir: File, fileName: String): File {
+        destDir.mkdirs()
+        val finalFile = File(destDir, fileName)
+        val part = File(destDir, "$fileName.part")
+        val n = net
+        val url = URL("http://" + host + ":" + HTTP_PORT + "/videos/DCIM/" + Uri.encode(clip.dir) + "/" + Uri.encode(clip.name))
+        var last: Exception? = null
+        for (attempt in 1..3) {
+            movieBytes = 0L
+            movieTotal = 0L
+            val c = (if (n != null) n.openConnection(url) else url.openConnection()) as HttpURLConnection
+            c.connectTimeout = 5000
+            c.readTimeout = 20000
+            c.useCaches = false
+            c.setRequestProperty("Connection", "close")
+            try {
+                val code = c.responseCode
+                if (code >= 400) throw GoErr("CAPTURE", "The GoPro refused the clip download (HTTP " + code + ").")
+                movieTotal = c.contentLengthLong.coerceAtLeast(0L)
+                c.inputStream.use { ins ->
+                    part.outputStream().use { os ->
+                        val buf = ByteArray(65536)
+                        while (true) {
+                            val r = ins.read(buf)
+                            if (r < 0) break
+                            os.write(buf, 0, r)
+                            movieBytes += r
+                        }
+                    }
+                }
+                if (movieBytes < 1024L) throw GoErr("CAPTURE", "The GoPro sent an empty video.")
+                if (movieTotal > 0L && movieBytes < movieTotal) throw GoErr("CAPTURE", "The clip copy from the GoPro was cut short.")
+                if (finalFile.exists()) finalFile.delete()
+                if (!part.renameTo(finalFile)) throw GoErr("CAPTURE", "The clip could not be saved on the tablet.")
+                Log.i(TAG, "Movie copied: " + finalFile.name + " (" + (movieBytes / 1024) + " KB)")
+                return finalFile
+            } catch (e: Exception) {
+                last = e
+                try { part.delete() } catch (_: Exception) { }
+                Log.w(TAG, "Clip copy try " + attempt + " failed", e)
+                if (attempt < 3) { try { Thread.sleep(1000) } catch (_: InterruptedException) { } }
+            } finally {
+                c.disconnect()
+            }
+        }
+        throw (last as? GoErr) ?: GoErr("CAPTURE", "The clip could not be copied from the GoPro: " + (last?.message ?: "unknown error"))
     }
 
     // ================================================================ live view

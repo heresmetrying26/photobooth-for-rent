@@ -1620,7 +1620,7 @@ final class SpinArmViewController: UIViewController,
             }
             if self.saveToPhotos {
                 let tmpURL = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("pb360_photos_\(UUID().uuidString).mov")
+                    .appendingPathComponent("pb360_photos_\(UUID().uuidString).\(outputFileURL.pathExtension.isEmpty ? "mov" : outputFileURL.pathExtension)")
                 let staged: Bool
                 if (try? FileManager.default.linkItem(at: outputFileURL, to: tmpURL)) != nil {
                     staged = true

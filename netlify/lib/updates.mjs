@@ -503,6 +503,27 @@ export const NOTES = [
     ]
   },
   {
+    date: '2026-12-22', title: 'iPad & iPhone 1.1.124: Online Mode in the 5-day free trial, plus the Epson L8050 paper sizes', for: ['ipad'], ipad: '1.1.124',
+    items: [
+      '☁️ The 5-day free trial (code TRIAL) on iPad can now try Online Mode as well as Offline Mode. Photos upload to Google Drive, a copy stays on the iPad, and guests can open the QR with any internet connection.',
+      '📱 To use it: install this version, connect to the internet and open the app. After a short moment the Offline Mode and Online Mode buttons show in Setup, in the Share step. The booth still starts in Offline Mode, and your trial end date stays the same.',
+      '🖨️ This version also has everything listed under 1.1.123 below, including the extra Epson L8050 paper sizes over Wi-Fi. Version 1.1.123 was not available to download, so go straight to this one.',
+      '🧪 Please test a photo, the QR and a print before using it at an event. Rental and lifetime codes work as before.',
+      '📲 To get it, install this iPad app over the old one with Sideloadly. Your frames, photos and activation stay.'
+    ]
+  },
+  {
+    date: '2026-12-22', title: 'New designs: newspaper front pages, Valentines, and more for birthdays, Christmas and New Year', for: ['website', 'android', 'ipad'],
+    items: [
+      '📰 New Newspaper designs: 51 front pages with your photos in them, on A4 or 4R, plus a sideways 6×4 style. Find them under Newspaper in Ready designs.',
+      '💌 New Valentines category.',
+      '🎉 Birthday, Christmas, New Year and Valentines each get 10 newspaper, 10 receipt and 10 colour designs.',
+      '✏️ On a newspaper design you can type your own headline, and your own newspaper name or @handle.',
+      '💻 These are on the website, and on iPad and Android tablets when they are online. The Laptop app and offline Android get them in a later app update.',
+      '🖨️ Check one test print before an event.'
+    ]
+  },
+  {
     date: '2026-12-22', title: '360 Arm Cam 1.0.15 for Android: GoPro picture fills your frame, and a Rotate button', for: ['android'],
     items: [
       '🖼️ The GoPro live picture now fills your portrait, square or landscape frame and shows what the finished video will keep. Before, it was a small wide picture behind the frame.',

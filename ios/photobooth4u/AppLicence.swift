@@ -14,7 +14,7 @@ class AppLicence {
 
     static let shared = AppLicence()
 
-    static let appVersion = "1.1.123"
+    static let appVersion = "1.1.124"
     static let serverUrl = "https://photobooth4u.netlify.app"
     static let fbPageUrl = "https://www.facebook.com/profile.php?id=61580494106840"
     private static let prefix = "PB4U-LIC1"

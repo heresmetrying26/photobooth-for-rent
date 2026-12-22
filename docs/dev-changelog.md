@@ -23,6 +23,19 @@ Internal technical release notes extracted from client-facing updates (`netlify/
   - Known limits, not changed: next spin waits for the copy; `Rotate` not applied to Laptop Desk clips; standalone QR links are Wi-Fi only; a tablet that feeds the GoPro cannot charge without a powered hub.
 - **Not known:** how often each GoPro model sends a keyframe in webcam mode. If longer than 3 s, a loss still shows broken pictures after the hold (`held too long` in the report).
 
+## 2026-12-22 - Release iPad & iPhone 1.1.124 (`ios-v1.1.124`, build 133): Online Mode for self-trials
+
+- **What this ships:** the iPad side of the self-trial Online + Offline switch (entry below) and everything in 1.1.123, which was tagged but never built: GitHub gave the `macos-latest` job no machine.
+- **Build:** `ios.yml` now runs on `macos-15`. The Swift compiled there. **Not run on a real iPad.**
+
+## 2026-12-22 - Occasion design pack: newspaper layouts, receipt formats, colour designs (web + Laptop app; Android / iPad pages rebuilt, not released)
+
+- **Newspaper:** new layout kind `news` (`news1`..`news4`, `newsw2` 1800x1200), renderer and 51 style tables in `protected/src/ui/newspaper.js`. Blackletter masthead font (UnifrakturMaguntia, SIL OFL 1.1) is embedded as a FontFace in `ui/blackletter-font.js`, because the Android offline page gets no Google Fonts.
+- **Design families:** a ready design now only offers layouts of its own family (`receipt`, `news`, `photo`); see `layoutFamily` / `designFamily`.
+- **Receipts:** 10 formats (`occbill` .. `occlist`) in `ui/receipt-occasions.js`; the occasion comes from the art key `occ-*`. Receipt designs are listed in `Receipt` first, then their occasion.
+- **Colour:** 40 designs in `ui/occasion-designs.js`; new decorations in `ui/occasion-art.js`. `bunting` and `stringlights` reserve room through `themeArtTop` (portrait layouts only). Heart elements accept `artPal.heartA` / `heartB`.
+- **Checked:** every new design rendered in Chrome on the desktop page and looked at. Not printed on paper, and not run on an Android tablet or an iPad.
+
 ## 2026-12-22 - 360 Arm Cam Android 1.0.15 (`spinarm-android-v1.0.15`): GoPro preview fills the frame, GoPro Rotate button (NOT tested on a tablet or a GoPro)
 
 - **Why (client video, Messenger 2026-12-22, Test_Rhady):** GoPro connected over USB, but its picture was `FIT_CENTER` over the whole screen, so a flat 16:9 strip sat behind the 9:16 frame. No way to turn it.

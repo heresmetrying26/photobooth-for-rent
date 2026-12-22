@@ -4,7 +4,7 @@
 //   POST { action: 'deactivate', licence, mid }                          -> { ok }   (frees this laptop's device slot)
 //   GET  /api/license?pub=1                                              -> the public key the app checks licences with
 import { safe, json, licenses, newCode, normCode, throttle, recordFail, clearFail, DAY, MIN, fmtWhen, LIFETIME_EXP, devicesOf, setDevices, putLicense, windowEnd, getShutdown, swapBlocked, logSwap, SWAP_MSG, alertDeviceFreed, getSettings, cleanDeviceLabel, extrasOf } from '../lib/core.mjs';
-import { readLicence, licenceFor, activateOn, saveMap, readMap, dropMap, appDevice, publicKeyInfo, MID_RE, isTrialCode, trialLicence, effectiveCodeMode, effectiveDeviceMode, deviceAllowsOffline, parseSpin360Code, spin360CompanionLicence, rovingCompanionLicence, SELF_TRIAL_DAYS, FB_PAGE_URL, TRIAL_ALREADY_USED_MSG, TRIAL_ENDED_MSG, TRIAL_NAME_REQUIRED_MSG, isActiveSelfTrial, cleanTrialName, buildSelfTrialLabel, buildSelfTrialRecord, readTrialDevice, markTrialDevice } from '../lib/license.mjs';
+import { readLicence, licenceFor, activateOn, saveMap, readMap, dropMap, appDevice, publicKeyInfo, MID_RE, isTrialCode, trialLicence, upgradeTrialToDual, effectiveCodeMode, effectiveDeviceMode, deviceAllowsOffline, parseSpin360Code, spin360CompanionLicence, rovingCompanionLicence, SELF_TRIAL_DAYS, FB_PAGE_URL, TRIAL_ALREADY_USED_MSG, TRIAL_ENDED_MSG, TRIAL_NAME_REQUIRED_MSG, isActiveSelfTrial, cleanTrialName, buildSelfTrialLabel, buildSelfTrialRecord, readTrialDevice, markTrialDevice } from '../lib/license.mjs';
 import { liveApp } from '../lib/updates.mjs';
 
 const NO_ADDON = 'The offline app isn’t included in your plan yet. Message us to add it to your code.';
@@ -261,6 +261,7 @@ export default safe(async (req, context) => {
       }
       return json({ ok: false, revoked: true, reason: 'expired', error: 'This code has expired.' });
     }
+    upgradeTrialToDual(rec, p.os);
     dev.app.seen = now; dev.seen = now;
     if (b.ver) dev.app.ver = String(b.ver).slice(0, 20);
     if (b.action === 'rename' || typeof b.label === 'string') {

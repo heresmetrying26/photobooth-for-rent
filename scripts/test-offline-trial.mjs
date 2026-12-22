@@ -248,6 +248,23 @@ ok(stIos.j.rows.length === 1 && stIos.j.rows[0].label === 'Test_Carlo Studio' &&
 const adminHtmlSrc = readFileSync(join(repo, 'public/admin.html'), 'utf8');
 ok(adminHtmlSrc.includes('SELF_TRIAL_FILTERS') && adminHtmlSrc.includes('Laptop (Win/Mac)') && adminHtmlSrc.includes('Android tablet') && adminHtmlSrc.includes('st-sec-head'), 'public/admin.html renders Self-trial filter group and platform section headers');
 
+// 12. Laptop self-trials get Online + Offline at the next check-in (app restart), once; tablets stay Offline (their apps have no switch).
+for (const [os, mid, want] of [['win', 'WIN-DUAL-0001-0001-0001', 'both'], ['mac', 'MAC-DUAL-0001-0001-0001', 'both'], ['android', 'AND-DUAL-0001-0001-0001', 'offline'], ['ios', 'IPD-DUAL-0001-0001-0001', 'offline']]) {
+  const a = await post(lic, { action: 'activate', code: 'TRIAL', trialName: 'Dual ' + os, mid, name: 'x', os, ver: '1.1.200', onlineCapable: true });
+  const checkin = () => post(lic, { action: 'checkin', licence: a.j.licence, mid, ver: '1.1.200', onlineCapable: true });
+  const c = await checkin(), p = readLicence(c.j.licence);
+  ok(p.feat.appMode === want && c.j.appMode === want, os + ' self-trial is ' + want + ' after a restart', p.feat.appMode);
+  ok(p.exp === readLicence(a.j.licence).exp, os + ' self-trial end date is unchanged');
+  await post(admin, { action: 'codemode', code: a.j.code, mode: 'offline' }, T);
+  ok((await checkin()).j.appMode === 'offline', os + ' self-trial set back to Offline by Admin stays Offline');
+}
+// Codes made by Admin (paying clients and manual Test_ codes) are not changed.
+const manual = await post(admin, { action: 'create', label: 'Paying Client', days: 30, offlineOpt: true, offlineOnly: true, appMode: 'offline' }, T);
+const manualCode = manual.j.created[0].code;
+const mAct = await post(lic, { action: 'activate', code: manualCode, mid: 'WIN-PAID-0001-0001-0001', name: 'x', os: 'win', ver: '1.1.200', onlineCapable: true });
+const mChk = await post(lic, { action: 'checkin', licence: mAct.j.licence, mid: 'WIN-PAID-0001-0001-0001', ver: '1.1.200', onlineCapable: true });
+ok(mChk.j.ok === true && mChk.j.appMode === 'offline', 'a client code set to Offline is not changed', { c: manual.j, m: mChk.j.appMode });
+
 await server.stop();
 if (fails) { console.error(fails + ' check(s) failed'); process.exit(1); }
 console.log('OK: self-serve 5-day app trial');

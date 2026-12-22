@@ -88,6 +88,14 @@ export function readLicence(lic) {
 }
 
 export const isActiveSelfTrial = (rec) => !!(rec && rec.selfTrial && !rec.lifetime && !rec.upgrade);
+// Laptop self-trials started before Online mode was included: switch Offline -> Both once, at the next check-in.
+// trialDual marks it done, so an Admin who sets one back to Offline later isn't overridden.
+export function upgradeTrialToDual(rec, os) {
+  if (!isActiveSelfTrial(rec) || rec.trialDual || (os !== 'win' && os !== 'mac')) return false;
+  if (rec.appMode === 'offline') rec.appMode = 'both';
+  rec.trialDual = true;
+  return true;
+}
 
 // Same add-ons the web booth gets from checkLicense().
 export function featuresOf(rec, deviceNo, dev) {

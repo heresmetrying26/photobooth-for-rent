@@ -80,12 +80,14 @@ final class SpinArmViewController: UIViewController,
         case ultrawide
         case wide
         case front
+        case gopro
 
         var label: String {
             switch self {
             case .ultrawide: return "0.5×"
             case .wide: return "1×"
             case .front: return "Front"
+            case .gopro: return "GoPro"
             }
         }
     }
@@ -162,6 +164,24 @@ final class SpinArmViewController: UIViewController,
     private let overlayPreviewQueue = DispatchQueue(label: "com.photobooth4u.spinarm.preview", qos: .userInitiated)
 
     private var lensChoice: LensChoice = .ultrawide
+
+    // GoPro as the 360 camera (lens "GoPro"), over the GoPro's own Wi-Fi. The GoPro records on its own card; when the spin ends
+    // the clip is copied to this device and goes through the same render / upload path as a clip from the built-in camera.
+    // This screen shows no live picture from the GoPro (frame the shot on the GoPro's own screen).
+    private let gopro = SpinGoProCamera()
+    private let goproQueue = DispatchQueue(label: "com.photobooth4u.spinarm.gopro", qos: .userInitiated)
+    private var goproReady = false
+    private var goproConnecting = false
+    private var goproRecording = false     // the GoPro is recording a spin
+    private var goproBusy = false          // the last clip is still being stopped / copied
+    private var goproCopyPct = 0
+    private var goproMisses = 0
+    private var goproStatus = ""
+    private var goproTimer: Timer?
+    private let goproPanel = UIView()
+    private let goproTitleLabel = UILabel()
+    private let goproInfoLabel = UILabel()
+    private var goproMode: Bool { lensChoice == .gopro && !isPairingScan }
     private var targetFps: Int = 60
     private var activeFps: Int = 60
     private var saveToPhotos: Bool = false
@@ -281,7 +301,7 @@ final class SpinArmViewController: UIViewController,
     private let bgRenderPill = UILabel()
     private let topBar = UIView()
     private let connPill = UILabel()
-    private let lensSeg = UISegmentedControl(items: ["0.5×", "1×", "Front"])
+    private let lensSeg = UISegmentedControl(items: ["0.5×", "1×", "Front", "GoPro"])
     private let fpsBadge = UILabel()
     private let aeLockBtn = UIButton(type: .system)
     private let settingsBtn = UIButton(type: .system)
@@ -468,6 +488,13 @@ final class SpinArmViewController: UIViewController,
         heartbeatTimer = nil
         recClockTimer?.invalidate()
         recClockTimer = nil
+        stopGoProTimer()
+        if goproRecording {
+            // The screen closed while the GoPro was recording: stop it (the clip stays on the GoPro's card).
+            goproRecording = false
+            let g = gopro
+            goproQueue.async { g.stopRecording() }
+        }
         toastWorkItem?.cancel()
         toastWorkItem = nil
         cameraRecoveryWorkItem?.cancel()
@@ -780,7 +807,7 @@ final class SpinArmViewController: UIViewController,
     }
 
     private func ensureCameraRunningIfNeeded() {
-        guard !hasTornDown, hasBootedCameraAndSensors else { return }
+        guard !hasTornDown, hasBootedCameraAndSensors, !goproMode else { return }
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return }
         camQueue.async { [weak self] in
             guard let self = self, !self.hasTornDown else { return }
@@ -817,6 +844,7 @@ final class SpinArmViewController: UIViewController,
         case .ultrawide: lensSeg.selectedSegmentIndex = 0
         case .wide: lensSeg.selectedSegmentIndex = 1
         case .front: lensSeg.selectedSegmentIndex = 2
+        case .gopro: lensSeg.selectedSegmentIndex = 3
         }
     }
 
@@ -835,6 +863,10 @@ final class SpinArmViewController: UIViewController,
                 ?? AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back)
         case .front:
             return AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front)
+                ?? AVCaptureDevice.default(for: .video)
+        case .gopro:
+            // Only used for the pairing-QR scan: the GoPro is not an AVCaptureDevice (see enterGoProMode).
+            return AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
                 ?? AVCaptureDevice.default(for: .video)
         }
     }
@@ -892,6 +924,11 @@ final class SpinArmViewController: UIViewController,
     }
 
     private func configureCameraSession() {
+        if lensChoice == .gopro && !isPairingScan {
+            enterGoProMode()
+            return
+        }
+        showGoProPanel(false)
         let scanning = isPairingScan
         let choice = lensChoice
         let wantedFps = targetFps
@@ -1432,6 +1469,20 @@ final class SpinArmViewController: UIViewController,
     private func beginRecording(reason: String) {
         guard phase == .idle || phase == .cooldown || phase == .rendering else { return }
         guard !isPairingScan, !exitAfterSave else { return }
+        if goproMode {
+            if !goproReady {
+                if reason != "motion" { showToast("GoPro not connected yet.") }
+                return
+            }
+            if goproBusy {
+                // The last clip is still being copied from the GoPro: start right after it.
+                if reason != "motion" {
+                    pendingStartReason = reason
+                    showToast("Starting the next video…")
+                }
+                return
+            }
+        }
         if movieOutput.isRecording {
             // The camera is still finishing the last file: start right after it instead of ignoring the press.
             if reason != "motion" {
@@ -1447,7 +1498,7 @@ final class SpinArmViewController: UIViewController,
         let dir = isStandaloneMode ? standalonePendingDirectory() : pendingDirectory()
         let df = DateFormatter()
         df.dateFormat = "yyyyMMdd_HHmmss_SSS"
-        let outURL = dir.appendingPathComponent("360_\(df.string(from: Date())).mov")
+        let outURL = dir.appendingPathComponent("360_\(df.string(from: Date())).\(goproMode ? "mp4" : "mov")")
 
         pendingStartReason = nil
         currentRecordingURL = outURL
@@ -1463,6 +1514,11 @@ final class SpinArmViewController: UIViewController,
         updateUIState()
         startRecClock()
         sendHeartbeat(force: true)
+
+        if goproMode {
+            startGoProRecording(outURL: outURL)
+            return
+        }
 
         camQueue.async { [weak self] in
             guard let self = self else { return }
@@ -1498,6 +1554,11 @@ final class SpinArmViewController: UIViewController,
         updateUIState()
         refreshLiveOverlayPreview()
         sendHeartbeat(force: true)
+
+        if goproRecording {
+            stopGoProRecording(outURL: currentRecordingURL)
+            return
+        }
 
         camQueue.async { [weak self] in
             guard let self = self, self.movieOutput.isRecording else { return }
@@ -1608,7 +1669,7 @@ final class SpinArmViewController: UIViewController,
     }
 
     private func startPendingRecordingIfNeeded() {
-        guard let reason = pendingStartReason, !movieOutput.isRecording else { return }
+        guard let reason = pendingStartReason, !movieOutput.isRecording, !goproBusy else { return }
         pendingStartReason = nil
         beginRecording(reason: reason)
     }
@@ -2309,6 +2370,258 @@ final class SpinArmViewController: UIViewController,
         }
     }
 
+    // MARK: - GoPro as the 360 camera (over the GoPro's own Wi-Fi)
+
+    private static let goproGuideSeenKey = "pb4u_spin_arm_gopro_guide_seen"
+    private static let goproGuideText = """
+    1. Camera: a GoPro HERO10 Black or newer (also the HERO11 Mini, HERO12 and HERO13). A HERO9 Black needs firmware 1.70. HERO8 and older, the MAX and the 2024 HERO do not work.
+
+    2. On the GoPro: choose Video mode, set 1080p at 60 or 120 fps with the Standard (H.264) option, set Auto Power Off to Never, and use an SD card with free space. The clip is also kept on the GoPro's card.
+
+    3. On the GoPro choose Connections > Connect Device > GoPro App. Then on this device open Settings > Wi-Fi and join the GoPro's network (name and password are on the GoPro's screen). Stay connected if it says there is no internet. If iOS asks to find devices on your network, tap Allow. Come back here and tap GoPro.
+
+    4. Spin the arm as usual. The GoPro records, and when the spin ends the clip is copied to this device and made into your video. This screen shows no live picture from the GoPro, so frame your shot on the GoPro's own screen. The next spin waits until the copy is done.
+
+    5. While this device is on the GoPro's Wi-Fi, guests cannot scan the QR to download from it, and it cannot reach your Laptop 360 Desk. The video is still made on this device. Switch back to your normal Wi-Fi to share it.
+
+    If the note about the GoPro is on the screen, tap it to see this guide again.
+    """
+
+    private func buildGoProPanel() {
+        goproPanel.frame = previewContainer.bounds
+        goproPanel.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        goproPanel.backgroundColor = UIColor(red: 0.05, green: 0.06, blue: 0.08, alpha: 1)
+        goproPanel.isHidden = true
+        goproPanel.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(didTapGoProPanel)))
+        previewContainer.addSubview(goproPanel)
+
+        goproTitleLabel.text = "🎥 GoPro"
+        goproTitleLabel.font = .systemFont(ofSize: 30, weight: .heavy)
+        goproTitleLabel.textColor = .white
+        goproTitleLabel.textAlignment = .center
+
+        goproInfoLabel.numberOfLines = 0
+        goproInfoLabel.font = .systemFont(ofSize: 16, weight: .medium)
+        goproInfoLabel.textColor = UIColor(white: 0.82, alpha: 1)
+        goproInfoLabel.textAlignment = .center
+
+        let stack = UIStackView(arrangedSubviews: [goproTitleLabel, goproInfoLabel])
+        stack.axis = .vertical
+        stack.spacing = 14
+        stack.alignment = .fill
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        goproPanel.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.centerYAnchor.constraint(equalTo: goproPanel.centerYAnchor),
+            stack.leadingAnchor.constraint(equalTo: goproPanel.leadingAnchor, constant: 32),
+            stack.trailingAnchor.constraint(equalTo: goproPanel.trailingAnchor, constant: -32)
+        ])
+    }
+
+    @objc private func didTapGoProPanel() {
+        showGoProGuide()
+    }
+
+    private func showGoProGuide() {
+        guard !hasTornDown, presentedViewController == nil else { return }
+        UserDefaults.standard.set(true, forKey: Self.goproGuideSeenKey)
+        let ac = UIAlertController(title: "Using a GoPro as your 360 camera", message: Self.goproGuideText, preferredStyle: .alert)
+        ac.addAction(UIAlertAction(title: "Got it", style: .default))
+        present(ac, animated: true)
+    }
+
+    /// Shows the note panel in place of the built-in camera's live picture (or brings the live picture back).
+    private func showGoProPanel(_ on: Bool) {
+        let apply = { [weak self] in
+            guard let self = self else { return }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            self.previewLayer.isHidden = on
+            CATransaction.commit()
+            self.goproPanel.isHidden = !on
+        }
+        if Thread.isMainThread {
+            apply()
+        } else {
+            DispatchQueue.main.async { apply() }
+        }
+    }
+
+    private func refreshGoProPanel() {
+        let body: String
+        if goproReady {
+            let name = gopro.model.isEmpty ? "GoPro" : gopro.model
+            body = "Connected: \(name)\n\nThis screen shows no live picture from the GoPro. Frame your shot on the GoPro's own screen, then spin.\n\nTap here for the GoPro guide."
+        } else if goproConnecting {
+            body = "Looking for the GoPro…"
+        } else {
+            body = (goproStatus.isEmpty ? SpinGoProCamera.notFoundText : goproStatus) + "\n\nTap here for the GoPro guide."
+        }
+        goproInfoLabel.text = body
+    }
+
+    private func setGoProStatus(_ text: String) {
+        goproStatus = text
+        refreshGoProPanel()
+    }
+
+    /// The GoPro lens was picked: the built-in camera is switched off and the GoPro takes over.
+    private func enterGoProMode() {
+        let sess = session
+        camQueue.async { if sess.isRunning { sess.stopRunning() } }
+        showGoProPanel(true)
+        fpsBadge.text = "GoPro"
+        refreshGoProPanel()
+        startGoProTimer()
+        if !goproReady { connectGoPro() }
+        updateUIState()
+    }
+
+    private func startGoProTimer() {
+        guard goproTimer == nil else { return }
+        goproTimer = Timer.scheduledTimer(withTimeInterval: 6.0, repeats: true) { [weak self] _ in
+            self?.goproTick()
+        }
+    }
+
+    private func stopGoProTimer() {
+        goproTimer?.invalidate()
+        goproTimer = nil
+    }
+
+    private func connectGoPro() {
+        guard !goproConnecting, !goproReady, !hasTornDown else { return }
+        goproConnecting = true
+        refreshGoProPanel()
+        let g = gopro
+        goproQueue.async { [weak self] in
+            var failure: String?
+            do {
+                try g.open()
+            } catch {
+                failure = (error as? SpinGoProCamera.Failure)?.message ?? error.localizedDescription
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.goproConnecting = false
+                guard self.lensChoice == .gopro, !self.hasTornDown else { return }
+                if let failure = failure {
+                    self.goproReady = false
+                    self.setGoProStatus(failure)
+                } else {
+                    self.goproReady = true
+                    self.goproMisses = 0
+                    self.setGoProStatus("")
+                }
+                self.updateUIState()
+            }
+        }
+    }
+
+    /// Every few seconds: look for the GoPro again when it is not connected, or check it is still there when idle.
+    private func goproTick() {
+        guard lensChoice == .gopro, !hasTornDown, !isPairingScan else { return }
+        if !goproReady {
+            connectGoPro()
+            return
+        }
+        guard phase != .recording, !goproBusy, !goproRecording else { return }
+        let g = gopro
+        goproQueue.async { [weak self] in
+            let alive = g.ping()
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, self.lensChoice == .gopro, !self.goproBusy, self.phase != .recording else { return }
+                if alive {
+                    self.goproMisses = 0
+                    return
+                }
+                self.goproMisses += 1
+                if self.goproMisses >= 2 {
+                    self.goproMisses = 0
+                    self.goproReady = false
+                    self.setGoProStatus("Lost the GoPro. Check it is on and awake, and that this device is still joined to its Wi-Fi.")
+                    self.updateUIState()
+                }
+            }
+        }
+    }
+
+    private func startGoProRecording(outURL: URL) {
+        goproRecording = true
+        let g = gopro
+        goproQueue.async { [weak self] in
+            var failure: String?
+            do {
+                try g.startRecording()
+            } catch {
+                failure = (error as? SpinGoProCamera.Failure)?.message ?? error.localizedDescription
+            }
+            guard let failure = failure else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.goproRecording = false
+                self.goproReady = false
+                self.setGoProStatus(failure)
+                guard self.phase == .recording, self.currentRecordingURL == outURL else { return }
+                self.currentRecordingURL = nil
+                self.recClockTimer?.invalidate()
+                self.recClockTimer = nil
+                self.phase = .idle
+                self.updateUIState()
+                self.sendHeartbeat(force: true)
+                self.showToast("The GoPro did not start.")
+            }
+        }
+    }
+
+    /// Stops the GoPro, then copies the new clip to `outURL` and hands it to the normal "clip finished" path.
+    private func stopGoProRecording(outURL: URL?) {
+        goproRecording = false
+        let g = gopro
+        guard let outURL = outURL else {
+            goproQueue.async { g.stopRecording() }
+            return
+        }
+        goproBusy = true
+        goproCopyPct = 0
+        goproQueue.async { [weak self] in
+            g.stopRecording()
+            var failure: String?
+            if let path = g.newClipPath() {
+                do {
+                    try g.download(path, to: outURL) { got, total in
+                        let pct = total > 0 ? Int(got * 100 / total) : 0
+                        DispatchQueue.main.async { [weak self] in
+                            guard let self = self, self.goproBusy, pct >= self.goproCopyPct + 5 else { return }
+                            self.goproCopyPct = min(pct, 99)
+                            if self.phase == .cooldown {
+                                self.centerTitleLabel.text = "Copying from GoPro \(self.goproCopyPct)%"
+                            }
+                        }
+                    }
+                    g.markKnown(path)
+                } catch {
+                    failure = (error as? SpinGoProCamera.Failure)?.message ?? error.localizedDescription
+                }
+            } else {
+                failure = "The GoPro clip was not found on its card."
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.goproBusy = false
+                self.goproCopyPct = 0
+                if let failure = failure {
+                    self.showToast(failure)
+                    // Same clean-up as a failed recording from the built-in camera.
+                    let err = NSError(domain: "SpinArmGoPro", code: 2, userInfo: [AVErrorRecordingSuccessfullyFinishedKey: false])
+                    self.fileOutput(self.movieOutput, didFinishRecordingTo: outURL, from: [], error: err)
+                } else {
+                    self.fileOutput(self.movieOutput, didFinishRecordingTo: outURL, from: [], error: nil)
+                }
+            }
+        }
+    }
+
     // MARK: - Actions
 
     @objc private func didTapClose() {
@@ -2325,7 +2638,7 @@ final class SpinArmViewController: UIViewController,
             return
         }
         // Clip still being finalised or rendered: wait for it instead of discarding it.
-        if phase == .rendering || isBgRendering || !bgRenderQueue.isEmpty || movieOutput.isRecording {
+        if phase == .rendering || isBgRendering || !bgRenderQueue.isEmpty || movieOutput.isRecording || goproBusy {
             requestExitAfterSave()
             return
         }
@@ -2365,20 +2678,34 @@ final class SpinArmViewController: UIViewController,
     }
 
     @objc private func didChangeLens() {
-        guard phase != .recording else {
+        guard phase != .recording, !goproBusy else {
             refreshLensSegments()
             return
         }
+        let previous = lensChoice
         switch lensSeg.selectedSegmentIndex {
         case 0: lensChoice = .ultrawide
         case 2: lensChoice = .front
+        case 3: lensChoice = .gopro
         default: lensChoice = .wide
         }
         UserDefaults.standard.set(lensChoice.rawValue, forKey: Keys.lens)
+        if previous == .gopro && lensChoice != .gopro {
+            stopGoProTimer()
+            goproReady = false
+            goproConnecting = false
+        }
+        if lensChoice == .gopro && !UserDefaults.standard.bool(forKey: Self.goproGuideSeenKey) {
+            showGoProGuide()      // first time: how to set it up
+        }
         configureCameraSession()
     }
 
     @objc private func didTapAeAfLock() {
+        if goproMode {
+            showToast("Set exposure on the GoPro itself.")
+            return
+        }
         aeAfLocked.toggle()
         let locked = aeAfLocked
         camQueue.async { [weak self] in
@@ -2400,7 +2727,7 @@ final class SpinArmViewController: UIViewController,
     }
 
     @objc private func didTapPreviewTap(_ gr: UITapGestureRecognizer) {
-        guard !isPairingScan, !isScreenLocked, !isSettingsOpen, stationOverlay.isHidden else { return }
+        guard !isPairingScan, !isScreenLocked, !isSettingsOpen, stationOverlay.isHidden, !goproMode else { return }
         let pt = gr.location(in: previewContainer)
         let devPt = previewLayer.captureDevicePointConverted(fromLayerPoint: pt)
 
@@ -3529,6 +3856,7 @@ final class SpinArmViewController: UIViewController,
         previewLayer.videoGravity = .resizeAspectFill
         previewLayer.frame = previewContainer.bounds
         previewContainer.layer.addSublayer(previewLayer)
+        buildGoProPanel()
 
         previewStageBox.frame = previewContainer.bounds
         previewStageBox.autoresizingMask = []
@@ -4804,7 +5132,7 @@ final class SpinArmViewController: UIViewController,
             let tenths = Int((el - Double(secs)) * 10) % 10
             centerTitleLabel.text = String(format: "● REC %02d:%02d.%d", secs / 60, secs % 60, tenths)
             centerSubLabel.text = armConfig.stopMode == "fixed"
-                ? "Fixed \(Int(armConfig.fixedSec)) s · \(activeFps) fps"
+                ? "Fixed \(Int(armConfig.fixedSec)) s · \(goproMode ? "GoPro" : "\(activeFps) fps")"
                 : "Auto-stops when arm stops + \(armConfig.tailSec) s tail"
             stateBanner.text = "Recording 360 spin…"
             recBtn.setTitle("■ Stop", for: .normal)
@@ -4831,9 +5159,15 @@ final class SpinArmViewController: UIViewController,
             centerCancelBtn.isHidden = true
             centerProg.isHidden = true
             centerIconLabel.text = "⏳"
-            centerTitleLabel.text = "Cooldown"
-            centerSubLabel.text = "Waiting for arm to stop before re-arming…"
-            stateBanner.text = "Cooldown — waiting for arm to stop"
+            if goproBusy {
+                centerTitleLabel.text = goproCopyPct > 0 ? "Copying from GoPro \(goproCopyPct)%" : "Saving the GoPro clip…"
+                centerSubLabel.text = "The next spin starts when the copy is done."
+                stateBanner.text = "Copying the clip from the GoPro…"
+            } else {
+                centerTitleLabel.text = "Cooldown"
+                centerSubLabel.text = "Waiting for arm to stop before re-arming…"
+                stateBanner.text = "Cooldown — waiting for arm to stop"
+            }
             recBtn.setTitle("● Record", for: .normal)
             recBtn.backgroundColor = UIColor(red: 0.79, green: 0.24, blue: 0.15, alpha: 1)
             recBtn.isEnabled = true
@@ -4848,6 +5182,8 @@ final class SpinArmViewController: UIViewController,
             let autoArmed = isThresholdCalibrated && armConfig.trigger == "arm"
             if isPairingScan {
                 stateBanner.text = "Scan the QR on your laptop's 360 Desk"
+            } else if goproMode && !goproReady {
+                stateBanner.text = "GoPro not connected yet — tap the screen for help"
             } else if isStandaloneMode {
                 if autoArmed {
                     stateBanner.text = "● Standalone Armed — spin arm to auto-record"
@@ -4883,5 +5219,194 @@ final class SpinArmViewController: UIViewController,
         }
         toastWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.8, execute: work)
+    }
+}
+
+// MARK: - GoPro over Wi-Fi
+
+/// The GoPro as the 360 camera, over the GoPro's own Wi-Fi (it answers at 10.5.5.9 once this device has joined its network;
+/// on the GoPro: Connections > Connect Device > GoPro App). An iPhone / iPad cannot use the GoPro's USB network.
+/// Every call blocks, so SpinArmViewController runs them one at a time on its own queue.
+final class SpinGoProCamera {
+
+    struct Failure: Error {
+        let message: String
+    }
+
+    private final class Box<T> {
+        var value: T
+        init(_ value: T) { self.value = value }
+    }
+
+    private struct Clip {
+        let path: String      // "100GOPRO/GX010123.MP4"
+        let created: Int
+    }
+
+    static let notFoundText = "No GoPro found. On the GoPro choose Connections > Connect Device > GoPro App, then join this device to the GoPro's Wi-Fi in Settings > Wi-Fi (name and password are on the GoPro's screen). If iOS asked to find devices on your network, tap Allow."
+
+    private let base = "http://10.5.5.9:8080"
+    private let session: URLSession
+    private var known = Set<String>()
+    private(set) var model = ""
+
+    init() {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.timeoutIntervalForRequest = 20
+        cfg.timeoutIntervalForResource = 900
+        cfg.allowsCellularAccess = false
+        session = URLSession(configuration: cfg)
+    }
+
+    /// The camera answers: remember its name and the clips already on its card, and switch it to the Video presets.
+    func open() throws {
+        let (code, _) = get("/gopro/camera/state", timeout: 4)
+        guard code == 200 else { throw Failure(message: Self.notFoundText) }
+        let (infoCode, info) = get("/gopro/camera/info", timeout: 4)
+        if infoCode == 200,
+           let j = try? JSONSerialization.jsonObject(with: info) as? [String: Any] {
+            model = (j["model_name"] as? String) ?? ""
+        }
+        _ = get("/gopro/camera/presets/set_group?id=1000", timeout: 4)      // Video presets; a failure is ignored
+        known = Set(listVideos().map { $0.path })
+    }
+
+    func ping() -> Bool {
+        return get("/gopro/camera/state", timeout: 3).0 == 200
+    }
+
+    func startRecording() throws {
+        for attempt in 0..<2 {
+            let (code, _) = get("/gopro/camera/shutter/start", timeout: 6)
+            if code == 200 { return }
+            if attempt == 0 { Thread.sleep(forTimeInterval: 0.4) }
+        }
+        throw Failure(message: "The GoPro did not start recording. Check it is on, awake and has room on its SD card.")
+    }
+
+    /// Asked up to 3 times: a HERO13 can take a few seconds to answer after a recording. The media list still decides the outcome.
+    func stopRecording() {
+        for attempt in 0..<3 {
+            let (code, _) = get("/gopro/camera/shutter/stop", timeout: 6)
+            if code == 200 { return }
+            if attempt < 2 { Thread.sleep(forTimeInterval: 0.8) }
+        }
+    }
+
+    /// Waits (up to `timeout` seconds) for a clip that was not on the card before, and returns its path.
+    func newClipPath(timeout: TimeInterval = 12) -> String? {
+        Thread.sleep(forTimeInterval: 0.45)
+        let end = Date().addingTimeInterval(timeout)
+        repeat {
+            let fresh = listVideos().filter { !known.contains($0.path) }
+            if let best = fresh.max(by: { ($0.created, $0.path) < ($1.created, $1.path) }) {
+                return best.path
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < end
+        return nil
+    }
+
+    func markKnown(_ path: String) {
+        known.insert(path)
+    }
+
+    /// Copies the clip to `dest` (3 tries). `progress` gets bytes received and expected.
+    func download(_ path: String, to dest: URL, progress: (Int64, Int64) -> Void) throws {
+        guard let url = URL(string: base + "/videos/DCIM/" + path) else {
+            throw Failure(message: "The GoPro clip has a name this app cannot read.")
+        }
+        let part = dest.appendingPathExtension("part")
+        for attempt in 0..<3 {
+            if let size = fetchFile(url, to: part, progress: progress), size > 2048 {
+                try? FileManager.default.removeItem(at: dest)
+                do {
+                    try FileManager.default.moveItem(at: part, to: dest)
+                    return
+                } catch {
+                    throw Failure(message: "Could not save the GoPro clip on this device.")
+                }
+            }
+            try? FileManager.default.removeItem(at: part)
+            if attempt < 2 { Thread.sleep(forTimeInterval: 1.0) }
+        }
+        throw Failure(message: "Copying the clip from the GoPro failed. The clip is still on the GoPro's card.")
+    }
+
+    // MARK: HTTP
+
+    private func get(_ path: String, timeout: TimeInterval) -> (Int, Data) {
+        guard let url = URL(string: base + path) else { return (-1, Data()) }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = timeout
+        let sem = DispatchSemaphore(value: 0)
+        let code = Box<Int>(-1)
+        let body = Box<Data>(Data())
+        session.dataTask(with: req) { data, resp, _ in
+            code.value = (resp as? HTTPURLResponse)?.statusCode ?? -1
+            body.value = data ?? Data()
+            sem.signal()
+        }.resume()
+        _ = sem.wait(timeout: .now() + timeout + 2)
+        return (code.value, body.value)
+    }
+
+    /// Downloads to `file`; returns the size, or nil when it failed, stalled for 25 s or ended short.
+    private func fetchFile(_ url: URL, to file: URL, progress: (Int64, Int64) -> Void) -> Int64? {
+        let done = DispatchSemaphore(value: 0)
+        let result = Box<Int64?>(nil)
+        try? FileManager.default.removeItem(at: file)
+        let task = session.downloadTask(with: URLRequest(url: url)) { loc, resp, _ in
+            defer { done.signal() }
+            guard let loc = loc, (resp as? HTTPURLResponse)?.statusCode == 200 else { return }
+            do {
+                try FileManager.default.moveItem(at: loc, to: file)
+                let n = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                result.value = Int64(n)
+            } catch {
+                result.value = nil
+            }
+        }
+        task.resume()
+        var lastBytes: Int64 = 0
+        var lastMove = Date()
+        while done.wait(timeout: .now() + 0.3) == .timedOut {
+            let got = task.countOfBytesReceived
+            progress(got, task.countOfBytesExpectedToReceive)
+            if got != lastBytes {
+                lastBytes = got
+                lastMove = Date()
+            } else if Date().timeIntervalSince(lastMove) > 25 {
+                task.cancel()
+                _ = done.wait(timeout: .now() + 3)
+                return nil
+            }
+        }
+        let expected = task.countOfBytesExpectedToReceive
+        if let n = result.value, expected > 0, n != expected {
+            try? FileManager.default.removeItem(at: file)
+            return nil
+        }
+        return result.value
+    }
+
+    private func listVideos() -> [Clip] {
+        let (code, data) = get("/gopro/media/list", timeout: 6)
+        guard code == 200,
+              let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let media = j["media"] as? [[String: Any]] else { return [] }
+        var out: [Clip] = []
+        for folder in media {
+            let dir = (folder["d"] as? String) ?? ""
+            guard let files = folder["fs"] as? [[String: Any]] else { continue }
+            for f in files {
+                guard let n = f["n"] as? String else { continue }
+                let low = n.lowercased()
+                guard low.hasSuffix(".mp4") || low.hasSuffix(".mov") || low.hasSuffix(".m4v") else { continue }
+                let created = Int((f["cre"] as? String) ?? "") ?? ((f["cre"] as? Int) ?? 0)
+                out.append(Clip(path: dir.isEmpty ? n : "\(dir)/\(n)", created: created))
+            }
+        }
+        return out
     }
 }

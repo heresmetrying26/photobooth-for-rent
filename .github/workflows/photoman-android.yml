@@ -11,7 +11,56 @@ permissions:
   contents: write
 
 jobs:
+  # Runs the app on an emulated Android tablet like a person would, using a separate TEST build with a throwaway licence key.
+  # The release APK (job "build") is only made when this passes.
+  test:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the test APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 6 --retry-all-errors -o "$RUNNER_TEMP/gradle.zip" https://github.com/gradle/gradle-distributions/releases/download/v8.5.0/gradle-8.5-bin.zip
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+          pip install Pillow --quiet
+          python android/scripts/gen_icons.py android/resources/icon_source.png
+          cp protected/booth.html android/app/src/main/assets/booth.html
+          node desktop/scripts/e2e-photoman.mjs keys e2e-out
+          node android/scripts/make-photoman-variant.mjs
+          node android/scripts/make-test-build.mjs e2e-out/pub.txt
+          (cd android && "$RUNNER_TEMP/gradle-8.5/bin/gradle" assembleDebug --no-daemon -q)
+      - name: Allow the emulator to use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: node desktop/scripts/e2e-photoman.mjs android android/app/build/outputs/apk/debug/app-debug.apk e2e-out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: photoman-test-android
+          path: e2e-out/*.png
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk

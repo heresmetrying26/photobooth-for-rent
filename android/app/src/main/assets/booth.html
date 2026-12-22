@@ -42853,6 +42853,12 @@ If you want to offset all timestamps of a track such that the first one is zero,
         receipt2c: { name: 'Receipt Duo colour', shots: 2, kind: 'receipt', color: true, hint: '2 stacked colour photos on receipt paper.' },
         receipt4: { name: 'Receipt Strip 4 (4 shots)', shots: 4, kind: 'receipt', tier: 'receipt', twin: 'receipt4c', hint: '4 shots in a tall receipt. Thermal or photo paper.' },
         receipt4c: { name: 'Receipt 4 colour', shots: 4, kind: 'receipt', color: true, hint: '4 colour shots on receipt paper or 4R.' },
+        // Newspaper front page with the photos in it (code and designs: ui/newspaper.js). A4 shaped, also fits 4R.
+        news1: { name: 'Newspaper (1 photo)', shots: 1, kind: 'news', hint: 'A whole front page with 1 big photo. Best on A4, also fits 4R.' },
+        news2: { name: 'Newspaper (2 photos)', shots: 2, kind: 'news', hint: 'A front page with 2 photos. Best on A4, also fits 4R.' },
+        news3: { name: 'Newspaper (3 photos)', shots: 3, kind: 'news', hint: 'A front page with 3 photos. Best on A4, also fits 4R.' },
+        news4: { name: 'Newspaper (4 photos)', shots: 4, kind: 'news', hint: 'A front page with 1 big photo and 3 small. Best on A4, also fits 4R.' },
+        newsw2: { name: 'Newspaper 6\u00d74 (2 photos)', shots: 2, kind: 'news', wide: true, hint: 'A sideways front page with 2 photos on 4R (6\u00d74).' },
         // Only offered when the booth type (top of Setup) is Trading card / Certificate.
         card: { name: 'Trading card', shots: 1, kind: 'card', hint: 'One collectible card: the guest’s photo, name, a title line and random stats. 2.5 × 3.5 in.' },
         cert: { name: 'Certificate', shots: 1, kind: 'cert', hint: 'A landscape certificate with the guest’s name, an award line, a round photo, a seal and the date.' },
@@ -42879,7 +42885,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         }
         return false;
       }
-      const LAYOUT_ORDER = ['strip', 'strip4', 'stripxl', 'keychain', 'keychain4', 'grid', 'grid4', 'hero', 'solo', 'duo', 'feature', 'film6', 'land2', 'land2t', 'land3', 'land3b', 'land4', 'receipt', 'receipt1', 'receipt2', 'receipt4', 'receiptc', 'receipt1c', 'receipt2c', 'receipt4c'];
+      const LAYOUT_ORDER = ['strip', 'strip4', 'stripxl', 'keychain', 'keychain4', 'grid', 'grid4', 'hero', 'solo', 'duo', 'feature', 'film6', 'land2', 'land2t', 'land3', 'land3b', 'land4', 'news1', 'news2', 'news3', 'news4', 'newsw2', 'receipt', 'receipt1', 'receipt2', 'receipt4', 'receiptc', 'receipt1c', 'receipt2c', 'receipt4c'];
       // The built-in layouts, plus your frames and Frame collage.
       function layoutOrder() {
         var has = typeof myFrames !== 'undefined' && myFrames && myFrames.length;
@@ -43689,7 +43695,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
           ctx.translate(...visiblePos(rand, w, h));
           ctx.rotate((rand() - 0.5) * 0.8);
           ctx.globalAlpha = rand() * 0.4 + 0.45;
-          ctx.fillStyle = i % 3 === 0 ? P.accent2 : P.accent;
+          ctx.fillStyle = i % 3 === 0 ? apal('heartB', P.accent2) : apal('heartA', P.accent);
           heartPath(ctx, s);
           ctx.fill();
           ctx.restore();
@@ -43701,7 +43707,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
           ctx.translate(...visiblePos(rand, w, h));
           ctx.rotate((rand() - 0.5) * 0.8);
           ctx.globalAlpha = rand() * 0.35 + 0.35;
-          ctx.fillStyle = P.accent2;
+          ctx.fillStyle = apal('heartB', P.accent2);
           heartPath(ctx, s);
           ctx.fill();
           ctx.restore();
@@ -45581,7 +45587,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         try {
           if (typeof fsLayoutUsesSessionNo === 'function' && fsLayoutUsesSessionNo(layoutKey)) return true;
           const kind = layoutDef(layoutKey).kind;
-          return kind === 'card' || kind === 'receipt';
+          return kind === 'card' || kind === 'receipt' || kind === 'news';
         } catch (e) { return true; }
       }
       function canReusePreviewCanvas(layoutKey, allowSessionAdvance) {
@@ -64577,6 +64583,14 @@ async function encodeMp4(framesObj, opts) {
           return L.shots.map(function (c) { return pct(bx + c.x / 1800 * bw, by + c.y / 1200 * bh, c.w / 1800 * bw, c.h / 1200 * bh); });
         }
         if (d.kind === 'card') return [pct(14, 14, 72, 48)];
+        if (d.kind === 'news') {
+          // Masthead on top, photos in the middle, story columns below.
+          if (d.wide) return [pct(9, 37, 40, 24), pct(51, 37, 40, 24)];
+          if (d.shots === 1) return [pct(12, 24, 76, 50)];
+          if (d.shots === 2) return [pct(12, 24, 76, 25), pct(12, 51, 76, 25)];
+          if (d.shots === 3) return [pct(12, 24, 76, 30), pct(12, 56, 37, 20), pct(51, 56, 37, 20)];
+          return [pct(12, 24, 76, 30), pct(12, 56, 24, 20), pct(38, 56, 24, 20), pct(64, 56, 24, 20)];
+        }
         if (d.kind === 'cert') return [pct(8, 36, 24, 24)];
         if (d.kind === 'frame') {
           if (key === 'myframe') {
@@ -64596,6 +64610,7 @@ async function encodeMp4(framesObj, opts) {
         if (d.kind === 'landscape') return '4R, sideways';
         if (d.kind === 'card') return '2.5\u00d73.5 card, or 4R';
         if (d.kind === 'cert') return 'A4 / Letter, or 4R';
+        if (d.kind === 'news') return d.wide ? '4R, sideways' : 'A4, or 4R';
         if (d.kind === 'receipt') return tierSplitOn() ? (d.tier === 'receipt' ? 'Thermal printer' : 'Photo paper') : (d.color ? 'Photo paper or receipt' : 'Receipt printer');
         if (d.kind === 'frame') return key === 'framesheet' ? ((typeof sheetPaper === 'function' && sheetPaper().name) || '4R') : (isStripLayout(key) ? '2\u00d76 or 2 on 4R' : '4R');
         if (d.keychain) return '2.5\u00d77.5 cm keychain';
@@ -64610,6 +64625,7 @@ async function encodeMp4(framesObj, opts) {
         { t: 'Keychain', s: '2.5×7.5 cm real size · built from your strip design', keys: ['keychain', 'keychain4'] },
         { t: '4R sheet', s: '4×6 photo paper', keys: ['grid', 'grid4', 'hero', 'solo', 'duo', 'feature', 'film6'] },
         { t: 'Landscape', s: '4R turned sideways', keys: ['land2', 'land2t', 'land3', 'land3b', 'land4'] },
+        { t: 'Newspaper', s: 'A front page with your photos in it \u00b7 A4 or 4R', keys: ['news1', 'news2', 'news3', 'news4', 'newsw2'] },
         { t: 'Receipt & Thermal', s: 'Thermal receipt printer (80/58 mm), or photo paper', keys: ['receipt', 'receipt1', 'receipt2', 'receipt4', 'receiptc', 'receipt1c', 'receipt2c', 'receipt4c'] }
       ];
       let layoutPicked = false;            // the renter tapped a layout (ready designs then ask before changing it)
@@ -64652,13 +64668,23 @@ async function encodeMp4(framesObj, opts) {
         if (t && t.mine) return 'My themes';
         return t && Array.isArray(t.cats) && t.cats.length ? t.cats[0] : '';
       }
+      // Ready designs come in three families: receipt, newspaper and the rest. Each only offers its own layouts.
+      function layoutFamily(key) {
+        var d = LAYOUT_DEFS[key];
+        return d && (d.kind === 'receipt' || d.kind === 'news') ? d.kind : 'photo';
+      }
+      function designFamily(slot, themeId) {
+        var t = themeForDesignId(themeId);
+        if (t && t.mine) { var lk = t.settings && t.settings.layout; if (lk && LAYOUT_DEFS[lk]) return layoutFamily(lk); }
+        else if (t) return t.receiptStyle ? 'receipt' : layoutFamily(t.layout);
+        var category = (slot && slot.designCategory) || themeCategoryForId(themeId);
+        return category === 'Receipt' ? 'receipt' : category === 'Newspaper' ? 'news' : 'photo';
+      }
       function layoutAllowedForDesign(slot, key) {
-        var def = LAYOUT_DEFS[key];
-        if (!def) return true;
+        if (!LAYOUT_DEFS[key]) return true;
         var themeId = slot && slot.settings && slot.settings.themeId;
         if (!themeId) return true;
-        var category = (slot && slot.designCategory) || themeCategoryForId(themeId);
-        return category === 'Receipt' ? def.kind === 'receipt' : def.kind !== 'receipt';
+        return designFamily(slot, themeId) === layoutFamily(key);
       }
       function layoutAllowedForActiveDesign(key) {
         return layoutAllowedForDesign(Array.isArray(guestDesigns) ? guestDesigns[activeDesignIdx] : null, key);
@@ -66690,6 +66716,7 @@ async function encodeMp4(framesObj, opts) {
         if (ld.kind === 'card') return composeCard(layoutKey, targetCanvas, shots);
         if (ld.kind === 'cert') return composeCert(layoutKey, targetCanvas, shots);
         if (ld.kind === 'receipt') return composeReceipt(layoutKey, targetCanvas, shots);
+        if (ld.kind === 'news') return composeNewspaper(layoutKey, targetCanvas, shots);
         const trimmed = (labelInput.value || '').trim();
         const dateText = currentDateLabel();
         const hasBand = !!trimmed || !!dateText || (titleStyle !== 'classic' && !!kickerText.trim());
@@ -66844,11 +66871,1336 @@ async function encodeMp4(framesObj, opts) {
         ['goldnum', 'Gold milestone number — “30 Thirty”']
       ];
       var ART_KEYS = ['awning', 'teddy', 'bunny', 'linefloral', 'roses', 'pampas', 'sprockets', 'crosshair', 'ribbon', 'sparklemin', 'holly', 'boughs', 'ornaments', 'gingerbread', 'xmastree', 'coquette', 'cherries', 'clouds', 'kitty', 'daisy', 'champagne', 'gradcap', 'discoball', 'archtop', 'tropical', 'scrollframe', 'coquettecake', 'bluetoile', 'floralbottom', 'geomfloral', 'goldframe', 'navyfloral', 'pampaswreath'];
+      // ---- Old-newspaper title lettering (masthead of the Newspaper layouts) ----
+      // UnifrakturMaguntia, (c) j. 'mach' wust and Peter Wiegel, SIL Open Font License 1.1. Unmodified latin file, packed
+      // into the page so newspaper mastheads look right with no internet on every app.
+      (function () {
+        if (typeof FontFace !== 'function' || typeof atob !== 'function' || typeof document === 'undefined' || !document.fonts) return;
+        try {
+          var b64 = 'd09GMgABAAAAAGeQABEAAAAA5TAAAGcwAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGkwbHhyCKgZgAIFECB4JgnMREAqDp0SC7hMLg1AAATYCJAOHHAQgBYVCB4UpDIEWG4LFZ1DPpAZF/W4bQIzeBtXNBYiiPqxVztGI2OPA4HRQ9P///2cklSGzaTEJBaZz/kEZDUw4e2q1JuwFDgcZVigc0yA7RIOVaBEmiqlVnnQQTnIVu+64WHei5cIc8/7EzS9IaGBRwGShTnhM95vFyU7JrBMPPedi7cNhZkpmREZPB731INPdKv6AyVqh4g8EPPDZ+MBxMBM2SP2GFfMhEpsZ62f+foJ+4Z3ugnaVIY6+UhU8wKM7+YMZ34wNfyg17BvnBsaJxYz1/9QD/Dobb1ClU77ON7867mSt9LmUnPFnYNvIn+TkhXh+f3xzcN+nG8AIL9FEZrZ13Y1qcKLjpm1494+bJpfLJ4QgnyBadZaurKtM6ExYHxPx2sRF5z83/7tRJJcSEkJCsCCPgAcCXlKhCVIovDqPqv33qI9q1zO+F+94Z3wni5WevZ39zGoG+Hn9W6QlYxMRw0RubWNqZqJnaqL6RB4OdzhxxxXHlTgu49/1v8gG/9J9+Ce5ybwRLVJFV6rWpGKtWLXYv2z0gSaX57NV+qq7/ky4jSJ+Ex7xGwca0VBiGIWBgxntTjlQtm1WYCQ2FmbdEgtvR5OQI39gC776E3cmlWi0Ipcm0OBVrPShFADbt1+5V7oyyZdJvswEoCPe5YaFM1IENLafKEo+C4B6pgUPu1zl+/Zrs/vvysophEIMJJdKFZuBNnM00agJr2pxJfP4Kad+b67zdnnA0LJsGQoAH8G2PlCaZUijy8xVuo4k26GC7dQOFdJ8IBIswv3nNO0t2wX0FghOQIcjGRfxcGlZall6vX0QJCyKFQSHl4J2kvkzgUKggCocSHVgHgC/XL93jk/QHujvnOy0DMFhH+V5/0+8gJlw4YFNeFKBFHxKEwnvfME0gIFEFb//+9a63tahD9ayz09vC+1zosedAQowwAADDDCwAPs/U812F+CKSWkvZSqRTrm9kEs7l3aVimb275DcmQFIYAHoEbuKC1EWFtI7YKEEiAokIQqMSjzZzBdiAMkLJHUhhs4x8JxiKmN55T1XctW5la+TyxSq3i5aVy6LkEqbBz5Vy3Y/RsBR58jL7T46NaVdqWzBwYjUYAhixeVFOWU66bZyVtoVnUPVOlchFlVqyn0MtR5ETXraxd9RYogaf6zxGmoH3cMuQ63hDW84y695jZmNV752k/cqKCitLS5eslibSA/mBt5Tqyfp+E3uA4Ehlec+FRGWYWR4CIIZYYsWFxgRF5oUl5sSVzgsHrAmHnJDvOEZcPmTcWGfyMCncdNAgjAQmy4mh5dgGSSVzt2tWgrp6Tas0oWBvBQAr50IsOJp8VxIzw8qOA9mAyKKReDgWY4Ay5DON3AjTww/DGj0z/BYIusAgdyL9hPpd/lnpMZwbGlOKCSIDBIhsr/7yQPwV3PrXqzqoVjHzZxK/gfRfTxya0vcifYDglB+sF9/ASTSoqNAMWFNyT8hjTgoQbgv/uqeBrEK0EUrTwLildUBBhPOxg6QCpAcPWmTspoSWTBVZV9wyRenBLN0bkIk7/4P4H70AkIMH05VF3hlZYkxyY2MdSLOBlZdiBtLoJ8R31iPqevEur3ubJC5JRY/SqLkl0JSVKpJ37tRWUlx58hRPyRQBDgb/iAJkjet+rkT/7DUa151+vlz/p0X5/g5dta+3ja/vduznRuc2f1bD8TygtbyBfbMsFNYTgFomiow/iXn6xdgtBekvF9IGm7+SOTU6EXiOoMB3y9JAtrdSb8gKUnSzxeeZc4iUlMvSCI4XSlLScazVRjLm+GR9FT8NHr0VGxIZ/tHz17hpI1Ojp9mZ6Vnpm6ep1mnbQafe0aew7jj0aiWfsF57K48eTTovGCwX0hE/t9UElKLeB6tcrj5evN5z4LnuWdh5AkGJf35XmmFu+cPjkZdxZFQScZ++FyQzCe4owQ5ElmUlaD00CRmPx07mxAOPu/Rkz1PZaNZcy/c6+2sIPR4XmCMtgr9RfYMq5Q9QD0d9ICia+S5plpIv5CUWlzZ1BcK5Fn6jtoCrABgcMejYZn5i1ueMbcio/U/GZEMbc2IeqY2/cUeZNp76iw8HGwwwm7RASMXnjapszy7zHCpH7hvztFLjmsHy1Q47GVJV0dF/oEjG1ykX7oMtbdy4BAvu6gfzsZwydfFr7nj7uVxZLF3xgtnSyn70Plm3h85Tb6BTXiTzN1dbazOW4E7Nv75ehmaQh4/tJC2JGW2UiZz1BxxTMGAyyZaRHbK9dtIlAV3cqyLhCZrcgpSuJmmnU4v3obLDWwlyrnBFTTRvUNodUeySVsuZAuHHVMhW+PPNrQAoZCi17idttRLOU56IV92oVzZq3xoKzsndA7KksAsTwdafvfRZdULvQKk0qzKyAotwXROaMlUmlpK3fT9zllXnK0qcKrYk/kR19WLcJFehAY6Y1n30lkc79IUJQjRNAsFgYSCxSlACL2wskQ1GjntdCDsd0JBgLakF3pT0JbUUjRF7UBp59N6qMl681YrRS0bzDqlSbMQplmVhRQlQZmSKVmQKapFU5TfqVgpiuoZHEXpX5/OThHnImeHp29oQXhwBEfLVP33UyOkG1jt/ZtUi6ddvnnzQWrqwbVZJwiqDSoBFeUDZay5z2MIzbxwIhPeiLpmBhSWRBgK0zPBl3HzxXiz/2b2plzJNsq5jNCl69eJXqmjtm8dJi4PaCgWd3ZVgH6GUj3esaSpC7YaW6ZjiR6tP9zQcoGuMzNXDvMYq2lGSKUAGpBwVRzw1s4vKSJ11IhbhusVO8QqljjiASAeDohizGe0XGOq3++DYhD0QfWoN6AmhCbzRt0u0VILakApvp3R7jKJiF4mWsou0Ss3VmRR4s6DeNSJSCr9vBz1I5QUfdlPqv7U3JxcyYDufHTWkNT2id6VJp93p+at0mhejpaJvkH0bEHfuLGC6C9hCQ/6oszP5P102RdubLz8oA67IfXabcZIoAAwbwwbZYXpmPIHE7faxR4P1Ay0mSca9hzoyw1aGOKB9K7mpnepl0G12wbURZTA8txpaCkORoj+TVAUfa4YNYDMY+om+h8SekXoiGgk83iTwzEIsNSgMLslIhlACl/6yf5ogejlcx9ErxCdTqR84JE8otAd8TFaqUXZE5byQKHNA6LRsMELREvhCK8N6n0UokfUA84VDUfkwa64t5etCwgPOA/Qj1BzKcpV8BT1NKXhhp2ULfXzqCg5ssFAZ4h+jrsfJIbkiLDUmmdwOMLyiDg9r3cFVIeXZCT1SHig+nllmCcE9QjDkOiF+XmJPiE/36emQfGDl4n+2S0GFG8WxqkBXyGJyAHBiArQl2E4bgBN6Z1jhlIPbnVzq/Fbq4+mRz1hYLehnhAh7b1ntS/kAp5p9ubOOaInhQGU0mvRaVAXL85golCknp3tCkMp9dospJQ4a2mannCYCgA2KQnQJ0KG3s89Qz1NDSi0Q3ObdU+A/rtSMCF/xgxTAbA7hQ4koYoCC4lPtJREow8uM73n4lsENQDiY7Ps0zrpTgq274JwhVpu1K0KM3A8eP79ZH/xrr6hD4i1T8qDFwoiPIg+KOoR6e4zlKgAFJUaMQBlgJgBzr8oJ41OpLrQUHtJn9t8/vNHUNp6RPTc1Lzc8DNqFhenQQ1fXgKVC3D/bFropj9m8b6BVx58UAa1mLsag6SpbJMZxhTKCIOAM9wqg+j1I8A1Bspv0CU6Cl/ifoRQ4JDivsI7kwnNkZgZoXRLCL34MqHG66LCilNzRF9C7fLluaaruelkPYMLuU67ikXJMSK6oBOdmVplRAiTgU8ZzCBDXc9pS7lL9I1i/VegJVqG2aJlGVDvJwlaP7Pt0Ijec/1IfGCeESC+A9bGm62QaKrQV+fM6mqPce60OAjHUljyNfoK81GEqH1CWvMfgwBAzOAWtR3CI1dUOg3qEeqJVtDpBMSfk+v3NjkoFgc8EJ5ari/96kE/QL+1zoSw8wCYEIAkaLG1vFnRriYNpqolHRL9uQc48kGy72Pt19YFMzMdlHPZxpXsLAVY5LupiZAoPqI/oeplvrwjQse0oRTAS2g9il4Xiq+fn5KN/RGp7Ze+Ri2cjN18gr4Vg1VIKXDLtHjj1ajwN97thIOKG0yEMuup7dxQyKWP0Md/ZhPMxkcygJLv3Spj2GeKKaEM5flroDYtgvIgmukEeQeeQ+fQ7UmEt5PEpNcopxahUlY58zGxvVPhqyfSTjioYA7h6171Jy9w9jkTLwr5lZwYTsbrHQ/GdB9F6gTu3Aa3z8UAsGY4L3THe+f4TYyZQeBIplR6RLdTa6w4B9hpsVlVyfQyhunI+p9Z8o59IN9vxnYYc1WyZu0PLVM6D5L+EGcRXSndqtRjGOeSyCkFaw48LCO45ATFIeCZ2jSBRzIJxriOhhYCW5F3LgZ1rhxnFIn1kmI3wld/WDmYOcwBcikFUvD7hNOmcMoXVvfyHPb0Sck5W/rpGM/NFWTjTcUWwt6WtO2dPK753zVr/+n9fyPr/39r/vmrNOA/fJmYaPlFhHR0e8DcBvoXaIU1xpFRckn590eVwCnWQS+y4L69rchojUN5cSslELDe6VEQCN5dpp266gE4askWyEJzwqSEDvov2aSac1aZjEbujTiNCmL5hYIPj3MarTA5wNhIkhDUeSP9ipngxG1Cytatw84xzn+9eRthmOSMepuqy7LDoEUBBNBsQpXA2GubCcaahnQeYwDcTmkBYsK0uZUxZdI8RcbBq3ujdBVBZk1FmoMSq8LfVJBlqPgcJwRlj5InetezYtZ/jLxUw8NGTenugO/UAVo2qDqkUeNeQDBZeb5oJJby9zfJiFFdri6fl3SnPplTGRMBoWMaokpq6zFAwC3e3Qa7pRNt+lhNRpM1Pfm8cuuoUPs0PauoU4yf5mxh9EyECpyVT9+hBFoRd/LjfebMnjurnRFyL42dD0B2irlmQ3stCLR1Z68G51SoJQuk7Jb83CIiCI5QowsJmt2lnedhgtlnoGWXZfROaoWOb8qLl9h1ZgbxYNhhGWHv6R4U8niI4hDKroALeKs21dswlvM4QzH43Gtyqj2SJbJ0ZTsbM5MUb5aT4YwF4pXQCZesrFdGEkKw6DNxBXTAVpePktqmAbILtG+ANyr+J49P/2fzj7Tn5n1wZceU5fDVuiQpi0cm6zFGx5hCXcJU4UQaz3IBpcOiQ3JQs25mNbg05VykaumCOWNR68YLN6FF6J6fdH7MAJq0GOgeqpiSKNab/bk3smlvY8MVYt2R2UEpMOA/4EZ/VJxwqQJrW/+jzSH1vm2beCy5PJKshENWk4jxpwyOWwS398AusnM0o+U6dV3mPG19uo0tgDaHdrhk9TPojFBF8mFJEgO0Yhfujrdsk6tgJjhgTDOeRea8LB3mkYxPks2rlXhYaY8vQfacY0HuQNRNb1Rnlv172MpwP5xzuf+9LXdRBmUMjlxGeVlgiXF1WsVW0nWhcSONl+mJts239/svlo/V0aZycqdQosxRLvgUl7M6E1dHkst8CHiFfQ6E6XBUFh4WyrBTgVNMVMNOwHECZr/TdhUrLputK/sRBbMH24MGgyVN2z50/4RneV37ZCiQBBvVIuCN6pO2Ea7K70qBJtYE/bMLa6JIuiuprrlkTfl/HE8OzpqJasEMzLMy4HZ8il3v3fRm7b3/GxXtecbndFZC5TTnubYFnXTIZGzepUMmIRuKBaJR/f978UAiM2PZZZlQXkiFtz1lC5L6hpZ90sM0o7Xs4O0ScsryqDAhX/5sMvtpGSHq4l5/7uKyTZMGtB1nJ1SQdpt6MDRpv+JzH/xgkEgzAQmCi96sXeDAgqoLcKfRDf9q0KLBlZLyZIeJm1IWWIcrm7S4z+dA5OIyr1s/AHB+NhU1knJFInsRHy3odyyIQ6M7XnqfwoRG+kCGc0GRgTwhkLppItORUlwrFjz/pafgC16m8sohHDtev3hV/eSgSDt5r2atTp2VsYo7o24HAVBRAe1tXA7UrTk0U0IW7ZgE3Yk1VMqZy4LKkqtYoLeVsNHv42GlEs+C+6obxhF6UrVOe4kmDGPDGBWpUTyQ6EZnGY0I6TXmSxvGBx3J9mZD43N5mZP7G6YesizjQ9lxZlfMOPBYpgmpPFdbW4QZGjrjPm/QAcG2b3NInbshZpKZDw2Y2NvCIKh1KsCGd2uoONlUoq+GQ+sYA0HJnX9RchGcAPxsRil1MZHusUaJWJz2Zo1froBcAjM1+neoy6hkaOUXq/PCAZNK8j3N1v+aW8+HDu/o68UggMPI0RwPK1kgx58C67dU8aR8ZwwOXqva7EY6tDprHPKWfy9ecvNrLrbarsPheRyfaOkDVomjOYG8vIX9J+WJQdnSkl5JHtphJdZsXLZjCgAYI3TXaHqRo4AfD6ubGJZlvR9f1gkvC2gD/f/hhj2a1pOcv7yoXtbxXKwaRLg0sYgX7HOlcz3gIzIENqjqMX7eUW8K1+TJUjFlDjlhkoAnluRnWfKVBTkDYjgOhaWW+8CBYZbdGXHDB5jMPfAg8bNxvDYh9aQCJhAVHLjMLdCY0x1assClWeg5vIAplNzMgVeWuXfxkHP0ksta1DBj/CsQiKFLmIrYanm3ITy2/oExl1UUq7oTdCH/qtcLUkqSXBDE2gXyuitBkr2q9GI4sy9Ygqa7JWchr2z4nzVQwXXxqAHJzK8UtvhAU2k1fr5Sk2Pg5GCprylT9kZE8Qz/Ak05PGD+EzXFYjuj28qhObVLS7mwdW3eJNtBmGAXscb0PznnAS6Ax/0yWSS31iFjFuylSao4aB/ulYZW4iaQMXFGsFNMCALSZPjladxFjdauVV28/sattjVzqdlfyXkDqT+ETFxVdqsKBw5VNiVma8mEO8xNyal7rZoQ5c+VfHqeJrYBbqDJBx6WZJsMkuss5KdP874kLpjuMCxpgaxqdXJz/eeHFQBU4igDp6waUjAlF+gIunsljef8+ksmyX5yNNFgY84Lsf9sN3lNOcznbAty0Y68EzahMlHAuLBszQWsT9Dkqo2JIHBvJb4UFWqrMQv+wGoodlsMplfQUZKm7zwp2HseTLYHlFJ5HK6kpsZivtSJ6Z/xUzyQBSkOONaiGEWsxPDmxud1vQ2b/zVS3DV28F7jpNtfZzDRkl86zH8OQtTc9IT/yF9t8UorkGCiPekBUOebFwl1rurio9WNZ3TyfCzCT8T70m+fCGBv+dJk6H4TfFXGzOfWWdCJ08CNHkQjm4YNwUXCsObIhYWf2rCIPaP24YbmI7rorLxnjeqzOuNWpy36bea95mk8PLLTHeba42NRGZ0xG03xBSMteZMabthS/E4aAltuu1Iof3FCeAyEAo2S+fdp0r66c42XU6jt8+PcZ5zNFLWyTagA9eoS1ky9Rof0oZ6VDqxbNVSfEb7pj5jxsl1BxTl3ta2ypdXI1BRhiauDyDzRk5ZE19GR0V3WqNiVnXSO+6AiqWpWSiW0OmhbqU2TRb/6oyTygsHPXp9G9wQe0M/MRNl7z4649X5xMMlov3MYsBcRN+hOKSzNMhj3CLDcCWEk9yJUgmTFdyUlkHeHNZ5rq0vWNY07kDc9i7mVqGHu5oGki8XmZIwCnLAEHxwQBqJTnwOBKQmBERuQzCbBvuIbXqmhcjw8X2opS8OOrnUlhLKWoN/2f+TpfpfTrsnuqt2wBgVkQX8qM+P6uv+sAxWm6gKfFJWT0c/RSJU1BVoAJ9B4X7KLhDL2UDAH7CPmelAKkV8OLY4pW4JhsbKhJbIef3l0Mh0/sDXwoNuzffFVm52wImj8HBON3vMkl4kr7gqhK4E11pTd5gjRJKIj7upbJT3DpvAWijWsAkpyxs8P6nfpD52orzSoAsopSq0hl2RRgcFlBVPlZ+VPR+81h8xnOSodr2uHfqY80PJaAiYt7uvHJZPeXHY8l5f9gD7Kzx0m67hVnYiUiOFTptBxesrJ/R0zEUYwOvFMUggVPxfq1cHswqnZnqqhHWoNhboJFV8inyLFNItxzdWXHC7iWU+U03NXZHsAfEvL9HT9a+egw6TFMeeABn1W4YAjPI5IUIou0M0YE1QrH4ZH78xvYX9ZesbvWW7nget15WQ2E/fzdr9UAKlzl62bhglA8dYAbmBcJMwtIw0eTRs699YERw0HLXmm9YSG83GtmU8nVkkkPEskqRrfaCkDSqAWq9qIAmAYbFMBumfCnD2e/Efd1dQMOD88gG6tRw0PyCLNo5U+iIcrZAGuUI+vvJVpaKXo6ns4qLlFj8MTwjvacjR53p1I/EP38gRvyrVInG4rw2m3NrgJR/R8gxtx/s/5xlLqrMLWSKK6ODx2MGlhR4bVnFqEXHRb/vqEaEC/9WV+jMMbOvd/n7YSW/ekxyr3VEUMqikLd22UYVgWwcOAxk+JtZUV69exoVMQrZb/LNdi0QqfZN+ruY8Pk1vZr4w2Cm6sdGLSA0ZVwQwPLq+vA4IqD6/rvF2wqZgG1wUenLZQUbZwyqset2hLRnNXi3cx9KdbnOwoNbjM5sTapcjgOIZ1YLTHNT0R8g4lm+14E5hKLalL8ZrqRLqXwTQXKnePeiVeqnaaTmbLuS15NF0R4zMSt1swwgaKg5IQan0t8bC8dQcclNSO/jNT901HcqF8kOu1kMip3CxKDEfMX/zF4fgSG0j9vhiqT2ZnIZRYGV5nvH9S9oMKAqGwxeNXqLPCq4H+2eQfWEhCjba6fHX4cL95XU3VSzZmGHGptsSs8kpWda37yqqDFFh5kdALLaS8z1n/5e25VM/5K9SAKXrlctXDW9WAO9WnrpoBjQkh7Ow6vHUi+oK8DtrfojptkdWeYYxR2/R88Q7gqfb4UDaBXKAXcnC5+AdAAPfMNQ2BYVchQZ33v3doaptVDlz3y6tjg4D5mNvVZOVQMb1BCcC4Yf7a4cwtvIiy257J13++QDPuZUJaYGE0PccGwrGpGN9oAV3BDy4MxsdYL+zKr1K9+WiMAtg4qVCVucUEvGH0qBnCOdawEO49cAgYRpNBSguCZA6GRwV80+HYOyoZH+9YWWZcfz/fmJJlAisYvcShNHfpZe9nUDJCUrclH1Q8ADHZDGxDLrHPeKrioB5dgJLaDGoCoCCX/NOkJGUyasafLFMIzPdG+7rt+gjl3iUPG9cCbg2WX5sL5egYoVqZsvXiV54XTknSGfSeDQVEUMYEQvhBUYMp4ENnE1NhuZJGQ8eTXTlRTa6X7P6g8dXkCc3XZRwPrtNXcOJy2zpwCT0oJ0MjHQSJUkMUAPQiO1TK/alkRxjOisiu1IWzAqCI5zTGhM2DEqk60U/0OuW8jSI1V36sVELImxcqN78yxxbkIh2iipUucp7Nm/uraCL9elS5Y1sAmg+3Dzn1+ODQ9o519dW222mmr4XLCJ4QNhWrTOMTrSuXhitMiJ8ajv5mmHH95naDzn2Rns6CnLLKQbEvC7PXcAIYaHN79clElEC4vPuuIuEJxZMf5kmBei17CPIJ2PwMwIM72p7ebxRV9sVsqqzGjpVNERPjX5dr7XGGD974R7x7ObR0j8kpbOPqNQMGn4DOGvANVhhwcwVZ2sHPtZjIi0IWkJ3pvo1RHxThDP8Ow0bL4duEl/E1QVfBx46JiSdlzo24TaCl8GAm3tLaH7LmGHNbnB4rzLY1E9S+Vuc2KYrGdgUlGEQ7zc74Y03rADQ+4r72acF1v4/zI4CkM7KP0tXqzGTVvsmZzF+V0TBMAsJBoXDtgXpvG2ywdu7zurXCZuNSF6G8RdmMScilFudbuvR8QbrHBLlFKo2REk0pmvyk+g7d/SI/GzTbKwsuf8u3qqpBUxUoR9K7VldV3LEgQKiSTk7scmWPW262gyukxFmsXBalpjC6A8kqYsgXW4L+2uuMZoeEUTDjQFDOJqHm3pJjXSKGV8V4BAQHr129BK9cC0JEjfOUQs27C3Li/pmpoVY8cvggkURiww/L+nxPXD2tNJVWHAxHWU5Hd+sE0YLMb+nOYl+tjRdNspCpnBanAnltQ9ZSIfCQDQiLk9qjxAmMD41HwllxX8AyvWvltQZxY7pOtt9Km9H4X3LepdGpUWh3pYT6NsOkwzGdVJnnN3JTKp+kUO7075wLpU5OKH7ajCnUwok4YF0a1J/KSBC1OasqPbQhxvht07mGGN+Nezqja/sJHTkE0L4DaZSeU5/xzwnplQkSNdBobHZW4jHnrC5ZmbEqBMmgPFaE4Xj0/hsTDgHzWAX+AgFlNR0tWZYjNKw07h/K/wpsk9MfkmiyHO4+oaIuvuyahmafBaNswZ+BAyFoEpcOGvkrJ/aZAf2fIPiAzR6lcI1YIIc88Kt9cjW2Qz/zJN/cEMV7MKJd/Lklw5NjPuZgeHlx51CeiCVZ5SMm29L7Uhy5MPmkv6gg0aU5+Hwz6lVsuryX5g87yAlRs62GUTrqdhTvxIujajOzkMVVDhNY8cQZa0dgrIrqLlKrO+49fGijy9+dfogWbLfBco6Tu8155IAtAijCwxJBPsBUu63UvijEzWQDqmluuKBSGYrH3tTTDWFLPirmV46H29fZuIPbKqpT4Gb5bRcMqstCfW8Y0oKSR+pO+VLNnYiHlalAr3zJSavYor+Mo1yeSN5LtmGisaHIIngFcWtg9zi20UXYGCtdXWXYRSMyQxl1BB5Vdvxd/8E6zAEFt6R4vD6VqW4hN+0sVEHgdlHUYMusozJpEhlu6lSg+eYrDTUOUMEV8lrGCI9CGj3EWG0Q/Xsgkz+3PRkeBcc3k4hyor4OW9v0FVwZqtldINEBg8FQqB2ggMkwMPErZhWDzbMngsHgi49FnXZU/Z/7SNYW8dk3UZlXwWZmvPRgrpXXrwiWvtBD/18EVlvD4g8UgJhXGjHJfgoi/WNDD8EBZkxWlBV3gxYRSuarqpnKkP/UvA2pQma8WaTKFV0hMcghp0FQi4n6KM1UBArvp4RfOQyoZClq6tnMdGGPQhH7xh5lLx+VlrVTKw0s9cLdyVd2rU6R+g2sF1YQaKrSInBPMxmdsRI+i9HFd4reURk6yOC3HzZZM/RiC1GRMaaaF/k7s1CkQEUqot6+x0sKljkDBK7Iup69U0Aad+GFUvMlqXk2dEAupWCpkJz8ZhUPHvgKgHRxBfsmOPfj2ydHW0MVkAK2tLDKkejAh/aFgVcW3gPtk15AMiiq68anbndXp6VfQ9PYGytARAyKmzq9hWh4bAge4tT5LKV33ZgDpVo2AWHztPRYsNvF8OgRVKZRXNnMCa7S8bbJLhoplVoEiFMi8zygRMcmhSItBgEPo4Fiq/1XwBllkXtu6a+VNogXcWPh4kGO9ixQJZySTMNgAZCIfjFVaACwO/YpRlEXU7MOyAQKAFguPtaBZyQrCSy20LDqzfW7XXlUg9LE5Ibqh/NXmXSMPyMZB1gjo3LKkywEuaggMIYoOvehcHGlnBtp9JcDACCDP6YzALUvH65oFb3UUInCEzFUrRYICiLyUxsAmXzCKL5BgE0FXTNgntf8UAH0IEOt3wsUIoeJ5OCONUcvLWJVE4DAlFLMPyoSOvwKoeCHQ3SwrDG8D/EL5xR3rzRV9OUcl+bm0h4Tm5tdYzYTglkTIKOIdJ/JA1CoozflXH+4WUUQVrMHjTWpbTe3LVKsp786WQTagL1ZaFEAQiNiPV7APPw9CiqvN1zUIJlF3k1oQ1FASFJqul1VytN7wz0bqcboobBbAVDqU6i+2n/CZMuY2M3SL9gXVnrbgVBb2oV42gAwzwwfVNyOEG3dVbtIm7AdCVlWv2BImdtqs+DUhX9fFUgASxT18+l9tooRB6/o1qEMmA5kugql3n0oXNFgJCKBACKOVOTg9AgFdY1uBQpGjr3NmwN+MMNMwSt6FCsRRX3BYh4AZJ+gA4C0A8LPiWmLKsijKckFt/xVspeVypkvKKqfJUOsHsfSLDqcANBr0IR9Vk+BQZ9f3a7q+OwBqhledHxomFJ18EUHfUhA4AWiKu79AKGZyPMyAPQCIFRFpiOAB1UDdmdcECZTRKUpmhEAQKjfAOj8JiVSQqdulozOkClPGu3c4CjEPXXjZojSK89blzvPJhz8j/dW/AcvEPY0cb7iXOTi9Do6S3JufV3XjOqmmdpqtoB2nsZv2S4HA1IKVKbZ5GmB4lGJRWqdImGBE4jPfkQEO6I4GShAfYowk+PBBA1EYRUA3ek1lHQMqpgh5qeCF9Xf1JX4SoZkbaN5X5D+cptMRrfDbex9ahdRBKlWQ65OciwbiPU8yB7cmUFbQV/0CcIqUDQbBHED+aggTwsoWSmZfSLBgsH0Sl4GYyasrGV0C3Myb1yspp+przB+eetvyuNuy9mDJkRfOWOOlkqx1cKc64vVSl3y1C5ZeXE+Nb3ebLCffx1SWp3Dh7bZhebgmP7y4sGHzbfz+oROc2zEz994DWB6VQjySgWE6/51tLzpwmPBOoLpZPJRMXRm2a+AHNAB3R31JAAJqFSj+ODaTRiwZNQ/97tNC5gXVilajJyIOpQM1lNqcpFImiq3FAWzoxUlFznGFmOcJpP3IukaanifTyVjBZR5Q/cBH09m23X+1NYdc2IGZfeo0ln6L3PmTV9eI60fU/rbKKeW5dMDNY8NdzTZVy+8O+U4ytQevgIVhH4EKWquy/d2y99HgKORAvbTiQ9S1dSD/rSEvw5u6vmDJLwDBQCkzNC8ap5U//fjSXVz4/burRMXV+fNnTj+xvGT2JYAuRuCHVzCUS/tpJFW79/Hrlh74t9bO8Se3AloLFBueo+cgw7Ke+jg1TT+ItQtUuVIPWO7lEimAlyIp1csnXotnPZfub5Uy8PnDMD7ho/rUPoebbBfm9K7epodXjUA77kGNgDv1wfX/BfhfcIP2xEZNRhDM2dbqHsYaGh8QqvYsjnRRia2odZOIe6O2mwJL8KBay5xCQq1yvMTmhYJI5Nc9y96L9rKbAMl1lkeNrtMDK05VipKEYruMjsX7/RYsTgjCjXYNFKX5DvZnBCCmeJsBQqnbg1smrpRWLjtxqaBbbcKPOiUvZWVlL10uoogPq9G92/NbOJPBOw4dOvAMH8hoMR9D7Fg280RBErBqHITEUqwBXlvRSU5w1NVqQDXCrLvu/YuO+WZHG0fVZmTX8iQ74xpgtRmfbjrtDRt4qPiazXuK3XK9Hfkcocv+wjDTO0cA03f5AYPHhw9W1I3fCLL1aE1KSawvUEgcE62ZyZ4sXjyEI6XNc+xzDHbXopVdm71ZjHpjomFdKq/rY2d0COZO3yQXbPuY8fLdEMCB+12oN49DvR/92gHhh70occHIV8ekS/6IC+7F7AA6EbuDOr944CA949mqreo9UHKl3KWfBBH3P6mHruQ+92CfXLKxFtgUlLiZ6FcQa6rkaWIIZGGxXR9ETh7ztwrWN3Dz6rIsgqNri6j+lF9KCChIa9WORjsZS5UBYVG+efE9hkpVfgbCXy8TY29u69YsW+WFouMlFoRedL4ZBEsXDWNbxYEUqkz9AJ7q7l702rsq9HoqjIbH6pQDci1EBxTFUHo+snKiJg8SV5QLlKxJciiSPfd7QhdbhjXOMLYNszWXX+zCtfVtX/1hpkOhoaOGSHwRkMUicNzTHcQ3m4wjOEYGTplOCIbjJCGbB60zlHBXpfW0oOH8lel06VO+xTLbyhdr5BfRShFAFq0/kPw7RaW8KlDi7ApSwvYdoXepBLbLS+cR3LzzIZ/GHStQqW/ztlrn5qsO8BFWhIJQIQuQCdAugQSgkxT6YRpgXyvroOkLwhj/z2dh2bqBuCnex5GhoUI+7swr3BahB4zXYhOtCYOp9CW3Ak9A3XafBxeAm0cwnpFH3WGze+wDDvX2AWquluo3Inqqy+TqKG8IXrg0xr6U6Ap4FGKZssxx9CHfLBrPsjXL0ASCyuHyQ9h6hQfX0upQ4DpJ3O0JxsIpbishu5CsBCUFfio8PP3pHKcDh6/TCCmEQnLeKI3oDRJRVJIKBU1tHI3CFDlINj2iBkCsQisrPOZloBIJ+h3e0qIeDJ2djxFosLjOa7bH7tOUseBm8AVte02mtO25YTlDq7SPidlUjL1+CUvj43gnHumtkrwfKUcZUiOUx30KuKxHngx2RvdzdSrn+bBSgWJ2f8lUvN+PdIo/pkHLTiwDOZuCQtETYL6497vhOdDz16FnoWdXs+sBx6AXycrpuGQ3XYSvkTQ2BzqzXFViz3uFOrxkF+FIJVKQMLroFbwDBMcDW1HmLIQ1QrR6FRm5nouGKoqCUDj11CGDnD1vGBzzCe0A5dvYFBi7MhDxh2NA8DbQPQh4RXdTCMlL8qL883Qe0Dtm1N7oMPHdtbGeHDCfSxq0XB75oYQpzLXGnSxxhHQ+Lbtn1Z3lXuFsIOSPagwmMJkBfECZHzzptTULQWwaUj60ni4BV27hAlHVG0DoR9DkjsrQJGATEaPcsnyZHXYp4rXo1z2W9PEcWVwNyuYCDUEjEo/7EAUQE5fg5yFngI86oH74LdyUioO1W0X7BUiaNgQ4s11VpVedQp96MFLR7BTQgDhdXALeIb/JwbWBtdzR1ahYxTkzKz1UoiIWtcbRa7qAgvRzRplvvWwlNrdS8YYEyeJtnh6G6cOcTTBGCMV7yfHI+EJsRs9dQ/KKIGYTSRMlsSbfGg1mXFyz+804aFz/kCs+meLfjB8GKFQhywEAZGQ/i0NKx6DAhCbmRj/iQHEijCcvgB2P5yTlSfNAubjifHk0qThE5KpAJAM/uUgJBzYGAlhIJ8oFscf2wiAHuW0FI3grO5AF6HDfqekmmsBAUHbtv8MMRs1FRpzi3K9zXnGWy2C/hY0F7fvHo8bkPavNQAJaQkR3tJaTyFzmC70ENT40T34zCeIeGzAljDBP+dVC020QJjrlzN+QB6eG9c3UB6ZGezW4VBT+7Syor7+xK6S2Oxwep9+MHoslW+muPmmlZ+/B1mspcnHGTO4R2xEb//HctcV2VdnySrY56OnBh5HsWnG+8vmr2z23kXCXFp239hrprqXUlOdUOD9385tRqZ+9LqSOErXYeUEoV1vJp0tiUhaV+2htL08P0pOwse2ZKBDE+PZqBGNtJsNRVrzW81CUrVydYZHm1ctSWvAozdY0DTohKJlpSxXFVnN1kjzD3anpysGe0SHGNvDIYdB1UeMiH4W1Zq1JnGBUBUyZnI4mP0duAbUzaovlFzeIc+omGghZYLZ1PoWDL6oMWmAYSp+BN75RDfR6PcqYhx+vMIuRjCKUVeP31RSmDPTZTSukUpVjnF+mDShhp7LV5s/1w15Zr5nPJqqW281QLv9z2xf3f56BDqXZaxbqxYbUOSLSCYb7MVkKx/4bdaSGArERLCYXVkBhgk251X40TQO+FDb8lXOZpR/HPD7w1OkZ47YwsQ/QxZxYRFUkj2TEii2tWxQ1WpsbW+NI13WT2tPB7UNeqf4M94t2dm1P8I9IwmNLz6KSI8g0aVqErpAiAyyoIKj7YLDEi7oSnx7B3SocKRQukPE/AgP8MSChWWpsEfYelQFcC2pY690ZjNecrflWJm1HmesQK3U3E3wv93+vUaz1tdU1roNDExmEleix1otJIvEvuVvxj1xKtP2Bzi/EFkMHUlsd++DnT3esyKLXfoPhpeDorOFXVPXzu1qBQ0FLye090Rc2rU0bE4GFNILU6uwP627/5XNcsrKHRnJWIdQLq7jjVqVLUuD4xbIC/X6WWVikpBRjAxHVYgOlqZRc6KMRmN7+6CU67F4DM1+gbuYxDD8qef3JbVTSS984O8bCT/8UngVCHrk1ojG1zaJRGv7y0zph1yr9VCdV17UN8+uD6yDxIDGk/oJR2t0LllfUh2sSVHJKzdpN6p12j+IbIT1TSjVYyPTnofnXkJI7vXWgtgKqhR0Y1CodxiNkVR54eK9HnHSgjLdne3mXi9SQO2YoerknwhZ8l3x8zwbUGfVph3ZJYyxjdB27BLtzubZdcZzaDX/hTLc2sdWPtxA+6oe/F+skl9ZS+b1zrqK+ppFHjl2Xb/eT77IaYFOURGF+BvFzr8xLOL/e5COCGHIwUd7eQOZ6OvD6A2jI9+kK67aJxX+9uVG5Gw4lRUo98Mdrdxw4+3414NxKT46B6U5c7fLN9kd4pYOhge4pm50Na/aAm6DzHvBLis0iVaBXYegoI2g0k3PIwy2nH8gT53kZ5azBQmWhOnc2c0n5h8BlIeL/iotZ/ERjm7RO9hxoZM20TlM/wKKgBXiJ3g6uG/T/knSyeMUC4aDPHwchdyJAy104Cyehk5khB4LegJhCTboyNmfXu4sHNT+sWXjaP9W86Lyd9F+BupASvZ0Tfjd3O6bGltx3E+waNCKf7csrCPFx7A1l3d7g+a18R8DL8J8x/KGMvMNxrv8eA35cR5ddxUtqFpuNe1XdIUcAVf9Su7erd/RkKX+g6IPxcDta5vBXcjBfdrh3I4pfjHWJnsmp+Vubt998iyWGgYXfyESfHV3itqe95IwG4Edpq3nxgomfCdX+JCXWgBzqrZrTefPX7kCHgef3UT+Pt7UJ75UWprtV+nCg3Qh9yyZhLM69/kvYr3mrtWCx+k6tg0mKdvZfjR/GuSJZ1D9ovW7sqy+DZfMZPXBOQzbqhn7xq1NjeIke0as9Vxl/jl5QUxKBEYt2uli44dHYDhI6IJ4AM7YsC2e9l68S+Zh3wSWww5g9W4jMOCfaZWn5HPzWGSo18lveahYpwxziVXKFemo/HV9r+J4mWw/rYm7P8/sL+vR2/7a2iiPgtPGNerhkXF9Bz+XWvJW6k//rk/z3bAndZdrqL3AYruywLyfcPC/8wCkD1jx2LEnBAcdkJkeTEZuRO3pP1aJLN/SHOlplwFxjXH6fnG0T3eulVoky42FQtjx3+Kf23CaNxxgPDVpzhC4dttZ2pmQm8NJrbr311aBFSXlVclZMS9IcplnzmuOzQb3wPP2hCjyTYUV0phi0JZO/RnlfA7cxrpvjdGp5/tAT1YdKLRePWLDotWmMO2n+q5OB496aCZgazlWOmt6hwtBYpBrhYODUaDeWXyWsdIQRb6hba58g6Mv2dh626OK2Y1UHnMyDqEupPVqqR3S3mbL5gw0548jb8Jme7l5vZVbn1lHt4jKgqMYIA5BefBc1em1zoqfK6Af6w/jxHHC8jBYDk5Lr+k10uEbark/yKFRMzNU7/6RF+Qzv5A3AfmHGlEZFz1iYhQ+vEk2Ut9rto2cy0bQrRtXGa26/g8MZLWBQuu1WSqDVitn0Pqmnmxjb7XWatDI5ZobHleK9WEK3CISKQKygUs5rBs22xpc1FI7lKhBQV8GH+l4aoRx4vIQOHWNKehKjtu72zunFC70ne01No5rDq8Ovv1+ZltBtGdXaIST6rlOGkGqemdrvXXufYpUMM34E62Q/aywg7WYYxPqtee9VqOC71nfC4EVRdVn7xxm3W2Jcx+P4Vm88AI83tHvbspJVKFvgVw5IUF9fdIEXqyxD027sefBuQ5Prm3SfH70m6OU3vqDA5fMGy9k5z5H4Mq8tgu4d7I6fEZUsajuk8K4aODZf4NnuhUyE1EKlRRAU4nrnLpaCqqD7++Ab+trjQfNHMBiwimwqwRjcDGmGtZ5JvedNS9r+GecVmH0+CwsFvM1p5xxHXDJ4tVHX9gIWTkU1A1ifU3SY5iVDegMdE5Q/EOCwV7uLWnTt4YyPcJZ9Xyn/RPha1fJG3T7HJBvmNTxXvv3jc4I1hjy5OqWfp5Aij31pEE9tn1vRcPQ9snIn7mv4zzGY3jmL52Ah63YENDQxC60A48dEUep9JIYfoVtgE/VkrfwV4I1toF2FLRvr8LXEzL9bn7TzQwZRvWhlg5DBiHqI6i3rF128gNhSr4mDeszyT77WcumUZ7v7ohzOUiyuDZPfc58d1Ynz9VztvpvWdSboK5pN56HRiu/m4mvT03NfymiwLxeCsPPkuWtkXwjnqHadiLPfI/KsmJn16+vxEU8U+LIDyL4B8vY8ifbvXnxEVNCix6DBnYr7zk6PiYuymUFLIO/H2JaI65C7PZT9pE6QIpD0vPVBzXHHzmL1VxDlrhZDB+zBm4SRUpZ2apZRklz3mvNC6m3GF7TvFsG80fcWVPVZND6j8EM1U6wZa3gtYX6I1TiC+A4ELVYExXOFrJF/3Rn2rNF3bFtcS5TNZv27QTSoXCsmg/ybJrolLAgJkivyI7JOXj45659hhs8fayudMVF+17J/gOmti7vfbOqyyiGHH/m5cQqzxCv9WphQdFeluaxHvadJVGdqWpfXpWVFod7EXDxNmoekCKcYdNQUMjQ0bPXnwh8O23ZbpobdP5cBcqLmPPBoXyB7LpfnUfSxQgheAOMdzPaK+BJjr9HYIsIeiRBognJiZL827rN7Oeb0UnFR3eZgsDKguOiSLk9HHZZkHf1l9T6pDSeqjrNFDraLwFl8MPAlj4Hx7C3KzMHL1uUHK4q1D2hvfAvNakEPAg+fg7Ytk0RcYHYdGbDJzed+PPVEB9e44RpiPiNydkE1IJUdH53pc5ozeXp/Wan9sQFDzow2ex/rMrKnSFi1VkJUyQ8D82CV95AzcPzkbv784Dcpq0fZAqhxpcmroaLE7RqX6WIGI7NBeuBkb6yIPv9stjWWtr9xvQ8QncxO5fMKE8IYeiEmRX6V87VwyTehPHzGanF0GS9BEwhd6hDLjxp67uzK3agHJrcuet/u+0dNS0GobunNBI0D2soMXE/WTxqebKgPk5Dvbd9eT8fVNPEYPnSbmzTcIqqGbiyOzUjBbeh6JSrUH2vxCc44i6sGF55Az2Pk6Pm22G5sV0ji4tF/fMouOtZfpLD4DG9oIfi6tMHlf9E1CS5r013DmxbxTjxegito9V3d49sBY6K8Y5rKrFDxhfIJYtP40IuvLrnyojLWuFVphcnuf8Nr03oMYTF5DZuEAaVwngxIf7aShgFyqkpp4/lXqEvTdaOnjhg0meOwbhaH2lcSPOVCZxYK1rNTtOdvnznu/42NulKdUYIezbcQf21X8NrzRV4kFiZ7AJZKmCbdw3bsd3pH5vuHnHAC3hO1qqewUGPPXi00nBzTtulQ9LrmzXYHgE+0iDHPUrHVeBsNrzIaLC4ofCVVEFha/exkk5gdBP83uk+95LjBX3/wNU3GfJi8E+jbYrICw0viuipWL+s8khKhc69FtN6xwP1uZNuS0KzjQXnmt7HxuxpSPd/JswBH4DiWxMqV+c/JmZ9zZtyxh3YMkWQbvG7tieyHomso/IjSAnEgKC8YBQX6VyLD1LNViuwODv5ODyQjUZVaTGtowRVGuncFIS3ILLbVXQAEyaKD+c4Rg8nDFdnW/M8Y3yREDm8opKMHNDcYIN6yR331+kO+EA3LgBtH1H1UT/3EjyjdB3SU9c4IDNbIP3XZTp/FtwCHih4GctTPS0Nr6wNDpZSB+lXDmzufkuRlzWN3vfOSBIJgU/CgiMGFixZU+9Z/U/TyCZk1YXOOVArqC+XcDktlQzpfWXZb0mmIMhkFzIZ4OdUXhXkDCtPGBkgGhQruwUrS2VbALOYvVI7UB/PGWOqa/LE2tPNnLoupxpjjNRNvs9FwhNiSA8PerZN95an/zMBq1p73Ztv6xVteqtXO9LvraGCcotRUYSDJktb+fZYP+wL7PJSx2B8rBHn31LfTJ/Wj4iHVDD4lBVTN+XByHEaMzERuO4w8ziLolmmnFcJ8boU6FuRnzyssqJN2OIJAlqGaTCcDvIMxgRSp7n36IM3Qy5K8tTZn6r+tCoZVCQFusFgzPWeS+V+gbQ4g6Lw7B7EdtSOxOQdSYE+IFfh3TsRaQ0POMGkx1+BdFAk0OAyjT4F+YObHAhvAcBgsH/ubiDOf4wh2JVBz80QaZCf/84WRj2AlSloTPSMDzD9SaI3ua/vsPjoU7NKiTd6NjOM9A1Vi62ePa/KsXhWWHrc36RLvLlOHzAYZvkqg7iYeB8WBgRcFjr8Jr2HkPbWvA/1AHVnOS7PZTvW/uE8Is8/TwNt0f8oxUj9RQrknGhvLWqEaUgdggGjrEwqd3vvJdTkPfFQhrzFL9wo3xIeWm4y3i+fw4jUE3ZJapfbAzbBwQObFzRs7j4tzTJ3morPL9QiPBEHaq76PY0qMqvb3Wn6ESDlfN5JIHgQCEWIGWUJUgoP0qB+sKdQ7WI1qLl4zCwdLc6AhcJbJas1Zl6UQoP6edpR/axs30LnXJrJ9Q+XDadVA4t5Oqf9m4TKmiAdcaxnhOGAQjJalrkQzh2UxRpycEu927frHaoNr1eiOLSDgFAvC5Nu3LoQOKTvR+Mq0BL5Pa3ORbb6P2mjYADYMTXKH4i2IYBA9ovJw8oruHK/ayIdgC0PceqxNM0mvQkrbgcgefpHrj7ct8tUoSrZOfFHZgW6w6QqCT6YBgyB7qN/5Kal896wGfah8voZyEm44cyRXfmZCVotpVrGGDqsjH5PzJ8XGlZjIOEBdOwV8YhoGiYNn9xfEBKdZE288BVIAw0C9S4zFeOv4PpK4fmQwo9nTfZx0jifWF1+PnwzHmdkINN5KiH44OGuY8/v2UXtMj8cahZWglIGZaBSxMWpNgaGWZ6WgW4YpBSHTQ2BFH68z97HTuMoGdT6+/KNeJyRhSBnYDaoxH2iAPrl8yUexFfiuUgvFxdBKg1VpflZfSjx+yyFY4kGWdYXhQjuFmnqX7DxAoeho52KloD9evuJrtJLWXT7bxZj2PpUt9oSPTpxFmqQivXzeeJK2UEg0ImEMzhFQNF5wTNJuT24dzEp1zFzPteWGcWOV/yIHG+sdAaCSaRwsgGEo3e+STc52TEkDVCKO3hE44FdH0CTcYlekew5cn6H+wRGVaQILAfGjssI8RK6c1aIkpdzZiRdTJAxlUFjsQnBS7PjR36dt48+/GcVaOdqJplmZueiUmOYvw+3c7Vk7gRxeFIUf3vzipgvIz5CEfM4be/QG/doz3Xqu8LMwypCAQWtXyLO/n106k08MDF+LAGbIPFwyQkhmTilRzHjCQlcZegYECMIfPtV5EkzaUsCRk7FE6WhLMdMiaLEMTOaKVKMp1NGfWI0aOH5Revia6Sofc5Ly5EJtjevBPFlRCX40VIWD42MUfsE/BfkgmQnsO5/AQIHcab2JfrHI3yriS9C0hrvs0mw8a8Z4L8KbikdKOULxbWPFQjykEQF+kU4G+UvrpTRPXslqBwTiCd+YU9aR1iUDNkGCqFv+Cr0NcklXQ+8fWOrCvrJyDIqmKkkVnUMDEY9zS7n1yXkfSf3unlDi5uxM9j/ajO6SnxTh061qbflPEMryA0ukpLcOyxIhQaKqHK16niD4UYjHDC2CYUnaPciq8ARGlsYYQKt+YRIxR6Fmn5MtWmMs/qz0nt2TaAEUErwNlsfe36VRw9agYLZgNmMHzKqjAkdmm8prv+eIl+czljhlq3PydnqyI2Qm1aLRnv1Ooia2y0/g2vUfvQM6pH+X1xBXpMLWx8ONMDhYD46lqMPDH8LPNH5wTNNezd072HteYPhDo70GFakMknlGBMNJE6VxRotdq6Lq5FqSkoa2CP+wEs65SQpaE8AGfv30sAJL+wwFPaNDQa5NF9DSR1xIsxvsM96oj7XZAuGJerfKPBhFZy4FJhjyFOe6TtzWoOeFCuDz7qx2tqSPOn5Z+vy50ATk575PKNUWpX5wABSv7TjB1en1ZOnqUz1dY97OGJgYn1g4OBCU8yeOrZhugfLXMj0rW0HyJ+tgWTtlzwThg2j5eG9lFxaJtTekRHNiFL5RD7GxANxgAaIkI9zcTlZEPTjvUx+vvLwzYgFlEDVQIzciWBz4RCBNn4njlLwDRjZthaPl4V4Ouc4kbzss+M8ZcQchiJoMiYxeHBt7Njzu/bROzGXe7iqqWQarTUrno9wykhiBZOMlOYbK2sjd0ZfeH4up9YoQfNRE6B130sxt/+Ev2eWiFmSaOSCz+4HsNGxI+OWSzU15xnLHNGSF7+p5LrEenOq0C1fGV3vLoQWtivsxt+uyWA4NbVcmJnKWSyTNomesk2iT7auek+Ak4FU8U47X2fRcNj18qAelQpSkVuSAdXSISdgtSv0r0GsfXJ4Xj96Ar0zIWlHYmBkji7zTLG84RHnmXL3VyBdCj0BjgNpXX37VR4gRsaAVmM2/x9EFMVyqWnJHyUO6dHsHMVcuubQoUhwBGY3I1SgNS+L1O2+u4wMZilFaLjG+in8mDIrkSf8WQWBaxh6YSZ7QeeB50AOfmEgvOWDYmDhTmnAGFPg4KP3rLRbXeOkhghaw75BcE3Cft3JXdTN6Zt0ZE5zQrgje0SBpkD//9py9G+xveOBPZ+jB967ed5TP4z2YkY8SgEigc0JwUuj88e/n7eP3q15pJOnIa97Kb0khe2Xjgb0Gipyf9BzrhokfU+xD9Ug1qBIXrcdehpmOH1kd34F709LqbYxlg4rY9wL4n8Ls4tHA6tgJFAHDn9xBNP7Vi8q5tjkxm8K0RYOsKNfgbRs6AtwuuZuaqjAYEEWqTRx/nybX+0Lya78CsSLcSTL1WX67e+YkFXjq/6OjyLHyxuvNEfUEcdjD3TLApyCTTf9rxppkeBi5e0UNAweB++4o5YdMjhT/WH10Edjhr4EczoxzXNyyrwzQxN29RAvdAvhmNKN3ITFHRtGge/JnC1iH21Y8IdBlYjIpKRibaXUCSQdx3sRyESsfoEZwL6sMREx0iR9PJI+oZSqzXLOjzYvcmQjPwTDtCDPRrabduFRnOpqFB+fmNdZYxMc6vofyFsSi0fxV//qzcF3bTcfeQZJvxMMg2AZGAgMgDfDoBgGFgozBNebR6t77MiSPe1Z7ay8t9pn4YR8iKZHztLr9BUUqj59dKp2hdA5dIYIdbomDi1V+MpgAu3HGk0SjSW96XOp2GU0q1oBfO9geqmOObvvv0S7JFAF1Y96GPd0yN7YHucV6lj73jfkSI5JSU5TRxH7rfys+j6eWzZlWrBcf5dVvSSrx9crrOnjoUPpDSObUhqXltZf/HVb+tDwhrTFg//MoclNQxOalpffX8MaUkf6O5KPqTWv9HSnpibL+wZSUuQnpT8gWS32DSUnpaUuw/e6vjh+LZJNZkueGPVlGEUqO5h+dmV7sefGJkcsAwPLqF+CKUZRVZ7BnvIiNo1dLOcF88QuzZgljV5x2khaSVp7mqEtx1UbMhgK3yrQrX2LDdCyjz4GzkiORLKCMsTzvvMsjMiWkm+bGy77EE9GiHypkkp8hFLq/0UjYxt5Mx7QTSGIMW/drvd4/3+06JdAGlATDGdLm8MX9ub8CaKSC6+jBICJJgf6UV1LCBHE1LXK0RKgj7/v7kKSEr2sNcr2qijCsqcRojPLovfgu1LejKRWw73baE27Cbuii8F3JReKixjNZcTiS+KikvNBq7KKijuRSC6ICwf64WmpziKHbeqXQ9+hsqh/PgLav0kOO09YpdWdPt4RtBRNF0k/IzubMSCRMBKkz7PELU072tnHf6SdqV7A93aINuFwTaIdHNDF4cA3dAdOjqfh82nVthjB5ttgDaJWVRHkKHRqY84jf9/npyRFjYWUhGfejiBwmqHg05JP5xlaoAaw8GPTXJgSOV4pKAZ8RZPh8dUqqIzYr3q7whYE/HyoD1VQg6ejy1c6TKvtdXIQ1rrWbXoV7XwPo6UFejYeO3DX1FhdWg6v0FZPz7aQx+N59YhFVJ5XIZX4WdHXPSXOKBcrW77T1jpP8UuQsc3L7sYoKm0F0avq3UvTlImIy6UvZxdCBzzX32v9YaEefe/XIU9oaL/n+rorNCwhkTBkCTN0ZIVrY+0twJy3iWwTymJPweH7eOCIFwFhgy8JS8/EGoMmaH6GlET3YwSU/lJ+ggajQzfnOjLvPrwFAgOKYE8QiBxDNj9Wq6b8TIf4j2Cuxof64eyKHTQrQHrVgcDqaRXbQbeHDxMgHO31eAf7ALKFmUhNEmrFcISKPjicHnYBLwAsy2xwbGw64BxF9DLWXmZxhIoUq6yJMyRlpWofCPLGSR0kDoFr/Azw8Z0P1DCUPgHJueZNEIyVzuu1+cCzXT0fdFOlnKwJ1TT0e6sd2XvLNNrL1puvMOYAkqnxtAILzmNfrCj0PhQ6GENw8wqWoQ+XKC7i0SjEGCgPkVS7M1aEAkaoaCkpHomQV95YBZSXQ0YMU4ZE5ZxXjHFdqnsIwe0alL4lVBqSY/Dlv9js2Hg2woZA0CAQ2Ji5sVfjaG1UTnwswK0SJcCPIuNz4wBOtigfYYEZez26V+EMsbNz4gKCzUaxO/CEPUTi8ivPvfiHJ5Sx8Pk5LOKEygO8FYGgQSSYEQK8ZwlwDOwh/jkBD8PAtS49wD/FzWHTDXzOVlf7nEk3iIuPR51Axkvb6An3ZoA5O24gypRPSqSHhxifjWOI8d8X3bI9XJQabAyqs/Q1W+4kQtgzaJUNzO0Mmjx7OgmtqUIC7dkaBx/ZhUFSAlTV1Sk2uuJgoBIkMCRxzWU1e5UkqXMOj0E1uiGgPpQZL/MqcSJWOofCiLmBFXaTwQg6O+GQbQG3sB5yDlPbKvGBegfAs0Bcu4zwezoRShOMwvxqTLdZZN2TnztE5fDJ7tiDROZ0ascm/oT/4vTNgzvkdg0o1jx2CQFlsc8zDDJjEUwUuuEVCs2AG7i9AYO9FFAgqJ4e1GR7KJZAwLoo4PB7ZKBxSzQqG6VAV8BPEyiWgY5Sath0cbw4zwCmroAGOqcTwRi8NoaFIxKw4ZA5IKPubKht866c2u/LjsnjaJSUwfPkZEEfq1xGyi1ZVO/A6+dlHCjKBklBhek8IKiQblGQz+AGyvY/PErHCBXEiiKYENq+u8Vel2B52VH64zfT+s2MMd936sXNMMCfacAyxIbAI3vrAsYsQXOgkuBQSWgCEA/y0mVrK0oqFNQCVu3gWMemkis+ENXv8EBMy/pZHX8oFe9uzyOZOCN9UOzhnXwQAeW8/L5+a+JKpZ9Jns2QPgg4eqtHtMDQw2y8Q3wtyyir3mBeCk7f6A4kF/LYoHPJez2eJiGPaz866kR+HrPTGCcxcc01kVGcJy6uqSYq8i85Ypn2SlFMllKkvT0pksUkRYHJcTYs2Fe5Mdrzmz+9vAkLd9GDbhxLKbwsltviNfFqFuba3aKWVlhNryiBfx6s6NdkFfJV6Soio4/DWeEl+9e5nHluigBiSU7WD3UL9nNUQDSHZaC3Ca7mTAZV5Gjiiz59eH+aX8muifD2UWkDoD/VQFc5x30mmGlQEyutO3AOO7To57c4Iw928OD0or//4vQCS2TSmY0ewMdLcyb5geVa4Ulec9zXvar9X2lIH3EzLnTAx4phFGBz5LsKd3unCKYU7aRjsilGr8ZFtV2JKfsi9JQh6Zk3b//HZChk827tLPXXNV9a0O9dDf4Ap69wtqb8x1gn4RfiFqiOizfAmC0eOxZa9I4uTg29rBKnLRzqucu3y6M7gNmnFT+Br6eAU4Hw0K+wc4B9lfMEcra4D8KsEN2I9PFvBRB23XI8Fm+hzkzRNq4+BcaC7E30i5BEU+a903Lm+zhYY1Z1PGoE2/XqG2BS8ci3BT+fYewI+uRI/XDtY1plv0ZJ1rTJmWuTmEcPGuPBxnSXU8NaMpNFeRn72W8l23gGSaufVG1UzdUtKZYqE3pERR9XOdSX93jH3mJpwfHD5ioHGHqGrQXYfABCTnSom01Akp/jef5Hk4/ExzZIjEM0IX+OvX7THZAwHJ2sMmFl8E2W2ZMvLlxGKZohKncX7TLygM8dh6XtwkEa0tDV3xQa1I1tNaTK4U3Bds/V9YbUnH6sqSK6rYpkBLD+358oub1fxAhAqsIIz+3tYFC75/ZEVW7NgAx+5Ocy2LDPZ4KBS68wlMt7zZl4VPJjVMtkqd7d6zZycDPHhKdCC6bDYBnIZUbdObfg5k+/p9MOian4VnMq2KedqqaxVnaPuDZog+8PqkWPhdLp0uitjyH7dWMqfhHiwAqwDekXAAci2XjeSyW8eXKyvKsjcErNvM9Sh/PJ726ZTjQYci5KIDTOCmWv61jVzQzyq67Kk3k38UkgQ0nnO9wnCoCeZ9UPJPSQ0YRspd41OdJwRDBbMS0U8XSKl5EOfL5nf3ZztK5KF5MMaK7vAOGsBh0TAOKhYgEhKkSf2s6nvB4XYv/u0aYdqvd1FZIinJzzXrpbKViBa3///smPuGfYe257OsJ61XdryztH/w31+Yy6LUtetF7HTPx6mnWGEyeoQSfaavYWiHg7rgdtrZFSd1vaD1SmZCsaXl9TSYXEBLiUpmL6JXHQqjd+ZPsUYEWTmuI5r2heEodWyyx9+19GOE6uvU+YxcONR49o65EGdd1QqChHSWi9cq7mN31aD12gbG685WbWUSpszZPeOkpjgnJw3cfjVo/oi49gvjtyBX7FOfrcujLPnp4aOr0mTEAvqPGhAqczNW4Ov2ZRnMSxEN/VWH1aKVdnJFqUeAFiPgq8bSrisd1DSALxEga0Z5UAKQq+3Vd/UEftLDlIjLBDcoONil0w9gS8KskGTiR+RwY7qCSHo98g2TQ49lQ3ZUWU50OM9CS5scQ2NkyxW49nRtgtL1urF64YL5QRl1xojrWFi9kIdxMtCySbjTBAOXCMk10xJjgNi9cC5/UckrLjoIXWMy2LQbsIGF19aHRIDVb9hJKgHa99YBVtcY8/rDKaW3Sbq6zNNkrVtPK10BBSSKKhzEBrN8huFE+reJKiS0aZ+8fcJw4Kt3nyCckRg6x8zw1VR48VKqd3BUVXTRNrjNsBEEGr+5mEDsNbgqRjuIdxwJJz+ctSAG9/RnVo8TmUGPRvRDI4DYHQUgr38F7rCbGfDNQNUXdRUTrUT4ZNHVRz4bBevh+xEAjfuiqXosDoB8NehNzfux7zzcGWFc+MUvIiQy3kBOoFPdvN8Mx0KZidAYCfLPpq2uqKyHC8eSk0HKSIGrSvtJrxY1KK7k8IS8Mnh0Cp+kLzmEI7lSVaqQtNNZRSmlRDYfMzCmUJV3Y81y/Lz/coFtlzZJumtrf1GuxwhVWXdGWGSGIJ9RSxAYPKGoZ0mtm6OPsTtlTeZfVRAUtvGlM+QFFTfWwcqcOcz03wKt7vbRZMWQv20ablkYZJanP+zVui28xkwPi0oeK7YAC+LpwGFLBH9t4eP6NGhpxFivRR/kNH7SHcR5Y9PcRjqS2AKLAXWCy4PmcZzvtawIGwYJ+742rccUeqX7LPMnPNrmVvhmwg7FdQQGmBTF547WwTLcMc6cQAEnKHaWx8rmqFveusZVGZUWyZ4icFjWOFHc4gEXxgZBZADCBSdeo0UjdBTLNc9L/w54B94fTIUaCzLerea19yJn/2o7cEmyNgDQWvfUI+L/UlHrvj/uGKkrBvbAdc6Hado2p7RwcuPwnXac4mVwFc4zJz9smCwb5dplSiYRNQl2HwaBtShc9IdYhWa6Gm+cOvWf6JO08Mi9fVyJD54MhS8ZmhYSaBLfvNwO8/7m/UJdn8+2AFhOOpsbX7Z3ItVe/oFXqXM+vzt3EJPDdMrmfFNyACyLwAXy1V6llu0Yqr5NxDq6/ic46s4oLbozk9dQDssVyf9bieW1Tl1Z97qCZqJKddeVWSPZXrK+u6mVtUC3Uj91Dx65TezrJMe04/UpvBns/1LfXKzi1iGZnjD5WkA3F2tbTKkiXG4UVVV34Y7JbOaUp8Vs38QmgBvs8cwzS3aKIAljj0EbKO/HcYamWPO9/mlvpwAE+XvH4S4qHfOF7H217bl9f2Dca5nNJulbbM/iAG2zPbPF7f9/Jl/aJfsg79cGz51Rcsu/cG8OY74YjQtYd2twCA1Nv/1iu8fm55hnn/VDvs4X38+Zj1f7z4jQPImezks+vXtwxxxNMlGeWm+krMEC2fi7OHDyefiKcHF0p/r615yMBYmVj66tG3krehIkBmlb4ZzxYy/KENoltSRM9/lZV8Fv6svrSxwt4H0sfeH1WSzXQANqtO9CDnYIYYjVmRXXzqXkgj40MiObGs9xIMb3f9sgA2mlm687SO73lWfr78s5e236yPOcNrnrVPLrD2n+UsCr9+PXRKLmINOnzMfe6+3W9zkOG86x1JQDUh2rbLZpB3vk8T31uC7L6tX1d4Rtn56R7MEJrfrauZ4ODPvSuLtGfPep1BNGBUkWU2fnQ5pI6TX/bx7Ebtl4DfF/6mi9PL0oWtbVlgC+4dUSdeSFrwXzWWs7YmssTaatHKravJ0wqLlYRKt1a2ovm6Sva6bt9VXGq4+npubQWK+YMq0srVN3JPY+K/sy39M8NlksVsFN6ZUmzamfhZfE/bbJyTcS4zTP045elg52eZlG7Mud3yVqH5ps428H/8TupNZvr/pIw+yGjC5dRIvH6by40hFWBlfYOmH6dflDX8TmfaFIi/Kb4rceZiC3sa7+rNX62nMbvU1Yc5TWMWtqGYr6XwcHC9TG6ktq66R0RpId753yo8O/Dnl1qyZrY3b0FmmPH1dbr/p8Kf9uJegtesJcg+ivF3SXNgnk+rDrWpYnbZxgXXTLbVidVYzlzfhOFnI3tHNz1pFlE1U7wAlWV7mE2dUtvBTr4TjgI4DZ15pJKf6CT7bZi4bZZDvC6+7bDdfCfbCVSB61AC35kNQqaQXky2rYwDj/98JwYFVJpiIf2QZFdFX3O7jpv15qvtvCccfceLc07RDQ8Ocsdz6tuYe1ZmfsyLpjJjN182dYQBYZJLyIAoCMs68HElbwwZw7cltqMvfR1hwD4ZWko3EjifdEo+MER3ousEC+Ox4aCtZTsOTIIvm1AYECa5hEwI3EyGj3vbAnxpA2FAmHTMACqxvX3phuf1GQ5+vhdzcf75Rl1psl81e23J5H1caV2lvel+ozSv/3vgdr+2DyYsujFr60y04x0MvTiDPcNCAyXJbt67vvIzxMpYmV36qhpYj/2Z6ytnlqkvUg9qZUFtPRrAT0HFr3M9mwJ9e5rn7cyUUWbmlWTqDP92rT/Z4+2tmNGX3ZgYK48jzb91FoN1MP/Wh8bWbdVBxz3M6BMPRhPMO0LbcEr0IHZ4rfXLTDdpKnCzU/k1EQGFX/nDosHfZ2IBIOviztxDyyEBZiIrDyrD7mDHoDnZuUACOHija9+/6J+6TQ4kEn4FQGCXoanyRY1IDi4WVWKcEvdGtnRkN4qr6rwLcVulDt3z4UTo9i98bZeFAhOkBjkP8T8UKmjItWY81zks1vbloOknAVNvi5K4KTaTKt0qcqiy4zo5OBwOF7gdV8CSZDuydFmRyWQyuaugUqlUalLzdY2jiamtS50jKihKJSFWaQNe5JCE97Dl+4gHQlQnJKmaXVoAAIA1aGdNTU1NzVdjWj6ivrYrVkdHR0fnC/QCDH6OL/jz5GNM7++FKlyFH3xRFsoQ/mfDBRy+HZQJjmeyspYNpx591pd90y/80V/80/9O6PS9e9Ryzt4N/72pkIr864/5Czxkm5MJv8oyK2vZcOrRZ335nPXunW9g/jn8SfSuXb+2g9Btp3Medjxl4kzu6nuxaTgfGBw2wZkL5m0n/MSSDRZNTh3SGfSbENm0e97EvfHk3yTsijwgZwDjQD6jMQUHgqCIiCSBIBjg7RE57hrIRYMl4CI+6W8XdugWVNVV/RlQvgRERERERERExFsncuTdPyZxQX1Vv987TxUHMYPkLlr4vt3eWJXr8rqnC5J36mvKDBERERERERHx1okceXfmIo5nr1B17plwcrLN2iZUtVftL7OsqKS9hnAAAAAAAAAAAG6dyJH36sm+Smay5ZDOzNYhdQmCIISQZ80v3Y9JVTrQbCwnUQPQzMzMzMzMzMy3TuSoO3YftC1snGx12M3HA+VvIiJKZVKt+8eI1mg0GsO4GSt6bfd7ufhUxKjHn8Cr+qCeuWMgyWg0IiIiIiIiIiK6dSJH3bFbzLsq7ZdiXlWpKlcHt+S/oVu6hWY0bWujVil6diqztra2tn4wkpE1RFylT56enp7hWZ6OM+c72aXCT3mK439vsDVITY2ZmZmZmZmZmW+dyJH30idWICQnIqKlB/yCfbwgORAWDsfQe7Xhz03jzfQUw/PSN5aiTp06vN0aAAAAAAAAAADcOpEj79RtLxFgrlkG9yMl5fuStCbIVNqHumN2kptzB6bji36jE6bsks+HxxpMcrBSPG6y8xRmdHUD4B8h77v+3f7jdjH1yMKd46yqY+Tc+33eV33bL/15ZauG7Nq1azfs8lSX+sGCD83dAVy4l9OWjTu+WBcJbwIzo6fDDnLayGqV+lqgqPzWC0CNWxzHppr6Nm2i7u8eic6iMPTdZYSj+afLRO+NOjo6Ojo6ixyw38swTVNTU1NTM6WIVX/MuyYIZflkldPjobh8N628vLx8yZMRtx+95/0k98Xc3NzcwY1WncZdrNCNm7fGxsbG1fi8R6Q7Lhal2MLWzd3D08vbx7evGk/+Of8W4pi1Wa8PfDo4ODisDx1jjDHGGGOMNcZqm0LU0QMAAAAAAGgAAalJsB5JS11dXV09jvqcyBJCCCGEEEJII4T0Mt/7krr2YG+V0BGZbSZ9sdi+XDX8flVmg1JKKaWUUkobpTTSe45KiIiIiIiIDXGgLA2EBO9Fq8i/BEEQSjBd4fQ03IeZd3POOeecc845b5wHP5ayWRtKfUCBluQNcu8p7mYn46+CL/FqIuoYG3vpqFvene6qzAfmeQ8H9ptwOaA7By8W3IdQksQlt/X5qzFpJAt6M3cCFf1UC8YsO69SemK3KdpzZUVMo9FoQRs1xC3223b+FosjqKa/mpNmsl8XI+gorTzcJkQjsNhUQESetMS1NOvmlkjDLpt0MH0WOWT7ccWYg7i4uHiIi/Nkzz7xIJ3kzEMZmSzp0uYRD1l0wImgpOVKDR2dBVdUYhGvwYrHPgTTBqMwl0uzZUDDbLnVg745fY6NI41YpGAfPHtSRlBP5noOLWwXggHlrtallqU58LMm9CpHh+KggWzicN0NTAYGBgYGJ8alSlJfIATOUGYjpc501uxqVgG6urq6oWvgtdexb8UKtmzwDMEtutFV1YuWqGXovQSyhSSQpJMyqXydv0Iy2NDno3SsUigUSlD4yszF5LGuvOBlXR8ScOjQocNwOB5aRncRLy8vb/COXu+5CS4cd2SRT0Xy2FbXKir78tKM8hjqsStXrOM7yYot/L1mkwLfDx/w4OPj4+M7LqDSXLBYLDawI7vchKYUq/z5CITR5x/JSlOkScPmzbMWIxU9p4nRaDQajUaj0Wg0WlPVXi0fhUBfm0yeTqfTi74inEEm+gEEQRAE02YGk+AibA4QGp81pJVWogBTr/CdADk7ACsmlnibEi8vL2/w9sqzrqNcb7IRTArGuJjMCswlMUP5Yfpkil2E2dBmYUD4HnJsaAlPN7CfMicAV0GM5jhPbUDT5VNAbqueCNVqXKAGo2OdwWAwGGfWCAA9mDdFdR6cUDjiCxQoRBWenm+yY8dSYlIwWCORSCRSkCAFifSX3VNMTEwsxMTYe/s0x7kwDWKxI5ZSUrLr0wmciQ3XbsRHNU/jhGx1vFEsY2iVlU1SQmIbzJ9jYy1tlBV51ovKt4ocRHY4DEZVoEg9Is8dHwsNtiGH8tMeIowdXugrUuosEWxpi22ozbIjiQlI9J4ZdpYNAZJV1HhFAJmEa5HDd7agqEahUCgUCoVCoVAoFKWUunUiR97DA2ieDghgoCy30IJDSqTsvK75PRKJRCJT2sZ0FqqmpqYWamXN7neca83jrgABkmIL3Lp6NFs1xx0IJhpvLSKgoqKiYimyUoTo17ZcU3iK/5jxFKH6VzUshL36xljzIuaR5GslEzsRQJLwaJJDBQ7AgG+YXR39XiO1astDeWqrRPh3Ucckn2tVMwckEolEIpGNZIeIqAmDwWAwGAwGg8FgdGbyUKGzBX5+fn7+V4MsJRJGZkktdfV+KbDOINycYgG9u0GEfKT9OngQS2SaF0zTlWSYJfx4XB5ypwfcSZWnluGTGOw3q3hTzPkm7g1tAFyurArylZm9IFkoKp0lJPYt4JSFn3+0ANWbYZXpor7KwoyDCEZDWWe7XRyK//+MhNMvhreWttspX2xzj+5iHYXaB7Y/KquMVFdpp0Ebw8bV3nij/d6doz7P01w0ezexuItZOjJ3ZkOmcDZ+tl4RSSuHSnRDs/W6PeT9i9GQiYmJSZjQh0eC/Yc5YbGSVVfmuWHGd0LG4/F4/KsBwWK2JuZvR3LQMwKcVY/uU+nVtYkLFktM7flA1MaaNPc8yoUuNEcCLDFlpRXPow8sbbL3fVzSPI5AiC/p4L6Q+HH5la5fkWtZPLulLqeWS7c7NGfOnu3ddjCkrK9f3EjdCsTPPd4MElynBCU59SoS4zvSyQfNFkh+EYpXr8Q3MljEg1MFYp6IFH/8yo27Ae/9Jzn5xjYHszpCUf21yMDTh9aKaZMagHbNLlr08nELFAqFFjSgBJNpFOohHg8s27NMpbHeEXT9AbvmJfW99Vaw3JtkV5zHm4TD7Xjrr6lvYiJcHkfgDZ/gpeRPiI/+ZB8NDPiO0HbmB8zSI5TUJ9aioSHUTr3z/edn2tim+HVQ0xzINQ0NDQ2N0BhzdbmMuYQ7eL0/V7+HzMMs+DvMvlgqZ0FObp+jj8trYE12NWqA7ygEejIUcAiyy8L+Eo4Tq6gpgl8MltidT8RO+G/M3rLSKjtF4CsxIX35FjIiQ5+uQpB+I4XCNHKFor4Kuc98h8KrUTFLgWAL5SA6tRXx1wytfuLAsU/msnagndtdRumsPXvi39GhZqyNswWQYedo1qxZsxbWhrXV4JZLn1IrjJXh1oaGhobj8GYb9YaRkUjZaoAZf7vxFt4ytxrrbDtBxG766rkUG26E/zXqVU0JHQZjX33oUyReH4X5mcbFWHaGhYR0ZfM2XhuX1OaRfjXKSFO8qmxdPrn5Q76bn2rJA3188LFfRCOjafDxaYiJaUgMib5UnVoIsWkcd+qrukrpdDo96KPe4I27Myyy0q/IeW7ain079Y69es9B/OtoOBpyMpzsnNVnrutrt24tDo9ZYPlas40lCO0UtRRD5Rmm0iMNshvFB9BbdB+kWBlyGFyRR02GMk7aQGDJy1IG7O4HSeRiyuczg4UHPvjiHap9rRqls0jBeN1rppohW5DJsGJrHkeiU5ktDQwsa9ldqX1px19LnYXdzcGV0pIIY8kZUt96WbfNDnMIM2YMxgEUOyhEwURWZ/NwrbEVCJYjvuf6/roWrXtYPXTmgjEanKT+4gZz5eOSZ+NvlePwOPY2dvV+8KPHpVI8yn0eRy4QIQ0yp7P02Mf59vupeB8yY2Z8Q/hqPHvfhXjuI6AfcucDEeaf4e4vdU8ogkxtLMuzQ/yWT3/hETb6IxLawcMjGZIqYWm/4tfrym1SYcUKMAB/UVgVNODzoTyW2Ut9Rm1Yt+7z5brssxuXaXfrmswWEFHRfYSne2+qGnRFxX0979H7vf0sAbdtmyCRqzJuw00bpS2dhxs5BSptbW3t0NaWl9cO0+tNLsJaWIuTutEYb7LH4qHOXF/cNrO5r3NzU0CmcZodjqTn+0JhX7cnhXIL2czZaPV/IgQw/dH7Vh1w+6dRkdqvAAZ4+JhA1f2+P31D2ItnNoBN8PtBYKLh+zpA4ls/OWXRc3n56V/5MkMgcaKzHgt5z2c767W2+R3GKwscayNmDXKLv7TiL6e8BGW1+lXIIOO4xiBaWZrRCXrZSVv99LTIQtuRdIiVxtgrk46W6WmMUfhpRI+e94O0Ill5fDF2Cavv0l01rC4jga7gdZSy7i34hwK+w1Sj7zPsEtTexWaVM6luJvsWu4uguJCkXXoCKxbtymKziCr9F7XnUS9V6T3Cto/xOv5n2UGso4Ae/7ia3GOtUGaanHcFsOP2bjS1ccrrXDXGNp9yjS/zTge4qIVjWovFx9mYA0zTmto7MRtJtvxmXecgbC2jfM5REvZZRLOQZGkYEPbjbGOtfZh7TnPKKSbBFuveJd+xjsEPK4hrTv+XFqvtjWwKYB/uE/h7t9mjjXg9ZKanVApgBnT7k+UjrpGUXTs56ng+Gl43URz78hv7xzyXo0Bp/l2A7as5cH3JSjdgwg+9ea9XPi3YFcw0v3Yz2UGxDLEElzDCJYhlWuCV+GGpunKxDJcwwpdc2gJ6Oj80vxYnNR7xh+VTmFpzinnV28q0LMF1GOESRIilik4yYt/mUOt9vc12aO/2xQHmPuDfOOZuZP69T/o0U71vCAPZ6GURq7yriZX0VcXmvT4xyyR+fRnN0pLLi/GbTIuXQmfnra7OKz0Wdy8Av5hvmUCT1Cn+NXf9QlQVzULg7l/824kK8gyd8QV7Pg7y3OWSoxQ4AHyuJdKayPCkUtniyfFIlgj+QKBH2DGSozEk3mwZH0mIKiSTfjIVggCcubvkTNRkI28dunFekjstZtySKyHvTP1U9q/n6J51x24oZMe+JclT5JikI5/T8wp/6QDJ7hxEs+NAf4aCpMZkreo/dxL8+y77yH0gfU1OA8SRc8SB4/OK3AWpyHxu+zuXLKTZqU+8PzN2mrEuif0nXChdUvqFzOcs8t4AOezi5dCje7dT8jjK30VLlh27VYA83CcfZeqXLDn2Hiy0rLZlWKWJimpo6NhdSqTJRic71pNdMQStVp1Z1W+FkBXFn4Qe7bsRhAPIlZDDkrwNWDzIcRxxyxmy42h/h2LwEX0gM7Qcc/UeA29RoR30HJnNrkAZFv069yMzCn5txp2IgBoRDRJadOgx4ICBxQmHCx4BNyIevPjwE0AiSIgwEZeTLhNzI8+ZJEWaDNmq7T6PSoEiJcpU0JkLU2eaBhozzGJgYmEjzIwnTcwt4M2HkO+vNbj3DSQSRCyYRIhQYcJFiBQlWoxYW9Wqs2yjF+q12WDYduMFZpTbanQXRJyxBWOEo+4VnHmmfeUL3xiz02kn7RJHqkO8s2ROOeOic8674KUEV1xy2W6JPtDpuquuSfLaW01SJJNLkyrdiAxZMquC5RH5XjYLvFKoWJESZUqNqlCuUpU33jlkj1k33XWrEJIoSZIsKWyy1z77HTNvwXENZqw4XBj+cqsY6xGxwYHBcuK48ARuIs+/X3VXNV8HDfHJC6pQXLq6/guM1Y//ksSpltjf/d1y49z76kjeaexR50x9P35rK3xwGfO782fCLryEI3CuaeNaygPSYxbpuMQSxgVn3BFS9GC5U/KBynk5w1LH1Uv4gDp+BQQP1NXNWnBY/nDqEmSIwDMFQ2IT//s5q/EkRxjuq9N/BsxNcyqEc2PDIWzWLZg9KpQepIQcCUxFh/HAMzWlcGYNURmf+AcdAA==';
+          var bin = atob(b64), bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          var face = new FontFace('PB Blackletter', bytes.buffer);
+          document.fonts.add(face);
+          face.load().catch(function () { });
+        } catch (e) { }
+      })();
+      // =====================================================================
+      // Newspaper layouts (kind 'news'): a whole front page with the photos in it.
+      // news1..news4 are portrait, A4 shaped (also fit 4R); newsw2 is 6 x 4, sideways.
+      // A design is one entry of NP_STYLES; the ready design carries its id in `art` (np-...), so it is saved,
+      // synced and restored like any other design. The renter can change the headline ("Small line" field),
+      // the newspaper name or a footer @handle ("Receipt note" field), the event name and the date.
+      // All newspaper names and stories here are made up.
+      // =====================================================================
+      var NP_BODY = "Georgia, 'Times New Roman', 'Noto Serif', serif";
+      var NP_FONT = {
+        black: "'PB Blackletter', 'Playfair Display', Georgia, serif",
+        serif: "'Playfair Display', Georgia, serif",
+        heavy: "'Abril Fatface', 'Playfair Display', serif",
+        cond: "'Bebas Neue', Impact, 'Arial Narrow', sans-serif",
+        caps: "'Cinzel', 'Playfair Display', serif",
+        sans: "'Inter', 'Manrope', system-ui, sans-serif",
+        script: "'Great Vibes', 'Dancing Script', cursive",
+        fun: "'Pacifico', 'Dancing Script', cursive",
+        hand: "'Caveat', 'Dancing Script', cursive"
+      };
+      var NP_WEIGHT = { black: '400', serif: '700', heavy: '400', cond: '400', caps: '700', sans: '800', script: '400', fun: '400', hand: '700' };
+      // Ask for the lettering up front, so the first page drawn does not use a stand-in font.
+      (function () {
+        if (typeof document === 'undefined' || !document.fonts || !document.fonts.load) return;
+        ["700 40px 'Playfair Display'", "italic 600 40px 'Playfair Display'", "40px 'Abril Fatface'", "40px 'Bebas Neue'",
+          "700 40px 'Cinzel'", "40px 'Great Vibes'", "40px 'Pacifico'", "700 40px 'Caveat'", "800 40px 'Inter'"].forEach(function (f) {
+            try { document.fonts.load(f).catch(function () { }); } catch (e) { }
+          });
+      })();
+
+      // Stories. No names in them: a typed event name can be a whole greeting, which reads oddly mid-sentence.
+      var NP_COPY = {
+        party: [
+          'Guests arrived early and stayed late, and nobody seems sorry about it.',
+          'Sources near the snack table confirm that the laughter never stopped.',
+          'The dance floor opened to a brave few and closed to a standing ovation.',
+          'Everyone agreed that the photo booth line was worth every minute.',
+          'Organisers say they have never counted so many smiles in one room.',
+          'Old friends swapped stories while new friends swapped numbers.',
+          'One guest was overheard asking when the next one would be.',
+          'Witnesses report at least three group hugs before dessert was served.',
+          'The playlist received high praise and two requests for an encore.',
+          'By the end of the night, not a single dull moment could be found.'
+        ],
+        birthday: [
+          'The guest of honour was seen beaming from the first balloon to the last slice.',
+          'Candles were counted twice and blown out in a single heroic breath.',
+          'Experts say the cake was gone in record time, frosting and all.',
+          'A wish was made, and those present refuse to say what it was.',
+          'The birthday song was sung loudly, proudly and slightly off key.',
+          'Presents piled high as friends and family gathered to celebrate.',
+          'Guests report that growing older has rarely looked so much fun.',
+          'Party hats were worn with great confidence by all ages.',
+          'Neighbours confirm that the cheering could be heard down the street.',
+          'Plans are already under way to do it all again next year.'
+        ],
+        wedding: [
+          'Two families became one in a day full of happy tears and warm embraces.',
+          'The vows were heartfelt, the rings were found and the kiss was applauded.',
+          'Guests say the couple could not stop looking at each other all day.',
+          'Flowers, fairy lights and good food set a very happy scene.',
+          'The first dance left more than one aunt reaching for a tissue.',
+          'Toasts were raised to love, patience and sharing the last slice of cake.',
+          'Friends travelled near and far to witness the happiest yes of the year.',
+          'The newlyweds promise to keep dating each other for life.',
+          'Confetti is still being discovered in pockets across town.',
+          'Everyone agreed it was a day worth keeping on the front page.'
+        ],
+        xmas: [
+          'Twinkling lights and warm drinks greeted guests as the season came alive.',
+          'Santa was reportedly seen near the dessert table checking his list twice.',
+          'Carols broke out without warning and nobody tried to stop them.',
+          'Gifts were exchanged, bows were worn as hats and joy was widespread.',
+          'The festive feast drew praise, seconds and a quiet third helping.',
+          'Friends and family gathered close to wish one another a very merry one.',
+          'Weather desks forecast heavy laughter with a strong chance of hugs.',
+          'Ugly jumpers were judged with the seriousness they deserve.',
+          'Reindeer tracks outside have yet to be officially explained.',
+          'All present have been confirmed for the nice list, for now.'
+        ],
+        newyear: [
+          'Fireworks lit the sky as the crowd counted down from ten.',
+          'Old worries were left at the door and new dreams were welcomed in.',
+          'Glasses were raised to good health, good luck and better sleep.',
+          'Resolutions were announced with confidence and no written proof.',
+          'The first hug of the year was followed closely by the second.',
+          'Guests say the new year could not have started any brighter.',
+          'Confetti fell, horns sounded and someone started dancing again.',
+          'Forecasters predict twelve months of fresh chances and happy news.',
+          'Midnight snacks disappeared well before the clock struck one.',
+          'Everyone agreed to meet again, same time, next year.'
+        ],
+        valentine: [
+          'Love was clearly in the air, and witnesses say it was contagious.',
+          'Roses changed hands while cheeks turned a matching shade of pink.',
+          'Sweet notes were passed, read twice and tucked safely into pockets.',
+          'Experts confirm that holding hands remains as popular as ever.',
+          'Couples and best friends alike came along to celebrate.',
+          'Chocolates were shared, although some more evenly than others.',
+          'One admirer was heard practising a speech near the photo booth.',
+          'Hearts skipped a beat and have since returned to normal.',
+          'Cupid declined to comment but was seen smiling at the scene.',
+          'The evening ended the way the best stories do, happily.'
+        ]
+      };
+
+      // o: story pool · c: page design · n: newspaper name · mf: name lettering · tone: photo colouring (bw, sepia, color)
+      // h: headline · s: line under it · cap: photo caption · nm: sample event name · hd: column titles · orn: little drawings
+      var NP_STYLES = {};
+      (function () {
+        var put = function (id, o) { NP_STYLES['np-' + id] = o; };
+        // ---- Birthday ----
+        put('bday-bugle', { o: 'birthday', c: 'broadsheet', lay: 'news4', n: 'The Birthday Bugle', mf: 'black', paper: '#f7f4ea', ink: '#16130e', acc: '#16130e', tone: 'bw', h: 'THE PARTY OF THE YEAR', s: 'Guests report record smiles as the celebration rolls on', cap: 'Pictured: the stars of the day, caught on camera.', nm: 'Happy 7th, Mia', hd: ['Cake Watch', 'Dance Floor', 'Best Wishes'], orn: 'balloons', mt: 'All the cake that is fit to print' });
+        put('cake-chronicle', { o: 'birthday', c: 'extra', lay: 'news2', n: 'The Cake Chronicle', mf: 'black', paper: '#eddfc0', ink: '#38240f', acc: '#8a3b1c', tone: 'sepia', h: 'ANOTHER YEAR BOLDER', s: 'Town agrees this one deserves a second slice', cap: 'A rare photograph of pure birthday joy.', nm: 'Lola Remy turns 70', hd: ['The Wish', 'The Crowd'], orn: 'stars' });
+        put('party-pop', { o: 'birthday', c: 'tabloid', lay: 'news2', n: 'PARTY POP!', mf: 'cond', paper: '#fffdf8', ink: '#181226', acc: '#e0367b', tone: 'color', h: 'BIRTHDAY BASH BREAKS RECORDS', s: 'Too much fun reported, police of boredom left empty handed', cap: '', nm: 'Jake is 21!', hd: ['Cake', 'Gifts', 'Games'], orn: 'confetti', burst: 'WOW!' });
+        put('wish-weekly', { o: 'birthday', c: 'weekend', lay: 'news1', n: 'Wish Weekly', mf: 'serif', paper: '#ffffff', ink: '#1d1b1a', acc: '#c8553d', tone: 'color', h: 'Make a wish, then make it a party', s: '', cap: '', nm: 'Sofia', hd: ['The candles', 'The playlist', 'The hugs'], orn: 'stars' });
+        put('candle-courier', { o: 'birthday', c: 'sidebar', lay: 'news3', n: 'The Candle Courier', mf: 'black', paper: '#f5f2e8', ink: '#141414', acc: '#141414', tone: 'bw', h: 'EVERY CANDLE COUNTED', s: 'Family gathers for a day that will be talked about for weeks', cap: 'The celebrant and company, moments before the cake.', nm: "Andrei's 1st Birthday", hd: ['Cake Report', 'First Guests', 'Party Games'], orn: 'balloons', ads: [['WANTED', 'More balloons and one brave singer'], ['LOST', 'All sense of bedtime'], ['FOUND', 'The best party in town'], ['FREE', 'Hugs for the birthday star']] });
+        put('balloon-post', { o: 'birthday', c: 'scrapbook', lay: 'news3', n: 'The Balloon Post', mf: 'fun', paper: '#eef6fb', ink: '#20344a', acc: '#e5574f', tone: 'color', h: 'Up, up and one year older!', s: 'Notes from the happiest day on the calendar', cap: '', nm: 'Baby Lia', hd: ['Today we loved', 'Next year'], orn: 'balloons' });
+        put('confetti-dispatch', { o: 'birthday', c: 'mosaic', lay: 'news4', n: 'The Confetti Dispatch', mf: 'caps', paper: '#fbf8f1', ink: '#1a1720', acc: '#7a4fc0', tone: 'color', h: 'The Birthday in Four Frames', s: 'Our cameras followed the fun from start to finish', cap: '', nm: 'Ella turns Ten', hd: ['Arrivals', 'The Cake', 'Group Shot', 'Last Dance'], orn: 'confetti' });
+        put('milestone-ledger', { o: 'birthday', c: 'ledger', lay: 'news2', n: 'THE MILESTONE LEDGER', mf: 'serif', paper: '#f7dcc6', ink: '#1f1a17', acc: '#1c7a4d', tone: 'bw', h: 'Birthday Stocks Soar to New Highs', s: 'Analysts blame the cake', cap: '', nm: 'Mr. Santos at 50', hd: ['Market Mood', 'Outlook'], orn: 'stars', tick: ['SMILES ▲ 248%', 'CAKE ▲ 12', 'HUGS ▲ 99', 'WRINKLES ► 0', 'DANCING ▲ 64%'], idx: [['Smiles', '+248%'], ['Candles', '+1'], ['Cake', '-100%'], ['Gifts', '+37'], ['Naps', '-12%']], chart: 'HAPPINESS INDEX' });
+        put('surprise-telegraph', { o: 'birthday', c: 'land-broadsheet', lay: 'newsw2', n: 'The Surprise Telegraph', mf: 'black', paper: '#f6f3e9', ink: '#15130f', acc: '#15130f', tone: 'bw', h: 'SURPRISE! IT WORKED', s: 'Honoree claims to have suspected nothing', cap: '', nm: 'Happy Birthday, Dad', hd: ['The Plan', 'The Reveal', 'The Cake', 'The Aftermath'], orn: 'stars' });
+        put('happy-day-herald', { o: 'birthday', c: 'land-column', lay: 'newsw2', n: 'Happy Day Herald', mf: 'heavy', paper: '#fff6ec', ink: '#2a1b16', acc: '#d9622b', tone: 'color', h: 'Best Day Ever, Say Sources', s: 'Cake, games and a room full of favourite people', cap: '', nm: 'Twins turn Five', hd: ['Inside'], orn: 'balloons' });
+        // ---- Christmas ----
+        put('north-pole-post', { o: 'xmas', c: 'broadsheet', lay: 'news3', n: 'The North Pole Post', mf: 'black', paper: '#f6f3ea', ink: '#15130f', acc: '#9d1c24', tone: 'bw', h: 'SANTA SPOTTED AT PARTY', s: 'Witnesses say he stayed for dessert and two photos', cap: 'Exclusive: merry faces captured before the reindeer called.', nm: 'The Reyes Christmas', hd: ['Sleigh News', 'Feast Desk', 'Nice List'], orn: 'holly', mt: 'Delivering good tidings nightly' });
+        put('mistletoe-chronicle', { o: 'xmas', c: 'portrait', lay: 'news1', n: 'The Mistletoe Chronicle', mf: 'caps', paper: '#f8f4ea', ink: '#14332a', acc: '#8f1d22', tone: 'color', h: 'A VERY MERRY GATHERING', s: '', cap: '', nm: 'With Love, The Cruz Family', hd: ['Under the Tree', 'At the Table'], orn: 'holly' });
+        put('jingle', { o: 'xmas', c: 'tabloid', lay: 'news1', n: 'JINGLE!', mf: 'cond', paper: '#fffaf2', ink: '#14120f', acc: '#c4161c', tone: 'color', h: 'CHRISTMAS JOY AT ALL TIME HIGH', s: 'Officials urge citizens to keep singing', cap: '', nm: 'Merry Christmas!', hd: ['Gifts', 'Carols', 'Ham'], orn: 'snow', burst: 'HO HO!' });
+        put('holly-gazette', { o: 'xmas', c: 'extra', lay: 'news2', n: 'The Holly Times', mf: 'black', paper: '#ecdfc2', ink: '#2f2412', acc: '#8a1f1f', tone: 'sepia', h: 'SNOW NEWS IS GOOD NEWS', s: 'An old fashioned Christmas returns to town', cap: 'From our winter archive, taken tonight.', nm: 'Noche Buena', hd: ['By the Fire', 'Carol Singers'], orn: 'holly' });
+        put('reindeer-report', { o: 'xmas', c: 'sidebar', lay: 'news3', n: 'The Reindeer Report', mf: 'black', paper: '#f4f1e7', ink: '#111111', acc: '#1f5b3c', tone: 'bw', h: 'ALL REINDEER ACCOUNTED FOR', s: 'Christmas party goes ahead as planned', cap: 'Spirits were high and so was the tree.', nm: 'Office Christmas Party', hd: ['Sleigh Traffic', 'Gift Exchange', 'Best Jumper'], orn: 'snow', ads: [['WANTED', 'One elf, must enjoy wrapping'], ['LOST', 'Diet plans, last seen at dinner'], ['FOUND', 'Christmas spirit, plenty of it'], ['FOR SALE', 'Slightly used mistletoe']] });
+        put('snowfall-weekly', { o: 'xmas', c: 'weekend', lay: 'news2', n: 'Snowfall Weekly', mf: 'serif', paper: '#f4f8fb', ink: '#17263a', acc: '#3a6ea5', tone: 'color', h: 'Warm hearts on a cool December night', s: '', cap: '', nm: 'Winter Social', hd: ['The lights', 'The carols', 'The cocoa'], orn: 'snow' });
+        put('carol-courier', { o: 'xmas', c: 'mosaic', lay: 'news4', n: 'The Carol Courier', mf: 'caps', paper: '#fbf7ee', ink: '#1e2b22', acc: '#b02a2a', tone: 'color', h: 'Twelve Smiles of Christmas', s: 'A season remembered in pictures', cap: '', nm: 'Barangay Christmas Night', hd: ['The Arrival', 'The Toast', 'The Games', 'The Goodbye'], orn: 'holly' });
+        put('nice-list-ledger', { o: 'xmas', c: 'ledger', lay: 'news2', n: 'THE NICE LIST LEDGER', mf: 'serif', paper: '#f7ddca', ink: '#1c1a17', acc: '#1c7a4d', tone: 'bw', h: 'Nice List Hits All Time High', s: 'Coal prices fall as behaviour improves', cap: '', nm: 'Year End Christmas', hd: ['Market Mood', 'Outlook'], orn: 'holly', tick: ['CHEER ▲ 312%', 'COOKIES ▼ 48', 'CAROLS ▲ 12', 'COAL ▼ 90%', 'HUGS ▲ 120'], idx: [['Cheer', '+312%'], ['Cookies', '-48'], ['Carols', '+12'], ['Coal', '-90%'], ['Ham', '+2']], chart: 'MERRIMENT INDEX' });
+        put('sleigh-bell', { o: 'xmas', c: 'land-broadsheet', lay: 'newsw2', n: 'The Sleigh Bell Press', mf: 'black', paper: '#f6f3ea', ink: '#15130f', acc: '#9d1c24', tone: 'bw', h: 'MERRY AND VERY BRIGHT', s: 'Town celebrates with lights, laughter and leftovers', cap: '', nm: 'Christmas at the Garcias', hd: ['Weather', 'The Feast', 'Gifts', 'Late Night'], orn: 'snow' });
+        put('merry-times', { o: 'xmas', c: 'land-tabloid', lay: 'newsw2', n: 'MERRY NEWS', mf: 'cond', paper: '#fffaf2', ink: '#13241c', acc: '#146b45', tone: 'color', h: 'TREE LIT, HEARTS FULL', s: '', cap: '', nm: 'Happy Holidays', hd: [], orn: 'holly' });
+        // ---- New Year ----
+        put('midnight-edition', { o: 'newyear', c: 'banner', lay: 'news3', n: 'The Midnight Edition', mf: 'black', paper: '#f5f1e6', ink: '#12121a', acc: '#e8c56a', dark: '#111327', tone: 'bw', h: 'HELLO, NEW YEAR!', s: 'Crowd counts down and cheers on cue', cap: '', nm: "New Year's Eve Party", hd: ['The Countdown', 'Resolutions', 'First Dance'], orn: 'fireworks' });
+        put('countdown-courier', { o: 'newyear', c: 'broadsheet', lay: 'news4', n: 'The Countdown Courier', mf: 'black', paper: '#f7f4ea', ink: '#131313', acc: '#131313', tone: 'bw', h: 'TEN, NINE, EIGHT... CHEERS!', s: 'The year begins with a room full of favourite faces', cap: 'Pictured seconds after midnight.', nm: 'Welcome, New Year', hd: ['Midnight', 'Fireworks', 'What Is Next'], orn: 'fireworks' });
+        put('cheers-tabloid', { o: 'newyear', c: 'tabloid', lay: 'news2', n: 'CHEERS!', mf: 'cond', paper: '#fbf7ec', ink: '#141210', acc: '#a67c1e', tone: 'color', h: 'WHAT A WAY TO START THE YEAR', s: 'Sleep cancelled until further notice', cap: '', nm: 'Cheers to the New Year', hd: ['Toasts', 'Fireworks', 'Food'], orn: 'fireworks', burst: 'BANG!' });
+        put('first-day', { o: 'newyear', c: 'extra', lay: 'news1', n: 'The First Day Journal', mf: 'black', paper: '#eadcb9', ink: '#2c1f0d', acc: '#7b4a12', tone: 'sepia', h: 'A NEW CHAPTER OPENS', s: 'Good fortune expected for all who attended', cap: 'Turn the page: the year is young.', nm: 'Family Reunion', hd: ['Old Year', 'New Hopes'], orn: 'stars' });
+        put('resolution-report', { o: 'newyear', c: 'sidebar', lay: 'news3', n: 'The Resolution Report', mf: 'serif', paper: '#f6f4ee', ink: '#101014', acc: '#2d4f9e', tone: 'bw', h: 'RESOLUTIONS MADE, SOME KEPT', s: 'Experts give the new diet until Tuesday', cap: 'Full of hope and full of food.', nm: 'Company Year End', hd: ['Top Goals', 'Toast of Night', 'Forecast'], orn: 'stars', ads: [['WANTED', 'A gym buddy who cancels'], ['LOST', 'Last year, not missed'], ['FOUND', 'Twelve fresh months'], ['OFFER', 'Free advice after midnight']] });
+        put('fresh-start', { o: 'newyear', c: 'weekend', lay: 'news1', n: 'Fresh Start', mf: 'serif', paper: '#fffdf9', ink: '#17171c', acc: '#8b6a2b', tone: 'bw', h: 'Three hundred and sixty five new chances', s: '', cap: '', nm: 'New Beginnings', hd: ['The dream', 'The plan', 'The people'], orn: 'stars' });
+        put('sparkler-stories', { o: 'newyear', c: 'mosaic', lay: 'news4', n: 'Sparkler Stories', mf: 'heavy', paper: '#f7f5ff', ink: '#181438', acc: '#5a43c6', tone: 'color', h: 'The Night in Pictures', s: 'From the first toast to the last firework', cap: '', nm: 'Countdown Night', hd: ['Before', 'The Toast', 'Midnight', 'After'], orn: 'fireworks' });
+        put('fortune-ledger', { o: 'newyear', c: 'ledger', lay: 'news2', n: 'THE FORTUNE LEDGER', mf: 'serif', paper: '#f6e0c8', ink: '#1b1813', acc: '#a4741a', tone: 'bw', h: 'Good Luck Forecast Looks Strong', s: 'Twelve round fruits sell out before midnight', cap: '', nm: 'Year of Blessings', hd: ['Market Mood', 'Outlook'], orn: 'stars', tick: ['LUCK ▲ 88%', 'HOPE ▲ 365', 'SLEEP ▼ 70%', 'NOISE ▲ 110', 'JOY ▲ 94%'], idx: [['Luck', '+88%'], ['Hope', '+365'], ['Sleep', '-70%'], ['Noise', '+110'], ['Joy', '+94%']], chart: 'FORTUNE INDEX' });
+        put('firework-post', { o: 'newyear', c: 'land-column', lay: 'newsw2', n: 'The Firework Post', mf: 'black', paper: '#f4f1e8', ink: '#111118', acc: '#7a5a12', tone: 'bw', h: 'SKY PUTS ON A SHOW', s: 'Guests declare it the best countdown yet', cap: '', nm: 'Happy New Year', hd: ['Inside'], orn: 'fireworks' });
+        put('twelve-oclock', { o: 'newyear', c: 'land-tabloid', lay: 'newsw2', n: "TWELVE O'CLOCK", mf: 'cond', paper: '#f8f5ea', ink: '#0f1022', acc: '#1c1f4a', tone: 'color', h: 'HERE WE GO AGAIN!', s: '', cap: '', nm: 'Cheers, everyone', hd: [], orn: 'fireworks' });
+        // ---- Valentine's ----
+        put('love-letter-news', { o: 'valentine', c: 'broadsheet', lay: 'news3', n: 'The Love Letter', mf: 'black', paper: '#f8f1ee', ink: '#1d1012', acc: '#a3152f', tone: 'bw', h: 'IT IS OFFICIAL: LOVE WINS', s: 'Hearts across the room report feeling very full', cap: 'Caught in the act of being adorable.', nm: 'Ana & Miguel', hd: ['Sweet Talk', 'Date Night', 'Heart Desk'], orn: 'hearts', mt: 'Printed with love' });
+        put('sweetheart-journal', { o: 'valentine', c: 'portrait', lay: 'news1', n: 'The Sweetheart Journal', mf: 'caps', paper: '#fdf4f2', ink: '#4a1420', acc: '#b3364e', tone: 'color', h: 'TWO HEARTS, ONE FRAME', s: '', cap: '', nm: 'Kyle + Jess', hd: ['How It Began', 'What Is Next'], orn: 'hearts' });
+        put('xoxo', { o: 'valentine', c: 'tabloid', lay: 'news1', n: 'XOXO', mf: 'cond', paper: '#fff8f8', ink: '#250a12', acc: '#e11d55', tone: 'color', h: 'SPOTTED: THE CUTEST PAIR IN TOWN', s: 'Friends say they saw it coming', cap: '', nm: 'Be My Valentine', hd: ['Roses', 'Chocolates', 'Letters'], orn: 'hearts', burst: 'LOVE!' });
+        put('cupid-courier', { o: 'valentine', c: 'extra', lay: 'news2', n: "Cupid's Courier", mf: 'black', paper: '#efdcc2', ink: '#3a1d14', acc: '#8f2232', tone: 'sepia', h: 'CUPID STRIKES AGAIN', s: 'Arrow found near the dessert table', cap: 'A romance for the history books.', nm: 'Forever Us', hd: ['First Glance', 'True Love'], orn: 'hearts' });
+        put('heartbeat-herald', { o: 'valentine', c: 'sidebar', lay: 'news3', n: 'The Heartbeat Herald', mf: 'black', paper: '#f7f2ef', ink: '#150f10', acc: '#a3152f', tone: 'bw', h: 'HEARTS SKIP A BEAT', s: 'Valentine celebration leaves guests glowing', cap: 'Love, photographed at close range.', nm: "Valentine's Night", hd: ['Love Meter', 'Sweetest Note', 'Forecast'], orn: 'hearts', ads: [['WANTED', 'Someone to share fries with'], ['LOST', 'One heart, keep it'], ['FOUND', 'The one, at table five'], ['FREE', 'Forehead kisses']] });
+        put('amour-weekly', { o: 'valentine', c: 'weekend', lay: 'news2', n: 'Amour', mf: 'serif', paper: '#fffaf9', ink: '#2a0f16', acc: '#c1315a', tone: 'color', h: 'The little things that say I love you', s: '', cap: '', nm: 'Bea & Marco', hd: ['The roses', 'The dinner', 'The song'], orn: 'hearts' });
+        put('date-night-diaries', { o: 'valentine', c: 'scrapbook', lay: 'news3', n: 'Date Night Diaries', mf: 'script', paper: '#fde8ea', ink: '#5a1826', acc: '#cc2f55', tone: 'color', h: 'A page from our favourite day', s: 'Keep this one somewhere safe', cap: '', nm: 'You & Me', hd: ['I love how', 'Next date'], orn: 'hearts' });
+        put('romance-ledger', { o: 'valentine', c: 'ledger', lay: 'news2', n: 'THE ROMANCE LEDGER', mf: 'serif', paper: '#f8dccf', ink: '#21130f', acc: '#b3243f', tone: 'bw', h: 'Love Stocks Surge Overnight', s: 'Florists and chocolatiers report a record day', cap: '', nm: 'Year Five Together', hd: ['Market Mood', 'Outlook'], orn: 'hearts', tick: ['LOVE ▲ 214%', 'ROSES ▲ 120', 'KILIG ▲ 99%', 'TAMPO ▼ 80%', 'HUGS ▲ 1000'], idx: [['Love', '+214%'], ['Roses', '+120'], ['Kilig', '+99%'], ['Tampo', '-80%'], ['Hugs', '+1000']], chart: 'AFFECTION INDEX' });
+        put('rose-post', { o: 'valentine', c: 'land-broadsheet', lay: 'newsw2', n: 'The Rose Post', mf: 'black', paper: '#f8f0ed', ink: '#1e1012', acc: '#a3152f', tone: 'bw', h: 'LOVE IS IN THE AIR', s: 'Forecasters see no sign of it clearing', cap: '', nm: 'Paolo & Trish', hd: ['The Look', 'The Roses', 'The Promise', 'The Ending'], orn: 'hearts' });
+        put('crush-chronicle', { o: 'valentine', c: 'land-column', lay: 'newsw2', n: 'The Crush Chronicle', mf: 'heavy', paper: '#fff1f3', ink: '#3b0d1a', acc: '#d6336c', tone: 'color', h: 'He Said Yes, She Said Cheese', s: 'A love story told in two frames', cap: '', nm: 'Happy Hearts Day', hd: ['Inside'], orn: 'hearts' });
+        // ---- Weddings and other parties ----
+        put('wedding-chronicle', { o: 'wedding', c: 'broadsheet', lay: 'news4', n: 'The Wedding Chronicle', mf: 'black', paper: '#f7f4ec', ink: '#161410', acc: '#161410', tone: 'bw', h: 'THEY SAID "I DO"', s: 'A celebration of love, family and very good dancing', cap: 'The newlyweds, moments after the ceremony.', nm: 'Camille & Joshua', hd: ['The Ceremony', 'The Reception', 'Well Wishes'], orn: 'rings' });
+        put('vow-journal', { o: 'wedding', c: 'portrait', lay: 'news1', n: 'The Vow Journal', mf: 'caps', paper: '#faf7f0', ink: '#22201c', acc: '#8a744a', tone: 'bw', h: 'HAPPILY EVER AFTER BEGINS', s: '', cap: '', nm: 'Elena & Daniel', hd: ['Our Story', 'Thank You'], orn: 'rings' });
+        put('just-married', { o: 'wedding', c: 'land-broadsheet', lay: 'newsw2', n: 'Just Married', mf: 'black', paper: '#f7f4ec', ink: '#14120f', acc: '#14120f', tone: 'bw', h: 'THE BEST DAY OF OUR LIVES', s: 'Read all about the happiest couple in town', cap: '', nm: 'Mr. & Mrs. Reyes', hd: ['The Vows', 'The Feast', 'The Dance', 'The Send Off'], orn: 'rings' });
+        put('ever-after', { o: 'wedding', c: 'weekend', lay: 'news2', n: 'Ever After', mf: 'serif', paper: '#fffdf9', ink: '#24201c', acc: '#9c7a52', tone: 'color', h: 'A love story worth the front page', s: '', cap: '', nm: 'Grace & Nathan', hd: ['The venue', 'The flowers', 'The vows'], orn: 'rings' });
+        put('anniversary-herald', { o: 'wedding', c: 'extra', lay: 'news2', n: 'The Anniversary Herald', mf: 'black', paper: '#ecdcb6', ink: '#34230c', acc: '#8a6414', tone: 'sepia', h: 'STILL IN LOVE', s: 'Couple proves that good things last', cap: 'Then and now, the same smile.', nm: 'Tess & Ramon, 25 Years', hd: ['Silver Story', 'The Secret'], orn: 'rings' });
+        put('debut-dispatch', { o: 'birthday', c: 'portrait', lay: 'news1', n: 'The Debut Dispatch', mf: 'caps', paper: '#fbf3f3', ink: '#3c1a22', acc: '#a8743c', tone: 'color', h: 'EIGHTEEN AND RADIANT', s: '', cap: '', nm: 'Isabella at Eighteen', hd: ['18 Roses', '18 Candles'], orn: 'stars' });
+        put('baby-bulletin', { o: 'party', c: 'scrapbook', lay: 'news3', n: 'The Baby Bulletin', mf: 'fun', paper: '#f3f8f1', ink: '#2c4a3a', acc: '#d9785b', tone: 'color', h: 'Hello, little one!', s: 'The newest headline in the family', cap: '', nm: 'Baby Theo', hd: ['Guess who', 'Wishes'], orn: 'balloons' });
+        put('blessing-courier', { o: 'party', c: 'mosaic', lay: 'news4', n: 'The Blessing Courier', mf: 'caps', paper: '#f7f9fc', ink: '#1f2d46', acc: '#4a76b8', tone: 'color', h: 'A Day of Blessings', s: 'Family and godparents gather in joy', cap: '', nm: 'Christening of Luca', hd: ['The Blessing', 'The Godparents', 'The Family', 'The Feast'], orn: 'stars' });
+        put('campus-dispatch', { o: 'party', c: 'sidebar', lay: 'news3', n: 'The Campus Dispatch', mf: 'black', paper: '#f5f2e8', ink: '#111111', acc: '#7a1f2b', tone: 'bw', h: 'THEY MADE IT!', s: 'Graduates celebrate as sleepless nights officially end', cap: 'The batch, all smiles and no more deadlines.', nm: 'Batch 2027 Graduation', hd: ['Honours', 'Thank You Notes', 'Next Stop'], orn: 'cap', ads: [['WANTED', 'First job, with snacks'], ['LOST', 'Thesis stress'], ['FOUND', 'A bright future'], ['THANKS', 'Mum and Dad']] });
+        put('company-ledger', { o: 'party', c: 'ledger', lay: 'news2', n: 'THE COMPANY LEDGER', mf: 'serif', paper: '#f7ddc9', ink: '#181a22', acc: '#1c5f9e', tone: 'bw', h: 'Team Delivers Its Best Year Yet', s: 'Morale climbs after one very good party', cap: '', nm: 'Annual Awards Night', hd: ['Market Mood', 'Outlook'], orn: 'stars', tick: ['MORALE ▲ 180%', 'TARGETS ▲ 112%', 'MEETINGS ▼ 100%', 'SNACKS ▲ 45', 'TEAMWORK ▲ 99%'], idx: [['Morale', '+180%'], ['Targets', '+112%'], ['Meetings', '-100%'], ['Snacks', '+45'], ['Teamwork', '+99%']], chart: 'TEAM SPIRIT' });
+        put('little-explorer', { o: 'party', c: 'tabloid', lay: 'news1', n: 'KIDS NEWS', mf: 'cond', paper: '#fffdf0', ink: '#17233f', acc: '#1c8fd6', tone: 'color', h: 'SUPER KID SAVES THE PARTY', s: 'Grown ups could not keep up', cap: '', nm: 'Captain Enzo', hd: ['Games', 'Loot Bags', 'Cake'], orn: 'stars', burst: 'POW!' });
+      })();
+
+      function npStyleId() {
+        for (var i = 0; i < themeArt.length; i++) if (NP_STYLES[themeArt[i]]) return themeArt[i];
+        return '';
+      }
+      // The plain page used when a newspaper layout is picked without a newspaper design.
+      function npDefaultStyle() {
+        return { o: 'party', c: 'broadsheet', n: 'The Daily Snapshot', mf: 'black', paper: '#f7f5ee', ink: '#141414', acc: '#141414', tone: 'bw', h: 'THE PARTY OF THE YEAR', s: 'Guests report record smiles as the celebration rolls on', cap: 'Pictured: the stars of the night, caught on camera.', nm: 'Your Event Name', hd: ['Party Watch', 'Dance Floor', 'Best Wishes'], orn: '' };
+      }
+
+      // ---- Drawing helpers ----
+      function npFont(sizePx, fam, weight, italic) { return (italic ? 'italic ' : '') + (weight || '400') + ' ' + Math.round(sizePx) + 'px ' + fam; }
+      function npText(ctx, text, x, y, font, color, align) {
+        ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align || 'center'; ctx.fillText(text, x, y);
+      }
+      var NP_SCRIPT = /Great Vibes|Alex Brush|Allura|Sacramento|Parisienne|Italianno|Tangerine/;
+      // One line shrunk until it fits maxW. Returns the size used.
+      function npFitLine(ctx, text, x, y, fam, weight, max, maxW, color, align, italic) {
+        var s = NP_SCRIPT.test(fam) ? Math.round(max * 1.22) : max;
+        for (; s > 10; s -= 2) { ctx.font = npFont(s, fam, weight, italic); if (ctx.measureText(text).width <= maxW) break; }
+        npText(ctx, text, x, y, npFont(s, fam, weight, italic), color, align);
+        return s;
+      }
+      function npWrap(ctx, text, maxW) {
+        var words = String(text).split(/\s+/).filter(Boolean), lines = [], cur = '';
+        words.forEach(function (w) {
+          var next = cur ? cur + ' ' + w : w;
+          if (cur && ctx.measureText(next).width > maxW) { lines.push(cur); cur = w; } else cur = next;
+        });
+        if (cur) lines.push(cur);
+        return lines;
+      }
+      // Headline: the biggest size that fits maxLines. top is the top of the first line. Returns the bottom.
+      function npHead(ctx, text, x, top, maxW, fam, weight, max, min, maxLines, color, align, italic) {
+        if (!text) return top;
+        if (NP_SCRIPT.test(fam)) max = Math.round(max * 1.22);
+        var s = max, lines;
+        if (maxLines > 1) {
+          for (var one = max; one >= Math.max(min, max * 0.76); one -= 3) {
+            ctx.font = npFont(one, fam, weight, italic);
+            if (ctx.measureText(text).width <= maxW) { npText(ctx, text, x, top + one * 0.86, npFont(one, fam, weight, italic), color, align); return top + one * 1.08; }
+          }
+        }
+        for (; s >= min; s -= 3) {
+          ctx.font = npFont(s, fam, weight, italic);
+          lines = npWrap(ctx, text, maxW);
+          if (lines.length <= maxLines && lines.every(function (l) { return ctx.measureText(l).width <= maxW; })) break;
+        }
+        if (s < min) { s = min; ctx.font = npFont(s, fam, weight, italic); lines = npWrap(ctx, text, maxW).slice(0, maxLines); }
+        var lh = s * 1.08;
+        lines.forEach(function (l, i) { npText(ctx, l, x, top + s * 0.86 + i * lh, npFont(s, fam, weight, italic), color, align); });
+        return top + lines.length * lh;
+      }
+      function npRule(ctx, x, y, w, t, color) { ctx.fillStyle = color; ctx.fillRect(x, y, w, t); }
+      function npSpaced(ctx, text, cx, y, font, color, sp) {
+        ctx.font = font; ctx.fillStyle = color; ctx.textAlign = 'center';
+        drawSpaced(ctx, text, cx, y, sp || 0);
+      }
+      // A newspaper column: a small title, then justified text filling the height.
+      function npColumn(ctx, x, y, w, h, title, text, C, size) {
+        size = size || 19;
+        var yy = y;
+        if (title) {
+          npFitLine(ctx, title.toUpperCase(), x, yy + 22, NP_FONT.serif, '700', 23, w, lumOf(C.acc) > 0.5 ? C.ink : C.acc, 'left');
+          yy += 34;
+        }
+        ctx.font = npFont(size, NP_BODY);
+        var lines = npWrap(ctx, text, w), lh = size * 1.36, room = Math.max(1, Math.floor((y + h - yy) / lh));
+        var cut = lines.length > room;
+        lines = lines.slice(0, room);
+        ctx.fillStyle = C.ink; ctx.textAlign = 'left';
+        lines.forEach(function (ln, i) {
+          var by = yy + size + i * lh, last = i === lines.length - 1;
+          if (cut && last) {
+            var ws = ln.split(' ');
+            while (ws.length > 1 && ctx.measureText(ws.join(' ') + '… see p.2').width > w) ws.pop();
+            ctx.fillText(ws.join(' ') + '… see p.2', x, by);
+            return;
+          }
+          var words = ln.split(' ');
+          var used = words.reduce(function (a, wd) { return a + ctx.measureText(wd).width; }, 0);
+          var gap = words.length > 1 ? (w - used) / (words.length - 1) : 0;
+          if (last || gap > size || gap < 0) { ctx.fillText(ln, x, by); return; }
+          var xx = x;
+          words.forEach(function (wd) { ctx.fillText(wd, xx, by); xx += ctx.measureText(wd).width + gap; });
+        });
+      }
+      function npStory(C, offset) {
+        var pool = NP_COPY[C.st.o] || NP_COPY.party, out = [], seed = C.seed + offset * 3;
+        for (var i = 0; i < 8; i++) out.push(pool[(seed + i) % pool.length]);
+        return out.join(' ');
+      }
+
+      // ---- Little drawings ----
+      function npHeart(ctx, x, y, r, color) {
+        ctx.fillStyle = color; ctx.beginPath();
+        ctx.moveTo(x, y + r);
+        ctx.bezierCurveTo(x - r * 1.5, y, x - r * 0.9, y - r * 1.15, x, y - r * 0.35);
+        ctx.bezierCurveTo(x + r * 0.9, y - r * 1.15, x + r * 1.5, y, x, y + r);
+        ctx.fill();
+      }
+      function npStar(ctx, x, y, r, points, inner, color) {
+        ctx.fillStyle = color; ctx.beginPath();
+        for (var i = 0; i < points * 2; i++) {
+          var a = -Math.PI / 2 + i * Math.PI / points, rr = i % 2 ? r * inner : r;
+          var px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+          if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+        }
+        ctx.closePath(); ctx.fill();
+      }
+      function npOrn(ctx, kind, x, y, r, color) {
+        ctx.save();
+        ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineWidth = Math.max(1.5, r * 0.07); ctx.lineCap = 'round';
+        if (kind === 'hearts') { npHeart(ctx, x - r * 0.2, y, r * 0.62, color); npHeart(ctx, x + r * 0.55, y - r * 0.45, r * 0.34, color); }
+        else if (kind === 'balloons') {
+          [[-0.34, -0.18, 0.44], [0.36, -0.38, 0.38], [0.12, 0.16, 0.34]].forEach(function (b) {
+            var bx = x + b[0] * r, by = y + b[1] * r, br = b[2] * r;
+            ctx.beginPath(); ctx.ellipse(bx, by, br * 0.82, br, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(bx - br * 0.28, by - br * 0.35, br * 0.14, br * 0.24, 0.5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(bx, by + br); ctx.quadraticCurveTo(bx - r * 0.2, by + br + r * 0.25, x, y + r * 0.95); ctx.stroke();
+          });
+        } else if (kind === 'snow') {
+          for (var i = 0; i < 6; i++) {
+            var a = i * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a);
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + ca * r * 0.85, y + sa * r * 0.85); ctx.stroke();
+            [-1, 1].forEach(function (s) {
+              ctx.beginPath(); ctx.moveTo(x + ca * r * 0.5, y + sa * r * 0.5);
+              ctx.lineTo(x + Math.cos(a + s * 0.45) * r * 0.75, y + Math.sin(a + s * 0.45) * r * 0.75); ctx.stroke();
+            });
+          }
+        } else if (kind === 'holly') {
+          [-1, 1].forEach(function (side) {
+            ctx.save(); ctx.translate(x, y + r * 0.18); ctx.scale(side, 1); ctx.rotate(-0.5);
+            ctx.fillStyle = color === '#000000' ? color : '#23603a'; ctx.beginPath(); ctx.moveTo(0, 0);
+            var top = [[0.2, -0.16], [0.3, -0.36], [0.46, -0.21], [0.62, -0.38], [0.74, -0.18], [0.9, -0.24], [1.1, 0]];
+            top.forEach(function (pt) { ctx.lineTo(pt[0] * r, pt[1] * r); });
+            top.slice(0, -1).reverse().forEach(function (pt) { ctx.lineTo(pt[0] * r, -pt[1] * r); });
+            ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = Math.max(1, r * 0.035);
+            ctx.beginPath(); ctx.moveTo(r * 0.12, 0); ctx.lineTo(r * 0.92, 0); ctx.stroke();
+            ctx.restore();
+          });
+          [[-0.14, 0.2], [0.14, 0.2], [0, -0.02]].forEach(function (p) {
+            ctx.fillStyle = color === '#000000' ? color : '#b3202a'; ctx.beginPath(); ctx.arc(x + p[0] * r, y + p[1] * r, r * 0.15, 0, Math.PI * 2); ctx.fill();
+            if (color === '#000000') { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, r * 0.05); ctx.stroke(); }
+          });
+        } else if (kind === 'fireworks') {
+          [[0, 0, 1], [0.7, -0.55, 0.5], [-0.65, 0.5, 0.45]].forEach(function (f) {
+            var fx = x + f[0] * r * 0.8, fy = y + f[1] * r * 0.8, fr = f[2] * r * 0.75;
+            for (var k = 0; k < 12; k++) {
+              var an = k * Math.PI / 6;
+              ctx.beginPath(); ctx.moveTo(fx + Math.cos(an) * fr * 0.35, fy + Math.sin(an) * fr * 0.35); ctx.lineTo(fx + Math.cos(an) * fr * 0.85, fy + Math.sin(an) * fr * 0.85); ctx.stroke();
+              ctx.beginPath(); ctx.arc(fx + Math.cos(an) * fr, fy + Math.sin(an) * fr, Math.max(1, fr * 0.06), 0, Math.PI * 2); ctx.fill();
+            }
+          });
+        } else if (kind === 'rings') {
+          ctx.lineWidth = r * 0.12;
+          [-0.3, 0.3].forEach(function (dx) { ctx.beginPath(); ctx.arc(x + dx * r, y + r * 0.1, r * 0.48, 0, Math.PI * 2); ctx.stroke(); });
+          npStar(ctx, x - r * 0.3, y - r * 0.55, r * 0.22, 4, 0.35, color);
+        } else if (kind === 'cap') {
+          ctx.beginPath(); ctx.moveTo(x, y - r * 0.5); ctx.lineTo(x + r, y - r * 0.1); ctx.lineTo(x, y + r * 0.3); ctx.lineTo(x - r, y - r * 0.1); ctx.closePath(); ctx.fill();
+          ctx.fillRect(x - r * 0.45, y + r * 0.12, r * 0.9, r * 0.34);
+          ctx.beginPath(); ctx.moveTo(x + r * 0.75, y); ctx.lineTo(x + r * 0.75, y + r * 0.65); ctx.stroke();
+          ctx.beginPath(); ctx.arc(x + r * 0.75, y + r * 0.7, r * 0.12, 0, Math.PI * 2); ctx.fill();
+        } else if (kind === 'confetti') {
+          var rnd = seededRand(Math.round(x + y * 3) + 11);
+          for (var j = 0; j < 22; j++) {
+            var cx = x + (rnd() - 0.5) * r * 2, cy = y + (rnd() - 0.5) * r * 1.7;
+            if (j % 3 === 0) { ctx.beginPath(); ctx.arc(cx, cy, r * 0.07, 0, Math.PI * 2); ctx.fill(); }
+            else { ctx.save(); ctx.translate(cx, cy); ctx.rotate(rnd() * 3.14); ctx.fillRect(-r * 0.11, -r * 0.035, r * 0.22, r * 0.07); ctx.restore(); }
+          }
+        } else if (kind === 'stars') {
+          npStar(ctx, x - r * 0.15, y + r * 0.1, r * 0.66, 5, 0.45, color);
+          npStar(ctx, x + r * 0.62, y - r * 0.45, r * 0.3, 4, 0.35, color);
+          npStar(ctx, x - r * 0.72, y - r * 0.55, r * 0.22, 4, 0.35, color);
+        }
+        ctx.restore();
+      }
+      function npBarcode(ctx, x, y, w, h, color, seed) {
+        var rnd = seededRand(seed + 7), bx = x;
+        ctx.fillStyle = color;
+        while (bx < x + w - 2) {
+          var bw = 2 + Math.floor(rnd() * 4);
+          ctx.fillRect(bx, y, Math.min(bw, x + w - bx), h);
+          bx += bw + 2 + Math.floor(rnd() * 3);
+        }
+      }
+
+      // ---- Photos ----
+      // Splits the photo area for n shots. Wide areas go side by side; tall ones stack.
+      function npRects(n, x, y, w, h, mode, g) {
+        var wide = w / h > 1.25, out = [], i;
+        if (n <= 1) return [[x, y, w, h]];
+        if (mode === 'row') { for (i = 0; i < n; i++) out.push([x + i * (w + g) / n, y, (w + g) / n - g, h]); return out; }
+        if (mode === 'stack') {
+          var big = n > 2 ? h * 0.56 : (h - g) / 2;
+          if (n === 2) return [[x, y, w, big], [x, y + big + g, w, h - big - g]];
+          out.push([x, y, w, big]);
+          for (i = 0; i < n - 1; i++) out.push([x + i * (w + g) / (n - 1), y + big + g, (w + g) / (n - 1) - g, h - big - g]);
+          return out;
+        }
+        if (n === 2) return wide ? npRects(2, x, y, w, h, 'row', g) : npRects(2, x, y, w, h, 'stack', g);
+        if (mode === 'grid' && n === 4) {
+          var cw = (w - g) / 2, ch = (h - g) / 2;
+          return [[x, y, cw, ch], [x + cw + g, y, cw, ch], [x, y + ch + g, cw, ch], [x + cw + g, y + ch + g, cw, ch]];
+        }
+        if (wide) {
+          var lw = w * 0.6;
+          out.push([x, y, lw, h]);
+          for (i = 0; i < n - 1; i++) out.push([x + lw + g, y + i * (h + g) / (n - 1), w - lw - g, (h + g) / (n - 1) - g]);
+          return out;
+        }
+        var th = h * 0.62;
+        out.push([x, y, w, th]);
+        for (i = 0; i < n - 1; i++) out.push([x + i * (w + g) / (n - 1), y + th + g, (w + g) / (n - 1) - g, h - th - g]);
+        return out;
+      }
+      function npClip(ctx, r, shape) {
+        var x = r[0], y = r[1], w = r[2], h = r[3];
+        ctx.beginPath();
+        if (shape === 'arch') {
+          var rad = Math.min(w / 2, h * 0.45);
+          ctx.moveTo(x, y + h); ctx.lineTo(x, y + rad);
+          ctx.arc(x + rad, y + rad, rad, Math.PI, Math.PI * 1.5);
+          ctx.lineTo(x + w - rad, y);
+          ctx.arc(x + w - rad, y + rad, rad, Math.PI * 1.5, Math.PI * 2);
+          ctx.lineTo(x + w, y + h); ctx.closePath();
+        } else ctx.rect(x, y, w, h);
+      }
+      function npPhoto(ctx, img, r, C, shape) {
+        var x = r[0], y = r[1], w = r[2], h = r[3];
+        ctx.save();
+        npClip(ctx, r, shape); ctx.clip();
+        ctx.fillStyle = '#d9d5cc'; ctx.fillRect(x, y, w, h);
+        if (img) drawImageCover(ctx, img, x, y, w, h, cropFocus);
+        // Press look. A look the renter or guest picked (filterKey) is left alone.
+        if (C.st.tone !== 'color' && filterKey === 'none') {
+          ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#808080'; ctx.fillRect(x, y, w, h);
+          ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = C.st.tone === 'sepia' ? '#eed9ab' : '#f6f2e8'; ctx.fillRect(x, y, w, h);
+          if (C.st.tone === 'sepia') { ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = '#21160a'; ctx.fillRect(x, y, w, h); }
+          ctx.globalCompositeOperation = 'source-over';
+        }
+        ctx.restore();
+        ctx.save();
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 2; npClip(ctx, r, shape); ctx.stroke();
+        ctx.restore();
+      }
+      function npPhotos(C, x, y, w, h, mode, gap, shape) {
+        var rects = npRects(C.n, x, y, w, h, mode, gap === undefined ? 14 : gap);
+        rects.forEach(function (r, i) { npPhoto(C.ctx, C.shots[i], r, C, shape); });
+        return rects;
+      }
+
+      // ---- Portrait pages: 1240 x 1754 ----
+      var NP_PAGES = {
+        broadsheet: function (C) {
+          var x = C.ctx, W = 1240, M = 54, cx = W / 2, iw = W - 2 * M;
+          npText(x, 'VOL. 1 · ' + C.issue, M, 48, npFont(19, NP_FONT.sans, '600'), C.ink, 'left');
+          npFitLine(x, C.st.mt || 'All the moments that are fit to print', cx, 48, NP_BODY, '400', 21, 560, C.ink, 'center', true);
+          npText(x, 'PRICE: ONE BIG SMILE', W - M, 48, npFont(19, NP_FONT.sans, '600'), C.ink, 'right');
+          npRule(x, M, 62, iw, 2, C.ink);
+          npFitLine(x, C.mast, cx, 180, C.mfam, C.mweight, 134, iw - (C.st.orn ? 220 : 0), C.ink);
+          if (C.st.orn) { npOrn(x, C.st.orn, M + 48, 134, 46, C.acc); npOrn(x, C.st.orn, W - M - 48, 134, 46, C.acc); }
+          npRule(x, M, 207, iw, 6, C.ink); npRule(x, M, 217, iw, 1.5, C.ink);
+          npText(x, C.dateLong.toUpperCase(), M, 247, npFont(19, NP_FONT.sans, '700'), C.ink, 'left');
+          npText(x, 'SPECIAL KEEPSAKE EDITION', W - M, 247, npFont(19, NP_FONT.sans, '700'), C.acc, 'right');
+          npRule(x, M, 262, iw, 1.5, C.ink);
+          var y = npHead(x, C.headline, cx, 278, iw, NP_FONT.serif, '700', 92, 44, 2, C.ink);
+          y = npHead(x, C.sub, cx, y + 4, iw - 80, NP_FONT.serif, '600', 32, 22, 2, C.ink, 'center', true);
+          var top = y + 16;
+          npPhotos(C, M, top, iw, 1292 - top, C.n === 4 ? 'stack' : 'hero', 14);
+          if (C.cap) npFitLine(x, C.cap, M, 1323, NP_BODY, '400', 21, iw, C.ink, 'left', true);
+          npFitLine(x, C.names, cx, 1398, C.nameFont, C.nameWeight, 70, iw - 40, C.acc);
+          npRule(x, M, 1422, iw, 3, C.ink);
+          var cw = (iw - 2 * 34) / 3;
+          [0, 1, 2].forEach(function (i) {
+            var px = M + i * (cw + 34);
+            npColumn(x, px, 1438, cw, 250, C.st.hd[i], npStory(C, i), C, 19);
+            if (i) npRule(x, px - 17, 1440, 1, 250, C.ink);
+          });
+          npRule(x, M, 1700, iw, 2, C.ink);
+          npText(x, C.handle || 'Keep this page. You were there.', M, 1732, npFont(21, NP_BODY, '400', true), C.ink, 'left');
+          npBarcode(x, W - M - 190, 1708, 190, 32, C.ink, C.seed);
+        },
+        portrait: function (C) {
+          var x = C.ctx, W = 1240, M = 70, cx = W / 2, iw = W - 2 * M;
+          npSpaced(x, 'A KEEPSAKE FRONT PAGE', cx, 54, npFont(20, NP_FONT.sans, '600'), C.acc, 8);
+          npRule(x, M, 72, iw, 1.5, C.ink);
+          npFitLine(x, C.mast.toUpperCase(), cx, 162, C.mfam, C.mweight, 92, iw, C.ink);
+          npRule(x, M, 188, iw, 4, C.ink); npRule(x, M, 196, iw, 1, C.ink);
+          npText(x, C.issue, M, 228, npFont(19, NP_FONT.sans, '600'), C.ink, 'left');
+          npText(x, C.dateLong, cx, 228, npFont(21, NP_BODY, '400', true), C.ink);
+          npText(x, 'ONE OF A KIND', W - M, 228, npFont(19, NP_FONT.sans, '600'), C.ink, 'right');
+          npRule(x, M, 244, iw, 1.5, C.ink);
+          npPhotos(C, M, 264, iw, 1030, 'hero', 16);
+          npFitLine(x, C.names, cx, 1394, C.nameFont, C.nameWeight, 92, iw - 60, C.ink);
+          if (C.st.orn) { npOrn(x, C.st.orn, M + 14, 1372, 30, C.acc); npOrn(x, C.st.orn, W - M - 14, 1372, 30, C.acc); }
+          npFitLine(x, C.headline, cx, 1452, NP_FONT.caps, '700', 34, iw, C.acc);
+          npRule(x, M, 1478, iw, 1.5, C.ink);
+          if (C.sub) npFitLine(x, C.sub, cx, 1510, NP_BODY, '400', 24, iw, C.ink, 'center', true);
+          var cw = 410;
+          npColumn(x, M, 1500, cw, 200, C.st.hd[0], npStory(C, 0), C, 19);
+          npColumn(x, W - M - cw, 1500, cw, 200, C.st.hd[1], npStory(C, 1), C, 19);
+          npBarcode(x, cx - 90, 1570, 180, 74, C.ink, C.seed);
+          npText(x, C.issue, cx, 1672, npFont(17, NP_FONT.sans, '600'), C.ink);
+          npRule(x, M, 1710, iw, 1.5, C.ink);
+          npText(x, C.handle || 'Made with love at the photo booth', cx, 1737, npFont(19, NP_BODY, '400', true), C.ink);
+        },
+        tabloid: function (C) {
+          var x = C.ctx, W = 1240, H = 1754, M = 40, cx = W / 2, iw = W - 2 * M;
+          x.fillStyle = C.acc; x.fillRect(0, 0, W, 236);
+          npFitLine(x, C.mast.toUpperCase(), M, 196, C.mfam, C.mweight, 210, iw - 240, '#ffffff', 'left');
+          x.fillStyle = C.paper; x.beginPath(); x.arc(W - M - 90, 118, 88, 0, Math.PI * 2); x.fill();
+          npText(x, 'ONLY', W - M - 90, 88, npFont(28, NP_FONT.cond), C.ink);
+          npText(x, '1 SMILE', W - M - 90, 140, npFont(56, NP_FONT.cond), C.acc);
+          npText(x, 'DAILY FUN', W - M - 90, 174, npFont(24, NP_FONT.cond), C.ink);
+          x.fillStyle = '#111111'; x.fillRect(0, 236, W, 50);
+          npText(x, C.dateLong.toUpperCase(), M, 270, npFont(28, NP_FONT.cond), '#ffffff', 'left');
+          npText(x, C.issue, W - M, 270, npFont(28, NP_FONT.cond), '#ffffff', 'right');
+          var y = npHead(x, C.headline, cx, 302, iw, NP_FONT.cond, '400', 190, 80, 2, C.ink);
+          var top = y + 10;
+          npPhotos(C, M, top, iw, 1462 - top, 'hero', 14);
+          if (C.st.burst) {
+            npStar(x, W - 124, top + 96, 92, 14, 0.76, C.acc);
+            npFitLine(x, C.st.burst, W - 124, top + 112, NP_FONT.cond, '400', 48, 118, '#ffffff');
+          }
+          x.fillStyle = '#111111'; x.fillRect(M, 1430, iw, 124);
+          npFitLine(x, C.names, cx, 1516, C.nameFont, C.nameWeight, 80, iw - 50, '#ffffff');
+          if (C.sub) npFitLine(x, C.sub, cx, 1596, NP_BODY, '400', 30, iw, C.ink, 'center', true);
+          var cw = iw / 3;
+          [0, 1, 2].forEach(function (i) {
+            var px = M + i * cw;
+            npFitLine(x, (C.st.hd[i] || 'More').toUpperCase() + '  ▸ PAGE ' + (i * 3 + 2), px + cw / 2, 1662, NP_FONT.cond, '400', 38, cw - 24, C.acc);
+            if (i) npRule(x, px, 1626, 2, 48, C.ink);
+          });
+          x.fillStyle = C.acc; x.fillRect(0, 1692, W, H - 1692);
+          npFitLine(x, C.handle || '★ LATEST ★ EVERYONE IS SMILING ★ READ ALL ABOUT IT ★', cx, 1736, NP_FONT.cond, '400', 36, iw, '#ffffff');
+        },
+        sidebar: function (C) {
+          var x = C.ctx, W = 1240, M = 54, cx = W / 2, iw = W - 2 * M;
+          npFitLine(x, C.mast, cx, 136, C.mfam, C.mweight, 126, iw, C.ink);
+          npRule(x, M, 166, iw, 5, C.ink); npRule(x, M, 175, iw, 1.5, C.ink);
+          npText(x, C.dateLong, M, 205, npFont(20, NP_BODY, '400', true), C.ink, 'left');
+          npText(x, C.issue + ' · KEEPSAKE EDITION', W - M, 205, npFont(18, NP_FONT.sans, '700'), C.acc, 'right');
+          npRule(x, M, 220, iw, 1.5, C.ink);
+          var y = npHead(x, C.headline, cx, 236, iw, NP_FONT.serif, '700', 86, 40, 2, C.ink);
+          y = npHead(x, C.sub, cx, y + 2, iw - 60, NP_FONT.serif, '600', 30, 22, 2, C.ink, 'center', true);
+          var top = y + 16, lw = 776, bottom = 1330;
+          npPhotos(C, M, top, lw, bottom - top, 'stack', 12);
+          var sx = M + lw + 30, sw = W - M - sx, each = (bottom - top - 24) / 3;
+          npRule(x, sx - 16, top, 1.5, bottom - top, C.ink);
+          [0, 1].forEach(function (i) {
+            var py = top + i * each;
+            npColumn(x, sx, py, sw, each - 22, C.st.hd[i], npStory(C, i), C, 19);
+            npRule(x, sx, py + each - 12, sw, 1.5, C.ink);
+          });
+          var by = top + 2 * each + 8, bh = bottom - by;
+          x.strokeStyle = C.ink; x.lineWidth = 3; x.strokeRect(sx, by, sw, bh);
+          npFitLine(x, (C.st.hd[2] || 'Forecast').toUpperCase(), sx + sw / 2, by + 40, NP_FONT.serif, '700', 24, sw - 20, C.acc);
+          if (C.st.orn) npOrn(x, C.st.orn, sx + sw / 2, by + bh * 0.48, Math.min(56, bh * 0.2), C.acc);
+          npFitLine(x, 'Smiles all night', sx + sw / 2, by + bh - 50, NP_BODY, '400', 25, sw - 20, C.ink, 'center', true);
+          npFitLine(x, 'HIGH 100% FUN', sx + sw / 2, by + bh - 18, NP_FONT.sans, '800', 18, sw - 20, C.ink);
+          if (C.cap) npFitLine(x, C.cap, M, 1362, NP_BODY, '400', 21, iw, C.ink, 'left', true);
+          npFitLine(x, C.names, cx, 1440, C.nameFont, C.nameWeight, 72, iw - 40, C.acc);
+          npRule(x, M, 1466, iw, 3, C.ink);
+          var ads = C.st.ads || [['WANTED', 'More dancing'], ['LOST', 'One shoe, after the party'], ['FOUND', 'Very good company'], ['FREE', 'Hugs all night']];
+          var aw = (iw - 3 * 18) / 4;
+          ads.slice(0, 4).forEach(function (a, i) {
+            var px = M + i * (aw + 18);
+            x.strokeStyle = C.ink; x.lineWidth = 2; x.strokeRect(px, 1486, aw, 188);
+            npFitLine(x, a[0], px + aw / 2, 1532, NP_FONT.serif, '700', 34, aw - 24, C.acc);
+            npRule(x, px + 30, 1546, aw - 60, 1.5, C.ink);
+            npHead(x, a[1], px + aw / 2, 1564, aw - 30, NP_BODY, '400', 25, 18, 3, C.ink);
+          });
+          npRule(x, M, 1696, iw, 2, C.ink);
+          npText(x, C.handle || 'Classified: tonight was a good night.', M, 1730, npFont(20, NP_BODY, '400', true), C.ink, 'left');
+          npBarcode(x, W - M - 190, 1704, 190, 32, C.ink, C.seed);
+        },
+        extra: function (C) {
+          var x = C.ctx, W = 1240, H = 1754, M = 76, cx = W / 2, iw = W - 2 * M;
+          x.strokeStyle = C.ink; x.lineWidth = 6; x.strokeRect(24, 24, W - 48, H - 48);
+          x.lineWidth = 2; x.strokeRect(40, 40, W - 80, H - 80);
+          [[40, 40], [W - 40, 40], [40, H - 40], [W - 40, H - 40]].forEach(function (p) { npStar(x, p[0], p[1], 26, 4, 0.35, C.acc); });
+          npFitLine(x, 'EXTRA! EXTRA!', cx, 178, NP_FONT.heavy, '400', 146, iw, C.acc);
+          npRule(x, M, 208, iw, 3, C.ink);
+          npFitLine(x, C.mast, cx, 278, C.mfam, C.mweight, 72, iw - 180, C.ink);
+          if (C.st.orn) { npOrn(x, C.st.orn, M + 40, 256, 34, C.acc); npOrn(x, C.st.orn, W - M - 40, 256, 34, C.acc); }
+          npRule(x, M, 304, iw, 1.5, C.ink);
+          npSpaced(x, C.dateLong.toUpperCase() + '  ·  ' + C.issue, cx, 336, npFont(20, NP_FONT.sans, '700'), C.ink, 2);
+          npRule(x, M, 354, iw, 1.5, C.ink);
+          var y = npHead(x, C.headline, cx, 370, iw, NP_FONT.cond, '400', 118, 60, 2, C.ink);
+          y = npHead(x, C.sub, cx, y, iw - 80, NP_FONT.serif, '600', 30, 22, 2, C.ink, 'center', true);
+          var top = y + 20;
+          npPhotos(C, M + 12, top, iw - 24, 1296 - top, C.n <= 2 ? 'row' : 'grid', 20, C.n <= 2 ? 'arch' : null);
+          if (C.cap) npFitLine(x, C.cap, cx, 1330, NP_BODY, '400', 22, iw, C.ink, 'center', true);
+          npFitLine(x, C.names, cx, 1410, C.nameFont, C.nameWeight, 76, iw - 30, C.acc);
+          npRule(x, M, 1432, iw, 3, C.ink);
+          var cw = (iw - 40) / 2;
+          npColumn(x, M, 1446, cw, 214, C.st.hd[0], npStory(C, 0), C, 19);
+          npColumn(x, M + cw + 40, 1446, cw, 214, C.st.hd[1], npStory(C, 1), C, 19);
+          npRule(x, cx, 1450, 1, 205, C.ink);
+          npRule(x, M, 1668, iw, 1.5, C.ink);
+          npFitLine(x, C.handle || 'Read all about it!', cx, 1700, NP_BODY, '400', 24, iw, C.ink, 'center', true);
+        },
+        weekend: function (C) {
+          var x = C.ctx, W = 1240, M = 64, iw = W - 2 * M;
+          npSpaced(x, 'THE WEEKEND EDITION', M + 140, 70, npFont(18, NP_FONT.sans, '700'), C.acc, 4);
+          npFitLine(x, C.mast, M, 196, C.mfam, C.mweight, 140, iw - 300, C.ink, 'left', C.st.mf === 'serif');
+          npText(x, C.issue, W - M, 140, npFont(22, NP_FONT.sans, '700'), C.ink, 'right');
+          npText(x, C.dateShort, W - M, 172, npFont(22, NP_FONT.sans, '400'), C.ink, 'right');
+          if (C.st.orn) npOrn(x, C.st.orn, W - M - 40, 80, 36, C.acc);
+          npRule(x, M, 224, iw, 1.5, C.ink);
+          var y = npHead(x, C.headline, M, 248, iw, NP_FONT.serif, '600', 66, 36, 2, C.ink, 'left', true);
+          var top = y + 22;
+          npPhotos(C, M, top, iw, 1420 - top, 'hero', 16);
+          npRule(x, M, 1446, 110, 8, C.acc);
+          npHead(x, C.names, M, 1470, 640, C.nameFont, C.nameWeight, 68, 36, 2, C.ink, 'left');
+          npColumn(x, W - M - 400, 1446, 400, 190, '', npStory(C, 0), C, 20);
+          npRule(x, M, 1658, iw, 1.5, C.ink);
+          var idx = 'INSIDE   ' + [0, 1, 2].map(function (i) { return 'p.' + (i * 3 + 2) + '  ' + (C.st.hd[i] || 'More'); }).join('     ');
+          npFitLine(x, idx, M, 1694, NP_FONT.sans, '600', 22, iw, C.ink, 'left');
+          npFitLine(x, C.handle || 'A page to keep', M, 1728, NP_BODY, '400', 20, 700, C.acc, 'left', true);
+          npBarcode(x, W - M - 170, 1706, 170, 26, C.ink, C.seed);
+        },
+        mosaic: function (C) {
+          var x = C.ctx, W = 1240, M = 56, cx = W / 2, iw = W - 2 * M;
+          npFitLine(x, C.mast.toUpperCase(), cx, 128, C.mfam, C.mweight, 96, iw, C.ink);
+          npRule(x, M, 154, iw, 5, C.ink); npRule(x, M, 163, iw, 1.5, C.ink);
+          npText(x, C.dateLong, M, 194, npFont(20, NP_BODY, '400', true), C.ink, 'left');
+          npText(x, C.issue, W - M, 194, npFont(19, NP_FONT.sans, '700'), C.ink, 'right');
+          npRule(x, M, 210, iw, 1.5, C.ink);
+          npSpaced(x, '— IN PICTURES —', cx, 250, npFont(22, NP_FONT.sans, '800'), C.acc, 6);
+          var y = npHead(x, C.headline, cx, 266, iw, NP_FONT.serif, '700', 78, 40, 1, C.ink);
+          y = npHead(x, C.sub, cx, y, iw - 60, NP_FONT.serif, '600', 28, 20, 1, C.ink, 'center', true);
+          var top = y + 20, bottom = 1470;
+          var rects = npRects(C.n, M, top, iw, bottom - top, C.n === 4 ? 'grid' : 'stack', 18);
+          rects.forEach(function (r, i) {
+            npPhoto(x, C.shots[i], [r[0], r[1], r[2], r[3] - 40], C);
+            npFitLine(x, (C.st.hd[i] || 'The Moment') + '.', r[0], r[1] + r[3] - 10, NP_BODY, '400', 22, r[2], C.ink, 'left', true);
+          });
+          npRule(x, M, 1488, iw, 3, C.ink);
+          npFitLine(x, C.names, cx, 1568, C.nameFont, C.nameWeight, 74, iw - 180, C.acc);
+          if (C.st.orn) { npOrn(x, C.st.orn, M + 36, 1544, 34, C.acc); npOrn(x, C.st.orn, W - M - 36, 1544, 34, C.acc); }
+          npRule(x, M, 1592, iw, 1.5, C.ink);
+          var cw = (iw - 68) / 3;
+          [0, 1, 2].forEach(function (i) {
+            npColumn(x, M + i * (cw + 34), 1604, cw, 92, '', npStory(C, i), C, 18);
+          });
+          npRule(x, M, 1706, iw, 1.5, C.ink);
+          npText(x, C.handle || 'Photographs taken on the night.', cx, 1734, npFont(19, NP_BODY, '400', true), C.ink);
+        },
+        ledger: function (C) {
+          var x = C.ctx, W = 1240, M = 54, cx = W / 2, iw = W - 2 * M;
+          npFitLine(x, C.mast.toUpperCase(), cx, 122, C.mfam, C.mweight, 90, iw, C.ink);
+          npRule(x, M, 146, iw, 2, C.ink);
+          x.fillStyle = C.ink; x.fillRect(M, 158, iw, 46);
+          npFitLine(x, (C.st.tick || []).join('     '), cx, 189, NP_FONT.sans, '700', 21, iw - 30, C.paper);
+          npText(x, C.dateLong, M, 236, npFont(20, NP_BODY, '400', true), C.ink, 'left');
+          npText(x, C.issue + ' · MARKETS CLOSE HAPPY', W - M, 236, npFont(18, NP_FONT.sans, '700'), C.ink, 'right');
+          npRule(x, M, 250, iw, 1.5, C.ink);
+          var y = npHead(x, C.headline, cx, 264, iw, NP_FONT.serif, '700', 78, 40, 2, C.ink);
+          y = npHead(x, C.sub, cx, y, iw - 80, NP_FONT.serif, '600', 30, 22, 1, C.ink, 'center', true);
+          var top = y + 18, bottom = 1226, lw = 786;
+          npPhotos(C, M, top, lw, bottom - top, 'stack', 12);
+          var sx = M + lw + 28, sw = W - M - sx;
+          x.fillStyle = C.ink; x.fillRect(sx, top, sw, 48);
+          npFitLine(x, "TODAY'S INDEX", sx + sw / 2, top + 33, NP_FONT.sans, '800', 22, sw - 16, C.paper);
+          var rows = C.st.idx || [], rh = 64;
+          rows.forEach(function (r, i) {
+            var ry = top + 48 + i * rh;
+            npText(x, r[0], sx + 4, ry + 42, npFont(25, NP_BODY), C.ink, 'left');
+            npText(x, (r[1].charAt(0) === '-' ? '▼ ' : '▲ ') + r[1].slice(1), sx + sw - 4, ry + 42, npFont(24, NP_FONT.sans, '800'), r[1].charAt(0) === '-' ? '#a8323a' : C.acc, 'right');
+            npRule(x, sx, ry + rh - 2, sw, 1, C.ink);
+          });
+          var cy = top + 48 + rows.length * rh + 20;
+          npColumn(x, sx, cy, sw, bottom - cy, C.st.hd[0], npStory(C, 0), C, 19);
+          var gy = 1256, gh = 196;
+          x.strokeStyle = C.ink; x.lineWidth = 2; x.strokeRect(M, gy, iw, gh);
+          npText(x, (C.st.chart || 'HAPPINESS INDEX'), M + 16, gy + 34, npFont(22, NP_FONT.sans, '800'), C.ink, 'left');
+          for (var gl = 1; gl < 4; gl++) npRule(x, M + 16, gy + 44 + gl * 36, iw - 32, 1, 'rgba(0,0,0,0.18)');
+          var pts = [0.06, 0.16, 0.12, 0.3, 0.26, 0.45, 0.4, 0.58, 0.55, 0.74, 0.7, 0.96];
+          x.strokeStyle = C.acc; x.lineWidth = 7; x.lineJoin = 'round'; x.beginPath();
+          pts.forEach(function (p, i) {
+            var px = M + 24 + i * (iw - 48) / (pts.length - 1), py = gy + gh - 16 - p * (gh - 66);
+            if (i) x.lineTo(px, py); else x.moveTo(px, py);
+          });
+          x.stroke();
+          if (C.st.orn) npOrn(x, C.st.orn, W - M - 60, gy + 46, 32, C.acc);
+          npFitLine(x, C.names, cx, 1530, C.nameFont, C.nameWeight, 70, iw - 40, C.ink);
+          npRule(x, M, 1550, iw, 3, C.ink);
+          var cw = (iw - 36) / 2;
+          npColumn(x, M, 1562, cw, 130, '', npStory(C, 1), C, 19);
+          npColumn(x, M + cw + 36, 1562, cw, 130, '', npStory(C, 2), C, 19);
+          npRule(x, M, 1702, iw, 1.5, C.ink);
+          npText(x, C.handle || 'Past happiness is a guide to future happiness.', M, 1732, npFont(19, NP_BODY, '400', true), C.ink, 'left');
+          npBarcode(x, W - M - 180, 1710, 180, 28, C.ink, C.seed);
+        },
+        banner: function (C) {
+          var x = C.ctx, W = 1240, M = 54, cx = W / 2, iw = W - 2 * M;
+          var dark = C.st.dark || '#151515';
+          x.fillStyle = dark; x.fillRect(0, 0, W, 398);
+          var rnd = seededRand(C.seed + 31);
+          for (var i = 0; i < 70; i++) { var px = rnd() * W, py = rnd() * 390, pr = 2 + rnd() * 3; x.fillStyle = 'rgba(255,255,255,0.45)'; x.beginPath(); x.arc(px, py, pr * 0.6, 0, Math.PI * 2); x.fill(); }
+          npFitLine(x, C.mast, cx, 148, C.mfam, C.mweight, 112, iw - 240, '#ffffff');
+          if (C.st.orn) { npOrn(x, C.st.orn, M + 56, 106, 58, C.acc); npOrn(x, C.st.orn, W - M - 56, 106, 58, C.acc); }
+          npRule(x, M, 176, iw, 2, C.acc);
+          npSpaced(x, C.dateLong.toUpperCase() + '  ·  ' + C.issue, cx, 208, npFont(19, NP_FONT.sans, '700'), '#ffffff', 2);
+          npRule(x, M, 224, iw, 2, C.acc);
+          npFitLine(x, C.headline, cx, 330, NP_FONT.cond, '400', 118, iw, C.acc);
+          if (C.sub) npFitLine(x, C.sub, cx, 374, NP_BODY, '400', 27, iw, '#ffffff', 'center', true);
+          npPhotos(C, M, 422, iw, 896, 'hero', 14);
+          npFitLine(x, C.names, cx, 1400, C.nameFont, C.nameWeight, 76, iw - 40, C.ink);
+          npRule(x, M, 1426, iw, 3, C.ink);
+          var cw = (iw - 2 * 34) / 3;
+          [0, 1, 2].forEach(function (k) {
+            var cxp = M + k * (cw + 34);
+            npColumn(x, cxp, 1442, cw, 246, C.st.hd[k], npStory(C, k), C, 19);
+            if (k) npRule(x, cxp - 17, 1444, 1, 242, C.ink);
+          });
+          x.fillStyle = dark; x.fillRect(0, 1700, W, 54);
+          npFitLine(x, C.handle || 'HERE IS TO THE MOMENTS WE KEEP', cx, 1736, NP_FONT.sans, '800', 23, iw, C.acc);
+        },
+        scrapbook: function (C) {
+          var x = C.ctx, W = 1240, M = 62, cx = W / 2, iw = W - 2 * M;
+          npFitLine(x, C.mast, cx, 156, C.mfam, C.mweight, 112, iw - 220, C.acc);
+          if (C.st.orn) { npOrn(x, C.st.orn, M + 46, 112, 54, C.acc); npOrn(x, C.st.orn, W - M - 46, 112, 54, C.acc); }
+          for (var d = M; d < W - M; d += 30) npRule(x, d, 190, 17, 3, C.ink);
+          npText(x, C.dateLong + '  ·  ' + C.issue, cx, 232, npFont(34, NP_FONT.hand, '700'), C.ink);
+          var y = npHead(x, C.headline, cx, 252, iw, NP_FONT.serif, '600', 66, 36, 2, C.ink, 'center', true);
+          y = npHead(x, C.sub, cx, y + 2, iw - 80, NP_FONT.hand, '700', 40, 26, 1, C.acc);
+          var top = y + 30, bottom = 1380;
+          var rects = npRects(C.n, M + 8, top, iw - 16, bottom - top, C.n === 4 ? 'grid' : 'hero', 30);
+          rects.forEach(function (r, i) {
+            x.save(); x.shadowColor = 'rgba(0,0,0,0.22)'; x.shadowBlur = 16; x.shadowOffsetY = 6;
+            x.fillStyle = '#ffffff'; x.fillRect(r[0], r[1], r[2], r[3]); x.restore();
+            npPhoto(x, C.shots[i], [r[0] + 16, r[1] + 16, r[2] - 32, r[3] - 32], C);
+            [[r[0] + 26, r[1] + 8, -0.7], [r[0] + r[2] - 26, r[1] + 8, 0.7]].forEach(function (t) {
+              x.save(); x.translate(t[0], t[1]); x.rotate(t[2]); x.globalAlpha = 0.55; x.fillStyle = C.acc; x.fillRect(-52, -16, 104, 32); x.restore();
+            });
+          });
+          npFitLine(x, C.names, cx, 1474, C.nameFont, C.nameWeight, 86, iw - 40, C.ink);
+          var nw = (iw - 36) / 2;
+          [0, 1].forEach(function (i) {
+            var px = M + i * (nw + 36);
+            x.save(); x.shadowColor = 'rgba(0,0,0,0.16)'; x.shadowBlur = 12; x.shadowOffsetY = 4;
+            x.fillStyle = i ? '#fff7c9' : '#ffffff'; x.fillRect(px, 1522, nw, 178); x.restore();
+            npFitLine(x, C.st.hd[i] || 'Today', px + nw / 2, 1570, NP_FONT.hand, '700', 46, nw - 40, C.acc);
+            npHead(x, npStory(C, i).split('. ')[0] + '.', px + nw / 2, 1586, nw - 44, NP_FONT.hand, '700', 34, 24, 3, C.ink);
+          });
+          npFitLine(x, C.handle || 'cut out and keep', cx, 1736, NP_FONT.hand, '700', 32, iw, C.ink);
+        }
+      };
+
+      // ---- Sideways pages: 1800 x 1200 (6 x 4) ----
+      var NP_WIDE = {
+        'land-broadsheet': function (C) {
+          var x = C.ctx, W = 1800, M = 50, cx = W / 2, iw = W - 2 * M;
+          npText(x, C.issue + ' · KEEPSAKE EDITION', M, 44, npFont(18, NP_FONT.sans, '700'), C.ink, 'left');
+          npText(x, C.dateLong, W - M, 44, npFont(20, NP_BODY, '400', true), C.ink, 'right');
+          npRule(x, M, 56, iw, 2, C.ink);
+          npFitLine(x, C.mast, cx, 156, C.mfam, C.mweight, 116, iw - 340, C.ink);
+          if (C.st.orn) { npOrn(x, C.st.orn, M + 76, 118, 46, C.acc); npOrn(x, C.st.orn, W - M - 76, 118, 46, C.acc); }
+          npRule(x, M, 178, iw, 5, C.ink); npRule(x, M, 187, iw, 1.5, C.ink);
+          npPhotos(C, M, 202, iw, 710, 'row', 16);
+          npHead(x, C.headline, M, 924, 1030, NP_FONT.serif, '700', 62, 36, 1, C.ink, 'left');
+          if (C.sub) npFitLine(x, C.sub, M, 1028, NP_FONT.serif, '600', 28, 1030, C.ink, 'left', true);
+          npFitLine(x, C.names, W - M, 990, C.nameFont, C.nameWeight, 66, 620, C.acc, 'right');
+          npRule(x, M, 1046, iw, 2.5, C.ink);
+          var cw = (iw - 3 * 34) / 4;
+          [0, 1, 2, 3].forEach(function (i) {
+            var px = M + i * (cw + 34);
+            npColumn(x, px, 1056, cw, 108, C.st.hd[i], npStory(C, i), C, 17);
+            if (i) npRule(x, px - 17, 1058, 1, 104, C.ink);
+          });
+          if (C.handle) npText(x, C.handle, cx, 1188, npFont(18, NP_BODY, '400', true), C.ink);
+        },
+        'land-column': function (C) {
+          var x = C.ctx, W = 1800, H = 1200, M = 46, cw = 520, mid = M + cw / 2;
+          var y = npHead(x, C.mast, mid, 40, cw, C.mfam, C.mweight, 100, 54, 2, C.ink);
+          npRule(x, M, y + 14, cw, 5, C.ink); npRule(x, M, y + 23, cw, 1.5, C.ink);
+          npFitLine(x, C.dateLong + '  ·  ' + C.issue, mid, y + 54, NP_BODY, '400', 21, cw, C.ink, 'center', true);
+          npRule(x, M, y + 70, cw, 1.5, C.ink);
+          if (C.st.orn) npOrn(x, C.st.orn, mid, y + 122, 34, C.acc);
+          var top = y + (C.st.orn ? 172 : 92);
+          if (968 - top > 70) npColumn(x, M, top, cw, 968 - top, C.st.hd[0], npStory(C, 0) + ' ' + npStory(C, 2), C, 21);
+          npRule(x, M, 990, cw, 3, C.ink);
+          npHead(x, C.names, mid, 1006, cw, C.nameFont, C.nameWeight, 58, 30, 2, C.ink);
+          npFitLine(x, C.handle || 'Keep this page. You were there.', mid, H - 28, NP_BODY, '400', 19, cw, C.ink, 'center', true);
+          var px = M + cw + 36, pw = W - M - px;
+          npRule(x, px - 18, 46, 2, H - 92, C.ink);
+          npPhotos(C, px, 46, pw, 884, 'row', 16);
+          npRule(x, px, 952, pw, 5, C.ink); npRule(x, px, 961, pw, 1.5, C.ink);
+          var by = npHead(x, C.headline, px + pw / 2, 980, pw, NP_FONT.serif, '700', 78, 40, 2, C.acc);
+          if (C.sub && by < 1110) npFitLine(x, C.sub, px + pw / 2, by + 34, NP_FONT.serif, '600', 30, pw, C.ink, 'center', true);
+        },
+        'land-tabloid': function (C) {
+          var x = C.ctx, W = 1800, H = 1200, M = 40, cx = W / 2, iw = W - 2 * M;
+          x.fillStyle = C.acc; x.fillRect(0, 0, W, 186);
+          npFitLine(x, C.mast.toUpperCase(), M, 158, C.mfam, C.mweight, 172, 1180, '#ffffff', 'left');
+          npText(x, C.dateLong.toUpperCase(), W - M, 90, npFont(34, NP_FONT.cond), '#ffffff', 'right');
+          npText(x, C.issue + '  ·  ONE SMILE', W - M, 140, npFont(34, NP_FONT.cond), '#ffffff', 'right');
+          npPhotos(C, M, 208, iw, 740, 'row', 14);
+          if (C.st.orn) { npOrn(x, C.st.orn, M + 56, 262, 48, '#ffffff'); npOrn(x, C.st.orn, W - M - 56, 262, 48, '#ffffff'); }
+          x.fillStyle = '#111111'; x.fillRect(cx - 460, 896, 920, 100);
+          npFitLine(x, C.names, cx, 968, C.nameFont, C.nameWeight, 66, 870, '#ffffff');
+          npFitLine(x, C.headline, cx, 1112, NP_FONT.cond, '400', 128, iw, C.ink);
+          x.fillStyle = C.acc; x.fillRect(0, 1140, W, H - 1140);
+          npFitLine(x, C.handle || '★ LATEST ★ EVERYONE IS SMILING ★ READ ALL ABOUT IT ★', cx, 1182, NP_FONT.cond, '400', 34, iw, '#ffffff');
+        }
+      };
+      var NP_ALT = { 'land-broadsheet': 'broadsheet', 'land-column': 'sidebar', 'land-tabloid': 'tabloid' };
+      var NP_TO_WIDE = { tabloid: 'land-tabloid', banner: 'land-tabloid', sidebar: 'land-column', ledger: 'land-column', weekend: 'land-column' };
+
+      function npDates() {
+        var d = null;
+        if (currentDateLabel() && dateInput && dateInput.value) d = new Date(dateInput.value + 'T12:00:00');
+        if (!d || isNaN(d.getTime())) d = receiptTime(sessionNumber || 0);
+        var long, short;
+        try {
+          long = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+          short = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        } catch (e) { long = short = d.toDateString(); }
+        return { long: long, short: short };
+      }
+      function composeNewspaper(layoutKey, targetCanvas, shots) {
+        var def = layoutDef(layoutKey), wide = !!def.wide;
+        var st = NP_STYLES[npStyleId()] || npDefaultStyle();
+        var themed = !!npStyleId();
+        var sc = offlineOutputScale(targetCanvas, 'news');
+        var W = wide ? 1800 : 1240, H = wide ? 1200 : 1754;
+        targetCanvas.width = Math.round(W * sc); targetCanvas.height = Math.round(H * sc);
+        var ctx = targetCanvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        // Paper and ink: the design's own, unless the renter picked others that are still readable.
+        var paper = st.paper, ink = st.ink;
+        if (themed) {
+          if (typeof backdropColor === 'string' && backdropColor && lumOf(backdropColor) > 0.6) paper = backdropColor;
+          if (typeof textColor === 'string' && textColor && lumOf(textColor) < 0.35) ink = textColor;
+        }
+        var dates = npDates();
+        var note = (typeof receiptCustomNote === 'string' ? receiptCustomNote : '').trim();
+        var isHandle = /^[@#]/.test(note);
+        var typed = (labelInput.value || '').trim();
+        var num = sessionNumber || 1;
+        var C = {
+          ctx: ctx, shots: shots || [], n: Math.max(1, def.shots), st: st,
+          paper: paper, ink: ink, acc: st.acc === st.ink ? ink : st.acc,
+          mast: note && !isHandle ? note : st.n, handle: isHandle ? note : '',
+          mfam: NP_FONT[st.mf] || NP_FONT.black, mweight: NP_WEIGHT[st.mf] || '400',
+          headline: (kickerText || '').trim() || st.h, sub: st.s || '', cap: st.cap || '',
+          names: typed || st.nm, nameFont: currentFont && themed ? currentFont : NP_FONT.serif,
+          dateLong: dates.long, dateShort: dates.short,
+          issue: 'No. ' + String(num).padStart(4, '0'), seed: num + (st.n.length % 7)
+        };
+        C.nameWeight = /Great Vibes|Alex Brush|Parisienne|Sacramento|Allura|Pacifico|Satisfy|Bebas|Abril/.test(C.nameFont) ? '400' : '700';
+        ctx.save();
+        if (sc !== 1) ctx.scale(sc, sc);
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = paper; ctx.fillRect(0, 0, W, H);
+        // A little age in the paper: shaded edges and, on old-time pages, specks.
+        var vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.72);
+        vg.addColorStop(0, 'rgba(120,90,40,0)'); vg.addColorStop(1, st.tone === 'sepia' ? 'rgba(120,80,30,0.26)' : 'rgba(120,100,70,0.08)');
+        ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+        if (st.tone === 'sepia') {
+          var rnd = seededRand(77);
+          ctx.fillStyle = 'rgba(90,60,25,0.16)';
+          for (var i = 0; i < 900; i++) ctx.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2.5, 1 + rnd() * 2);
+        }
+        var page = wide
+          ? (NP_WIDE[st.c] || NP_WIDE[NP_TO_WIDE[st.c] || 'land-broadsheet'])
+          : (NP_PAGES[st.c] || NP_PAGES[NP_ALT[st.c] || 'broadsheet']);
+        page(C);
+        ctx.restore();
+        if (!targetCanvas._skipDecor) {
+          if (typeof pbCaptureDecorBase === 'function') pbCaptureDecorBase(targetCanvas, layoutKey, shots, '', false);
+          if (typeof drawDecorLayer === 'function') drawDecorLayer(ctx, targetCanvas.width, targetCanvas.height);
+        }
+        return targetCanvas;
+      }
+      Object.keys(NP_STYLES).forEach(function (k) { if (ART_KEYS.indexOf(k) < 0) ART_KEYS.push(k); });
+      // =====================================================================
+      // Ten receipt formats shared by the occasions (bill, prescription, due date card, lucky ticket, award,
+      // forecast, nutrition facts, report card, delivery label, wish list). A design picks the format with
+      // receiptStyle and the occasion with an art key (occ-birthday, occ-xmas, occ-newyear, occ-valentine).
+      // The words here are made up for fun. Works on thermal rolls: B&W, no thin grey.
+      // =====================================================================
+      var RO_DATA = {
+        party: null,
+        birthday: {
+          tag: 'HAPPY BIRTHDAY', orn: 'balloons', shop: 'THE BIRTHDAY SHOP', thanks: 'THANK YOU FOR CELEBRATING',
+          bill: [['Birthday wishes', '99+'], ['Candles blown', '1 WISH'], ['Cake slices', 'ALL'], ['Hugs received', 'FREE'], ['Age', 'A NUMBER']], total: ['TOTAL HAPPINESS', 'PRICELESS'],
+          rx: { patient: 'The birthday star', meds: ['Cake, two slices', 'Laughter, every hour', 'Hugs, as needed', 'One long nap after'], note: 'May cause extreme joy.', doc: 'Dr. Party, M.D. (Make a Difference)' },
+          library: { title: 'THE STORY OF ANOTHER YEAR', rows: ['First greeting', 'The birthday song', 'Candles and a wish', 'The best hug'] },
+          lotto: { title: 'LUCKY BIRTHDAY DRAW', prize: 'PRIZE: A GREAT YEAR' },
+          award: { title: 'CERTIFICATE OF AWESOMENESS', why: 'For another trip around the sun, done with style', by: 'The Committee of Cake' },
+          forecast: { title: 'BIRTHDAY FORECAST', now: '100% CHANCE OF CAKE', rows: [['MORNING', 'Warm greetings'], ['NOON', 'Heavy feasting'], ['EVENING', 'Gift showers'], ['NIGHT', 'Wild dancing']] },
+          facts: { title: 'Birthday Facts', per: 'Per 1 amazing person', rows: [['Joy', '200%'], ['Cake', '150%'], ['Friends', '100%'], ['Wrinkles', '0%'], ['Regrets', '0%']] },
+          report: { title: 'PARTY REPORT CARD', rows: [['Smiling', 'A+'], ['Dancing', 'A'], ['Cake eating', 'A+'], ['Going to bed', 'F']], remark: 'Excellent. Please repeat next year.' },
+          parcel: { from: 'Everyone who loves you', what: '1 box of good wishes', stamp: 'HANDLE WITH CAKE' },
+          list: { title: 'BIRTHDAY WISH LIST', items: ['A big cake', 'Good friends', 'More photos', 'Extra sleep', 'A great year'], done: 3 }
+        },
+        xmas: {
+          tag: 'MERRY CHRISTMAS', orn: 'holly', shop: "SANTA'S WORKSHOP", thanks: 'HAVE A VERY MERRY ONE',
+          bill: [['Christmas cheer', '1 SLEIGH'], ['Carols sung', '12'], ['Gifts wrapped', 'MANY'], ['Hot cocoa', 'REFILLED'], ['Family time', 'FREE']], total: ['TOTAL JOY', 'OVERFLOWING'],
+          rx: { patient: 'The whole family', meds: ['Cocoa, one warm mug', 'Carols, repeat twice', 'Hugs under mistletoe', 'Second dessert'], note: 'Contagious cheer is expected.', doc: 'Dr. S. Claus, North Pole' },
+          library: { title: 'A CHRISTMAS STORY', rows: ['Tree lights on', 'First carol', 'Gifts opened', 'Noche buena'] },
+          lotto: { title: 'CHRISTMAS RAFFLE', prize: 'PRIZE: A WARM HEART' },
+          award: { title: 'OFFICIAL NICE LIST', why: 'For being kind, merry and mostly on time', by: 'Office of Santa Claus' },
+          forecast: { title: 'HOLIDAY FORECAST', now: 'HEAVY CHEER, SOME SNOW', rows: [['MORNING', 'Sleepy smiles'], ['NOON', 'Food coma'], ['EVENING', 'Carol winds'], ['MIDNIGHT', 'Gift storm']] },
+          facts: { title: 'Christmas Facts', per: 'Per 1 merry guest', rows: [['Cheer', '300%'], ['Ham', '180%'], ['Love', '100%'], ['Sleep', '12%'], ['Diet', '0%']] },
+          report: { title: 'NICE LIST REPORT', rows: [['Sharing', 'A+'], ['Kindness', 'A'], ['Wrapping', 'B-'], ['Waiting', 'C']], remark: 'Santa is pleased. Carry on.' },
+          parcel: { from: 'The North Pole', what: '1 sack of merry memories', stamp: 'DO NOT OPEN TILL 25' },
+          list: { title: 'DEAR SANTA LIST', items: ['Time with family', 'Good food', 'Warm hugs', 'A white Christmas', 'Peace and quiet'], done: 3 }
+        },
+        newyear: {
+          tag: 'HAPPY NEW YEAR', orn: 'fireworks', shop: 'MIDNIGHT MART', thanks: 'SEE YOU NEXT YEAR',
+          bill: [['New beginnings', '365'], ['Fireworks', 'PLENTY'], ['Toasts made', '10'], ['Resolutions', '3 (maybe)'], ['Old worries', 'RETURNED']], total: ['TOTAL HOPE', 'UNLIMITED'],
+          rx: { patient: 'Everyone at midnight', meds: ['Fresh start, one dose', 'Toast, at midnight', 'Sleep, when possible', 'Water, lots of it'], note: 'Effects last twelve months.', doc: 'Dr. N. Year, Countdown Clinic' },
+          library: { title: 'CHAPTER ONE OF THE YEAR', rows: ['The countdown', 'First firework', 'First hug', 'First photo'] },
+          lotto: { title: 'LUCKY NEW YEAR DRAW', prize: 'PRIZE: 365 GOOD DAYS' },
+          award: { title: 'SURVIVOR OF THE YEAR', why: 'For making it through and still looking great', by: 'The Midnight Council' },
+          forecast: { title: '12 MONTH FORECAST', now: 'BRIGHT WITH NEW CHANCES', rows: [['JAN-MAR', 'Fresh starts'], ['APR-JUN', 'Sunny plans'], ['JUL-SEP', 'Good luck'], ['OCT-DEC', 'Big wins']] },
+          facts: { title: 'New Year Facts', per: 'Per 1 hopeful heart', rows: [['Hope', '365%'], ['Luck', '150%'], ['Noise', '200%'], ['Sleep', '5%'], ['Looking back', '1%']] },
+          report: { title: 'LAST YEAR REPORT', rows: [['Trying hard', 'A+'], ['Having fun', 'A'], ['Saving', 'B'], ['Sleeping early', 'D']], remark: 'Promoted to the next year.' },
+          parcel: { from: 'The year that was', what: '12 months of new chances', stamp: 'OPEN AT MIDNIGHT' },
+          list: { title: 'MY RESOLUTIONS', items: ['Laugh more', 'Call home often', 'Try something new', 'Drink more water', 'Take more photos'], done: 1 }
+        },
+        valentine: {
+          tag: "HAPPY VALENTINE'S", orn: 'hearts', shop: 'THE LOVE SHOP', thanks: 'COME BACK WITH YOUR HEART',
+          bill: [['Butterflies', '100'], ['Sweet words', 'ENDLESS'], ['Holding hands', 'ALL DAY'], ['Roses', '12'], ['Tampo', 'VOIDED']], total: ['TOTAL LOVE', 'FOREVER'],
+          rx: { patient: 'Two hearts', meds: ['Hugs, three a day', 'One good dinner', 'Compliments, often', 'Hold hands until better'], note: 'No known cure. Do not stop.', doc: 'Dr. Cupid, Heart Clinic' },
+          library: { title: 'OUR LOVE STORY', rows: ['First hello', 'First date', 'First photo together', 'Today'] },
+          lotto: { title: 'LOVE LOTTERY', prize: 'JACKPOT: YOU AND ME' },
+          award: { title: 'BEST VALENTINE', why: 'For stealing a heart and never giving it back', by: "Cupid's Head Office" },
+          forecast: { title: 'LOVE FORECAST', now: 'SWEET WITH A CHANCE OF KILIG', rows: [['MORNING', 'Sweet texts'], ['NOON', 'Shared fries'], ['EVENING', 'Rose showers'], ['NIGHT', 'Cuddle front']] },
+          facts: { title: 'Love Facts', per: 'Per 1 couple', rows: [['Kilig', '250%'], ['Trust', '100%'], ['Patience', '95%'], ['Sharing food', '50%'], ['Doubt', '0%']] },
+          report: { title: 'PARTNER REPORT CARD', rows: [['Listening', 'A'], ['Sweetness', 'A+'], ['Replying fast', 'B+'], ['Choosing food', 'C']], remark: 'A keeper. Do not return.' },
+          parcel: { from: 'Your favourite person', what: '1 heart, slightly smitten', stamp: 'FRAGILE: MY HEART' },
+          list: { title: 'DATE NIGHT LIST', items: ['Take a photo', 'Share dessert', 'Dance once', 'Say I love you', 'Plan the next one'], done: 2 }
+        }
+      };
+      var RO_FORMATS = ['occbill', 'occrx', 'occlibrary', 'occlotto', 'occaward', 'occforecast', 'occfacts', 'occreport', 'occparcel', 'occlist'];
+      function roOccasion() {
+        for (var i = 0; i < themeArt.length; i++) {
+          var m = /^occ-(birthday|xmas|newyear|valentine)$/.exec(themeArt[i]);
+          if (m) return RO_DATA[m[1]];
+        }
+        return RO_DATA.birthday;
+      }
+
+      function composeOccasionReceipt(style, E) {
+        var W = E.W, n = E.n, D = roOccasion(), ink = E.ink, mono = E.mono, sans = E.sans, display = E.display, serif = E.serif;
+        var M = 30, inner = W - 2 * M, cx = W / 2;
+        var kick = E.kick || D.tag;
+        var blocks = [];
+        // Every block knows its height, so the paper is cut to the right length before drawing.
+        var add = function (h, draw) { blocks.push({ h: h, draw: draw || function () { } }); };
+        var gap = function (h) { add(h); };
+        var text = function (str, font, size, opts) {
+          var o = opts || {};
+          add(Math.round(size * 1.38), function (ctx, H, y) { H.drawTxt(str, font, size, o.align || 'center', o.x === undefined ? cx : o.x, y + size, o.color); });
+        };
+        var fitted = function (str, font, start, min, maxW) {
+          var f = E.fitText(str, font, maxW || inner, start, min, true);
+          f.lines.forEach(function (ln) { text(ln, font, f.fs); });
+        };
+        var wrapped = function (str, font, size, maxW) {
+          var words = String(str).split(' '), line = '', per = Math.max(10, Math.floor((maxW || inner) / (size * 0.6)));
+          words.forEach(function (wd) { if (line && (line + ' ' + wd).length > per) { text(line, font, size); line = wd; } else line = line ? line + ' ' + wd : wd; });
+          if (line) text(line, font, size);
+        };
+        var dash = function () { add(28, function (ctx, H, y) { H.drawDash(M, inner, y + 18); }); };
+        var rule = function (lw, x1, x2) { add(lw + 12, function (ctx, H, y) { H.drawRule(x1 === undefined ? M : x1, x2 === undefined ? W - M : x2, y + 6 + lw / 2, lw); }); };
+        var row = function (left, right, size, font) {
+          add(Math.round(size * 1.5), function (ctx, H, y) {
+            var fl = font || '700 {S}px ' + mono;
+            H.drawTxt(left, fl, size, 'left', M, y + size);
+            H.drawTxt(right, fl, size, 'right', W - M, y + size);
+          });
+        };
+        var bar = function (str, size) {
+          add(size + 26, function (ctx, H, y) {
+            ctx.fillStyle = ink; ctx.fillRect(M, y + 4, inner, size + 16);
+            H.drawTxt(str, '400 {S}px ' + display, size, 'center', cx, y + size + 7, '#ffffff');
+          });
+        };
+        var orn = function () {
+          add(64, function (ctx, H, y) {
+            [-120, 0, 120].forEach(function (dx, i) { npOrn(ctx, D.orn, cx + dx, y + 32, i === 1 ? 28 : 20, ink); });
+          });
+        };
+        var photos = function (opts) {
+          var o = opts || {}, pad = o.pad || 0, pw = inner - 2 * pad;
+          var ph = n === 1 ? E.soloPh(pw, Math.round(pw * 1.04)) : n === 2 ? Math.round(pw * 0.76) : n === 3 ? Math.round(pw * 0.64) : Math.round(pw * 0.52);
+          var g = o.gap === undefined ? 14 : o.gap;
+          add(n * ph + (n - 1) * g, function (ctx, H, y) {
+            for (var i = 0; i < n; i++) H.drawPhoto(E.shots[i], M + pad, y + i * (ph + g), pw, ph, o.photo || { border: 3 });
+          });
+        };
+        var barcode = function (seed, label) {
+          add(62, function (ctx, H, y) { H.drawBarcode((W - 320) / 2, y + 6, 320, 50, seed); });
+          if (label) text(label, '700 {S}px ' + mono, 15);
+        };
+        var checkRow = function (label, done) {
+          add(40, function (ctx, H, y) {
+            ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.strokeRect(M + 8, y + 7, 24, 24);
+            if (done) { ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(M + 12, y + 19); ctx.lineTo(M + 19, y + 27); ctx.lineTo(M + 36, y + 4); ctx.stroke(); }
+            H.drawTxt(label, '700 {S}px ' + mono, 22, 'left', M + 50, y + 27);
+          });
+        };
+        var sign = function (who) {
+          gap(34);
+          rule(2, cx - 140, cx + 140);
+          text(who, '700 {S}px ' + mono, 15);
+        };
+        var note = function () { if (E.rNoteU) { gap(6); text(E.rNoteU, '700 {S}px ' + mono, 16); } };
+
+        gap(30);
+        if (style === 'occbill') {
+          orn();
+          fitted(D.shop, '400 {S}px ' + display, 54, 30);
+          text(kick, '700 {S}px ' + mono, 18);
+          text(E.dateTxt + '  ' + E.timeTxt + '  ·  ORDER ' + E.order, '700 {S}px ' + mono, 15);
+          dash(); photos(); gap(14);
+          fitted(E.name, '700 {S}px ' + sans, 36, 20);
+          dash();
+          row('ITEM', 'QTY', 18);
+          D.bill.forEach(function (r) { row(r[0], r[1], 20); });
+          dash();
+          row(D.total[0], D.total[1], 25);
+          dash();
+          text(D.thanks, '700 {S}px ' + mono, 17);
+          note(); barcode(11, E.order);
+        } else if (style === 'occrx') {
+          add(86, function (ctx, H, y) {
+            H.drawTxt('Rx', '700 {S}px ' + serif, 76, 'left', M, y + 66);
+            H.drawTxt('PRESCRIPTION', '400 {S}px ' + display, 40, 'right', W - M, y + 34);
+            H.drawTxt(kick, '700 {S}px ' + mono, 16, 'right', W - M, y + 64);
+          });
+          rule(5);
+          row('PATIENT', D.rx.patient.toUpperCase(), 17);
+          row('DATE', E.dateTxt, 17);
+          rule(2);
+          gap(6); photos(); gap(14);
+          fitted(E.name, '700 {S}px ' + sans, 34, 20);
+          gap(6);
+          D.rx.meds.forEach(function (m, i) { row((i + 1) + '. ' + m, '', 20); });
+          gap(8);
+          wrapped('NOTE: ' + D.rx.note.toUpperCase(), '700 {S}px ' + mono, 17);
+          sign(D.rx.doc);
+          note(); gap(10); barcode(23);
+          orn();
+        } else if (style === 'occlibrary') {
+          bar('DUE DATE CARD', 40);
+          text(D.library.title, '700 {S}px ' + mono, 18);
+          text(kick + '  ·  ' + E.order, '700 {S}px ' + mono, 15);
+          gap(8); photos(); gap(14);
+          fitted(E.name, '700 {S}px ' + serif, 40, 22);
+          gap(8); rule(3);
+          row('MOMENT', 'DATE STAMPED', 17);
+          rule(2);
+          D.library.rows.forEach(function (r) { row(r, E.dateTxt, 19); rule(1); });
+          gap(8);
+          text('RETURN THIS MEMORY: NEVER', '700 {S}px ' + mono, 18);
+          orn(); note(); barcode(37, E.order);
+        } else if (style === 'occlotto') {
+          add(8, function (ctx) { ctx.fillStyle = ink; ctx.fillRect(M, 30, inner, 6); });
+          fitted(D.lotto.title, '400 {S}px ' + display, 56, 28);
+          text(kick, '700 {S}px ' + mono, 18);
+          add(78, function (ctx, H, y) {
+            var seed = (sessionNumber || 1) * 7919 + 13, step = inner / 6;
+            for (var i = 0; i < 6; i++) {
+              seed = (seed * 48271) % 2147483647;
+              var bx = M + step * (i + 0.5);
+              ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(bx, y + 40, 30, 0, Math.PI * 2); ctx.fill();
+              H.drawTxt(String(1 + seed % 49).padStart(2, '0'), '700 {S}px ' + mono, 26, 'center', bx, y + 49, '#ffffff');
+            }
+          });
+          dash(); photos({ pad: 8, photo: { border: 3, radius: 18 } }); gap(16);
+          fitted(E.name, '700 {S}px ' + sans, 36, 20);
+          dash();
+          fitted(D.lotto.prize, '400 {S}px ' + display, 40, 24);
+          text('DRAW DATE ' + E.dateTxt + '  ·  ' + E.timeTxt, '700 {S}px ' + mono, 15);
+          text('KEEP THIS TICKET. YOU ALREADY WON.', '700 {S}px ' + mono, 16);
+          orn(); note(); barcode(41, E.order);
+        } else if (style === 'occaward') {
+          orn();
+          fitted(D.award.title, '700 {S}px ' + serif, 40, 24);
+          gap(6); text('IS PROUDLY GIVEN TO', '700 {S}px ' + mono, 16);
+          fitted(E.name, '400 {S}px ' + display, 58, 26);
+          gap(10); photos({ pad: 14, photo: { border: 4, doubleInset: 8 } }); gap(16);
+          wrapped(D.award.why.toUpperCase(), '700 {S}px ' + mono, 19);
+          gap(4); text(kick, '700 {S}px ' + mono, 16);
+          add(116, function (ctx, H, y) {
+            ctx.strokeStyle = ink; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.arc(cx, y + 62, 46, 0, Math.PI * 2); ctx.stroke();
+            ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, y + 62, 37, 0, Math.PI * 2); ctx.stroke();
+            npStar(ctx, cx, y + 63, 26, 5, 0.45, ink);
+          });
+          sign(D.award.by);
+          text(E.dateTxt + '  ·  ' + E.order, '700 {S}px ' + mono, 15);
+          note();
+        } else if (style === 'occforecast') {
+          bar(D.forecast.title, 38);
+          text(E.dateTxt + '  ·  ' + kick, '700 {S}px ' + mono, 16);
+          add(96, function (ctx, H, y) {
+            npOrn(ctx, D.orn, M + 44, y + 48, 40, ink);
+            var f = E.fitText(D.forecast.now, '400 {S}px ' + display, inner - 100, 40, 20, true);
+            f.lines.forEach(function (ln, i) { H.drawTxt(ln, '400 {S}px ' + display, f.fs, 'left', M + 100, y + (f.lines.length > 1 ? 42 + i * 36 : 62)); });
+          });
+          dash(); photos(); gap(14);
+          fitted(E.name, '700 {S}px ' + sans, 34, 20);
+          rule(3);
+          D.forecast.rows.forEach(function (r) { row(r[0], r[1], 21); rule(1); });
+          gap(6);
+          text('STAY TUNED AND KEEP SMILING', '700 {S}px ' + mono, 16);
+          note(); barcode(53, E.order);
+        } else if (style === 'occfacts') {
+          rule(3);
+          add(72, function (ctx, H, y) {
+            var f = E.fitText(D.facts.title, '800 {S}px ' + sans, inner, 56, 30, false);
+            H.drawTxt(D.facts.title, '800 {S}px ' + sans, f.fs, 'left', M, y + 54);
+          });
+          row(D.facts.per, E.dateTxt, 17, '700 {S}px ' + sans);
+          rule(14);
+          gap(6); photos({ gap: 10 }); gap(12);
+          fitted(E.name, '800 {S}px ' + sans, 34, 20);
+          rule(8);
+          row('Amount per celebration', '% Daily', 17, '800 {S}px ' + sans);
+          rule(3);
+          D.facts.rows.forEach(function (r) { row(r[0], r[1], 26, '800 {S}px ' + sans); rule(2); });
+          rule(10);
+          wrapped(kick + '. Values are based on one very happy day.', '600 {S}px ' + sans, 17);
+          orn(); note(); barcode(67, E.order);
+        } else if (style === 'occreport') {
+          text(kick, '700 {S}px ' + mono, 18);
+          fitted(D.report.title, '400 {S}px ' + display, 52, 28);
+          rule(4);
+          row('STUDENT', E.name.length > 24 ? E.name.slice(0, 23) + '…' : E.name, 18);
+          row('TERM', E.dateTxt, 18);
+          rule(2); gap(6); photos(); gap(14);
+          rule(3); row('SUBJECT', 'GRADE', 18); rule(2);
+          D.report.rows.forEach(function (r) { row(r[0].toUpperCase(), r[1], 25); rule(1); });
+          gap(10);
+          wrapped('REMARKS: ' + D.report.remark.toUpperCase(), '700 {S}px ' + mono, 18);
+          sign('CLASS ADVISER OF FUN');
+          orn(); note(); barcode(71, E.order);
+        } else if (style === 'occparcel') {
+          add(92, function (ctx, H, y) {
+            ctx.strokeStyle = ink; ctx.lineWidth = 4; ctx.strokeRect(M, y + 4, inner, 80);
+            H.drawTxt('PRIORITY DELIVERY', '400 {S}px ' + display, 42, 'left', M + 16, y + 46);
+            H.drawTxt(kick, '700 {S}px ' + mono, 16, 'left', M + 16, y + 72);
+            npOrn(ctx, D.orn, W - M - 48, y + 44, 30, ink);
+          });
+          gap(6);
+          row('FROM', D.parcel.from, 17);
+          fitted('TO: ' + E.name, '800 {S}px ' + sans, 38, 20);
+          row('CONTENTS', D.parcel.what, 17);
+          rule(5); gap(6); photos(); gap(14);
+          add(76, function (ctx, H, y) {
+            ctx.strokeStyle = ink; ctx.lineWidth = 6; ctx.strokeRect(M + 20, y + 6, inner - 40, 60);
+            var f = E.fitText(D.parcel.stamp, '400 {S}px ' + display, inner - 70, 40, 22, false);
+            H.drawTxt(D.parcel.stamp, '400 {S}px ' + display, f.fs, 'center', cx, y + 36 + f.fs * 0.35);
+          });
+          row('SHIPPED ' + E.dateTxt, E.order, 17);
+          note(); barcode(83, 'TRACKING ' + E.order + '-' + E.dateTxt.replace(/\D/g, ''));
+        } else { // occlist
+          orn();
+          fitted(D.list.title, '400 {S}px ' + display, 52, 28);
+          text(kick + '  ·  ' + E.dateTxt, '700 {S}px ' + mono, 16);
+          dash(); photos({ pad: 10, photo: { border: 3, offsetShadow: 8 } }); gap(20);
+          fitted(E.name, '700 {S}px ' + serif, 40, 22);
+          dash();
+          D.list.items.forEach(function (it, i) { checkRow(it, i < D.list.done); });
+          dash();
+          text(D.thanks, '700 {S}px ' + mono, 17);
+          note(); barcode(97, E.order);
+        }
+        gap(34);
+
+        var H = blocks.reduce(function (a, b) { return a + b.h; }, 0);
+        var ctx = E.initCanvas(Math.round(H)), helpers = E.makeHelpers(ctx), y = 0;
+        blocks.forEach(function (b) { b.draw(ctx, helpers, y); y += b.h; });
+        return E.finishCanvas(ctx);
+      }
+      Object.keys(RO_DATA).forEach(function (k) { if (RO_DATA[k] && ART_KEYS.indexOf('occ-' + k) < 0) ART_KEYS.push('occ-' + k); });
+      // =====================================================================
+      // Decorations for the occasion designs: bunting and string lights across the top (they get their own
+      // room above the photos, see themeArtTop), and small pairs for the two ends of the name area.
+      // All drawn in code, so they print sharp at any size. Colours come from artPal.a / b / c.
+      // =====================================================================
+      var OCC_TOP_ART = ['bunting', 'stringlights'];
+      var OCC_SIDE_ART = ['heartpairs', 'candles', 'presents', 'fireworks', 'cupcakes', 'snowman', 'santahat', 'envelopes', 'clocks', 'partyhats', 'balloonpair'];
+
+      function occHeart(ctx, x, y, s, color) {
+        ctx.save(); ctx.translate(x, y); ctx.fillStyle = color; heartPath(ctx, s); ctx.fill(); ctx.restore();
+      }
+      function occBurst(ctx, x, y, r, color) {
+        ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.5, r * 0.07);
+        for (var i = 0; i < 14; i++) {
+          var a = i / 14 * Math.PI * 2, inner = i % 2 ? 0.5 : 0.3, outer = i % 2 ? 0.82 : 1;
+          ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * inner, y + Math.sin(a) * r * inner); ctx.lineTo(x + Math.cos(a) * r * outer, y + Math.sin(a) * r * outer); ctx.stroke();
+          ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * (outer + 0.13), y + Math.sin(a) * r * (outer + 0.13), r * 0.05, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+      function occBunting(ctx, W, ah) {
+        var cols = [apal('a', '#e85d75'), apal('b', '#f6c453'), apal('c', '#4fb3bf')];
+        var n = 12, sag = ah * 0.2;
+        ctx.save();
+        for (var half = 0; half < 2; half++) {
+          var x0 = half * W / 2, x1 = x0 + W / 2;
+          ctx.strokeStyle = apal('line', '#8a6a4a'); ctx.lineWidth = Math.max(1.5, W * 0.003);
+          ctx.beginPath(); ctx.moveTo(x0, ah * 0.12); ctx.quadraticCurveTo((x0 + x1) / 2, ah * 0.12 + sag * 2, x1, ah * 0.12); ctx.stroke();
+          for (var i = 0; i < n / 2; i++) {
+            var t = (i + 0.5) / (n / 2), px = x0 + (x1 - x0) * t, py = ah * 0.12 + 4 * sag * t * (1 - t), fw = W / n * 0.66;
+            ctx.fillStyle = cols[(i + half * (n / 2)) % cols.length];
+            ctx.beginPath(); ctx.moveTo(px - fw / 2, py); ctx.lineTo(px + fw / 2, py); ctx.lineTo(px, py + ah * 0.6); ctx.closePath(); ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+      function occStringLights(ctx, W, ah) {
+        var cols = [apal('a', '#ffd35c'), apal('b', '#ff6b6b'), apal('c', '#6ee7a8')];
+        var spans = 3, sw = W / spans, n = 0;
+        ctx.save();
+        for (var s = 0; s < spans; s++) {
+          var x0 = s * sw;
+          ctx.strokeStyle = apal('line', '#3c4a44'); ctx.lineWidth = Math.max(1.5, W * 0.003);
+          ctx.beginPath(); ctx.moveTo(x0, ah * 0.1); ctx.quadraticCurveTo(x0 + sw / 2, ah * 0.62, x0 + sw, ah * 0.1); ctx.stroke();
+          for (var i = 1; i <= 4; i++) {
+            var t = i / 5, px = x0 + sw * t, py = ah * 0.1 + 2 * (1 - t) * t * ah * 0.52, r = ah * 0.14, col = cols[n++ % cols.length];
+            var g = ctx.createRadialGradient(px, py + r * 1.2, 0, px, py + r * 1.2, r * 2.4);
+            g.addColorStop(0, col); g.addColorStop(0.35, col); g.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.globalAlpha = 0.45; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py + r * 1.2, r * 2.4, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1; ctx.fillStyle = apal('line', '#3c4a44'); ctx.fillRect(px - r * 0.34, py, r * 0.68, r * 0.55);
+            ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(px, py + r * 1.35, r * 0.62, r * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+      // One side decoration, centred on (x, y) with radius r. flip mirrors the right-hand one.
+      function occSide(ctx, kind, x, y, r, flip) {
+        var a = apal('a', '#e85d75'), b = apal('b', '#f6c453'), c = apal('c', '#4fb3bf');
+        ctx.save(); ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        var box = function (bx, by, bw, bh, col, rib) {
+          ctx.fillStyle = col; ctx.fillRect(bx, by, bw, bh);
+          ctx.fillStyle = rib; ctx.fillRect(bx + bw * 0.42, by, bw * 0.16, bh); ctx.fillRect(bx - bw * 0.05, by, bw * 1.1, bh * 0.18);
+          ctx.strokeStyle = rib; ctx.lineWidth = Math.max(2, r * 0.07);
+          ctx.beginPath(); ctx.ellipse(bx + bw * 0.38, by - bh * 0.1, bw * 0.13, bh * 0.1, 0.5, 0, Math.PI * 2); ctx.ellipse(bx + bw * 0.62, by - bh * 0.1, bw * 0.13, bh * 0.1, -0.5, 0, Math.PI * 2); ctx.stroke();
+        };
+        if (kind === 'heartpairs') {
+          ctx.rotate(-0.18); occHeart(ctx, -r * 0.18, -r * 0.05, r * 1.25, a);
+          ctx.rotate(0.36); occHeart(ctx, r * 0.52, r * 0.42, r * 0.75, b); occHeart(ctx, r * 0.45, -r * 0.62, r * 0.42, c);
+        } else if (kind === 'candles') {
+          [[-0.55, a, 0.95], [0, b, 1.15], [0.55, c, 0.85]].forEach(function (d) {
+            var cw = r * 0.3, chh = r * d[2], cx = d[0] * r - cw / 2, cy = r * 0.85 - chh;
+            ctx.fillStyle = d[1]; ctx.fillRect(cx, cy, cw, chh);
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.5, r * 0.06);
+            for (var k = 0.2; k < 1; k += 0.27) { ctx.beginPath(); ctx.moveTo(cx, cy + chh * k); ctx.lineTo(cx + cw, cy + chh * k - cw * 0.5); ctx.stroke(); }
+            var fx = d[0] * r, fy = cy - r * 0.26;
+            ctx.fillStyle = '#ff9d2e'; ctx.beginPath(); ctx.moveTo(fx, fy - r * 0.26); ctx.quadraticCurveTo(fx + r * 0.2, fy + r * 0.08, fx, fy + r * 0.14); ctx.quadraticCurveTo(fx - r * 0.2, fy + r * 0.08, fx, fy - r * 0.26); ctx.fill();
+            ctx.fillStyle = '#ffe58a'; ctx.beginPath(); ctx.ellipse(fx, fy + r * 0.03, r * 0.055, r * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+          });
+        } else if (kind === 'presents') {
+          box(-r * 0.95, -r * 0.05, r * 1.05, r * 0.95, a, b);
+          box(r * 0.2, r * 0.3, r * 0.72, r * 0.6, c, '#ffffff');
+        } else if (kind === 'fireworks') {
+          occBurst(ctx, -r * 0.1, -r * 0.05, r * 0.82, a); occBurst(ctx, r * 0.62, r * 0.55, r * 0.42, b); occBurst(ctx, r * 0.5, -r * 0.68, r * 0.34, c);
+        } else if (kind === 'cupcakes') {
+          ctx.fillStyle = b; ctx.beginPath(); ctx.moveTo(-r * 0.6, r * 0.15); ctx.lineTo(r * 0.6, r * 0.15); ctx.lineTo(r * 0.45, r * 0.9); ctx.lineTo(-r * 0.45, r * 0.9); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = Math.max(1, r * 0.05);
+          [-0.3, 0, 0.3].forEach(function (k) { ctx.beginPath(); ctx.moveTo(k * r * 1.25, r * 0.15); ctx.lineTo(k * r, r * 0.9); ctx.stroke(); });
+          ctx.fillStyle = a;
+          [[-0.38, 0.05, 0.34], [0.38, 0.05, 0.34], [0, 0.02, 0.4], [-0.18, -0.28, 0.32], [0.18, -0.28, 0.32], [0, -0.5, 0.25]].forEach(function (p) { ctx.beginPath(); ctx.arc(p[0] * r, p[1] * r, p[2] * r, 0, Math.PI * 2); ctx.fill(); });
+          ctx.fillStyle = '#d62839'; ctx.beginPath(); ctx.arc(0, -r * 0.8, r * 0.16, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = c; [[-0.2, -0.15], [0.22, -0.05], [-0.05, -0.38], [0.1, -0.2]].forEach(function (p) { ctx.fillRect(p[0] * r, p[1] * r, r * 0.11, r * 0.05); });
+        } else if (kind === 'snowman') {
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#8fb3c9'; ctx.lineWidth = Math.max(1.5, r * 0.05);
+          [[0, 0.5, 0.45], [0, -0.14, 0.33], [0, -0.62, 0.24]].forEach(function (p) { ctx.beginPath(); ctx.arc(p[0] * r, p[1] * r, p[2] * r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+          ctx.strokeStyle = '#7a5230'; ctx.lineWidth = Math.max(2, r * 0.06);
+          ctx.beginPath(); ctx.moveTo(-r * 0.3, -r * 0.18); ctx.lineTo(-r * 0.78, -r * 0.42); ctx.moveTo(r * 0.3, -r * 0.18); ctx.lineTo(r * 0.78, -r * 0.42); ctx.stroke();
+          ctx.fillStyle = '#c62828'; ctx.fillRect(-r * 0.27, -r * 0.45, r * 0.54, r * 0.13); ctx.fillRect(r * 0.08, -r * 0.4, r * 0.13, r * 0.38);
+          ctx.fillStyle = '#1d1d1f'; ctx.fillRect(-r * 0.2, -r * 0.98, r * 0.4, r * 0.24); ctx.fillRect(-r * 0.3, -r * 0.78, r * 0.6, r * 0.07);
+          [[-0.08, -0.66], [0.08, -0.66], [0, -0.2], [0, 0], [0, 0.34]].forEach(function (p) { ctx.beginPath(); ctx.arc(p[0] * r, p[1] * r, r * 0.04, 0, Math.PI * 2); ctx.fill(); });
+          ctx.fillStyle = '#f28c28'; ctx.beginPath(); ctx.moveTo(0, -r * 0.6); ctx.lineTo(r * 0.26, -r * 0.55); ctx.lineTo(0, -r * 0.52); ctx.closePath(); ctx.fill();
+        } else if (kind === 'santahat') {
+          ctx.rotate(-0.12);
+          ctx.fillStyle = '#d3222f'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, r * 0.08);
+          ctx.beginPath(); ctx.moveTo(-r * 0.75, r * 0.42); ctx.quadraticCurveTo(-r * 0.35, -r * 0.95, r * 0.35, -r * 0.7); ctx.quadraticCurveTo(r * 0.85, -r * 0.5, r * 0.82, r * 0.12); ctx.quadraticCurveTo(r * 0.55, -r * 0.3, r * 0.38, -r * 0.2); ctx.lineTo(r * 0.6, r * 0.42); ctx.closePath(); ctx.stroke(); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#d8d2c8'; ctx.lineWidth = Math.max(1, r * 0.04);
+          roundRect(ctx, -r * 0.9, r * 0.32, r * 1.65, r * 0.34, r * 0.17); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(r * 0.82, r * 0.18, r * 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        } else if (kind === 'envelopes') {
+          ctx.rotate(-0.14);
+          ctx.fillStyle = '#fff8f0'; ctx.strokeStyle = a; ctx.lineWidth = Math.max(2, r * 0.07);
+          ctx.beginPath(); ctx.rect(-r * 0.9, -r * 0.55, r * 1.8, r * 1.15); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(-r * 0.9, -r * 0.55); ctx.lineTo(0, r * 0.14); ctx.lineTo(r * 0.9, -r * 0.55); ctx.stroke();
+          occHeart(ctx, 0, r * 0.14, r * 0.55, a); occHeart(ctx, r * 0.7, -r * 0.82, r * 0.36, b);
+        } else if (kind === 'clocks') {
+          ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = b; ctx.lineWidth = Math.max(3, r * 0.11); ctx.stroke();
+          ctx.strokeStyle = '#1b1a26'; ctx.lineWidth = Math.max(1.5, r * 0.045);
+          for (var h = 0; h < 12; h++) { var an = h / 12 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(an) * r * 0.6, Math.sin(an) * r * 0.6); ctx.lineTo(Math.cos(an) * r * 0.7, Math.sin(an) * r * 0.7); ctx.stroke(); }
+          // Five to midnight.
+          ctx.lineWidth = Math.max(2, r * 0.09); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -r * 0.42); ctx.stroke();
+          ctx.lineWidth = Math.max(1.5, r * 0.06); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-Math.sin(Math.PI / 6) * r * 0.6, -Math.cos(Math.PI / 6) * r * 0.6); ctx.stroke();
+          ctx.fillStyle = a; ctx.beginPath(); ctx.arc(0, 0, r * 0.08, 0, Math.PI * 2); ctx.fill();
+        } else if (kind === 'partyhats') {
+          ctx.rotate(-0.2);
+          ctx.fillStyle = a; ctx.beginPath(); ctx.moveTo(0, -r * 0.85); ctx.lineTo(r * 0.6, r * 0.75); ctx.lineTo(-r * 0.6, r * 0.75); ctx.closePath(); ctx.fill();
+          ctx.save(); ctx.clip(); ctx.strokeStyle = b; ctx.lineWidth = r * 0.17;
+          [-0.35, 0.1, 0.55].forEach(function (k) { ctx.beginPath(); ctx.moveTo(-r, k * r + r * 0.3); ctx.lineTo(r, k * r - r * 0.3); ctx.stroke(); });
+          ctx.restore();
+          ctx.fillStyle = c; ctx.beginPath(); ctx.arc(0, -r * 0.88, r * 0.17, 0, Math.PI * 2); ctx.fill();
+          for (var p2 = 0; p2 < 7; p2++) { ctx.beginPath(); ctx.arc(-r * 0.55 + p2 * r * 0.183, r * 0.76, r * 0.11, 0, Math.PI * 2); ctx.fill(); }
+        } else if (kind === 'balloonpair') {
+          [[-0.3, -0.22, a, -0.12], [0.36, -0.36, b, 0.14], [0.08, 0.14, c, 0]].forEach(function (d) {
+            ctx.strokeStyle = apal('line', '#8a8a8a'); ctx.lineWidth = Math.max(1, r * 0.035);
+            ctx.beginPath(); ctx.moveTo(d[0] * r, d[1] * r + r * 0.4); ctx.quadraticCurveTo(d[0] * r * 0.3 - r * 0.15, r * 0.7, 0, r); ctx.stroke();
+            ctx.fillStyle = d[2]; ctx.beginPath(); ctx.ellipse(d[0] * r, d[1] * r, r * 0.32, r * 0.42, d[3], 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(d[0] * r - r * 0.12, d[1] * r - r * 0.16, r * 0.07, r * 0.12, 0.5, 0, Math.PI * 2); ctx.fill();
+          });
+        }
+        ctx.restore();
+      }
+      function hasOccSideArt() { return OCC_SIDE_ART.some(function (k) { return themeArt.indexOf(k) >= 0; }); }
+      function drawOccasionArt(ctx, W, H, band) {
+        if (themeArt.indexOf('bunting') >= 0) occBunting(ctx, W, themeArtTop(W));
+        if (themeArt.indexOf('stringlights') >= 0) occStringLights(ctx, W, themeArtTop(W));
+        var kinds = themeArt.filter(function (k) { return OCC_SIDE_ART.indexOf(k) >= 0; });
+        if (!kinds.length) return;
+        // A tall name area (strips, the corner panel of some landscape layouts) has room under the name, so the
+        // pair goes into its bottom corners. A wide one has room at its two ends.
+        var tall = band.h > band.w * 0.42;
+        var r = Math.min(band.h * 0.3, band.w * (tall ? 0.075 : 0.082));
+        var y = tall ? band.y + band.h - r * 1.25 : band.y + band.h * 0.5;
+        occSide(ctx, kinds[0], band.x + r * 1.25, y, r, false);
+        occSide(ctx, kinds[1] || kinds[0], band.x + band.w - r * 1.25, y, r, true);
+      }
+      OCC_TOP_ART.concat(OCC_SIDE_ART).forEach(function (k) { if (ART_KEYS.indexOf(k) < 0) ART_KEYS.push(k); });
       var BLOCK_FONT = "'Fredoka', 'Poppins', sans-serif";
       function styleBandFactor() { return { classic: 1, wedding: 1.6, turns: 1.4, blocks: 1.65, monogram: 2, bignum: 1.6, minimal: 1.35, editorial: 1.45, filmframe: 1.4, scriptstack: 1.75, retroscript: 1.65, arched: 1.95, goldnum: 1.95 }[titleStyle] || 1; }
       function hasArt(k) { return themeArt.indexOf(k) >= 0; }
       function themeArtTop(W) {
         if (hasArt('awning')) return Math.round(W * 0.085);
+        if (hasArt('bunting') || hasArt('stringlights')) return Math.round(W * 0.085);
         if (hasArt('archtop')) return Math.round(W * 0.195);
         if (hasArt('geomfloral')) return Math.round(W * 0.165);
         return 0;
@@ -66931,7 +68283,7 @@ async function encodeMp4(framesObj, opts) {
         else if (hasArt('archtop')) { maxW = w * 0.74; y += h * 0.04; h *= 0.86; }
         else if (hasArt('gradcap') || hasArt('discoball') || hasArt('champagne') || hasArt('clouds')) maxW = w * 0.64;
         else if (hasArt('coquette') || hasArt('cherries') || hasArt('daisy')) maxW = w * 0.66;
-        else if (hasArt('linefloral') || hasArt('pampas') || hasArt('holly') || hasArt('boughs') || hasArt('ornaments')) maxW = w * 0.64;
+        else if (hasArt('linefloral') || hasArt('pampas') || hasArt('holly') || hasArt('boughs') || hasArt('ornaments') || hasOccSideArt()) maxW = w * 0.64;
         else if (hasArt('roses')) maxW = w * 0.74;
         else if (hasArt('ribbon')) maxW = Math.min(maxW, w * 0.62);
         else if (hasArt('sparklemin')) maxW = Math.min(maxW, w * 0.68);
@@ -67365,6 +68717,7 @@ async function encodeMp4(framesObj, opts) {
         var u = Math.min(W, H);
         ctx.save();
         if (hasArt('awning')) drawAwning(ctx, W, themeArtTop(W));
+        drawOccasionArt(ctx, W, H, band);
         if (hasArt('linefloral')) {
           var r = Math.min(band.h * 0.3, band.w * 0.11);
           drawLineFloralCluster(ctx, band.x + r * 0.5, band.y + band.h - r * 0.35, r, false);
@@ -68914,7 +70267,7 @@ async function encodeMp4(framesObj, opts) {
         ['kawaii', 'Kawaii Cafe Order Slip'],
         ['digicam', 'Y2K Digicam Film Roll'],
         ['loveletter', 'Coquette Ribbon Love Note'],
-        ['matchamenu', 'Artisan Cafe Menu Receipt']
+        ['occbill', 'Order Bill'], ['occrx', 'Prescription'], ['occlibrary', 'Due Date Card'], ['occlotto', 'Lucky Ticket'], ['occaward', 'Award Slip'], ['occforecast', 'Forecast'], ['occfacts', 'Nutrition Facts'], ['occreport', 'Report Card'], ['occparcel', 'Delivery Label'], ['occlist', 'Wish List'], ['matchamenu', 'Artisan Cafe Menu Receipt']
       ];
       function composeReceipt(layoutKey, targetCanvas, shots) {
         const W = RECEIPT_W, color = !!layoutDef(layoutKey).color;
@@ -69076,6 +70429,11 @@ async function encodeMp4(framesObj, opts) {
           try { if (typeof drawDecorLayer === 'function') drawDecorLayer(ctx, targetCanvas.width, targetCanvas.height, rMono); } finally { overlay = ov; }
           return targetCanvas;
         };
+
+        // The occasion receipt formats (ui/receipt-occasions.js).
+        if (typeof RO_FORMATS !== 'undefined' && RO_FORMATS.indexOf(style) >= 0) {
+          return composeOccasionReceipt(style, { W, n, shots, name, kick, dateTxt, timeTxt, order, rNoteU, ink, mono, sans, display, serif, soloPh, fitText, makeHelpers, initCanvas, finishCanvas });
+        }
 
         // ---- 1. NOW PLAYING (MUSIC PLAYER) ----
         if (style === 'player') {
@@ -69909,10 +71267,27 @@ async function encodeMp4(framesObj, opts) {
         var cdRow = document.getElementById('colourDigitalRow'), cdTg = document.getElementById('colourDigitalToggle');
         if (cdRow) cdRow.style.display = (isRcLay && !layoutDef().color) ? '' : 'none';
         try { if (cdTg) cdTg.checked = !!(printPrefs && printPrefs.colourDigital); } catch (e) { }   // printPrefs is a let further down
-        var needsKick = isRcLay || titleStyle === 'wedding' || titleStyle === 'turns' || titleStyle === 'blocks' || titleStyle === 'bignum' || titleStyle === 'minimal' || titleStyle === 'editorial' || titleStyle === 'filmframe' || titleStyle === 'retroscript' || titleStyle === 'goldnum';
+        var isNpLay = typeof layoutDef === 'function' && layoutDef() && layoutDef().kind === 'news';
+        var needsKick = isNpLay || isRcLay || titleStyle === 'wedding' || titleStyle === 'turns' || titleStyle === 'blocks' || titleStyle === 'bignum' || titleStyle === 'minimal' || titleStyle === 'editorial' || titleStyle === 'filmframe' || titleStyle === 'retroscript' || titleStyle === 'goldnum';
         document.getElementById('kickerRow').style.display = needsKick ? '' : 'none';
-        kickerInput.placeholder = isRcLay ? 'e.g. LIVE SESSION · STEREO' : ({ wedding: 'e.g. THE WEDDING OF', turns: 'e.g. TURNS ONE', blocks: 'e.g. TURNS ONE', bignum: 'e.g. 18', minimal: 'e.g. STUDIO 4-CUT', editorial: 'e.g. THE ARCHIVE', filmframe: 'e.g. ISO 400 · ROLL 01', retroscript: 'e.g. We just got married!', goldnum: 'e.g. 30 BIRTHDAY' }[titleStyle] || '');
+        refreshNewsFields(isNpLay);
+        kickerInput.placeholder = isNpLay ? 'Headline, e.g. THE PARTY OF THE YEAR' : isRcLay ? 'e.g. LIVE SESSION · STEREO' : ({ wedding: 'e.g. THE WEDDING OF', turns: 'e.g. TURNS ONE', blocks: 'e.g. TURNS ONE', bignum: 'e.g. 18', minimal: 'e.g. STUDIO 4-CUT', editorial: 'e.g. THE ARCHIVE', filmframe: 'e.g. ISO 400 · ROLL 01', retroscript: 'e.g. We just got married!', goldnum: 'e.g. 30 BIRTHDAY' }[titleStyle] || '');
         markStyleTiles();
+      }
+      // Newspaper layouts reuse the two text fields: the small line is the headline, the receipt note is the paper's name.
+      function refreshNewsFields(isNews) {
+        var kl = document.querySelector('#kickerRow .sub-label'), nl = document.querySelector('#receiptNoteRow .sub-label'), ni = document.getElementById('receiptNoteInput');
+        var nh = document.querySelector('#receiptNoteRow .panel-hint');
+        [[kl, 'Headline'], [nl, 'Newspaper name or @handle (optional)'], [nh, 'A name replaces the masthead. Text starting with @ or # prints at the bottom of the page.']].forEach(function (p) {
+          var el = p[0]; if (!el) return;
+          if (el.dataset.was === undefined) el.dataset.was = el.textContent;
+          var next = isNews ? p[1] : el.dataset.was;
+          if (el.textContent !== next) el.textContent = next;
+        });
+        if (ni) {
+          if (ni.dataset.was === undefined) ni.dataset.was = ni.placeholder;
+          ni.placeholder = isNews ? 'e.g. The Reyes Times' : ni.dataset.was;
+        }
       }
       titleStyleSelect.addEventListener('change', function () { titleStyle = titleStyleSelect.value; refreshTitleUI(); redrawAll(); });
       kickerInput.addEventListener('input', function () { kickerText = kickerInput.value.slice(0, 40); scheduleTextPreviewRedraw(); });
@@ -117931,9 +119306,12 @@ async function gbAudioChain(raw, p, wantMeter) {
       function toggleGuestKey(k) {
         var curMain = mainLayoutKey();
         if (!layoutAllowedForActiveDesign(k)) {
-          showToast(LAYOUT_DEFS[k] && LAYOUT_DEFS[k].kind === 'receipt'
-            ? 'Receipt layouts are only available for Ready designs selected from the Receipt category.'
-            : 'Receipt-category Ready designs use Receipt layouts.', 3500);
+          var slotId = Array.isArray(guestDesigns) && guestDesigns[activeDesignIdx] && guestDesigns[activeDesignIdx].settings.themeId;
+          var fam = slotId ? designFamily(guestDesigns[activeDesignIdx], slotId) : 'photo';
+          showToast(fam === 'receipt' ? 'Receipt designs use Receipt layouts.'
+            : fam === 'news' ? 'Newspaper designs use Newspaper layouts.'
+            : layoutFamily(k) === 'news' ? 'Newspaper layouts go with a Newspaper design.'
+            : 'Receipt layouts go with a Receipt design.', 3500);
           return;
         }
         if (!guestPickOn) {
@@ -133098,7 +134476,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
       // ---- Themes: ready-made designs (backdrop + colors + fonts) ----
       // Picking one sets the backdrop, Polaroid color, text color, fonts and text
       // style; everything can still be fine-tuned afterwards.
-      var THEME_CATS = ['All', 'Receipt', 'Minimalist', 'Wedding', 'Birthday', 'Debut', 'Kids Party', 'Baby Shower', 'Graduation', 'Christening', 'Christmas', 'New Year', 'Summer', 'Anniversary', 'Prom', 'Corporate'];
+      var THEME_CATS = ['All', 'Newspaper', 'Receipt', 'Minimalist', 'Wedding', 'Valentines', 'Birthday', 'Debut', 'Kids Party', 'Baby Shower', 'Graduation', 'Christening', 'Christmas', 'New Year', 'Summer', 'Anniversary', 'Prom', 'Corporate'];
       var THEMES = [
         { id: 'charm-up', name: 'Charm Up (Cute Aesthetic)', cats: ['Birthday', 'Debut', 'Wedding', 'Corporate'], tags: 'charm up blush pink cute aesthetic pastel ribbon chic', preset: 'blush', color: '#FFF5F7', frame: '#ffffff', text: '#111827', font: "'Dancing Script', cursive", dateFont: "'Quicksand', sans-serif", titleBg: false, welcomeSampleOn: false, welcomeCardBg: '#ffffff', welcomeCardFontColor: '#111827', welcomeBtnColor: '#F28DA0', welcomeFont: "'Dancing Script', cursive", welcomeDecoStyle: 'ribbon-waves', welcomePalette: 'charm-pink' },
         // ---- Boutique Editorial, Watercolor Floral, Coquette & Landscape Collection ----
@@ -133949,6 +135327,119 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           add.push(Object.assign({}, t, { id: t.id + '-l2', name: t.name + ' · Landscape', layout: lay, tags: (t.tags || '') + ' landscape two photos 2' }));
         });
         add.forEach(function (t) { THEMES.push(t); });
+      })();
+      // ---- Newspaper ready designs: one per page in ui/newspaper.js ----
+      (function () {
+        var cat = { birthday: 'Birthday', xmas: 'Christmas', newyear: 'New Year', valentine: 'Valentines', wedding: 'Wedding' };
+        var other = { 'np-debut-dispatch': 'Debut', 'np-baby-bulletin': 'Baby Shower', 'np-blessing-courier': 'Christening', 'np-campus-dispatch': 'Graduation', 'np-company-ledger': 'Corporate', 'np-little-explorer': 'Kids Party', 'np-anniversary-herald': 'Anniversary' };
+        var names = { black: "'Playfair Display', serif", serif: "'Playfair Display', serif", heavy: "'Abril Fatface', cursive", cond: "'Bebas Neue', cursive", caps: "'Cinzel', serif", sans: "'Montserrat', sans-serif", script: "'Great Vibes', cursive", fun: "'Pacifico', cursive" };
+        var script = { 'np-vow-journal': 1, 'np-sweetheart-journal': 1, 'np-mistletoe-chronicle': 1, 'np-debut-dispatch': 1, 'np-amour-weekly': 1, 'np-ever-after': 1 };
+        var title = function (s) { return s === s.toUpperCase() ? s.toLowerCase().replace(/(^|\s)([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); }) : s; };
+        Object.keys(NP_STYLES).forEach(function (id) {
+          var s = NP_STYLES[id], wide = s.lay === 'newsw2', own = other[id] || cat[s.o];
+          THEMES.push({
+            id: id, name: title(s.n) + (wide ? ' · 6×4' : ''), cats: own ? ['Newspaper', own] : ['Newspaper'],
+            tags: 'newspaper front page headline news ' + (own || '').toLowerCase() + ' ' + (s.tone === 'color' ? 'colour color' : s.tone === 'sepia' ? 'sepia vintage' : 'black and white') + (wide ? ' landscape 6x4' : ' a4'),
+            sample: s.nm, layout: s.lay, preset: 'none', color: s.paper, elements: 'none', frame: 'auto', text: s.ink,
+            font: script[id] ? "'Great Vibes', cursive" : names[s.mf], dateFont: "'Playfair Display', serif",
+            titleBg: false, outline: false, shadow: false, titleStyle: 'classic', art: [id]
+          });
+        });
+      })();
+
+      // ---- Receipt ready designs: the ten occasion formats for each of the four occasions ----
+      (function () {
+        var shots = { 1: ['receipt1', 'receipt1c'], 2: ['receipt2', 'receipt2c'], 3: ['receipt', 'receiptc'], 4: ['receipt4', 'receipt4c'] };
+        // format, photos, colour
+        var kinds = [['occbill', 3, 0, 'Order Bill'], ['occrx', 1, 1, 'Prescription'], ['occlibrary', 2, 0, 'Due Date Card'], ['occlotto', 1, 1, 'Lucky Ticket'], ['occaward', 1, 0, 'Award'],
+          ['occforecast', 2, 1, 'Forecast'], ['occfacts', 2, 0, 'Nutrition Facts'], ['occreport', 3, 1, 'Report Card'], ['occparcel', 1, 0, 'Delivery Label'], ['occlist', 4, 1, 'Wish List']];
+        var occ = [
+          ['birthday', 'Birthday', 'Birthday', ['#fff3f6', '#3d0f22'], 'Mia turns 7'],
+          ['xmas', 'Christmas', 'Christmas', ['#f2faf3', '#10301c'], 'The Reyes Family'],
+          ['newyear', 'New Year', 'New Year', ['#fff9ea', '#1b1a38'], 'Cheers to Us'],
+          ['valentine', 'Valentine', 'Valentines', ['#fff0f1', '#4a0d1d'], 'Ana & Miguel']
+        ];
+        occ.forEach(function (o) {
+          kinds.forEach(function (k) {
+            var colour = !!k[2];
+            THEMES.push({
+              id: 'rc-' + o[0] + '-' + k[0].slice(3), name: o[1] + ' ' + k[3] + (colour ? ' · Colour' : ''), cats: ['Receipt', o[2]],
+              tags: 'receipt ' + (colour ? 'colour color' : 'thermal black and white') + ' ' + o[2].toLowerCase() + ' ' + k[3].toLowerCase(),
+              sample: o[4], layout: shots[k[1]][k[2]], receiptStyle: k[0], preset: 'none', color: colour ? o[3][0] : '#ffffff', elements: 'none', frame: 'auto',
+              text: colour ? o[3][1] : '#000000', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleBg: false, outline: false, shadow: false, art: ['occ-' + o[0]]
+            });
+          });
+        });
+      })();
+
+      // ---- Colour ready designs: ten for each of the four occasions ----
+      (function () {
+        var F = {
+          script: "'Great Vibes', cursive", brush: "'Satisfy', cursive", dance: "'Dancing Script', cursive", pacifico: "'Pacifico', cursive", cookie: "'Cookie', cursive", lobster: "'Lobster', cursive", paris: "'Parisienne', cursive", allura: "'Allura', cursive",
+          fun: "'Fredoka', sans-serif", round: "'Quicksand', sans-serif", soft: "'Comfortaa', sans-serif", pop: "'Poppins', sans-serif", clean: "'Montserrat', sans-serif", tall: "'Bebas Neue', cursive",
+          play: "'Playfair Display', serif", abril: "'Abril Fatface', cursive", cinzel: "'Cinzel', serif", garamond: "'Cormorant Garamond', serif", fraunces: "'Fraunces', serif", hand: "'Caveat', cursive", thin: "'Amatic SC', cursive"
+        };
+        var add = function (occ, cat, sample, id, name, o) {
+          var t = {
+            id: id, name: name, cats: [cat], tags: occ + ' ' + (o.tags || ''), sample: o.sample || sample, layout: o.layout, preset: o.preset || 'none', color: o.color,
+            elements: o.elements || 'none', frame: o.frame || '#ffffff', text: o.text, font: F[o.font], dateFont: F[o.date || 'clean'], titleBg: !!o.bg, outline: false, shadow: false
+          };
+          if (o.bg) t.titleBgColor = o.bg;
+          if (o.style) t.titleStyle = o.style;
+          if (o.kicker) t.kicker = o.kicker;
+          if (o.upper) t.upper = true;
+          if (o.art) t.art = o.art;
+          if (o.pal) t.artPal = o.pal;
+          THEMES.push(t);
+        };
+
+        var b = function (id, name, o) { add('birthday party', 'Birthday', 'Mia', 'bd-' + id, name, o); };
+        b('bunting', 'Party Bunting Strip', { layout: 'strip', color: '#fff6e9', frame: '#ffffff', text: '#c2417a', font: 'pacifico', date: 'round', style: 'turns', kicker: 'Happy Birthday', elements: 'confetti', art: ['bunting'], pal: { a: '#ef5d8f', b: '#ffbe3d', c: '#3fb8af' }, tags: 'bunting flags colourful' });
+        b('candles', 'Candle Wishes', { layout: 'strip4', color: '#2b2d5c', frame: '#ffffff', text: '#ffe08a', font: 'fun', date: 'round', style: 'wedding', kicker: 'Make a wish', art: ['candles'], pal: { a: '#ff6b8a', b: '#ffd166', c: '#58c7f3' }, tags: 'candles navy cake' });
+        b('cupcake', 'Cupcake Social', { layout: 'grid4', color: '#ffe3ec', frame: '#ffffff', text: '#9b1d52', font: 'lobster', date: 'round', style: 'turns', kicker: 'Sweet celebration', art: ['cupcakes'], pal: { a: '#ff8fb3', b: '#c98a5e', c: '#ffffff' }, tags: 'cupcake pink sweet' });
+        b('balloons', 'Balloon Sky', { layout: 'hero', color: '#cfeaff', frame: '#ffffff', text: '#1f4e8c', font: 'fun', date: 'soft', style: 'turns', kicker: 'Party time', elements: 'clouds', art: ['balloonpair'], pal: { a: '#ff5d6c', b: '#ffc93c', c: '#6a5cff' }, tags: 'balloons blue sky kids' });
+        b('presents', 'Gift Table', { layout: 'trio', color: '#fdf3d7', frame: '#ffffff', text: '#7a3b12', font: 'abril', date: 'clean', style: 'wedding', kicker: 'Unwrap the fun', art: ['presents'], pal: { a: '#e4572e', b: '#ffcf56', c: '#2a9d8f' }, tags: 'presents gifts cream' });
+        b('hats', 'Party Hats Pop', { layout: 'duo', color: '#6d4aff', frame: '#ffffff', text: '#ffffff', font: 'fun', date: 'round', style: 'blocks', kicker: 'Let us party', elements: 'confetti', art: ['partyhats'], pal: { a: '#ffd23f', b: '#ff5d8f', c: '#46e0c2', blocks: ['#ff5d8f', '#ffb000', '#21b7a6', '#3d7bff'] }, tags: 'purple party hats blocks' });
+        b('neon', 'Neon Night Party', { layout: 'land2', preset: 'neon', color: '#120a24', frame: '#ff4fd8', text: '#7df9ff', font: 'tall', date: 'clean', style: 'wedding', kicker: 'BIRTHDAY BASH', upper: true, art: ['fireworks'], pal: { a: '#ff4fd8', b: '#7df9ff', c: '#ffe66d' }, sample: 'Jay', tags: 'neon night landscape' });
+        b('golden', 'Golden Eighteen', { layout: 'strip', preset: 'blackgold', color: '#141210', frame: '#d4af37', text: '#f2dc9b', font: 'script', date: 'cinzel', style: 'bignum', kicker: '18', elements: 'glitter', sample: 'Sofia', tags: 'debut eighteen black gold milestone' });
+        b('garden', 'Garden Tea Birthday', { layout: 'feature', color: '#e9f1df', frame: '#ffffff', text: '#3f5b32', font: 'dance', date: 'garamond', style: 'wedding', kicker: 'Celebrating', elements: 'florals', art: ['daisy'], sample: 'Lola Nena', tags: 'garden sage daisy elegant senior' });
+        b('retro', 'Retro Sundae', { layout: 'land3', color: '#f7c59f', frame: '#fff8ee', text: '#8a2b1d', font: 'lobster', date: 'soft', style: 'turns', kicker: 'Happy Birthday', art: ['cherries'], sample: 'Carlo', tags: 'retro peach cherries landscape' });
+
+        var x = function (id, name, o) { add('christmas holiday', 'Christmas', 'The Reyes Family', 'xm-' + id, name, o); };
+        x('lights', 'Porch Lights', { layout: 'strip', color: '#0f2a22', frame: '#f8f2e4', text: '#fbe7ab', font: 'cookie', date: 'cinzel', style: 'turns', kicker: 'Merry and Bright', elements: 'snowflakes', art: ['stringlights'], pal: { a: '#ffd35c', b: '#ff6b6b', c: '#6ee7a8', line: '#c9d6cf' }, tags: 'string lights green night' });
+        x('snowman', 'Snowman Friends', { layout: 'grid4', color: '#bfe0f2', frame: '#ffffff', text: '#14425f', font: 'fun', date: 'round', style: 'turns', kicker: 'Let it snow', elements: 'snowflakes', art: ['snowman'], tags: 'snowman blue winter kids' });
+        x('santa', 'Santa Is Here', { layout: 'hero', color: '#a81f28', frame: '#fff7ec', text: '#fff3d6', font: 'pacifico', date: 'round', style: 'wedding', kicker: 'Ho ho ho', elements: 'snowflakes', art: ['santahat'], tags: 'santa red hat' });
+        x('gifts', 'Under the Tree', { layout: 'strip4', color: '#f6efe0', frame: '#ffffff', text: '#8c1c24', font: 'play', date: 'garamond', style: 'wedding', kicker: 'Merry Christmas', art: ['presents'], pal: { a: '#b3202b', b: '#e2b84f', c: '#1f6b45' }, tags: 'presents cream gifts' });
+        x('reunion', 'Christmas Reunion', { layout: 'trio', color: '#16432f', frame: '#f4e3b2', text: '#f4e3b2', font: 'cinzel', date: 'garamond', style: 'wedding', kicker: 'Family Reunion', upper: true, art: ['ornaments'], pal: { ornA: '#c62828', ornB: '#e3bf66' }, tags: 'reunion emerald gold family' });
+        x('parol', 'Pasko Lights', { layout: 'duo', preset: 'midnight', color: '#151c46', frame: '#ffd35c', text: '#ffe9a8', font: 'script', date: 'cinzel', style: 'turns', kicker: 'Maligayang Pasko', art: ['stringlights', 'fireworks'], pal: { a: '#ffd35c', b: '#ff7a59', c: '#7ee0ff', line: '#b9c0e8' }, tags: 'pasko parol filipino night' });
+        x('kraft', 'Kraft Paper Noel', { layout: 'land2', preset: 'kraft', color: '#c9a578', frame: '#fffaf0', text: '#3d2413', font: 'hand', date: 'soft', style: 'wedding', kicker: 'With love this Christmas', art: ['holly'], tags: 'kraft rustic landscape holly' });
+        x('candy', 'Candy Workshop', { layout: 'feature', color: '#ffe4e6', frame: '#ffffff', text: '#b4232f', font: 'lobster', date: 'round', style: 'turns', kicker: 'Sweetest season', elements: 'snowflakes', art: ['cupcakes'], pal: { a: '#e23d4d', b: '#2f8f5b', c: '#ffffff' }, sample: 'The Cruz Kids', tags: 'candy pink sweet kids' });
+        x('silent', 'Silent Night', { layout: 'solo', preset: 'midnight', color: '#0d1530', frame: '#e9eefc', text: '#eef3ff', font: 'allura', date: 'garamond', style: 'wedding', kicker: 'Silent night, holy night', elements: 'goldstars', art: ['boughs'], tags: 'silent night navy portrait' });
+        x('office', 'Office Christmas Party', { layout: 'land3', color: '#14524a', frame: '#ffffff', text: '#ffffff', font: 'tall', date: 'clean', style: 'wedding', kicker: 'YEAR-END PARTY', upper: true, art: ['presents'], pal: { a: '#e8505b', b: '#ffd166', c: '#8ee3c8' }, sample: 'Team Sunrise', tags: 'corporate office party teal' });
+
+        var ny = function (id, name, o) { add('new year countdown', 'New Year', 'Cheers to Us', 'ny-' + id, name, o); };
+        ny('midnight', 'Stroke of Midnight', { layout: 'strip', preset: 'midnight', color: '#10122b', frame: '#d9bd7a', text: '#f4dc95', font: 'cinzel', date: 'clean', style: 'wedding', kicker: 'Happy New Year', upper: true, elements: 'goldstars', art: ['clocks'], pal: { a: '#e5484d', b: '#d9bd7a' }, tags: 'midnight clock navy gold' });
+        ny('fireworks', 'Fireworks Show', { layout: 'grid4', color: '#1a1033', frame: '#ffffff', text: '#ffffff', font: 'tall', date: 'clean', style: 'turns', kicker: 'Hello New Year', upper: true, art: ['fireworks'], pal: { a: '#ff5fa2', b: '#ffd84d', c: '#5ee6ff' }, tags: 'fireworks purple bright' });
+        ny('confetti', 'Confetti Countdown', { layout: 'strip4', color: '#fff8ea', frame: '#ffffff', text: '#2a2450', font: 'fun', date: 'round', style: 'blocks', kicker: 'Three two one', elements: 'confetti', pal: { blocks: ['#6c4cf1', '#ef4f7a', '#f5a524', '#17a398'] }, sample: 'Cheers', tags: 'confetti white countdown blocks' });
+        ny('champagne', 'Champagne Toast', { layout: 'hero', color: '#f3ead6', frame: '#ffffff', text: '#6b4d16', font: 'script', date: 'cinzel', style: 'wedding', kicker: 'A toast to the new year', elements: 'bokeh', art: ['champagne'], tags: 'champagne toast elegant cream' });
+        ny('disco', 'Disco Countdown', { layout: 'duo', preset: 'iridescent', color: '#cdb8ff', frame: '#ffffff', text: '#2c1259', font: 'abril', date: 'pop', style: 'turns', kicker: 'Dance into the new year', art: ['discoball'], sample: 'Party Crew', tags: 'disco holographic dance' });
+        ny('year', 'Big Year', { layout: 'trio', color: '#111111', frame: '#f4f1e8', text: '#f4f1e8', font: 'abril', date: 'clean', style: 'bignum', kicker: '2027', art: ['fireworks'], pal: { a: '#e8c873', b: '#ffffff', c: '#b08d3f' }, sample: 'New Beginnings', tags: 'year number black 2027' });
+        ny('lucky', 'Lucky Red', { layout: 'feature', preset: 'maroon', color: '#8d1420', frame: '#f4d27a', text: '#ffe6a3', font: 'play', date: 'cinzel', style: 'wedding', kicker: 'Good fortune and joy', elements: 'glitter', art: ['fireworks'], pal: { a: '#ffd766', b: '#ffffff', c: '#ffb347' }, sample: 'The Lim Family', tags: 'lucky red gold prosperity' });
+        ny('silver', 'Silver Sparkle', { layout: 'land2t', color: '#dfe3ea', frame: '#ffffff', text: '#2e3545', font: 'garamond', date: 'clean', style: 'wedding', kicker: 'Cheers to the new year', elements: 'bokeh', art: ['champagne'], tags: 'silver white landscape' });
+        ny('beach', 'First Sunrise', { layout: 'land2', preset: 'sunset', color: '#ff9e6b', frame: '#fff6ea', text: '#4a1838', font: 'pacifico', date: 'soft', style: 'turns', kicker: 'New year, new sunrise', art: ['balloonpair'], pal: { a: '#ff5d73', b: '#ffd166', c: '#7b5cff', line: '#4a1838' }, sample: 'Barkada', tags: 'sunrise beach orange landscape' });
+        ny('pop', 'Pop Party New Year', { layout: 'film6', color: '#ffce3a', frame: '#ffffff', text: '#1d1b2f', font: 'fun', date: 'round', style: 'turns', kicker: 'So long, last year', elements: 'confetti', art: ['partyhats'], pal: { a: '#e8437a', b: '#ffffff', c: '#2d6cdf' }, tags: 'six photos yellow party' });
+
+        var v = function (id, name, o) { add('valentines love couple', 'Valentines', 'Ana & Miguel', 'vd-' + id, name, o); };
+        v('hearts', 'Sweetheart Strip', { layout: 'strip', color: '#ffd9e0', frame: '#ffffff', text: '#b0123d', font: 'script', date: 'garamond', style: 'wedding', kicker: 'Be my Valentine', elements: 'hearts', art: ['heartpairs'], pal: { a: '#e63963', b: '#ff8fa8', c: '#b0123d', heartA: '#f0587c', heartB: '#ff9db3' }, tags: 'pink hearts classic' });
+        v('crimson', 'Crimson Romance', { layout: 'strip4', preset: 'maroon', color: '#7b0f24', frame: '#f6d6d9', text: '#ffe4e8', font: 'allura', date: 'cinzel', style: 'scriptstack', tags: 'red crimson script stacked couple' });
+        v('letter', 'Love Letter', { layout: 'trio', color: '#f4e6d2', frame: '#fffaf2', text: '#7c1f2e', font: 'paris', date: 'garamond', style: 'wedding', kicker: 'To my favourite person', art: ['envelopes'], pal: { a: '#b7243d', b: '#e9788c' }, tags: 'love letter envelope vintage' });
+        v('roses', 'Rose Garden Date', { layout: 'hero', color: '#fff4f4', frame: '#f3c4cd', text: '#9c2743', font: 'dance', date: 'garamond', style: 'wedding', kicker: 'Date night', art: ['roses'], pal: { rose: '#e0566f', leaf: '#8fae86' }, tags: 'roses garden blush' });
+        v('bunting', 'Hearts Bunting', { layout: 'duo', color: '#fff0f3', frame: '#ffffff', text: '#c2185b', font: 'pacifico', date: 'round', style: 'turns', kicker: 'You and me', elements: 'hearts', art: ['bunting'], pal: { a: '#e91e63', b: '#ff8a9e', c: '#c2185b', heartA: '#f48fb1', heartB: '#f8bbd0' }, tags: 'bunting pink cute' });
+        v('cherry', 'Cherry Crush', { layout: 'grid4', color: '#c8102e', frame: '#fff1ec', text: '#fff1ec', font: 'lobster', date: 'soft', style: 'turns', kicker: 'Crush on you', art: ['cherries'], sample: 'Bea & Jon', tags: 'cherry red retro' });
+        v('ribbon', 'Coquette Bows', { layout: 'feature', preset: 'blush', color: '#fbe3ea', frame: '#ffffff', text: '#a33b5e', font: 'brush', date: 'garamond', style: 'wedding', kicker: 'Forever yours', art: ['coquette'], tags: 'coquette bow ribbon soft pink' });
+        v('candle', 'Candlelight Dinner', { layout: 'land2', color: '#22101a', frame: '#e8c3a0', text: '#f7d9bd', font: 'script', date: 'cinzel', style: 'wedding', kicker: 'Our night', elements: 'bokeh', art: ['candles'], pal: { a: '#b23a48', b: '#e8c3a0', c: '#7d2a3c' }, tags: 'candlelight dark landscape' });
+        v('sweet', 'Sweet Treats', { layout: 'land3', color: '#ffc2d4', frame: '#ffffff', text: '#7d1040', font: 'fun', date: 'round', style: 'turns', kicker: 'You are so sweet', art: ['cupcakes', 'heartpairs'], pal: { a: '#e8457c', b: '#ffffff', c: '#ffd166' }, sample: 'Love Team', tags: 'sweet cupcake pink landscape' });
+        v('galentine', 'Galentines Party', { layout: 'film6', color: '#b794f6', frame: '#ffffff', text: '#ffffff', font: 'fun', date: 'round', style: 'turns', kicker: 'Happy Galentines', elements: 'hearts', art: ['balloonpair'], pal: { a: '#ff5d8f', b: '#ffd6e7', c: '#ff8fab', line: '#ffffff', heartA: '#ffd6e7', heartB: '#ff8fc0' }, sample: 'The Girls', tags: 'galentines friends purple six' });
       })();
       var themeCat = 'All';
       var themeCatsEl = document.getElementById('themeCats');
@@ -144730,7 +146221,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
       document.body.appendChild(tplModal);
       var tplPending = null, tplLayKey = null;
       // Ready designs don't show on your own frames or the receipt (they keep their own look).
-      function layoutKeepsOwnLook(k) { return isFrameLayout(k) || (LAYOUT_DEFS[k] && LAYOUT_DEFS[k].kind === 'receipt'); }
+      function layoutKeepsOwnLook(k) { return isFrameLayout(k) || !!(LAYOUT_DEFS[k] && (LAYOUT_DEFS[k].kind === 'receipt' || LAYOUT_DEFS[k].kind === 'news')); }
       function layoutName(k) { return k === 'myframe' ? 'My frame' : (LAYOUT_DEFS[k] ? LAYOUT_DEFS[k].name : k); }
       function refreshThemeLayoutNote() {
         var el = document.getElementById('themeLayoutNote'); if (!el) return;
@@ -144738,8 +146229,9 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         el.hidden = !keeps;
         if (keeps) {
           var isRc = LAYOUT_DEFS[setupLayout] && LAYOUT_DEFS[setupLayout].kind === 'receipt';
-          el.textContent = isRc
-            ? ('Your layout is ' + layoutName(setupLayout) + '. Receipt designs apply to it; strip & 4R designs offer to switch layouts.')
+          var isNews = LAYOUT_DEFS[setupLayout] && LAYOUT_DEFS[setupLayout].kind === 'news';
+          el.textContent = isRc || isNews
+            ? ('Your layout is ' + layoutName(setupLayout) + '. ' + (isRc ? 'Receipt' : 'Newspaper') + ' designs apply to it; strip & 4R designs offer to switch layouts.')
             : ('Your layout is ' + layoutName(setupLayout) + ', which keeps its own look, so ready designs don\u2019t change it. Pick a design and it offers to switch to a built-in layout.');
         }
       }
@@ -144776,6 +146268,16 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           } else {
             tplLayKey = null;
           }
+        } else if (design && LAYOUT_DEFS[design].kind === 'news') {
+          if (LAYOUT_DEFS[mine] && LAYOUT_DEFS[mine].kind === 'news' && design !== mine) {
+            txt.textContent = 'This newspaper design is made for ' + layoutName(design) + ', and also works with ' + layoutName(mine) + '.';
+            opts = [[design, 'Use ' + layoutName(design)], [mine, 'Keep my ' + layoutName(mine)]];
+            tplLayKey = design;
+          } else if (design !== mine) {
+            txt.textContent = 'This is a newspaper design. Switch to ' + layoutName(design) + ' to use it.';
+            opts = [[design, 'Switch to ' + layoutName(design)]];
+            tplLayKey = design;
+          } else tplLayKey = null;
         } else if (layoutKeepsOwnLook(mine)) {
           var target = design && !layoutKeepsOwnLook(design) ? design : 'strip';
           txt.textContent = 'Your layout (' + layoutName(mine) + ') keeps its own look, so this design only shows on a built-in layout.';
@@ -144829,7 +146331,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           if (typeof renderGuestDesignBar === 'function') renderGuestDesignBar();
         }
         var isRcTheme = !!(t.receiptStyle || (t.layout && LAYOUT_DEFS[t.layout] && LAYOUT_DEFS[t.layout].kind === 'receipt'));
-        if (lay && layoutKeepsOwnLook(lay) && !isRcTheme) setTimeout(function () { showToast(t.name + ' saved: it shows when you pick a built-in layout in 3 \u00b7 Layout.', 5500); }, 3400);
+        if (lay && layoutKeepsOwnLook(lay) && !isRcTheme && layoutFamily(lay) !== 'news') setTimeout(function () { showToast(t.name + ' saved: it shows when you pick a built-in layout in 3 \u00b7 Layout.', 5500); }, 3400);
         scheduleSetupSave();
         if (!labelInput.value.trim()) {
           labelInput.placeholder = 'e.g. ' + (t.sample || 'Sofia’s 7th Birthday');

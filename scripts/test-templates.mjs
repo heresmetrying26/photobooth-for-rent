@@ -299,14 +299,15 @@ await test('all Christmas themes (2x6, 4R, landscape 2-shot) render cleanly acro
   });
 });
 
-await test('receipt designs (B&W and colour) belong exclusively to Receipt category', () => {
+await test('receipt designs (B&W and colour) are always in Receipt, and only receipt designs are', () => {
   const sb = makeSandbox();
   const rt = loadTemplateRuntime(sb);
 
   const receiptThemes = sb.THEMES.filter((t) => !!(t.receiptStyle || (t.layout && rt.LAYOUT_DEFS[t.layout] && rt.LAYOUT_DEFS[t.layout].kind === 'receipt')));
   assert.ok(receiptThemes.length >= 23, 'Expected at least 23 receipt themes, got ' + receiptThemes.length);
   receiptThemes.forEach((t) => {
-    assert.deepEqual(Array.from(t.cats), ['Receipt'], `Receipt theme ${t.id} must only be in Receipt category, got ${JSON.stringify(t.cats)}`);
+    // Occasion receipts are also listed under their occasion (Valentines, Christmas, ...).
+    assert.equal(t.cats[0], 'Receipt', `Receipt theme ${t.id} must be listed in Receipt first, got ${JSON.stringify(t.cats)}`);
   });
   const nonReceiptInReceipt = sb.THEMES.filter((t) => !receiptThemes.includes(t) && t.cats.includes('Receipt'));
   assert.equal(nonReceiptInReceipt.length, 0, 'Non-receipt themes found in Receipt category: ' + nonReceiptInReceipt.map((t) => t.id).join(', '));
@@ -363,6 +364,21 @@ await test('public/admin.html THEME_LIST contains all new Receipt, Minimalist, C
   ].forEach((id) => {
     assert.ok(adminIds.has(id), 'admin.html THEME_LIST missing ' + id);
   });
+});
+
+await test('every occasion has ten newspaper, ten receipt and ten colour designs', () => {
+  const sb = makeSandbox();
+  loadTemplateRuntime(sb);
+  const all = Array.from(sb.THEMES);
+  assert.equal(new Set(all.map((t) => t.id)).size, all.length, 'theme ids must be unique');
+  for (const t of all) assert.match(t.id, /^[a-z0-9-]{1,40}$/);
+  const own = { Birthday: ['bday', 'birthday', 'bd'], Christmas: ['xmas', 'xmas', 'xm'], 'New Year': ['newyear', 'newyear', 'ny'], Valentines: ['valentine', 'valentine', 'vd'] };
+  for (const [cat, [, rc, col]] of Object.entries(own)) {
+    const inCat = all.filter((t) => Array.from(t.cats).includes(cat));
+    assert.equal(inCat.filter((t) => t.id.startsWith('np-')).length, 10, cat + ' newspaper designs');
+    assert.equal(inCat.filter((t) => t.id.startsWith('rc-' + rc + '-')).length, 10, cat + ' receipt designs');
+    assert.equal(inCat.filter((t) => t.id.startsWith(col + '-')).length, 10, cat + ' colour designs');
+  }
 });
 
 console.log('All template tests passed (' + passed + '/' + passed + ').');

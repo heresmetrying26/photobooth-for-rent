@@ -50,7 +50,7 @@
     <key>NSMotionUsageDescription</key>
     <string>photobooth4u uses motion sensors to detect when your 360 booth arm starts and stops spinning.</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>photobooth4u hosts a local Wi-Fi sharing server so guests can scan QR codes to download photos, connects to tethered USB DSLR cameras, and sends photos to Wi-Fi printers on your network.</string>
+    <string>photobooth4u hosts a local Wi-Fi sharing server so guests can scan QR codes to download photos, connects to tethered USB DSLR cameras, and sends photos to Wi-Fi printers on your network. The 360 Arm Camera also talks to a GoPro over the GoPro's own Wi-Fi when you pick it.</string>
     <key>NSBonjourServices</key>
     <array>
         <string>_ipp._tcp</string>

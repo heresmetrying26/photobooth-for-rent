@@ -111,7 +111,13 @@ test('Android Kotlin: EpsonL3210RasterJob geometry, LUTs, nozzle alignment, NetP
     assert.ok(k >= mono && c < 30 && mg < 40 && y < 30, label + ' black = black ink only (K ' + k + ', C/M/Y ' + [c, mg, y] + ')');
   }
   assert.ok(/fun lutFor\(use1440: Boolean, mediaCode: Int\)[\s\S]{0,200}mediaCode == MEDIA_MATTE/.test(jobKt), 'matte tables are chosen by the paper code');
-  assert.ok(/val lut = lutFor\(use1440, cfg\.mediaCode\)/.test(jobKt), 'the job uses lutFor, not the glossy table directly');
+  assert.ok(/val paperLut = [^\n]*else lutFor\(use1440, cfg\.mediaCode\)/.test(jobKt), 'the job uses lutFor, not the glossy table directly');
+  // The Black ink setting (0 = the paper table untouched; not on matte) and the square-pixel placement that keeps Best 1440x720 upright.
+  // Their behaviour is checked on the compiled engine by tools/epson-raster/jvm-sim/PlacementTest.kt.
+  assert.ok(/val lut = if \(matte\) paperLut else withBlackInk\(paperLut, [^\n]*cfg\.blackInk\)/.test(jobKt), 'black ink setting applied to the photo paper table only');
+  assert.ok(/val baseW = aw \/ hx\s+val turn = \(srcW > srcH\) != \(baseW > ah\)/.test(jobKt), 'turning is decided on square pixels, not 1440 dpi dot counts');
+  assert.ok(/blackInk = optJson\.optInt\("blackInk", 0\)\.coerceIn\(0, 100\)/.test(bridgeKt), 'l3210RasterConfig reads blackInk');
+  assert.ok(/fun supportsL3210BlackInk\(\): Boolean = true/.test(bridgeKt), 'supportsL3210BlackInk exposed');
 
   // 1b2. Epson L382 Glossy (e_wf1rre.inf PhotographicHighGloss MI 0x0b) tables: strictly K=0 across all 729 entries, richer CMY, pure 0 white
   for (const [label, expBlack] of [['LUT720_L382_B64', [117, 131, 103, 0]], ['LUT1440_L382_B64', [87, 106, 75, 0]]]) {
@@ -199,7 +205,7 @@ test('Web UI: real L3210 PID 4488 (0x1188), saved-printer auto-upgrade via wifiR
     appendChild(c) { this.children.push(c); },
     classList: { _s: new Set(), toggle(k, v) { if (v) this._s.add(k); else this._s.delete(k); } }
   });
-  const ids = ['wifiOptions', 'wifiOptColor', 'wifiOptColorLbl', 'wifiOptQuality', 'wifiOptQualityLbl', 'wifiOptMedia', 'wifiOptMediaLbl', 'wifiOptMatteHigh', 'wifiOptCanonMode', 'wifiOptCanonModeLbl', 'wifiOptUpdateHint'];
+  const ids = ['wifiOptions', 'wifiOptColor', 'wifiOptColorLbl', 'wifiOptQuality', 'wifiOptQualityLbl', 'wifiOptMedia', 'wifiOptMediaLbl', 'wifiOptMatteHigh', 'wifiOptBlackInkRow', 'wifiOptBlackInk', 'wifiOptBlackInkVal', 'wifiOptBlackInkHint', 'wifiOptCanonMode', 'wifiOptCanonModeLbl', 'wifiOptUpdateHint'];
   const els = Object.fromEntries(ids.map(id => [id, mkEl(id)]));
   const fakeDoc = {
     getElementById: (id) => els[id] || null,
@@ -215,7 +221,7 @@ test('Web UI: real L3210 PID 4488 (0x1188), saved-printer auto-upgrade via wifiR
   const api = new Function(
     'window', 'document', 'localStorage', 'IOS_APP', 'printSize', 'paperFor', 'printerKey', 'printPrefs',
     'stripTwoUp', 'sizedPhoto', 'l8050HiResAvailable', 'wifiNetAvailable', 'WIFI_PRINTER_KEY', 'wifiPrinter', 'wifiDefault',
-    slice + '; return { isEpsonL3210, wifiRelink, wifiOptsUI, getPrinter: () => wifiPrinter, setPrinter: (p) => { wifiPrinter = p; }, getSizeMap: () => wifiSizeMap };'
+    slice + '; return { isEpsonL3210, wifiRelink, wifiOptsUI, wifiOpts, wifiOptsSet, getPrinter: () => wifiPrinter, setPrinter: (p) => { wifiPrinter = p; }, getSizeMap: () => wifiSizeMap };'
   )(fakeWin, fakeDoc, store, false, '4r', () => ({ w: 101.6, h: 152.4 }), () => '4r', { borderless: true, thermalQuality: 'best' },
     () => false, () => false, () => true, () => true, 'pb_wifi_printer', Object.assign({}, staleL3210), Object.assign({}, staleL3210));
 
@@ -258,12 +264,53 @@ test('Web UI: real L3210 PID 4488 (0x1188), saved-printer auto-upgrade via wifiR
   assert.deepEqual(els.wifiOptMedia.children.map(o => o.value), ['photo', 'photol382', 'photopg', 'photosg', 'matte', 'plain'], 'with supportsL3210L382, exposes L382 rich glossy option');
   delete fakeWin.__PBNet.supportsL3210L382;
 
+  // 3c) Black ink slider: only with an APK that has it, on High / Best, not on matte; saved per printer and sent with the print
+  assert.equal(els.wifiOptBlackInkRow.style.display, 'none', 'no Black ink slider on an APK without it');
+  assert.equal('blackInk' in api.wifiOpts(api.getPrinter()), false, 'no blackInk sent to an APK without it');
+  fakeWin.__PBNet.supportsL3210BlackInk = () => true;
+  api.wifiOptsUI();
+  assert.equal(els.wifiOptBlackInkRow.style.display, '', 'slider shown on High 720 + glossy');
+  assert.equal(api.wifiOpts(api.getPrinter()).blackInk, 0, 'starts at 0 (print unchanged)');
+  api.wifiOptsSet(api.getPrinter(), 'blackInk', '50');
+  api.wifiOptsUI();
+  assert.equal(els.wifiOptBlackInk.value, '50', 'slider shows the saved value');
+  assert.equal(api.wifiOpts(api.getPrinter()).blackInk, 50, 'saved value goes to the printer');
+  api.wifiOptsSet(api.getPrinter(), 'media', 'matte');
+  api.wifiOptsUI();
+  assert.equal(els.wifiOptBlackInkRow.style.display, 'none', 'hidden on matte (black ink already)');
+  api.wifiOptsSet(api.getPrinter(), 'media', 'photo');
+  api.wifiOptsSet(api.getPrinter(), 'quality', 'normal');
+  api.wifiOptsUI();
+  assert.equal(els.wifiOptBlackInkRow.style.display, 'none', 'hidden on Normal (other print path)');
+  api.wifiOptsSet(api.getPrinter(), 'quality', 'rbest');
+  fakeWin.__PBNet.supportsL3210L382 = () => true;
+  api.wifiOptsSet(api.getPrinter(), 'media', 'photol382');
+  api.wifiOptsUI();
+  assert.equal(els.wifiOptBlackInkRow.style.display, '', 'shown on Best');
+  assert.match(els.wifiOptBlackInkHint.textContent, /^L382 rich colour makes black from the colour inks/, 'L382 warns about greenish black');
+  delete fakeWin.__PBNet.supportsL3210L382;
+  delete fakeWin.__PBNet.supportsL3210BlackInk;
+
   // 4) Replugged at a new USB bus path after rename ("Epson L3210 Series (USB)" -> "Epson L3210 (USB)") without vid/pid
   const staleNoPid = { ip: 'usb:/dev/bus/usb/001/002', name: 'Epson L3210 Series (USB)', usb: true, escpr: true, epsonL: false, vid: 0, pid: 0 };
   api.setPrinter(staleNoPid);
   api.wifiRelink({ printers: [Object.assign({}, liveL3210, { ip: 'usb:/dev/bus/usb/001/009' })] });
   assert.equal(api.getPrinter().ip, 'usb:/dev/bus/usb/001/009', 'relinks across USB bus path change & display rename');
   assert.equal(api.getPrinter().epsonL, true, 'upgrades epsonL after bus path change');
+});
+
+test('Diagnostics: the print result logs what the Android app reports about an Epson L-series job', () => {
+  const html = assemble().html;
+  const a = html.indexOf('window.__PBNetResult = function (r) {'), b = html.indexOf('window.__PBNetDiag = function (d) {');
+  assert.ok(a > 0 && b > a, 'print result handler found');
+  const lines = [];
+  const fakeWin = { pbDiag: (tag, msg) => lines.push(msg) };
+  const jobs = { j1: { t0: Date.now(), res() {}, rej() {} } };
+  new Function('window', 'wifiJobs', 'showToast', html.slice(a, b))(fakeWin, jobs, () => {});
+  const long = 'Printer after: ' + 'x'.repeat(200);
+  fakeWin.__PBNetResult({ job: 'j1', ok: true, diag: ['Epson job: L3210 raster 1440x720', long] });
+  assert.ok(lines.includes('Epson job: L3210 raster 1440x720'), 'Android line logged');
+  assert.ok(lines.includes(long.slice(0, 148)) && lines.some(l => l.startsWith('(cont.) ')), 'long line split, nothing longer than the log keeps');
 });
 
 test('Python cross-check: all L3210 hybrid borderless and bordered weave schedules cover 100% of rows', () => {

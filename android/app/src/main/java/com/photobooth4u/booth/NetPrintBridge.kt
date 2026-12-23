@@ -37,6 +37,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.Socket
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -137,6 +138,10 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     /** Advertises that this APK includes the calibrated Epson L382 rich glossy (zero-K CMY) LUTs for L3210 printing. */
     @JavascriptInterface
     fun supportsL3210L382(): Boolean = true
+
+    /** Advertises that this APK has the Black ink setting for L3210 High / Best photo prints. */
+    @JavascriptInterface
+    fun supportsL3210BlackInk(): Boolean = true
 
     fun shutdown() {
         stopDiscovery()
@@ -430,6 +435,11 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         } catch (ex: Exception) { "failed: ${ex.message}" } finally { try { conn.close() } catch (_: Exception) {} }
     }
 
+    // How the last USB job went out, for the lines an Epson L-series result sends back to the diagnostics log.
+    @Volatile private var usbLastBytes = 0L
+    @Volatile private var usbLastMs = 0L
+    @Volatile private var usbLastTransport = ""
+
     /** Sends one ESC/P-R job over USB and records the result (bytes, time, error) in the USB report. */
     private fun usbLoggedSend(
         tag: String,
@@ -445,14 +455,19 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 // Record what the printer says about itself (paper out, error) before the job, to explain a later stall.
                 usbLog("printer status before the job: " + (try { usbPortStatus(d) } catch (_: Exception) { "could not read" }))
                 usbLog("transport: plain bulk (direct ESC/P-R)")
+                usbLastTransport = "plain bulk (direct)"
                 usbRawStream(id, drainStale = false) { w -> stream { b, n -> bytes += n; w(b, n) } }
             } else {
                 usbSendEscprStream(d, id) { w -> stream { b, n -> bytes += n; w(b, n) } }
             }
-            usbLog("$tag OK: $bytes bytes in ${System.currentTimeMillis() - t0} ms")
+            usbLastBytes = bytes
+            usbLastMs = System.currentTimeMillis() - t0
+            usbLog("$tag OK: $bytes bytes in $usbLastMs ms")
         } catch (ex: Exception) {
             // After a stall, ask the printer what it reports so the booth and the USB report can say why (nothing is resent: a repeated
             // piece of a half-sent job would print as text).
+            usbLastBytes = bytes
+            usbLastMs = System.currentTimeMillis() - t0
             val st = if (rawBulkOnly) (try { usbPortStatus(d) } catch (_: Exception) { "could not read" }) else null
             usbLog("$tag FAILED after $bytes bytes, ${System.currentTimeMillis() - t0} ms: ${ex.javaClass.simpleName}: ${ex.message}" + (if (st != null) " | printer status now: $st" else ""))
             if (st != null && ex is IllegalStateException) throw IllegalStateException("${ex.message} (Printer reports: $st. Bytes sent: $bytes.)", ex)
@@ -2169,7 +2184,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             borderless = effectiveBl,
             mono = mono,
             adj = adj,
-            l382Color = mediaStr == "photol382"
+            l382Color = mediaStr == "photol382",
+            blackInk = optJson.optInt("blackInk", 0).coerceIn(0, 100)
         )
     }
 
@@ -2372,8 +2388,16 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                     copies: Int, pagesJson: String, optionsJson: String): String {
         pool.execute {
             val r = JSONObject().put("job", job)
+            // Short lines for the booth's diagnostics log. Filled in as the job goes, so a failed one still says how far it got.
+            val diag = mutableListOf<String>()
+            val stats = EpsonL3210RasterJob.JobStats()
+            var dev: UsbDevice? = null
+            var pageSize = "?"
+            var sentOk = false
+            usbLastBytes = 0L; usbLastMs = 0L; usbLastTransport = ""
             try {
                 val d = usbFind(id)
+                dev = d
                 usbEnsure(d)
                 val devId = usbIds[d.deviceName]
                     ?: if (EpsonLModels.match(d) == null) {
@@ -2391,7 +2415,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 val photoMedia = optJson.optString("media", "") == "photo" || borderless
                 val adj = PrintColorAdj.from(optJson)
                 val l8050Cfg = if (model == "L8050") l8050EscprConfig(optJson, borderless, adj, widthMm, heightMm) else null
-                val l3210Cfg = if (model == "L3210") l3210RasterConfig(optJson, borderless, adj, widthMm, heightMm) else null
+                val l3210Cfg = if (model == "L3210") l3210RasterConfig(optJson, borderless, adj, widthMm, heightMm)?.copy(stats = stats) else null
                 val escprCfg = if (l8050Cfg == null && l3210Cfg == null) epsonL360EscprConfig(model, optJson, borderless, photoMedia, adj, widthMm, heightMm) else null
                 if (l8050Cfg != null) {
                     Log.i(TAG, "printEpsonL L8050 cfg: dpi=${l8050Cfg.dpi} bl=${l8050Cfg.borderless} rhv2=${l8050Cfg.rhv2} media=0x%02x q=${l8050Cfg.qualityCode} copies=$copies".format(l8050Cfg.mediaCode))
@@ -2410,10 +2434,12 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                         ?: ""
                 )
                 usbLog("job start: $jobTag pages=${arr.length()} copies=$copyCount")
+                diag.add(epsonLJobLine(model, optJson, l8050Cfg, l3210Cfg, escprCfg, adj))
                 for (i in 0 until arr.length()) {
                     val jpeg = decode(arr.getString(i))
                     val bmp  = android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
                         ?: throw IllegalStateException("Couldn't decode photo for printing.")
+                    pageSize = "${bmp.width}x${bmp.height}"
                     try {
                         for (c in 0 until copyCount) {
                             when {
@@ -2429,16 +2455,77 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                         try { bmp.recycle() } catch (_: Exception) {}
                     }
                 }
+                sentOk = true
                 r.put("ok", true)
             } catch (ex: Exception) {
                 Log.w(TAG, "printEpsonL failed", ex)
                 usbLog("printEpsonL error: ${ex.javaClass.simpleName}: ${ex.message}")
                 r.put("ok", false).put("error", ex.message ?: "Couldn't print to Epson L-series printer.")
             }
+            try {
+                epsonLResultLines(diag, dev, stats, pageSize, widthMm, heightMm, copies.coerceIn(1, 20), sentOk)
+                r.put("diag", JSONArray(diag))
+            } catch (ex: Exception) {
+                Log.w(TAG, "printEpsonL diagnostics", ex)
+            }
             deliver(r)
         }
         return "started"
     }
+
+    /** First diagnostics line of an Epson L-series print: what the printer was asked to do. */
+    private fun epsonLJobLine(
+        model: String,
+        optJson: JSONObject,
+        l8050Cfg: EscprJob.Config?,
+        l3210Cfg: EpsonL3210RasterJob.Config?,
+        escprCfg: EscprJob.Config?,
+        adj: PrintColorAdj
+    ): String {
+        val media = optJson.optString("media", "").ifEmpty { "default" }
+        val quality = optJson.optString("quality", "").ifEmpty { "default" }
+        val how = when {
+            l3210Cfg != null -> "raster ${l3210Cfg.dpiH}x720, paper $media 0x${Integer.toHexString(l3210Cfg.mediaCode)}, borderless ${yesNo(l3210Cfg.borderless)}, " +
+                (if (l3210Cfg.mono) "B&W" else "colour") + ", black ink ${l3210Cfg.blackInk}"
+            else -> (l8050Cfg ?: escprCfg)?.let {
+                "ESC/P-R ${it.dpi} dpi, paper $media 0x${Integer.toHexString(it.mediaCode)}, borderless ${yesNo(it.borderless)}, " + (if (it.mono) "B&W" else "colour")
+            } ?: "paper $media"
+        }
+        val tone = if (adj.isNoop) "" else ", adj b${adj.brightness} r${adj.red} g${adj.green} b${adj.blue}"
+        return "Epson job: $model $how, quality $quality$tone"
+    }
+
+    /** The rest of the lines, after the job: sizes, ink, transport, what the printer reports and which tablet and app sent it. */
+    private fun epsonLResultLines(
+        diag: MutableList<String>,
+        d: UsbDevice?,
+        stats: EpsonL3210RasterJob.JobStats,
+        pageSize: String,
+        widthMm: Double,
+        heightMm: Double,
+        copies: Int,
+        sentOk: Boolean
+    ) {
+        val raster = if (stats.rasterW > 0)
+            ", raster ${stats.rasterW}x${stats.rasterH} dots, turned ${yesNo(stats.turned)}, scale ${"%.3f".format(Locale.US, stats.scale)}, table ${stats.table.ifEmpty { "?" }}"
+        else ""
+        diag.add("Epson sizes: page $pageSize px$raster, paper ${"%.1f".format(Locale.US, widthMm)}x${"%.1f".format(Locale.US, heightMm)} mm, copies $copies")
+        if (sentOk && stats.table.isNotEmpty()) {
+            val k = stats.inkPct
+            diag.add("Epson ink used (avg drop %): C %.1f M %.1f Y %.1f K %.1f".format(Locale.US, k[0], k[1], k[2], k[3]))
+        }
+        val kbps = if (usbLastMs > 0) usbLastBytes / usbLastMs else 0L
+        diag.add("Epson send: ${usbLastBytes / 1024} KB in ${usbLastMs} ms ($kbps KB/s), ${usbLastTransport.ifEmpty { "nothing sent" }}" + (if (sentOk) "" else ", FAILED"))
+        if (d != null) {
+            val status = try { usbPortStatus(d) } catch (_: Exception) { "could not read" }
+            // Only the command list of the printer's ID: the full ID carries the serial number.
+            val cmd = usbIds[d.deviceName]?.let { Regex("CMD:([^;]*)", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1) } ?: "unread"
+            diag.add("Printer after: $status, USB %04x:%04x, CMD %s".format(d.vendorId, d.productId, cmd.take(60)))
+        }
+        diag.add("Tablet: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, app ${appVersionName()}")
+    }
+
+    private fun yesNo(v: Boolean) = if (v) "yes" else "no"
 
     private fun usbName(d: UsbDevice): String {
         // DNP / Citizen dye-sub photo printers (DS-RX1, DS620, DS40, CX-02, CY-02).
@@ -2744,14 +2831,17 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         }
         if (hasEnd4 || !hasD4) {
             usbLog("transport: plain bulk (END4=$hasEnd4, D4=$hasD4)")
+            usbLastTransport = "plain bulk (END4=$hasEnd4, D4=$hasD4)"
             usbRawStream(id, stream = stream)
             return
         }
         usbLog("transport: IEEE-1284.4 CBT")
+        usbLastTransport = "IEEE-1284.4 CBT"
         try {
             usbCbtStream(id, stream)
         } catch (ex: CbtUnavailableException) {
             usbLog("CBT unavailable (${ex.message}); fell back to plain bulk")
+            usbLastTransport = "plain bulk (CBT unavailable)"
             Log.w(TAG, "CBT handshake unavailable ($id): ${ex.message}; falling back to raw bulk")
             usbRawStream(id, stream = stream)
         }

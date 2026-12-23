@@ -21,8 +21,10 @@ New-Item -ItemType Directory -Force (Join-Path $Out 'wrap'), (Join-Path $Out 'cl
 & javac -cp $cp -d (Join-Path $Out 'wrap') (Join-Path $PSScriptRoot 'KtcWrap.java')
 if ($LASTEXITCODE -or -not (Test-Path (Join-Path $Out 'wrap\KtcWrap.class'))) { throw 'javac failed' }
 Remove-Item (Join-Path $Out 'classes\*') -Recurse -Force -ErrorAction SilentlyContinue
-& java -Xss16m -cp ((Join-Path $Out 'wrap') + ';' + $cp) KtcWrap -no-stdlib -nowarn -cp $stdlib -d (Join-Path $Out 'classes') (Join-Path $PSScriptRoot 'Stubs.kt') (Join-Path $PSScriptRoot 'Sim.kt') $engine 2>&1 | Where-Object { $_ -notmatch '^WARNING' }
+& java -Xss16m -cp ((Join-Path $Out 'wrap') + ';' + $cp) KtcWrap -no-stdlib -nowarn -cp $stdlib -d (Join-Path $Out 'classes') (Join-Path $PSScriptRoot 'Stubs.kt') (Join-Path $PSScriptRoot 'Sim.kt') (Join-Path $PSScriptRoot 'PlacementTest.kt') $engine 2>&1 | Where-Object { $_ -notmatch '^WARNING' }
 if (-not (Test-Path (Join-Path $Out 'classes\com'))) { throw 'Kotlin compile failed' }
 $run = (Join-Path $Out 'classes') + ';' + $stdlib
+& java -Xss16m -Xmx3g -cp $run com.photobooth4u.booth.PlacementTest
+if ($LASTEXITCODE) { throw 'PlacementTest failed' }
 & java -Xss16m -Xmx3g -cp $run com.photobooth4u.booth.SimKt (Join-Path $Out 'jobs')
 & java -Xss16m -Xmx3g -cp $run com.photobooth4u.booth.SimKt (Join-Path $Out 'jobs') rand

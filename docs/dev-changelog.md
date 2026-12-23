@@ -4,6 +4,47 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - iPhone GoPro merged into main, not released
+
+- Code is in main; no released iPhone or iPad app has it yet (1.1.125 and 360 Arm Cam 1.0.16 are built without it).
+- When it is released: add the client note below to `NOTES` with the real version number and date, and remove the "not released yet" wording in `public/how-to-360-gopro-android/`, `public/downloads/` and `netlify/lib/support-kb.mjs`.
+
+```js
+  {
+    date: '2026-12-22', title: '360 Arm Cam 1.0.15 for iPhone & iPad: use a GoPro as the 360 camera', for: ['ipad'],
+    items: [
+      '🎥 New: a GoPro can now be the camera of the 360 Arm Cam on an iPhone or iPad. It works with a HERO10 Black or newer (HERO11, HERO12 and HERO13 too). The GoPro records while the arm spins, and when the spin ends the clip is copied to the iPhone or iPad and turned into your 360 video.',
+      '📶 It connects over the GoPro’s own Wi-Fi, because an iPhone or iPad cannot use the GoPro’s USB cable. On the GoPro choose Connections, then Connect Device, then GoPro App. Then join the GoPro’s Wi-Fi in the Settings of your iPhone or iPad, come back to 360 Arm Cam and tap GoPro. A short guide opens the first time, and any time you tap the GoPro message on the screen.',
+      '⚠️ While the iPhone or iPad is on the GoPro’s Wi-Fi, guests cannot scan the QR to download, and it cannot reach your Laptop 360 Desk. Switch back to your normal Wi-Fi to share the video. The screen shows no live picture from the GoPro, so frame the shot on the GoPro’s own screen first.',
+      '🧪 This is new, so please test your iPhone or iPad and GoPro together before an event. On the GoPro choose Video, 1080p at 60 or 120 frames per second with the Standard option, and set Auto Power Off to Never. HERO8 and older, the MAX and the 2024 HERO do not work. The full guide is on our website under Downloads.'
+    ]
+  },
+```
+
+## 2026-12-22 - iOS 360 Arm Cam: GoPro as the 360 camera over the GoPro Wi-Fi (unreleased, branch `gopro-360-ios`; planned tag `spinarm-ios-v1.0.15`; NOT tested on a device or a GoPro)
+
+- **Why:** the Android 360 app got a GoPro lens (1.0.14). A client asked about iOS too; `ios/photobooth4u/SpinArmViewController.swift` had no GoPro code (only the Roving DSLR Bridge talks to a GoPro, for photos).
+- **Change:** `SpinArmViewController` has a fourth lens "GoPro" (`LensChoice.gopro`, 4th segment). New class `SpinGoProCamera` at the end of the file: `open()` (state, info, Video preset group 1000, remember the clips already on the card), `ping()`, `startRecording()` (`shutter/start`, 2 tries), `stopRecording()` (`shutter/stop`, 3 tries 0.8 s apart for the HERO13 stall), `newClipPath()` (media list, up to 12 s), `download()` (to `<name>.part`, then renamed; 3 tries; stall guard 25 s; size must match the announced length). Clip goes to `<pending dir>/360_<time>.mp4` and then through the normal `fileOutput(_:didFinishRecordingTo:...)` path, so render, upload and share are unchanged.
+- **Wi-Fi only, by design:** iPadOS / iOS do not bring up the GoPro USB network, so the device must join the GoPro Wi-Fi (camera: Connections > Connect Device > GoPro App; camera is 10.5.5.9). While joined, the device has no internet: no guest QR share and no Laptop 360 Desk link (the render still happens on the device).
+- **No live picture:** the built-in camera session is stopped and a note panel (`goproPanel`) replaces the preview. Tap it for the guide (`showGoProGuide`, once automatically the first time). Exposure lock and tap-to-focus are off in GoPro mode.
+- **Both targets:** the code is in the shared file, so the standalone `SpinArm360` app (tag `spinarm-ios-v*`) and the main photobooth4u iOS app (its 360 Arm Camera) both get it. Only the standalone app is released for now; the main app gets it on its next iPad release (note for that release). Both `Info.plist` Local Network texts now mention the GoPro.
+- **Checks:** built in CI with the "360 Arm Cam iOS app" workflow (manual run, no release) to prove it compiles. Not run on an iPhone / iPad or with a GoPro.
+- **Known limits:** same as Android for recording (start lags the arm by about 1 s, next spin waits for the copy, clips stay on the card, MAX 2 `.360` files not handled), plus no live picture and no QR share while on the GoPro Wi-Fi.
+- **Website:** `/how-to-360-gopro-android/` now has an iPhone & iPad section; `NOTES` has a "360 Arm Cam 1.0.15 for iPhone & iPad" entry.
+
+---
+
+## 2026-12-23 - Epson L3210 on Android: Best 1440x720 turned upright pages, Black ink setting, print details in the log (branch only, NOT released, NOT test printed)
+
+- **Why (client screenshots, Messenger 2026-12-22, Epson L3210 on an Android tablet):** a landscape layout printed as portrait at Best, right at High 720; black looks greenish; she had picked the L382 rich colour option.
+- **Best 1440x720 bug:** `EpsonL3210RasterJob.stream` compared raw raster dots (`aw > ah`) to decide whether to turn the page. At 1440 dpi `aw` is doubled (6048x4490 borderless 4x6), so every upright page was turned and squashed. Now `placement()` fits in square 720 dpi units (`aw / hx`) and the matrix stretches by `hx` last. The JVM charts never saw it: they feed a source already at raster size.
+- **Black ink (0..100, default 0):** `withBlackInk()` moves dark, nearly neutral nodes of the photo paper table (luminance below 112, chroma below 48) towards the matte table of the same resolution. 0 returns the table itself: the job at 0 matches the previous engine byte for byte apart from the time stamp. Option `blackInk`, capability `supportsL3210BlackInk`, slider under Paper type for High / Best on non-matte paper, with a warning when L382 rich colour (K = 0) is picked. Solid black at 720: C/M/Y/K 39/43/43/36 % average drop level at 0, 0/11/2/70 % at 100. **How it looks on glossy paper is not known until a test print.**
+- **Log:** `printEpsonL` returns `diag` lines (job settings, page and raster size, turned or not, ink per colour, bytes / time / transport, printer port status, USB ids and the CMD list only, tablet and app version); `__PBNetResult` logs them, and the booth logs the page it built and the colour sliders. No pictures, no serial number.
+- **Tests:** `tools/epson-raster/jvm-sim/PlacementTest.kt` (real engine, upright page, both dpi, Black ink), `scripts/test-epson-l3210.mjs`.
+- **Not done:** matching the client's laptop colour settings (needs a driver capture from her laptop). Note that the laptop drivers she named are L382 and the printer is an L3210.
+
+---
+
 ## 2026-12-23 - Releases: Desktop 1.1.201, Android 1.2.121, iPad & iPhone 1.1.125, 360 Arm Cam iOS 1.0.16, 360 Arm Cam Android 1.0.18
 
 - Owner asked for these as new versions, with the 360 video and audio fixes and intro / outro on Android.

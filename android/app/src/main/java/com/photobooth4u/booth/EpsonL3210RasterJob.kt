@@ -49,8 +49,42 @@ object EpsonL3210RasterJob {
         val borderless: Boolean = true,
         val mono: Boolean = false,
         val adj: PrintColorAdj = PrintColorAdj(),
-        val l382Color: Boolean = false
+        val l382Color: Boolean = false,
+        val blackInk: Int = 0,            // 0..100: more black ink, less colour mix, in dark neutral tones (photo paper only)
+        val stats: JobStats? = null       // filled in while the job is built, for the diagnostics log
     )
+
+    /** What a job turned out to be. Numbers only, nothing of the picture itself. */
+    class JobStats {
+        var srcW = 0
+        var srcH = 0
+        var rasterW = 0
+        var rasterH = 0
+        var turned = false
+        var borderless = false
+        var scale = 1f
+        var table = ""
+        val inkPct = FloatArray(4)        // average drop level as % of the largest drop: C, M, Y, K
+    }
+
+    /** Where the page lands on the raster: see [placement]. */
+    internal data class Placement(val turn: Boolean, val scale: Float, val dx: Float, val dy: Float)
+
+    /**
+     * Fits a page of square pixels onto the raster. At 1440x720 a raster dot is half as wide as it is tall, so the fit is worked out
+     * in square 720 dpi units (aw / hx by ah) and the caller stretches the result across by hx. Comparing the raw dot counts instead
+     * made every Best 1440x720 job look wider than tall: an upright page was turned on its side and squashed.
+     */
+    internal fun placement(srcW: Int, srcH: Int, aw: Int, ah: Int, hx: Int, fill: Boolean): Placement {
+        val baseW = aw / hx
+        val turn = (srcW > srcH) != (baseW > ah)
+        val rotW = (if (turn) srcH else srcW).toFloat()
+        val rotH = (if (turn) srcW else srcH).toFloat()
+        val sx = baseW / rotW
+        val sy = ah / rotH
+        val scale = if (fill) max(sx, sy) else min(sx, sy)
+        return Placement(turn, scale, (baseW - rotW * scale) * 0.5f, (ah - rotH * scale) * 0.5f)
+    }
 
     private const val NOZZLES = 59
     private const val PITCH = 4           // 720 / 180 = 4 vertical grid rows per nozzle
@@ -107,6 +141,36 @@ object EpsonL3210RasterJob {
     internal fun lutFor(use1440: Boolean, mediaCode: Int): ByteArray =
         if (mediaCode == MEDIA_MATTE) (if (use1440) lut1440Matte else lut720Matte) else (if (use1440) lut1440 else lut720)
 
+    /**
+     * The Black ink setting (0..100) for photo paper. Photo paper black is mixed from all four inks and can lean green. This moves the
+     * dark, nearly neutral corners of the colour table towards the matte table of the same resolution, which is Epson's own recipe for
+     * black made with black ink. Colours, skin tones and everything from mid grey up stay as they were. 0 returns the table untouched.
+     */
+    internal fun withBlackInk(base: ByteArray, black: ByteArray, blackInk: Int): ByteArray {
+        val k = blackInk.coerceIn(0, 100)
+        if (k == 0) return base
+        val level = intArrayOf(0, 32, 64, 96, 128, 160, 192, 224, 255)
+        val out = base.copyOf()
+        for (i in 0 until 729) {
+            val r = level[i / 81]
+            val g = level[(i / 9) % 9]
+            val b = level[i % 9]
+            val lum = (77 * r + 150 * g + 29 * b) ushr 8
+            val chroma = max(r, max(g, b)) - min(r, min(g, b))
+            val dark = ((112 - lum) * 256 / 80).coerceIn(0, 256)          // full up to luminance 32, none from 112
+            val neutral = ((48 - chroma) * 256 / 32).coerceIn(0, 256)     // full up to chroma 16, none from 48
+            val w = k * ((dark * neutral) shr 8) / 100
+            if (w == 0) continue
+            for (ch in 0 until 4) {
+                val o = i * 4 + ch
+                val from = base[o].toInt() and 0xFF
+                val to = black[o].toInt() and 0xFF
+                out[o] = (from + (to - from) * w / 256).toByte()
+            }
+        }
+        return out
+    }
+
     fun matchPaper(widthMm: Double, heightMm: Double): PaperSpec {
         val s = minOf(widthMm, heightMm)
         val l = maxOf(widthMm, heightMm)
@@ -158,22 +222,17 @@ object EpsonL3210RasterJob {
         val aw = ((if (isBl) paper.sw + 144 else paper.sw - 168)) * hx
         val ah = if (isBl) paper.sh + 170 else paper.sh - 168
 
-        val needRotate = (src.width > src.height) != (aw > ah)
-        if (!needRotate && src.width == aw && src.height == ah && cfg.adj.isNoop) {
+        cfg.stats?.let { it.srcW = src.width; it.srcH = src.height; it.rasterW = aw; it.rasterH = ah; it.borderless = isBl }
+        // A source that is already the raster (the laptop simulator) goes straight through.
+        if (src.width == aw && src.height == ah && cfg.adj.isNoop) {
             return streamRaster(aw, ah, { y, dstRow ->
                 src.getPixels(dstRow, 0, aw, 0, y, aw, 1)
             }, paper, isBl, cfg, writeChunk)
         }
 
-        val rotW = if (needRotate) src.height.toFloat() else src.width.toFloat()
-        val rotH = if (needRotate) src.width.toFloat() else src.height.toFloat()
-
         // Cover-fill for borderless bleed; contain inside 3 mm margins for bordered frames so edges aren't cropped
-        val scale = if (isBl) max(aw.toFloat() / rotW, ah.toFloat() / rotH) else min(aw.toFloat() / rotW, ah.toFloat() / rotH)
-        val drawW = rotW * scale
-        val drawH = rotH * scale
-        val dx = (aw - drawW) * 0.5f
-        val dy = (ah - drawH) * 0.5f
+        val place = placement(src.width, src.height, aw, ah, hx, fill = isBl)
+        cfg.stats?.let { it.turned = place.turn; it.scale = place.scale }
 
         val stripBmp = Bitmap.createBitmap(aw, STRIP_H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(stripBmp)
@@ -191,12 +250,13 @@ object EpsonL3210RasterJob {
                     cachedStripStart = sStart
                     stripBmp.eraseColor(-1) // crisp white background
                     m.reset()
-                    if (needRotate) {
+                    if (place.turn) {
                         m.postRotate(90f)
                         m.postTranslate(src.height.toFloat(), 0f)
                     }
-                    m.postScale(scale, scale)
-                    m.postTranslate(dx, dy - sStart.toFloat())
+                    m.postScale(place.scale, place.scale)
+                    m.postTranslate(place.dx, place.dy - sStart.toFloat())
+                    if (hx != 1) m.postScale(hx.toFloat(), 1f)   // 1440 dpi across, 720 down
                     canvas.drawBitmap(src, m, paint)
                 }
                 stripBmp.getPixels(stripRow, 0, aw, 0, y - sStart, aw, 1)
@@ -227,7 +287,11 @@ object EpsonL3210RasterJob {
         val cols = ((aw + align - 1) / align) * align
         val wb = cols / align
         val top = if (isBl) 166 else 320
-        val lut = lutFor(use1440, cfg.mediaCode).let { if (cfg.l382Color && cfg.mediaCode != MEDIA_MATTE) (if (use1440) lut1440L382 else lut720L382) else it }
+        val matte = cfg.mediaCode == MEDIA_MATTE
+        val useL382 = cfg.l382Color && !matte
+        val paperLut = if (useL382) (if (use1440) lut1440L382 else lut720L382) else lutFor(use1440, cfg.mediaCode)
+        val lut = if (matte) paperLut else withBlackInk(paperLut, if (use1440) lut1440Matte else lut720Matte, cfg.blackInk)
+        val inkSum = LongArray(4)
 
         val w = ChunkWriter(writeChunk)
         writeHeader(w, paper.sw, paper.sh, paper.code, cfg.mediaCode, isBl, use1440, cfg.mono)
@@ -267,6 +331,10 @@ object EpsonL3210RasterJob {
                 var x = if (ltr) 0 else aw - 1
                 val endX = if (ltr) aw else -1
                 val step = if (ltr) 1 else -1
+                var sumC = 0
+                var sumM = 0
+                var sumY = 0
+                var sumK = 0
 
                 while (x != endX) {
                     val px = argbRow[x]
@@ -333,8 +401,16 @@ object EpsonL3210RasterJob {
                     val qK = quantizeAndDiffuse(tK, bx, errCurK, errNxtK, xi, ltr)
 
                     dst[x] = ((qC shl 6) or (qM shl 4) or (qY shl 2) or qK).toByte()
+                    sumC += qC
+                    sumM += qM
+                    sumY += qY
+                    sumK += qK
                     x += step
                 }
+                inkSum[0] += sumC.toLong()
+                inkSum[1] += sumM.toLong()
+                inkSum[2] += sumY.toLong()
+                inkSum[3] += sumK.toLong()
 
                 var tmp = errCurC; errCurC = errNxtC; errNxtC = tmp
                 tmp = errCurM; errCurM = errNxtM; errNxtM = tmp
@@ -445,6 +521,11 @@ object EpsonL3210RasterJob {
 
         writeTrailer(w)
         w.flush()
+        cfg.stats?.let { st ->
+            st.table = (if (matte) "matte" else if (useL382) "L382" else "glossy") + (if (use1440) " 1440" else " 720")
+            val full = 3f * aw * ah
+            for (i in 0 until 4) st.inkPct[i] = inkSum[i] * 100f / full
+        }
         return w.totalBytes
     }
 

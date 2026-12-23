@@ -38128,6 +38128,11 @@
                   <label class="sub-label" style="display:block;margin:6px 0 2px;" id="wifiOptMediaLbl">Paper type</label>
                   <select id="wifiOptMedia" class="printer-input"></select>
                   <button type="button" class="print-size-btn" id="wifiOptMatteHigh" style="display:none;margin:6px 0 0;"></button>
+                  <div id="wifiOptBlackInkRow" style="display:none;margin:6px 0 0;">
+                    <label class="sub-label" style="display:block;margin:0 0 2px;" for="wifiOptBlackInk">Black ink: <span id="wifiOptBlackInkVal">0</span></label>
+                    <input type="range" id="wifiOptBlackInk" min="0" max="100" step="5" value="0" style="width:100%;">
+                    <p class="panel-hint" id="wifiOptBlackInkHint" style="margin:2px 0 0;"></p>
+                  </div>
                   <label class="sub-label" style="display:block;margin:6px 0 2px;" id="wifiOptCanonModeLbl">Canon print language</label>
                   <select id="wifiOptCanonMode" class="printer-input"></select>
                   <label class="sub-label" style="display:block;margin:6px 0 2px;" id="wifiOptEpsonModeLbl">Epson print mode</label>
@@ -72123,6 +72128,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 extraLines.push('Epson job timing' + (lpd ? ' (LPD: built to a file first)' : '') + ': ' + (Number(ji.sendMs) || 0) + 'ms, first data ' + (Number(ji.firstDataMs) || 0) + 'ms, ' + (Number(ji.kbPerSec) || 0) + ' KB/s, ' + (Number(ji.writes) || 0) + ' chunks, printer wait ' + (Number(ji.writeWaitMs) || 0) + 'ms (longest ' + (Number(ji.maxWriteMs) || 0) + 'ms)');
                 extraLines.push('Epson job pauses: longest ' + (Number(ji.maxGapMs) || 0) + 'ms with no data, ' + (Number(ji.gapsOver500ms) || 0) + ' over 0.5s, ' + (Number(ji.gapsOver2s) || 0) + ' over 2s' + (ji.darkPct != null ? '; picture ' + ji.darkPct + '% dark, ' + ji.blackPct + '% pure black' : ''));
               }
+              // Android app: how an Epson L-series print was made (settings, sizes, ink used, transport, printer status, tablet).
+              (Array.isArray(r.diag) ? r.diag.slice(0, 8) : []).forEach(function (line) {
+                const t = String(line || '');
+                if (!t) return;
+                extraLines.push(t.slice(0, 148));
+                if (t.length > 148) extraLines.push('(cont.) ' + t.slice(148, 288));
+              });
               if (r.ink) extraLines.push('Ink: ' + String(r.ink).slice(0, 130));
               if (r.printerReply) extraLines.push('Printer reply: ' + String(r.printerReply).slice(0, 130));
               if (r.jobFileKb) extraLines.push('Print file kept (' + r.jobFileKb + ' KB): Setup > Diagnostics > Share last print file');
@@ -72568,6 +72580,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           return !!((pbNet && typeof pbNet.supportsL3210L382 === 'function' && pbNet.supportsL3210L382()) || (p && p.l3210L382));
         } catch (e) { return false; }
       }
+      // Black ink setting (0-100): the Android app's L3210 engine uses more black ink in dark, neutral tones of a High / Best photo print.
+      function l3210BlackInkAvailable(p) {
+        try {
+          const pbNet = typeof window !== 'undefined' ? window.__PBNet : null;
+          return !!(isEpsonL3210(p) && l3210HiResAvailable(p) && pbNet && typeof pbNet.supportsL3210BlackInk === 'function' && pbNet.supportsL3210BlackInk());
+        } catch (e) { return false; }
+      }
+      function l3210BlackInkOf(p) { return Math.max(0, Math.min(100, Math.round(Number(wifiOptsFor(p).blackInk) || 0))); }
       // L3210-family 4-ink ESC i raster (720/1440 dpi beta) uses 59-nozzle CMYK offsets and must NEVER run on the 6-ink ESC/P-R L8050/L18050, nor when the APK's native Kotlin L3210 engine is present.
       function epsonRasterBetaAllowed(p) {
         return !!(p && p.epsonL && !isEpsonL8050(p) && !(isEpsonL3210(p) && l3210HiResAvailable(p)) && !/\b(L\s?18050|ET-?18100)\b/i.test(String(p.name || '')));
@@ -72821,6 +72841,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (o.quality === 'high720' && !l3210Native && (!isEpsonL8050(p) || !l8050Offer720())) o.quality = isEpsonL8050(p) ? 'high' : '';
         o.thermalQuality = (printPrefs && printPrefs.thermalQuality) || 'best';   // for receipt printers on Wi-Fi / USB
         o.cal = wifiCal;
+        if (l3210BlackInkAvailable(p)) o.blackInk = l3210BlackInkOf(p);
         o.borderless = !!(printPrefs && printPrefs.borderless && window.__PBNet) && !(epsonLBorderlessModel(p) && !epsonLBorderlessOk(printSize));   // not on paper this Epson cannot print borderless
         // Lightness / colour correction is already in the page (printAdjust); the printer code must not add it again.
         o.brightness = 0; o.red = 0; o.green = 0; o.blue = 0; o.hue = 0; o.sat = 0;
@@ -72903,6 +72924,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         fill('wifiOptColor', 'wifiOptColorLbl', colorCh, 'color');
         fill('wifiOptQuality', 'wifiOptQualityLbl', qualCh, 'quality');
         fill('wifiOptMedia', 'wifiOptMediaLbl', mediaCh, 'media');
+        // Black ink: L3210 High / Best only (Normal and Draft print through another path), and not on matte, which is black ink already.
+        try {
+          const row = document.getElementById('wifiOptBlackInkRow');
+          if (row) {
+            const q = p ? wifiOptEff(p, 'quality') : '', med = p ? wifiOptEff(p, 'media') : '';
+            const show = !!p && l3210BlackInkAvailable(p) && (q === 'high720' || q === 'rbest') && med !== 'matte';
+            row.style.display = show ? '' : 'none';
+            if (show) {
+              const v = l3210BlackInkOf(p);
+              document.getElementById('wifiOptBlackInk').value = String(v);
+              document.getElementById('wifiOptBlackInkVal').textContent = String(v);
+              document.getElementById('wifiOptBlackInkHint').textContent = (med === 'photol382' ? 'L382 rich colour makes black from the colour inks, so black can look greenish. ' : '')
+                + '0 = normal. If black looks greenish or weak, try 50, print one, then adjust. Skin and bright colours stay as they are.';
+            }
+          }
+        } catch (e) { }
         // One tap for "Epson Matte + the best quality" (what the Epson driver calls Matte + High): an Epson L-series with a matte paper type.
         try {
           const mh = document.getElementById('wifiOptMatteHigh');
@@ -73645,9 +73682,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const el = document.getElementById(id);
           if (el) el.addEventListener('change', () => {
             wifiOptsSet(wifiPrinter, key, el.value);          // saved for this printer only
-            if (key === 'escprStyle') { try { wifiOptsUI(); } catch (e) { } }   // the Quality list differs between the two modes
+            // the Quality list differs between the two Epson modes; the Black ink slider depends on quality and paper
+            if (key === 'escprStyle' || key === 'quality' || key === 'media') { try { wifiOptsUI(); } catch (e) { } }
           });
         });
+        const blackInkEl = document.getElementById('wifiOptBlackInk');
+        if (blackInkEl) {
+          blackInkEl.addEventListener('input', () => { document.getElementById('wifiOptBlackInkVal').textContent = blackInkEl.value; });
+          blackInkEl.addEventListener('change', () => wifiOptsSet(wifiPrinter, 'blackInk', blackInkEl.value));
+        }
         // iPad: a few seconds after the app opens, every saved printer that is still a "receipt printer" is asked over IPP / LPD / ESC/P-R whether it is
         // really a photo printer, so the first photo of the event does not go to it as receipt data.
         if (IOS_APP) setTimeout(() => {
@@ -74186,6 +74229,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             : (!epsonLBorderlessModel(p) || blList.some(([w, h]) => Math.abs(Math.min(paper.w, paper.h) - w) <= 3.5 && Math.abs(Math.max(paper.w, paper.h) - h) <= 4));
           const isBl = !!(p.borderless && (wo.borderless !== false) && blPaperOk);
           const epsonLOpts = Object.assign({}, wo, { borderless: isBl });
+          try {   // for the diagnostics log: the page the booth made and the colour changes already in it
+            const c0 = all[0] || {};
+            const adj = hasColorAdj() ? ['brightness', 'red', 'green', 'blue', 'hue', 'sat', 'face', 'warm'].filter(k => colorAdj[k]).map(k => k + ' ' + colorAdj[k]).join(', ') : 'off';
+            if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', ('Epson L page: ' + (c0.width || 0) + 'x' + (c0.height || 0) + 'px at ' + (c0._pbDpi || '?') + ' dpi' + (c0._pbTurned ? ', design turned to fit' : '') + ', colour sliders: ' + adj).slice(0, 148));
+          } catch (e) { }
           await wifiJob(id => window.__PBNet.printEpsonL(id, p.ip, paper.w, paper.h, packL.copies, JSON.stringify(packL.pics), JSON.stringify(epsonLOpts)), packL.ms);
           return;
         }
@@ -74250,12 +74298,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             // iPad + L8050 on 4x6 sends Epson's own driver job (unless "older plain job" is chosen): Draft 360 dpi, Normal and High 720 dpi.
             const is4x6 = Math.abs(Math.min(paper.w, hMm) - 101.6) <= 1.5 && Math.abs(Math.max(paper.w, hMm) - 152.4) <= 1.5;
             const drvJob = iosEscprDriverJob(wifiPrinter) && o.escprStyle !== 'rgb' && (is4x6 || l8050OtherDriverSheet(paper));
-            const dpiTxt = drvJob ? (qua === 'draft' ? '360' : '720') + ' (Epson driver job)' : (isEpsonL8050(wifiPrinter) || (wifiPrinter && wifiPrinter.epsonL)) ? (qua === 'high720' ? '720' : '360') : String(dpi);
+            const dpiTxt = drvJob ? (qua === 'draft' ? '360' : '720') + ' (Epson driver job)' : (qua === 'rbest' && l3210HiResAvailable(wifiPrinter) && isEpsonL3210(wifiPrinter)) ? '1440\u00d7720' : (isEpsonL8050(wifiPrinter) || (wifiPrinter && wifiPrinter.epsonL)) ? (qua === 'high720' ? '720' : '360') : String(dpi);
             const ver = (window.__PB && window.__PB.desktop && window.__PB.desktop.v) ? String(window.__PB.desktop.v) : '';
             const dev = (typeof IOS_APP !== 'undefined' && IOS_APP) ? 'iPad app' : (/Android/i.test(navigator.userAgent) ? 'Android app' : 'laptop');
             g.font = Math.round(u * 3.4) + 'px sans-serif';
             g.fillText('Paper setting: ' + (mNames[med] || med || 'printer default') + ' \u00b7 Quality: ' + (qNames[qua] || qua || 'printer default') + ' \u00b7 ' + dpiTxt + ' dpi', cv.width / 2, cv.height * 0.685);
-            g.fillText('Borderless: ' + (o.borderless ? 'on' : 'off') + ' \u00b7 Colour: ' + (o.color === 'mono' ? 'B&W' : 'colour') + ' \u00b7 ' + dev + (ver ? ' ' + ver : ''), cv.width / 2, cv.height * 0.725);
+            g.fillText('Borderless: ' + (o.borderless ? 'on' : 'off') + ' \u00b7 Colour: ' + (o.color === 'mono' ? 'B&W' : 'colour') + (o.blackInk ? ' \u00b7 Black ink ' + o.blackInk : '') + ' \u00b7 ' + dev + (ver ? ' ' + ver : ''), cv.width / 2, cv.height * 0.725);
             g.font = Math.round(u * 5) + 'px sans-serif';
           } catch (e) { }
           g.fillText('Check the border is not cut off', cv.width / 2, cv.height * 0.77);

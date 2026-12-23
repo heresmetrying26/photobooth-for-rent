@@ -334,37 +334,29 @@ object SpinRenderer {
                 }
             }
         } else {
+            // Slow only a short highlight in the middle of the recording (35% lead-in, 30% slow, 35% tail), so the
+            // video is not one long slow motion. Very short clips are slowed whole.
+            fun highlight(edgeRate: Double, slowRate: Double) {
+                if (usableDur < 1.4) {
+                    segs.add(OutSegment(usableDur / 0.50, 0.0, usableDur, 0.5, true))
+                    return
+                }
+                val t1 = usableDur * 0.35
+                val t2 = usableDur * 0.65
+                segs.add(OutSegment(t1 / edgeRate, 0.0, t1, edgeRate, false))
+                segs.add(OutSegment((t2 - t1) / slowRate, t1, t2, slowRate, true))
+                segs.add(OutSegment((usableDur - t2) / edgeRate, t2, usableDur, edgeRate, false))
+            }
             when (motion) {
                 MotionPreset.ORIGINAL -> segs.add(OutSegment(usableDur, 0.0, usableDur, 1.0, false))
-                MotionPreset.SLOW_MO -> segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5, true))
-                MotionPreset.SUPER_SLOW -> segs.add(OutSegment(usableDur * 4.0, 0.0, usableDur, 0.25, true))
-                MotionPreset.SPEED_RAMP -> {
-                    if (usableDur < 1.4) {
-                        segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5, true))
-                    } else {
-                        val t1 = usableDur * 0.22
-                        val t2 = usableDur * 0.78
-                        segs.add(OutSegment(t1 / 2.0, 0.0, t1, 2.0, false))
-                        segs.add(OutSegment((t2 - t1) / 0.50, t1, t2, 0.50, true))
-                        segs.add(OutSegment((usableDur - t2) / 2.0, t2, usableDur, 2.0, false))
-                    }
-                }
-                MotionPreset.FAST_SLOW_FAST -> {
-                    if (usableDur < 1.4) {
-                        segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5, true))
-                    } else {
-                        val t1 = usableDur * 0.22
-                        val t2 = usableDur * 0.78
-                        segs.add(OutSegment(t1 / 2.0, 0.0, t1, 2.0, false))
-                        segs.add(OutSegment((t2 - t1) / 0.50, t1, t2, 0.50, true))
-                        segs.add(OutSegment((usableDur - t2) / 2.0, t2, usableDur, 2.0, false))
-                    }
-                }
+                MotionPreset.SLOW_MO -> highlight(1.0, 0.5)
+                MotionPreset.SUPER_SLOW -> highlight(1.0, 0.25)
+                MotionPreset.SPEED_RAMP, MotionPreset.FAST_SLOW_FAST -> highlight(2.0, 0.5)
                 MotionPreset.FAST_THEN_SLOW -> {
                     if (usableDur < 1.4) {
                         segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5, true))
                     } else {
-                        val t1 = usableDur * 0.28
+                        val t1 = usableDur * 0.65
                         segs.add(OutSegment(t1 / 2.0, 0.0, t1, 2.0, false))
                         segs.add(OutSegment((usableDur - t1) / 0.50, t1, usableDur, 0.50, true))
                     }

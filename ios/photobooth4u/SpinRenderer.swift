@@ -264,6 +264,20 @@ final class SpinRenderer {
             }
 
             var segs: [SegSpec] = []
+            // Slow only a short highlight in the middle of the recording (35% lead-in, 30% slow, 35% tail), so the
+            // video is not one long slow motion. Very short clips are slowed whole.
+            func addHighlight(edgeRate: Double, slowRate: Double) {
+                if usedSec < 1.4 {
+                    segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec / 0.50, rate: 0.5, isHeroSlow: true))
+                    return
+                }
+                let p1 = usedSec * 0.35
+                let p2 = usedSec * 0.30
+                let p3 = usedSec - p1 - p2
+                segs.append(SegSpec(srcOffset: 0.0, srcDur: p1, outDur: p1 / edgeRate, rate: edgeRate, isHeroSlow: false))
+                segs.append(SegSpec(srcOffset: p1, srcDur: p2, outDur: p2 / slowRate, rate: slowRate, isHeroSlow: true))
+                segs.append(SegSpec(srcOffset: p1 + p2, srcDur: p3, outDur: p3 / edgeRate, rate: edgeRate, isHeroSlow: false))
+            }
             if isCustomPreset && !look.rates.isEmpty {
                 let clean = look.rates.map { max(0.20, min(4.0, $0)) }
                 let part = usedSec / Double(clean.count)
@@ -275,36 +289,16 @@ final class SpinRenderer {
                 case .original:
                     segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec, rate: 1.0, isHeroSlow: false))
                 case .slowMo:
-                    segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 2.0, rate: 0.5, isHeroSlow: true))
+                    addHighlight(edgeRate: 1.0, slowRate: 0.5)
                 case .superSlow:
-                    segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 4.0, rate: 0.25, isHeroSlow: true))
-                case .speedRamp:
-                    if usedSec < 1.4 {
-                        segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 2.0, rate: 0.5, isHeroSlow: true))
-                    } else {
-                        let p1 = usedSec * 0.22
-                        let p2 = usedSec * 0.56
-                        let p3 = max(0.2, usedSec - p1 - p2)
-                        segs.append(SegSpec(srcOffset: 0.0, srcDur: p1, outDur: p1 / 2.0, rate: 2.0, isHeroSlow: false))
-                        segs.append(SegSpec(srcOffset: p1, srcDur: p2, outDur: p2 / 0.50, rate: 0.50, isHeroSlow: true))
-                        segs.append(SegSpec(srcOffset: p1 + p2, srcDur: p3, outDur: p3 / 2.0, rate: 2.0, isHeroSlow: false))
-                    }
-                case .fastSlowFast:
-                    if usedSec < 1.4 {
-                        segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 2.0, rate: 0.5, isHeroSlow: true))
-                    } else {
-                        let p1 = usedSec * 0.22
-                        let p2 = usedSec * 0.56
-                        let p3 = max(0.2, usedSec - p1 - p2)
-                        segs.append(SegSpec(srcOffset: 0.0, srcDur: p1, outDur: p1 / 2.0, rate: 2.0, isHeroSlow: false))
-                        segs.append(SegSpec(srcOffset: p1, srcDur: p2, outDur: p2 / 0.50, rate: 0.50, isHeroSlow: true))
-                        segs.append(SegSpec(srcOffset: p1 + p2, srcDur: p3, outDur: p3 / 2.0, rate: 2.0, isHeroSlow: false))
-                    }
+                    addHighlight(edgeRate: 1.0, slowRate: 0.25)
+                case .speedRamp, .fastSlowFast:
+                    addHighlight(edgeRate: 2.0, slowRate: 0.5)
                 case .fastThenSlow:
                     if usedSec < 1.4 {
                         segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 2.0, rate: 0.5, isHeroSlow: true))
                     } else {
-                        let p1 = usedSec * 0.28
+                        let p1 = usedSec * 0.65
                         let p2 = max(0.2, usedSec - p1)
                         segs.append(SegSpec(srcOffset: 0.0, srcDur: p1, outDur: p1 / 2.0, rate: 2.0, isHeroSlow: false))
                         segs.append(SegSpec(srcOffset: p1, srcDur: p2, outDur: p2 / 0.50, rate: 0.50, isHeroSlow: true))

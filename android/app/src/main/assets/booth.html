@@ -54429,6 +54429,18 @@ async function encodeMp4(framesObj, opts) {
       // asked to start live view again (a Canon often leaves live view after a photo or a camera timeout), and only if that
       // does not help the booth reconnects.
       const USB_HELPER_KICK_MS = 3500, USB_HELPER_SHOW_MS = 4500, USB_HELPER_STALL_MS = 15000;
+      // Between guests the camera stays on for a few minutes (camBusyHold) so it never has to reopen, while the result or the
+      // welcome screen covers its picture. Nobody sees it then, yet a 2-core laptop was reading and drawing ~17 pictures a
+      // second. True only when one of those two screens covers the booth and nothing else needs the picture.
+      function usbLiveUnseen() {
+        try {
+          if (!DESKTOP || PHOTOMAN_APP || usbCam.shooting || flowBusy || state === 'capturing') return false;
+          if (state !== 'result' && !isWelcomeCoveringCamera()) return false;   // a welcome screen that shows the camera is not covering it
+          if (!tabSetup.classList.contains('hidden') || guestOpen() || fx.hands !== 'off') return false;
+          if ((deskOverlay && !deskOverlay.hidden) || deskPhotomanWinOpen) return false;
+          return !(typeof vgIsOpen === 'function' && vgIsOpen());
+        } catch (e) { return false; }
+      }
       async function usbLiveLoop(gen) {
         let fails = 0;
         const helper = usbIsHelper();
@@ -54451,7 +54463,7 @@ async function encodeMp4(framesObj, opts) {
             const blob = await (pre || usbCam.camera.capturePreviewAsBlob());
             if (usbCam.sleeping) continue;   // live view was switched off while this picture was on its way
             const arrived = performance.now();
-            if (helper && usbCam.gen === gen && !usbCam.shooting && !usbCam.holdLive && !usbCam.shotsDone) { ahead = usbCam.camera.capturePreviewAsBlob(); aheadAt = performance.now(); ahead.catch(function () { }); }
+            if (helper && usbCam.gen === gen && !usbCam.shooting && !usbCam.holdLive && !usbCam.shotsDone && !usbLiveUnseen()) { ahead = usbCam.camera.capturePreviewAsBlob(); aheadAt = performance.now(); ahead.catch(function () { }); }
             const bmp = await createImageBitmap(blob);
             if (usbCam.gen !== gen) { bmp.close(); return; }
             usbCam.rawW = bmp.width; usbCam.rawH = bmp.height;
@@ -54485,7 +54497,8 @@ async function encodeMp4(framesObj, opts) {
             const minGap = (typeof vgIsOpen === 'function' && vgIsOpen()) ? 33 : 55;
             const gapMs = prevArrive ? arrived - prevArrive : minGap;
             prevArrive = arrived;
-            if (helper) {
+            const covered = helper && usbLiveUnseen();   // nobody can see this picture
+            if (helper && !covered) {
               lvs.n++; lvs.rt += arrived - issuedAt; lvs.dec += performance.now() - arrived;
               const lvEl = performance.now() - lvs.t0;
               if (lvEl >= lvs.nextMs) {
@@ -54494,6 +54507,14 @@ async function encodeMp4(framesObj, opts) {
               }
             }
             await new Promise(r => setTimeout(r, helper ? Math.max(0, minGap - gapMs) : 33));
+            // Nobody can see it (usbLiveUnseen): wait about a second before the next picture, looking every 100 ms so the live
+            // view is back at full speed as soon as something needs it.
+            if (covered) {
+              const held = performance.now();
+              ahead = null;
+              while (usbCam.active && usbCam.gen === gen && performance.now() - held < 1000 && usbLiveUnseen()) await new Promise(r => setTimeout(r, 100));
+              lvs.t0 += performance.now() - issuedAt; prevArrive = 0;   // this round is left out of the live view speed figures
+            }
           } catch (err) {
             ahead = null;   // a failed round: start the next one fresh
             // This loop was stopped meanwhile (the camera was replaced or reported lost): not a new failure.
@@ -59452,6 +59473,57 @@ async function encodeMp4(framesObj, opts) {
         return 1;
       }
 
+      // The between-photos draw (camQPrewarm) does the clean-up on a second processor core: the same function on the same
+      // pixels, so the same photo, without holding the screen. Laptop app only. A photo needed before its turn comes back,
+      // or on a computer where this can't start, is cleaned on the spot as before.
+      var camQBgOn = false, camQBg = null, camQBgSeq = 0;
+      function camQBgWorker() {
+        if (camQBg !== null) return camQBg;
+        try {
+          if (typeof DESKTOP === 'undefined' || !DESKTOP || typeof Worker !== 'function') return (camQBg = false);
+          const src = 'var clean = ' + pbCleanPixels.toString() + ';\n' +
+            'onmessage = function (e) { var m = e.data; try { clean(new Uint8ClampedArray(m.buf), m.w, m.h, m.mode, m.denoise, m.tune); postMessage({ id: m.id, buf: m.buf }, [m.buf]); } catch (err) { postMessage({ id: m.id }); } };';
+          const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+          w.jobs = new Map();
+          w.onmessage = function (e) { camQBgDone(w, e.data); };
+          w.onerror = function () { camQBg = false; w.jobs.clear(); try { w.terminate(); } catch (e2) { } };
+          return (camQBg = w);
+        } catch (e) { return (camQBg = false); }
+      }
+      // Hands one box's pixels over. False if it can't, and the caller cleans them itself.
+      function camQBgSend(img, cache, key, out, id, mode, denoise, tune) {
+        const w = camQBgWorker(); if (!w) return false;
+        try {
+          const job = { id: ++camQBgSeq, img: img, cache: cache, key: key, out: out };
+          w.postMessage({ id: job.id, buf: id.data.buffer, w: id.width, h: id.height, mode: mode, denoise: denoise, tune: tune }, [id.data.buffer]);
+          w.jobs.set(job.id, job);
+          (img._cqPending || (img._cqPending = new Map())).set(key, job);
+          return true;
+        } catch (e) { return false; }
+      }
+      function camQBgDone(w, m) {
+        const job = w.jobs.get(m.id); if (!job) return;
+        w.jobs.delete(m.id);
+        const img = job.img;
+        if (img._cqPending && img._cqPending.get(job.key) === job) img._cqPending.delete(job.key);
+        try {
+          // Thrown away if the photo was changed or released, or was already cleaned on the spot, in the meantime.
+          if (m.buf && img._cqCache === job.cache && !job.cache.has(job.key)) {
+            job.out.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(m.buf), job.out.width, job.out.height), 0, 0);
+            camQCachePut(job.cache, job.key, job.out);
+          } else { job.out.width = 0; job.out.height = 0; }
+        } catch (e) { }
+      }
+      function camQCachePut(cache, key, out) {
+        if (cache.size >= 8) {
+          const oldestKey = cache.keys().next().value;
+          const oldestCv = cache.get(oldestKey);
+          if (oldestCv) { try { oldestCv.width = 0; oldestCv.height = 0; } catch (e) { } }
+          cache.delete(oldestKey);
+        }
+        cache.set(key, out);
+      }
+
       // The part of a photo that goes in one box, shrunk to the box's own pixel size (halving steps) and cleaned. Cached per shot.
       // Returns null when the photo should be drawn the ordinary way (classic mode, or nothing to gain).
       function camQTile(p, ctx, img, sx, sy, sw, sh, w, h) {
@@ -59465,6 +59537,8 @@ async function encodeMp4(framesObj, opts) {
         const key = [Math.round(sx), Math.round(sy), Math.round(sw), Math.round(sh), tw, th, mode, dk].join(',');
         const cache = img._cqCache || (img._cqCache = new Map());
         if (cache.has(key)) return cache.get(key);
+        const waiting = camQBgOn && img._cqPending && img._cqPending.get(key);
+        if (waiting && waiting.cache === cache) return waiting.out;   // the same box twice in one layout
         let cur = img, cx = sx, cy = sy, cw = sw, ch = sh;
         const releaseRealCanvas = function (cv) {
           if (cv && cv !== img && typeof HTMLCanvasElement !== 'undefined' && cv instanceof HTMLCanvasElement) {
@@ -59493,7 +59567,10 @@ async function encodeMp4(framesObj, opts) {
             // enlarged photo has no grain to remove (the average would only soften it) and a huge box makes the clean-up slow.
             // Sharpening runs in every case: it is what makes a photo look crisp on paper.
             const tune = dk === 1 ? p.tune : Object.assign({}, p.tune, { denoise: p.tune.denoise.map(function (v) { return v * dk; }) });
-            pbCleanPixels(id.data, tw, th, mode, dk > 0 && ratio >= 1 && tw * th <= 2600000, tune); ox.putImageData(id, 0, 0);
+            const denoise = dk > 0 && ratio >= 1 && tw * th <= 2600000;
+            // Between photos: handed to the second core, and kept once it comes back. The off-screen draw is thrown away anyway.
+            if (camQBgOn && camQBgSend(img, cache, key, out, id, mode, denoise, tune)) return out;
+            pbCleanPixels(id.data, tw, th, mode, denoise, tune); ox.putImageData(id, 0, 0);
             const ms = Math.round(performance.now() - c0);
             // A laptop too slow for the clean-up (one box taking over 1.5 s) drops it for the rest of the session, so guests never
             // wait; the stepwise shrink stays. Logged in the camera log; the Camera menu note says so.
@@ -59505,13 +59582,7 @@ async function encodeMp4(framesObj, opts) {
             }
           } catch (e) { }
         }
-        if (cache.size >= 8) {
-          const oldestKey = cache.keys().next().value;
-          const oldestCv = cache.get(oldestKey);
-          if (oldestCv) { try { oldestCv.width = 0; oldestCv.height = 0; } catch (e) { } }
-          cache.delete(oldestKey);
-        }
-        cache.set(key, out);
+        camQCachePut(cache, key, out);
         return out;
       }
 
@@ -59554,8 +59625,10 @@ async function encodeMp4(framesObj, opts) {
         } catch (e) { }
       }
 
-      // Between photos the layout is drawn once off-screen, so each photo's clean-up (cached) is done while the guests pose
+      // Between photos the layout is run once off-screen, so each photo's clean-up (cached) is done while the guests pose
       // for the next one, not while the result screen waits. The last photo is left: the result screen draws it right away.
+      // For your own frame (myframe) nothing is painted (_tilesOnly): only each photo's box is worked out and cleaned, because
+      // painting the whole print-size page just to throw it away froze a 2-core laptop for about a second after every photo.
       function camQPrewarm(p, finalShot) {
         if (finalShot || !p || p.cleanMode() === 'off') return;
         setTimeout(function () {
@@ -59564,10 +59637,13 @@ async function encodeMp4(framesObj, opts) {
             if (!Array.isArray(shotCanvases) || !shotCanvases.some(function (s) { return s && s._cq === p.id; })) return;
             const t0 = performance.now();
             cv._hiRes = true;
+            cv._tilesOnly = currentLayout === 'myframe';
+            camQBgOn = true;
             composeCanvas(currentLayout, cv, shotCanvases);
             usbLog(p.id + '-prewarm', { ms: Math.round(performance.now() - t0), w: cv.width, h: cv.height });
           } catch (e) { }
           finally {
+            camQBgOn = false;
             try { cv.width = 0; cv.height = 0; } catch (e2) { }
           }
         }, 120);
@@ -65595,8 +65671,9 @@ async function encodeMp4(framesObj, opts) {
         }
         if (img && img._cq && CAM_Q[img._cq] && !BOX_PROBE) {
           var nt = null; try { nt = camQTile(CAM_Q[img._cq], ctx, img, sx, sy, sw, sh, w, h); } catch (e) { nt = null; }
-          if (nt && nt.width && nt.height) { ctx.drawImage(nt, 0, 0, nt.width, nt.height, x, y, w, h); return; }
+          if (nt && nt.width && nt.height) { if (!ctx.canvas._tilesOnly) ctx.drawImage(nt, 0, 0, nt.width, nt.height, x, y, w, h); return; }
         }
+        if (ctx.canvas && ctx.canvas._tilesOnly) return;   // between photos: nothing is painted (see camQPrewarm)
         // Stepped halving shrink for high-res shots drawn into smaller output/receipt boxes (avoids 1-step aliasing).
         if (!BOX_PROBE && !img._slotNo && (receiptPrintGrey || isOutputTarget(ctx.canvas) || (ctx.canvas && ctx.canvas._stepShrink))) {
           let k = 1; try { const m = ctx.getTransform(); k = Math.hypot(m.a, m.b) || 1; } catch (e) { }
@@ -142449,9 +142526,10 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
               }
               drawImageCover(c2, shot, -drawW / 2 - e, -drawH / 2 - e, drawW + 2 * e, drawH + 2 * e);
             }
-            else { c2.fillStyle = '#e8e2d8'; c2.fillRect(-drawW / 2 - e, -drawH / 2 - e, drawW + 2 * e, drawH + 2 * e); }
+            else if (!(c2.canvas && c2.canvas._tilesOnly)) { c2.fillStyle = '#e8e2d8'; c2.fillRect(-drawW / 2 - e, -drawH / 2 - e, drawW + 2 * e, drawH + 2 * e); }
             c2.restore();
           };
+          if (ctx.canvas && ctx.canvas._tilesOnly) { paint(ctx, x, y); return; }   // only this window's photo is wanted
           if (!mask) {
             paint(ctx, x, y);
             if (onTop && shot && typeof shot._shotIndex === 'number' && !BOX_PROBE && (ctx.canvas === previewCanvas || (ctx.canvas && ctx.canvas._recordSlots))) {
@@ -142491,6 +142569,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         };
         var order = spotOrder(f);
         order.forEach(function (i) { if (!f.spots[i].top) drawSpot(i, false); });
+        if (ctx.canvas && ctx.canvas._tilesOnly) { order.forEach(function (i) { if (f.spots[i].top) drawSpot(i, true); }); return; }
         ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = fast ? 'medium' : 'high';
         if (art) ctx.drawImage(art.punched, x, y, w, h);
         else { ctx.save(); ctx.strokeStyle = '#999'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); ctx.restore(); }
@@ -142520,6 +142599,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           ctx = targetCanvas.getContext('2d');
           ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
           ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = fast ? 'medium' : 'high';
+          if (targetCanvas._tilesOnly) { if (f) drawFrameInto(ctx, f, 0, 0, W, H, shots, drawOpts); return targetCanvas; }
           ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
           if (f) drawFrameInto(ctx, f, 0, 0, W, H, shots, drawOpts);
         } else {
@@ -149154,7 +149234,16 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
       var t = 0;
       function later() { clearTimeout(t); t = setTimeout(nameControls, 600); }
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later); else later();
-      try { var setupTab = document.getElementById('tabSetup'); if (setupTab) new MutationObserver(later).observe(setupTab, { childList: true, subtree: true }); } catch (e) { }
+      // Setup is hidden while guests use the booth. What changes then is labelled when Setup is next shown, so a slow laptop
+      // is not re-labelling a hidden screen during sessions.
+      try {
+        var setupTab = document.getElementById('tabSetup'), stale = false;
+        if (setupTab) {
+          new MutationObserver(function () { if (setupTab.classList.contains('hidden')) stale = true; else later(); }).observe(setupTab, { childList: true, subtree: true });
+          // Run directly, not through later(): Setup's own status lines change twice a second and would keep postponing it.
+          new MutationObserver(function () { if (stale && !setupTab.classList.contains('hidden')) { stale = false; setTimeout(nameControls, 600); } }).observe(setupTab, { attributes: true, attributeFilter: ['class'] });
+        }
+      } catch (e) { }
     })();
   </script>
   <script>

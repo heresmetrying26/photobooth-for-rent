@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - Surface Pro 5 lag, part 3: hidden live view slowed, between-photos prep without painting the page, Setup labels wait
+
+- `usbLiveUnseen()` (laptop app): while the result screen or a plain welcome screen covers the booth and nothing else needs the picture (guest screen, video guestbook, desk, wave/smile, Setup, countdown), live view drops to about one picture a second, polled every 100 ms so it is back at once. Full speed returned in about 0.2 s after a tap.
+- `camQPrewarm`: on `myframe` the throwaway canvas is `_tilesOnly`, so only each photo's box is worked out and cleaned; the print-size page is no longer painted. `pbCleanPixels` runs in a blob Worker (`camQBgSend` / `camQBgDone`), with the old on-the-spot path for anything needed first or if the worker can't start. A worker result is dropped if the photo's cache was cleared meanwhile. Other layouts still paint the page and only move the clean-up.
+- `nameControls`: Setup changes made while Setup is hidden are labelled when it is next shown.
+- Measured in headless Chrome, 2 cores, no GPU, posing as the laptop app with a stand-in camera: saved layout, solo photos, GIF and print job byte-identical before and after. Per-photo prep 0.7-0.9 s to 0.15-0.23 s; freezes during a countdown run 4.1 s to 2.3 s in total; result screen 42% to 9% of a core; welcome after a guest 40% to 20%; printing and GIF 75% to 34%.
+- Unknown: not run on a real Surface or Nikon, Windows `smoke-test.ps1` not run, video not compared.
+
 ## 2026-12-23 - Surface Pro 5 lag, part 2: still welcome screen, nothing animating behind the desk, GIF waits for the next guest
 
 - Welcome under the Photographer desk: `syncBoothAttractAnimations` treats the desk as covering (`pbDeskCoversBooth`), and `body.pb-desk-over` hides `#welcomeOverlay` (the CSS float/sheen kept compositing under the opaque desk). The guest window is untouched.

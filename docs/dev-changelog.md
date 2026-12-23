@@ -10,6 +10,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - Measured in headless Chrome, 2 cores, no GPU, posing as the laptop app: longest freeze per tap on a new photo 0.3-0.5 s before, 0.09-0.15 s after (300 photos queued). Portrait and EXIF-rotated photos come out the same size and the right way up. Desk prints byte-identical before and after (one landscape, one rotated photo).
 - Unknown: not run on a real Surface, an iPad or an Android tablet, and Windows `smoke-test.ps1` not run.
 
+## 2026-12-23 - Android: USB webcam (EMEET) that starts slowly was swapped for the tablet camera
+
+- **Report:** owner asked whether an EMEET webcam will still error (client: Xiaomi tablet, EMEET SmartCam C60E 4K; the missing menu entry was fixed in 1.2.79).
+- **Cause (reproduced with the real page and a stand-in for `/uvc`; not on a real tablet or webcam):** `POST /uvc/open` may take up to 95 s (Android's USB question, then up to 8 sizes), but since 1.2.32 `openCameraStream` gave every Android camera 9 s, then opened `{ video: true }`, i.e. the tablet camera. When the webcam did answer, the abandoned stream's `stop()` posted `/uvc/close` and closed it under the next open. The app's own reason ("sent no picture at any size, use a powered hub") was never shown.
+- **Second cause:** tapping OK on the USB question fires `onResume`; `scheduleAndroidCameraResume` treats an open older than 12 s as stuck and starts another one.
+- **Fix (`protected/src/booth.src.html`):** `UVC_ID` has its own path in `openCameraStream`: `UVC_OPEN_MS` (96 s), asked once (again only after a "no" within 3 s), never the tablet camera; a toast after 5 s; `STALE_INIT_MS` is longer while the USB webcam is chosen; `uvcOpenSeq` lets only the newest open close the webcam. Webcams that Android lists itself (`native`) and built-in cameras are unchanged.
+- **Behaviour change:** a webcam that cannot start now shows its error with Try Again; the booth no longer goes to the tablet camera by itself in that case (pick it in the Camera menu).
+- **Tests:** `scripts/test-uvc-slow-start.mjs` (new, 7), plus the release checks in CLAUDE.md.
+
 ## 2026-12-23 - Surface Pro 5 lag, part 3: hidden live view slowed, between-photos prep without painting the page, Setup labels wait
 
 - `usbLiveUnseen()` (laptop app): while the result screen or a plain welcome screen covers the booth and nothing else needs the picture (guest screen, video guestbook, desk, wave/smile, Setup, countdown), live view drops to about one picture a second, polled every 100 ms so it is back at once. Full speed returned in about 0.2 s after a tap.

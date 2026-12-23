@@ -494,6 +494,16 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-23', title: 'Android 1.2.124: USB webcams that start slowly', for: ['android'], android: '1.2.124',
+    items: [
+      '📷 Fixed: some USB webcams, such as EMEET, need more time to start on a tablet. The booth now waits for the webcam instead of switching to the tablet camera.',
+      '👆 When Android asks to allow the webcam, tap OK. A short note shows on the screen while the webcam is starting.',
+      '💬 If the webcam cannot start, the booth now tells you why. You can tap Try Again, or pick another camera in the Camera menu.',
+      '🔌 A powered USB hub is still best for a webcam on a tablet.',
+      '🧪 Please test your webcam and tablet together before an event.'
+    ]
+  },
+  {
     date: '2026-12-23', title: 'Laptop app 1.1.203: bigger filters, choose how guests see the choices, and lighter on slow laptops', for: ['app'], app: '1.1.203',
     items: [
       '🎨 New: bigger filters. In Setup, Extras, Decorations, Filter, pick a Filter size, or drag it with Resize on the guest screen.',

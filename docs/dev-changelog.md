@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - Release: Android 1.2.124
+
+- Owner asked for the USB webcam slow-start fix (EMEET) on Android. Everything else is the same as 1.2.123.
+- Not tried on a real tablet or EMEET.
+
+---
+
 ## 2026-12-23 - Releases: Desktop 1.1.203, Android 1.2.123, iPad & iPhone 1.1.127, Print Helper 1.1.39
 
 - Owner asked for a new version on all devices with the filter box changes (`--ui-filter-scale`, `pb_ui_filter_scale`, `pb_ui_filters_open`, on by default).

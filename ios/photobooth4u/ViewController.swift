@@ -475,6 +475,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
               window.__pbIosLocalBase = res;
               return res;
             },
+            roveInfo: function() { return prompt('__PBLocal_roveInfo_sync__', '') || ''; },
+            roveScan: function() { return prompt('__PBLocal_roveScan_sync__', '') || '[]'; },
+            roveTake: function(name) { return prompt('__PBLocal_roveTake_sync__', String(name || '')) || ''; },
             photosPath: function() { return '\(PBLocal.shared.photosPath())'; },
             saveImage: function(fileName, base64) {
               var payload = JSON.stringify({ fileName: String(fileName || ''), base64: String(base64 || '') });
@@ -3572,6 +3575,12 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             completionHandler(PBLocal.shared.lanBase())
         case "__PBLocal_localBase_sync__":
             completionHandler(PBLocal.shared.localBase())
+        case "__PBLocal_roveInfo_sync__":
+            completionHandler(PBLocal.shared.roveInfo())
+        case "__PBLocal_roveScan_sync__":
+            completionHandler(PBLocal.shared.roveScan())
+        case "__PBLocal_roveTake_sync__":
+            completionHandler(PBLocal.shared.roveTake(defaultText ?? ""))
         case "__PBLocal_isOnline_sync__":
             completionHandler(PBLocal.shared.isOnline() ? "1" : "0")
         case "__PBLocal_saveImage_sync__":

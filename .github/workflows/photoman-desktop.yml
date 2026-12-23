@@ -1,0 +1,100 @@
+# Builds the separate "photobooth4u Photoman" app for Windows and Mac (desktop/photoman.config.cjs).
+# Actions tab -> Run workflow, or push a tag like photoman-v1.0.0 to attach the installers to a GitHub release.
+name: Photoman desktop app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/photoman-app']   # test builds while the app is being tried; no release is made
+    tags: ['photoman-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            files: desktop/dist-photoman/*.exe
+          - os: macos-latest
+            files: desktop/dist-photoman/*.dmg
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        shell: bash
+        run: npm ci || (rm -rf node_modules && npm install --no-audit)
+      - name: Build Windows installer
+        if: matrix.os == 'windows-latest'
+        shell: bash
+        env:
+          PB4U_LICENSE_PUB: ${{ secrets.PB4U_LICENSE_PUB }}
+          PB4U_REQUIRE_FFMPEG: '1'
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm install --no-save ffmpeg-static
+          node scripts/prepare.mjs
+          npx electron-builder --config photoman.config.cjs --win --publish never
+      - name: Build Mac installers (Apple Silicon and Intel)
+        if: matrix.os == 'macos-latest'
+        env:
+          PB4U_LICENSE_PUB: ${{ secrets.PB4U_LICENSE_PUB }}
+          PB4U_REQUIRE_FFMPEG: '1'
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          npm_config_arch=arm64 npm install --no-save ffmpeg-static
+          npm_config_arch=arm64 PB4U_TARGET_ARCH=arm64 node scripts/prepare.mjs
+          npx electron-builder --config photoman.config.cjs --mac dmg --arm64 --publish never
+          rm -f node_modules/ffmpeg-static/ffmpeg node_modules/ffmpeg-static/ffmpeg.LICENSE node_modules/ffmpeg-static/ffmpeg.README
+          npm_config_arch=x64 node node_modules/ffmpeg-static/install.js
+          npm_config_arch=x64 PB4U_TARGET_ARCH=x64 node scripts/prepare.mjs
+          npx electron-builder --config photoman.config.cjs --mac dmg --x64 --publish never
+      # Runs the app like a person would (open, activate, take photos, receive from the Bridge), using a separate TEST build
+      # with a throwaway licence key. The installers above are not touched; a failure stops the upload and the release.
+      - name: Test run of the app
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          node scripts/e2e-photoman.mjs keys e2e-out
+          export PB4U_LICENSE_PUB="$(cat e2e-out/pub.txt)"
+          if [ "$RUNNER_OS" = Windows ]; then
+            node scripts/prepare.mjs
+            npx electron-builder --config photoman.config.cjs --win --x64 --dir --publish never -c.directories.output=dist-e2e
+            APP=dist-e2e/win-unpacked/photobooth4u-photoman.exe
+          else
+            rm -f node_modules/ffmpeg-static/ffmpeg
+            npm_config_arch=arm64 node node_modules/ffmpeg-static/install.js
+            PB4U_TARGET_ARCH=arm64 node scripts/prepare.mjs
+            npx electron-builder --config photoman.config.cjs --mac --arm64 --dir --publish never -c.directories.output=dist-e2e
+            APP="$(find dist-e2e/mac-arm64 -path '*.app/Contents/MacOS/*' -type f | head -n 1)"
+          fi
+          echo "Testing: $APP"
+          node scripts/e2e-photoman.mjs run "$APP" e2e-out
+      - name: Keep the test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: photoman-test-${{ matrix.os }}
+          path: desktop/e2e-out/*.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: photoman-${{ matrix.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+      - if: startsWith(github.ref, 'refs/tags/photoman-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.files }}
+          make_latest: false

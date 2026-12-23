@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - Releases: Desktop 1.1.201, Android 1.2.121, iPad & iPhone 1.1.125, 360 Arm Cam iOS 1.0.16, 360 Arm Cam Android 1.0.18
+
+- Owner asked for these as new versions, with the 360 video and audio fixes and intro / outro on Android.
+- **Android intro / outro** (`SpinRenderer.kt`, `SpinArmActivity.kt`, `SpinStudioSheet.kt`): port of the iOS 1.0.15 behaviour. Clips are drawn into the same encoder session (no join step); the spin's effect and text timing still counts from the start of the spin. Wide clips are shown whole over a blurred, darkened copy. A clip that cannot be opened or decoded is left out. Sound is mixed to stereo PCM, then AAC. Previews in the Sharing Station and event list come from the middle of the video.
+- **Includes** the slow-motion / bitrate changes below (now released).
+- **Not included:** the L3210 best-mode branch and the iPhone GoPro branch.
+
 ## 2026-12-23 - 360 Arm Cam Android 1.0.17 (`spinarm-android-v1.0.17`): live GoPro picture during the recording, HERO12 and newer (NOT tested on a tablet or a GoPro)
 
 - **Built from branch `gopro-live-rec` (e060c5f8), not from main:** the slow motion and bitrate changes of 2026-12-23 are on main but are NOT in this version (untested, waiting for the owner).

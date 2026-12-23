@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.201', date: '2026-12-23' },
   { version: '1.1.200', date: '2026-12-22' },
   { version: '1.1.199', date: '2026-12-21' },
   { version: '1.1.198', date: '2026-12-21' },
@@ -491,6 +492,61 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-23', title: '360 Arm Cam 1.0.18 for Android: your own intro and outro, and a shorter slow part', for: ['android'],
+    items: [
+      '🎬 New: add a short intro and outro to your 360 videos on the Android phone or tablet itself. Open the 360 Studio, tap Music, then under Intro & Outro choose your videos.',
+      '⏱️ Clips of 2 to 5 seconds work best. If a clip is longer, its first 5 seconds are used. For tall videos, make it 1080 × 1920.',
+      '🎵 If your clip has its own sound, your music plays only during the spin. If the clip is silent, your music plays over it too.',
+      '🐢 Slow motion is gentler and shorter: only a short highlight in the middle is slowed, so most of the video moves at normal or fast speed. A chosen video length now only makes a video shorter.',
+      '📦 Videos are smaller, so guests can download them faster.',
+      '🧪 Please do one test spin with your intro, outro and music before an event.'
+    ]
+  },
+  {
+    date: '2026-12-23', title: '360 Arm Cam 1.0.16 for iPhone: a shorter slow part and smaller videos', for: ['ipad'],
+    items: [
+      '🐢 Slow motion is gentler and shorter: only a short highlight in the middle is slowed, so most of the video moves at normal or fast speed. A chosen video length now only makes a video shorter.',
+      '📦 Videos are smaller, so guests can download them faster.',
+      '🎬 Your intro, outro and music settings stay as they are.',
+      '🧪 Please do one test spin before an event.',
+      '📲 To get it, install it over your current 360 Arm Cam with Sideloadly and the same Apple ID.'
+    ]
+  },
+  {
+    date: '2026-12-23', title: 'iPad & iPhone 1.1.125: guest choices side by side, only your frames, new designs, and 360 intro and outro', for: ['ipad'], ipad: '1.1.125',
+    items: [
+      '↔️ The choices your guests see now sit side by side, each with its number of shots. In Setup, Layout you can also show guests only your own frames.',
+      '🖼️ New ready designs: newspaper front pages, Valentines, occasion receipts and more colour designs.',
+      '🎬 360: add your own intro and outro under Music, in Intro & Outro. The slow part is now shorter and videos are smaller.',
+      '🎵 Fixed: music could sound slow in 360 videos recorded at 120 FPS.',
+      '🖨️ Fixed: with a separate strip printer, the Printer 1 card no longer changes the strip printer’s settings.',
+      '🧪 Please test a photo, a print and a 360 spin before an event.'
+    ]
+  },
+  {
+    date: '2026-12-23', title: 'Android 1.2.121: guest choices side by side, only your frames, new designs, and 360 intro and outro', for: ['android'], android: '1.2.121',
+    items: [
+      '↔️ The choices your guests see sit side by side, each with its number of shots, also when the tablet is offline. In Setup, Layout you can show guests only your own frames.',
+      '🖼️ New ready designs now work offline too: newspaper front pages, Valentines, occasion receipts and more colour designs.',
+      '🎬 360: add your own intro and outro under Music, in Intro & Outro. The slow part is now shorter and videos are smaller.',
+      '🎥 360 with a GoPro: the steadier picture, warnings and Diagnostics from the 360 Arm Cam app are now here too.',
+      '🖨️ Fixed: with a separate strip printer, the Printer 1 card no longer changes the strip printer’s settings.',
+      '🧪 Please test a photo, a print and a 360 spin before an event.'
+    ]
+  },
+  {
+    date: '2026-12-23', title: 'Laptop app 1.1.201: guest choices side by side, only your frames, new designs, and a shorter slow part for 360', for: ['app'], app: '1.1.201',
+    items: [
+      '↔️ The choices your guests see now sit side by side, each with its number of shots. When there are more than fit, swipe or tap the small arrows.',
+      '🖼️ In Setup, Layout you can show guests only your own frames.',
+      '🗞️ New ready designs: newspaper front pages, Valentines, occasion receipts and more colour designs.',
+      '🐢 360: only a short highlight in the middle is slowed, so most of the video moves at normal or fast speed.',
+      '📱 360: on an iPhone, the upload page now says how to use the 0.5× wide camera.',
+      '🖨️ Fixed: with a separate strip printer, the Printer 1 card no longer changes the strip printer’s settings.',
+      '🧪 Please test a photo, a print and a 360 spin before an event.'
+    ]
+  },
   {
     date: '2026-12-23', title: '360 Arm Cam 1.0.17 for Android: live GoPro picture while the arm spins', for: ['android'],
     items: [

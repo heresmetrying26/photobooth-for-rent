@@ -162,7 +162,7 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
                 self?.knockIfUnreachable()
             }
         }
-        if enabled { warmUp() }
+        if enabled { warmUp(fresh: true) }      // asks the server again: Admin may have changed the code since
         pump()
     }
 
@@ -508,6 +508,9 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
     private func noteRefusal(_ r: (obj: [String: Any]?, status: Int)) {
         let said = (r.obj?["error"] as? String) ?? ""
         if r.status == 401 || r.status == 403 {
+            lock.lock()
+            tickets = [:]
+            lock.unlock()
             setProblem(said.isEmpty || said == "locked" ? "This code cannot use Online mode right now. Ask photobooth4u." : said, blocked: true)
         } else if r.status == 400 {
             setProblem(said.isEmpty ? "The online album name was not accepted." : said, blocked: true)

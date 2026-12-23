@@ -6,14 +6,14 @@ import { join } from 'node:path';
 
 const root = process.env.PB_TEST_ROOT, port = Number(process.env.PB_TEST_PORT || 8099);
 const base = 'http://127.0.0.1:' + port, sha = (b) => createHash('sha256').update(b).digest('hex');
-let mode = 'up', files = new Map(), pages = new Map(), answers = new Map(), n = 0, sending = 0, mostSending = 0, saving = 0, overlapped = 0, good = 0;
+let mode = 'up', files = new Map(), pages = new Map(), answers = new Map(), n = 0, good = 0;
 const J = (r, o, s = 200) => { r.writeHead(s, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
 const FOLDER = 'https://drive.google.com/drive/folders/FOLDER1234567890';
 
 http.createServer((q, r) => {
   const u = new URL(q.url, base);
   if (u.pathname === '/ctl') { mode = u.searchParams.get('mode'); return J(r, { ok: true }); }
-  if (u.pathname === '/log') return J(r, { good, pages: pages.size, mostSending, overlapped });
+  if (u.pathname === '/log') return J(r, { good, pages: pages.size });
   if (mode === 'down') return q.socket.destroy();
   if (u.pathname.startsWith('/echo/')) return J(r, answers.get(u.pathname) || { ok: false });
   const parts = [];
@@ -37,13 +37,9 @@ http.createServer((q, r) => {
   }
   // the relay: read slowly (about 5 MB a second), then "save" for a second and a half
   const small = Number(q.headers['content-length'] || 0) < 2000;
-  if (!small) { sending++; mostSending = Math.max(mostSending, sending); if (saving) overlapped++; }
   q.on('data', (d) => { parts.push(d); if (!small) { q.pause(); setTimeout(() => q.resume(), d.length / 5000); } });
-  q.on('close', () => { if (!q.complete && !small) sending--; });
   q.on('end', () => {
-    if (!small) { sending--; saving++; }
     setTimeout(() => {
-      if (!small) saving--;
       if (mode === 'html1' && !small) { mode = 'up'; r.writeHead(500, { 'content-type': 'text/html' }); return r.end('<html>Sorry, unable to open the file at this time.</html>'); }
       const b = JSON.parse(Buffer.concat(parts).toString()); let a;
       if (b.ticket !== 'TICKET') a = { ok: false, error: 'Upload not allowed (missing or expired ticket).' };

@@ -52,16 +52,20 @@ check("turned on: the server is ready before the first guest", wait(15) { on.sta
 for i in 1...3 { on.add(slug: "ev", filename: "\(i)_360_spin.mp4", title: "Test360App") }
 let first = on.link(slug: "ev", filename: "1_360_spin.mp4", noWifi: false) ?? ""
 check("the guest's link is there at once, before anything was sent", first.hasPrefix(testServer + "/p/") && first.hasSuffix("?v=1") && !on.isReady(slug: "ev", filename: "1_360_spin.mp4"), first)
-var seen = Set<Int>()
+// Counted on the phone's side: a Mac talking to itself takes in megabytes before the server has read them.
+var seen = Set<Int>(), mostSending = 0, overlapped = false
 check("three videos in a row all arrive", wait(90) {
     if let p = on.percent(slug: "ev", filename: "1_360_spin.mp4") { seen.insert(p) }
+    let now = (1...3).compactMap { on.percent(slug: "ev", filename: "\($0)_360_spin.mp4") }
+    mostSending = max(mostSending, now.filter { $0 < 95 }.count)
+    if now.contains(where: { $0 < 95 }) && now.contains(95) { overlapped = true }
     return on.status().waiting == 0
 }, "\(on.status())")
 check("progress moves while a video is sent", seen.count >= 3, "\(seen.sorted())")
 var log = ask("/log")
 check("every video arrived byte for byte, on its own guest page", (log["good"] as? Int) == 3 && (log["pages"] as? Int) == 3, "\(log)")
-check("one video at a time gets the signal", (log["mostSending"] as? Int) == 1, "\(log)")
-check("the next one starts while the last is still being saved", (log["overlapped"] as? Int ?? 0) >= 1, "\(log)")
+check("one video at a time gets the signal", mostSending == 1, "\(mostSending)")
+check("the next one starts while the last is still being saved", overlapped)
 
 // ---- the signal goes away ----
 makeVideo("4_360_spin.mp4", 2_000_003)

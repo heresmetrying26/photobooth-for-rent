@@ -20,6 +20,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - New `SLOW` lines and a "Screen speed" summary in the report: countdown, desk scrolling, opening Get ready, Start to first number, answering a tap. `codeMs` near `freezeMs` means app code was busy. `diagmail.mjs` prints the summary (needs the site deploy).
 - Checked: release checks listed in CLAUDE.md, and headless Chrome on 2 cores posing as the laptop app with a fake webcam (desk rest, wake, short peek, pop-out focus, Always on, forced slowness reaching the email text).
 - Unknown: not run on a Surface or with a Nikon. Whether resting the camera makes his desk scrolling smoother is unproven; the new "camera on for" counts should tell. Whether his desk is popped out is not clear from the video.
+## 2026-12-23 - Guest picker direction: follow the screen, side by side, top to bottom, or grid
+
+- `guestChoiceDir` ('auto' | 'row' | 'column' | 'grid'; grid adds `.pick-wrap` on top of `.pick-vert`), Setup > Layout `#pickDirTabs`, saved as `choiceDir` only when not 'auto'.
+- `pickDirSync()` puts `.pick-vert` on `#pickOverlay`; 'auto' means column when the overlay is taller than wide (ResizeObserver handles rotation).
+- Behaviour change: upright screens used to show one row; they now show one column unless "Side by side" is picked.
+- Not changed: the second-monitor guest screen (`.pkg`) and the Tablet Bridge guest page keep their own layout.
+
 ## 2026-12-23 - iPhone GoPro merged into main, not released
 
 - Code is in main; no released iPhone or iPad app has it yet (1.1.125 and 360 Arm Cam 1.0.16 are built without it).

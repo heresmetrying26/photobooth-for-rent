@@ -16457,6 +16457,104 @@
       right: 0;
     }
 
+    /* "Top to bottom" (Setup > Layout, or an upright screen when it follows the screen): one column, scrolled up and down. */
+    .pick-overlay.pick-vert .pick-row {
+      flex: 1 1 0;
+      flex-direction: column;
+      align-items: center;
+      min-height: 320px;
+      padding: 40px 0;   /* the up and down arrows sit here, clear of the cards */
+    }
+
+    .pick-overlay.pick-vert #pickGrid {
+      flex: 1 1 0;
+      flex-direction: column;
+      align-items: center;
+      min-height: 0;
+      max-height: none;
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding: 8px 12px;
+    }
+
+    .pick-overlay.pick-vert #pickGrid > :first-child {
+      margin: auto 0 0;
+    }
+
+    .pick-overlay.pick-vert #pickGrid > :last-child {
+      margin: 0 0 auto;
+    }
+
+    .pick-overlay.pick-vert #pickGrid > :only-child {
+      margin: auto 0;
+    }
+
+    .pick-overlay.pick-vert #pickGrid .pick-btn {
+      flex: 0 0 auto;
+      width: clamp(190px, 58vw, 260px);
+    }
+
+    .pick-overlay.pick-vert #pickGrid .pick-btn img {
+      max-height: min(20vh, calc(var(--stage-h, 600px) * 0.3));
+    }
+
+    .pick-overlay.pick-vert #pickGrid.tier-mode .pick-btn.tier-card-btn {
+      flex: 0 0 auto;
+      width: clamp(220px, 70vw, 310px);
+    }
+
+    .pick-overlay.pick-vert #pickGrid.tier-mode .pick-btn.tier-card-btn img {
+      max-height: min(24vh, calc(var(--stage-h, 600px) * 0.34));
+    }
+
+    .pick-overlay.pick-vert .pick-arrow {
+      left: 50%;
+      right: auto;
+      transform: translateX(-50%) rotate(90deg);
+    }
+
+    .pick-overlay.pick-vert .pick-arrow.prev {
+      top: 0;
+    }
+
+    .pick-overlay.pick-vert .pick-arrow.next {
+      top: auto;
+      bottom: 0;
+    }
+
+    /* "Grid": as many cards per row as fit, rows scrolled up and down (on top of the column rules above). */
+    .pick-overlay.pick-vert.pick-wrap .pick-row {
+      justify-content: center;
+    }
+
+    .pick-overlay.pick-vert.pick-wrap #pickGrid {
+      flex: 0 1 auto;   /* as tall as its rows, so a few choices sit in the middle */
+      flex-direction: row;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-content: flex-start;
+      align-items: stretch;   /* cards in a row share one height */
+    }
+
+    .pick-overlay.pick-vert.pick-wrap #pickGrid > :first-child,
+    .pick-overlay.pick-vert.pick-wrap #pickGrid > :last-child {
+      margin: 0;
+    }
+
+    .pick-overlay.pick-vert.pick-wrap #pickGrid .pick-btn {
+      flex: 0 0 clamp(150px, 22vw, 220px);
+      width: auto;
+    }
+
+    .pick-overlay.pick-vert.pick-wrap #pickGrid.pg-many .pick-btn {
+      flex-basis: clamp(132px, 17vw, 180px);
+    }
+
+    .pick-overlay.pick-vert.pick-wrap #pickGrid.tier-mode .pick-btn.tier-card-btn {
+      flex: 0 1 clamp(210px, 34vw, 310px);
+      width: auto;
+    }
+
     .pick-btn.tier-card-btn.tier-bw {
       border-color: rgba(254, 243, 199, .34);
     }
@@ -18424,6 +18522,11 @@
       background: #fff;
       color: var(--ink);
       box-shadow: 0 2px 8px rgba(70, 45, 25, .12);
+    }
+
+    @media (max-width: 560px) {
+      #pickDirTabs { flex-wrap: wrap; }
+      #pickDirTabs button { flex: 1 1 40%; }
     }
 
     .camera-tabs { margin: 0 0 12px; }
@@ -32548,6 +32651,13 @@
             </div>
           </div>
           <p class="panel-hint step-lead" id="guestPickHint">Tap a layout to use it.</p>
+          <p class="panel-hint" id="pickDirLbl" style="margin:0 0 6px;">How guests see the choices</p>
+          <div class="seg-tabs" id="pickDirTabs" role="radiogroup" aria-labelledby="pickDirLbl">
+            <button type="button" class="on" data-pickdir="auto" role="radio" aria-checked="true">Follow the screen</button>
+            <button type="button" data-pickdir="row" role="radio" aria-checked="false">Side by side</button>
+            <button type="button" data-pickdir="column" role="radio" aria-checked="false">Top to bottom</button>
+            <button type="button" data-pickdir="grid" role="radio" aria-checked="false">Grid</button>
+          </div>
           <!-- Two tabs: the built-in layouts (for Ready designs) and the renter's own frames. Shown/hidden by layout-tabs.js. -->
           <div class="seg-tabs lay-tabs" id="layTabs" role="tablist" aria-label="Which layouts">
             <button type="button" class="on" data-laytab="ready" role="tab" aria-selected="true">Ready design layouts<small id="layTabReadySum"></small></button>
@@ -53851,7 +53961,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function camWantLive() {
         if (DESK_STANDALONE) return false;
         if ((typeof spinArmOpen !== 'undefined' && spinArmOpen) || (typeof lanQrOpen !== 'undefined' && lanQrOpen)) return false;
-        if (deskCoversCam()) return false;
+        if (typeof deskCoversCam === 'function' && deskCoversCam()) return false;
         var want = camWantLiveCore();
         try { if (want && (usbCam.shooting || flowBusy)) camGuestAt = Date.now(); } catch (e) { }   // a guest is counting down / shooting
         if (want) return true;
@@ -107921,6 +108031,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var activeDesignIdx = 0;
       var includeFramesInDesignPick = true;
       var guestFramesOnly = false;   // Setup > Layout: guests see only my own frames, no Ready designs or built-in layouts
+      var guestChoiceDir = 'auto';   // Setup > Layout: 'auto' (follow the screen), 'row' (side by side), 'column' (top to bottom), 'grid' (several per row)
       var customFramesLabel = 'Customised frames';
       var gdFramesLabelOpen = false;   // the label box stays tucked away until "Rename category" is tapped (or a custom label is already saved)
       var themeMultiMode = false;
@@ -109307,6 +109418,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           markPick();
           if (typeof updateGuestFlowSteps === 'function') updateGuestFlowSteps('pick');
           pickOverlay.classList.add('on');
+          pickDirSync();
           document.body.classList.add('shooting', 'picking');
           try { applyStageAspect(); } catch (e) { }   // Live view size also sizes the picker (mirror booths)
           if (typeof cashSend === 'function') { try { cashSend('template_selection'); } catch (e) { } }
@@ -109396,6 +109508,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           markPick();
           if (typeof updateGuestFlowSteps === 'function') updateGuestFlowSteps('pick');
           pickOverlay.classList.add('on');
+          pickDirSync();
           document.body.classList.add('shooting', 'picking');
           try { applyStageAspect(); } catch (e) { }   // Live view size also sizes the picker (mirror booths)
           if (typeof cashSend === 'function') { try { cashSend('template_selection'); } catch (e) { } }
@@ -109477,6 +109590,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           markPick();
           if (typeof updateGuestFlowSteps === 'function') updateGuestFlowSteps('pick');
           pickOverlay.classList.add('on');
+          pickDirSync();
           document.body.classList.add('shooting', 'picking');
           try { applyStageAspect(); } catch (e) { }   // Live view size also sizes the picker (mirror booths)
           if (typeof cashSend === 'function') { try { cashSend('template_selection'); } catch (e) { } }
@@ -109509,17 +109623,58 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       // Side arrows on the choice row: each shows only while there is more to scroll that way.
       var pickPrevBtn = document.getElementById('pickPrevBtn'), pickNextBtn = document.getElementById('pickNextBtn');
+      function pickIsVert() { return pickOverlay.classList.contains('pick-vert'); }
       function pickArrowsSync() {
         if (!pickPrevBtn || !pickNextBtn) return;
-        var max = pickGrid.scrollWidth - pickGrid.clientWidth;
-        pickPrevBtn.hidden = !(max > 4 && pickGrid.scrollLeft > 4);
-        pickNextBtn.hidden = !(max > 4 && pickGrid.scrollLeft < max - 4);
+        var vert = pickIsVert();
+        var max = vert ? pickGrid.scrollHeight - pickGrid.clientHeight : pickGrid.scrollWidth - pickGrid.clientWidth;
+        var at = vert ? pickGrid.scrollTop : pickGrid.scrollLeft;
+        pickPrevBtn.hidden = !(max > 4 && at > 4);
+        pickNextBtn.hidden = !(max > 4 && at < max - 4);
       }
+      // One row, one column or a grid. "Follow the screen": an upright screen stacks the choices, a sideways one puts them side by side.
+      function pickDirSync() {
+        var shown = pickOverlay.clientHeight > 0;
+        var wrap = guestChoiceDir === 'grid';
+        var vert = wrap || guestChoiceDir === 'column' || (guestChoiceDir === 'auto' && shown && pickOverlay.clientHeight > pickOverlay.clientWidth);
+        if (vert !== pickIsVert() || wrap !== pickOverlay.classList.contains('pick-wrap')) {
+          pickOverlay.classList.toggle('pick-vert', vert);
+          pickOverlay.classList.toggle('pick-wrap', wrap);
+          pickGrid.scrollLeft = 0; pickGrid.scrollTop = 0;
+        }
+        if (pickPrevBtn) pickPrevBtn.setAttribute('aria-label', vert ? 'More choices above' : 'More choices on the left');
+        if (pickNextBtn) pickNextBtn.setAttribute('aria-label', vert ? 'More choices below' : 'More choices on the right');
+        pickArrowsSync();
+      }
+      function pickDirPaint() {
+        var box = document.getElementById('pickDirTabs');
+        if (!box) return;
+        [].forEach.call(box.querySelectorAll('button'), function (b) {
+          var on = b.getAttribute('data-pickdir') === guestChoiceDir;
+          b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
+        });
+      }
+      function pickDirSet(v) {
+        guestChoiceDir = v === 'row' || v === 'column' || v === 'grid' ? v : 'auto';
+        pickDirPaint();
+        pickDirSync();
+      }
+      var pickDirTabs = document.getElementById('pickDirTabs');
+      if (pickDirTabs) pickDirTabs.addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('button[data-pickdir]') : null;
+        if (!b) return;
+        pickDirSet(b.getAttribute('data-pickdir'));
+        if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+      });
+      if (typeof ResizeObserver === 'function') new ResizeObserver(pickDirSync).observe(pickOverlay);   // the tablet was turned
+      window.addEventListener('resize', pickDirSync);
       [[pickPrevBtn, -1], [pickNextBtn, 1]].forEach(function (a) {
         if (a[0]) a[0].addEventListener('click', function (e) {
           e.stopPropagation();
           // a moment later: started inside the click itself, a mouse click can cut the smooth scroll off after a few pixels
-          setTimeout(function () { pickGrid.scrollBy({ left: a[1] * pickGrid.clientWidth * 0.7, behavior: 'smooth' }); }, 60);
+          setTimeout(function () {
+            pickGrid.scrollBy(pickIsVert() ? { top: a[1] * pickGrid.clientHeight * 0.7, behavior: 'smooth' } : { left: a[1] * pickGrid.clientWidth * 0.7, behavior: 'smooth' });
+          }, 60);
         });
       });
       pickGrid.addEventListener('scroll', pickArrowsSync, { passive: true });
@@ -109528,7 +109683,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         e.preventDefault(); pickGrid.scrollLeft += e.deltaY;
       }, { passive: false });
       if (typeof ResizeObserver === 'function') new ResizeObserver(pickArrowsSync).observe(pickGrid);
-      if (typeof MutationObserver === 'function') new MutationObserver(function () { pickGrid.scrollLeft = 0; requestAnimationFrame(pickArrowsSync); }).observe(pickGrid, { childList: true });
+      if (typeof MutationObserver === 'function') new MutationObserver(function () { pickGrid.scrollLeft = 0; pickGrid.scrollTop = 0; requestAnimationFrame(pickArrowsSync); }).observe(pickGrid, { childList: true });
       // How many shots a choice takes; "3–4 shots" when the choices behind one card differ.
       function pickKeyShots(k) {
         if (/^frame:/.test(k)) return frameShotCount(typeof frameById === 'function' ? frameById(k.slice(6)) : null);
@@ -109546,7 +109701,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function markPick() {
         [...pickGrid.children].forEach(function (b, i) { b.classList.toggle('sel', i === pickIdx); });
         var on = pickGrid.children[pickIdx];   // a clicker or arrow key moved the highlight: keep it in view
-        if (on && pickGrid.scrollWidth > pickGrid.clientWidth + 4) pickGrid.scrollTo({ left: on.offsetLeft - (pickGrid.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
+        if (on && pickIsVert() && pickGrid.scrollHeight > pickGrid.clientHeight + 4) pickGrid.scrollTo({ top: on.offsetTop - (pickGrid.clientHeight - on.offsetHeight) / 2, behavior: 'smooth' });
+        else if (on && pickGrid.scrollWidth > pickGrid.clientWidth + 4) pickGrid.scrollTo({ left: on.offsetLeft - (pickGrid.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
         guestPickRender();
       }
       function pickStart() {
@@ -115484,7 +115640,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           layout: setupLayout,
           keychainCount: typeof cleanKeychainCount === 'function' ? cleanKeychainCount(keychainCount) : 2,
           guestPick: guestPickOn, guestLayouts: guestLayoutSet.slice(), guestNone: nothingTicked() || undefined,   // only saved when true, so older profiles don't show as changed
-          guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, framesOnly: !!guestFramesOnly, customFramesLabel: customFramesLabel,
+          guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, framesOnly: !!guestFramesOnly, choiceDir: guestChoiceDir !== 'auto' ? guestChoiceDir : undefined, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
           reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, mallExtra: mallExtraRounds, mallTime: mallTimeLimitSec, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, sessUi: sessUiAuto ? 'auto' : sessUiPct, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
@@ -116442,6 +116598,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (!(opts && opts.skipDesignSync)) {
             includeFramesInDesignPick = true;
             guestFramesOnly = !!s.framesOnly;
+            pickDirSet(s.choiceDir);
             try { layTabApply(); } catch (e) { }
             customFramesLabel = typeof s.customFramesLabel === 'string' ? s.customFramesLabel.slice(0, 28) : 'Customised frames';
             if (Array.isArray(s.guestDesigns) && s.guestDesigns.length) {

@@ -386,8 +386,10 @@ final class SpinArmViewController: UIViewController,
     private let liveGyroSettingsLabel = UILabel()
     private let savePhotosSwitch = UISwitch()
 
-    // Online mode (standalone 360 app only, see SpinOnline.swift)
+    // Online mode (see SpinOnline.swift)
     private let onlineStack = UIStackView()
+    private let onlineNote = UILabel()
+    private let stationEmptyLabel = UILabel()       // in the Station QR's place when there is no address yet
     private let onlineSwitch = UISwitch()
     private let onlineNameRow = UIStackView()
     private let onlineNameField = UITextField()
@@ -2162,7 +2164,6 @@ final class SpinArmViewController: UIViewController,
             }
             activeQuickShareVC = nil
             showToast("✓ 360 video ready on Sharing Station (\(sentCount))")
-            uploadRenderedVideoToDriveIfConfigured(fileURL: destURL, slug: saved.slug, filename: saved.filename)
             return
         }
 
@@ -2172,95 +2173,6 @@ final class SpinArmViewController: UIViewController,
         }
 
         presentQuickShare(share)
-        uploadRenderedVideoToDriveIfConfigured(fileURL: destURL, slug: saved.slug, filename: saved.filename)
-    }
-
-    private func uploadRenderedVideoToDriveIfConfigured(fileURL: URL, slug: String, filename: String) {
-        let ctx = PBLocal.shared.spinContext
-        let licStr = ctx.licence.isEmpty ? (AppLicence.shared.currentLicenceString() ?? "") : ctx.licence
-        let midStr = ctx.mid.isEmpty ? AppLicence.shared.machineId() : ctx.mid
-        guard PBLocal.shared.isOnline(),
-              !ctx.driveFolderId.isEmpty,
-              !ctx.folderKey.isEmpty,
-              (!licStr.isEmpty || !ctx.token.isEmpty) else { return }
-
-        let size = (try? fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        guard size > 0 && size <= 27 * 1024 * 1024 else {
-            DispatchQueue.main.async { [weak self] in
-                self?.activeQuickShareVC?.setCloudSyncStatus("Clip too large for web cloud (>27 MB) — use Local Wi-Fi QR or AirDrop")
-            }
-            return
-        }
-
-        DispatchQueue.main.async { [weak self] in
-            self?.activeQuickShareVC?.setCloudSyncStatus("☁️ Syncing to cloud for WhatsApp & Email…")
-        }
-
-        var ticketPayload: [String: Any] = ["folderKey": ctx.folderKey]
-        if !licStr.isEmpty {
-            ticketPayload["licence"] = licStr
-            ticketPayload["mid"] = midStr
-        } else {
-            ticketPayload["token"] = ctx.token
-            ticketPayload["deviceId"] = ctx.deviceId
-        }
-
-        guard let ticketURL = URL(string: "\(AppLicence.serverUrl)/api/ticket"),
-              let ticketBody = try? JSONSerialization.data(withJSONObject: ticketPayload) else { return }
-
-        var tReq = URLRequest(url: ticketURL)
-        tReq.httpMethod = "POST"
-        tReq.timeoutInterval = 15
-        tReq.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        tReq.httpBody = ticketBody
-
-        URLSession.shared.dataTask(with: tReq) { [weak self] data, resp, _ in
-            guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
-                  let data = data,
-                  let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-                  let ticket = obj["ticket"] as? String, !ticket.isEmpty else {
-                DispatchQueue.main.async { [weak self] in
-                    self?.activeQuickShareVC?.setCloudSyncStatus("Offline/Local QR ready (could not reach cloud ticket)")
-                }
-                return
-            }
-
-            DispatchQueue.global(qos: .utility).async { [weak self] in
-                guard let videoData = try? Data(contentsOf: fileURL),
-                      let scriptURL = URL(string: "https://script.google.com/macros/s/AKfycbxv0WfF9rxFY9QlseCoSjrA7vePwHE-Uc8QTURZYyN6yIzcTj4SIlktEWT6Xnaw6Pv9OA/exec") else { return }
-                let b64 = videoData.base64EncodedString()
-                let upObj: [String: Any] = [
-                    "filename": filename,
-                    "mimeType": "video/mp4",
-                    "imageBase64": b64,
-                    "ticket": ticket
-                ]
-                guard let upBody = try? JSONSerialization.data(withJSONObject: upObj) else { return }
-                var uReq = URLRequest(url: scriptURL)
-                uReq.httpMethod = "POST"
-                uReq.timeoutInterval = 90
-                uReq.setValue("text/plain;charset=utf-8", forHTTPHeaderField: "Content-Type")
-                uReq.httpBody = upBody
-
-                URLSession.shared.dataTask(with: uReq) { [weak self] uData, uResp, _ in
-                    guard let uHttp = uResp as? HTTPURLResponse, uHttp.statusCode == 200,
-                          let uData = uData,
-                          let uJson = (try? JSONSerialization.jsonObject(with: uData)) as? [String: Any],
-                          (uJson["ok"] as? Bool) == true,
-                          let fileId = uJson["fileId"] as? String, !fileId.isEmpty else {
-                        DispatchQueue.main.async { [weak self] in
-                            self?.activeQuickShareVC?.setCloudSyncStatus("Local QR & AirDrop ready (cloud upload busy)")
-                        }
-                        return
-                    }
-                    let cloudShare = "\(AppLicence.serverUrl)/g/\(ctx.driveFolderId)#\(fileId)"
-                    PBLocal.shared.setOnlineShareUrl(slug: slug, filename: filename, url: cloudShare)
-                    DispatchQueue.main.async { [weak self] in
-                        self?.activeQuickShareVC?.setOnlineShareURL(cloudShare)
-                    }
-                }.resume()
-            }
-        }.resume()
     }
 
     // MARK: - QR Scanner Delegate
@@ -3351,9 +3263,9 @@ final class SpinArmViewController: UIViewController,
         if url.isEmpty {
             stationUrlLabel.text = "Connect this iPhone/iPad to Wi-Fi or Personal Hotspot first, then open Sharing Station on any tablet or laptop."
             stationQrView.image = nil
-            stationQrView.superview?.isHidden = true        // no address yet: an empty white box looks broken
+            stationEmptyLabel.isHidden = false
         } else {
-            stationQrView.superview?.isHidden = false
+            stationEmptyLabel.isHidden = true
             stationUrlLabel.text = url
             stationQrView.image = SpinQuickShareViewController.generateQRCode(from: url)
         }
@@ -4163,6 +4075,8 @@ final class SpinArmViewController: UIViewController,
 
     // MARK: - Online mode
 
+    private static let onlineNoteText = "On: videos go to your online gallery by themselves, and guests open their QR with their own mobile data. No Wi-Fi needed. It uses this phone's internet: about 10 MB for a 20-second video (17 MB in 1080p). Videos stay online for 7 days. Off: guests need the booth Wi-Fi."
+
     @objc private func didToggleOnline() {
         SpinOnline.shared.enabled = onlineSwitch.isOn
         refreshOnlineStatus()
@@ -4186,6 +4100,15 @@ final class SpinArmViewController: UIViewController,
             onlineTag = "  ·  ☁️" + (s.problem.isEmpty ? "" : "⚠️") + (s.waiting > 0 ? " \(s.waiting)" : "")
         }
         guard isSettingsOpen, !onlineStack.isHidden else { return }
+        // Admin > 360 mode can keep it on or off for this code: the switch then only shows it.
+        let mode = SpinOnline.shared.adminMode
+        onlineSwitch.isEnabled = mode == .both
+        if onlineSwitch.isOn != on { onlineSwitch.setOn(on, animated: true) }
+        switch mode {
+        case .both: onlineNote.text = Self.onlineNoteText
+        case .online: onlineNote.text = "Always on for this code. Videos go to your online gallery by themselves, and guests open their QR with their own mobile data. If there is no internet, guests can still use the booth Wi-Fi. Videos stay online for 7 days."
+        case .offline: onlineNote.text = "Not switched on for this code, so guests need the booth Wi-Fi. Message photobooth4u if you want it."
+        }
         onlineNameRow.isHidden = !on || !SpinOnline.shared.usesAlbumName
         let left = s.waiting == 1 ? "1 video" : "\(s.waiting) videos"
         var text = ""
@@ -4196,7 +4119,7 @@ final class SpinArmViewController: UIViewController,
         } else if s.waiting > 0 {
             text = "☁️ Sending \(left)… \(s.percent)%. Keep the app open until it is done."
         } else if on {
-            text = s.ready ? "✓ Ready. Online album: \(SpinOnline.shared.album)" : "Connecting…"
+            text = s.ready ? "✓ Ready. Online album: \(SpinOnline.shared.albumOnline.isEmpty ? SpinOnline.shared.album : SpinOnline.shared.albumOnline)" : "Connecting…"
         }
         onlineStatusLabel.text = text
         onlineStatusLabel.textColor = color
@@ -4213,8 +4136,8 @@ final class SpinArmViewController: UIViewController,
         row.axis = .horizontal
         row.alignment = .center
 
-        let note = UILabel()
-        note.text = "On: videos go to your online gallery by themselves, and guests open their QR with their own mobile data. No Wi-Fi needed. It uses this phone's internet: about 10 MB for a 20-second video (17 MB in 1080p). Videos stay online for 7 days. Off: guests need the booth Wi-Fi."
+        let note = onlineNote
+        note.text = Self.onlineNoteText
         note.font = .systemFont(ofSize: 11.5, weight: .regular)
         note.textColor = UIColor(white: 0.76, alpha: 1)
         note.numberOfLines = 0
@@ -5189,6 +5112,19 @@ final class SpinArmViewController: UIViewController,
         stationQrView.contentMode = .scaleAspectFit
         stationQrView.translatesAutoresizingMaskIntoConstraints = false
         qrBg.addSubview(stationQrView)
+        stationEmptyLabel.text = "No QR yet\n\nJoin a Wi-Fi or turn on Personal Hotspot, then open this again."
+        stationEmptyLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        stationEmptyLabel.textColor = UIColor(white: 0.25, alpha: 1)
+        stationEmptyLabel.textAlignment = .center
+        stationEmptyLabel.numberOfLines = 0
+        stationEmptyLabel.isHidden = true
+        stationEmptyLabel.translatesAutoresizingMaskIntoConstraints = false
+        qrBg.addSubview(stationEmptyLabel)
+        NSLayoutConstraint.activate([
+            stationEmptyLabel.centerYAnchor.constraint(equalTo: qrBg.centerYAnchor),
+            stationEmptyLabel.leadingAnchor.constraint(equalTo: qrBg.leadingAnchor, constant: 12),
+            stationEmptyLabel.trailingAnchor.constraint(equalTo: qrBg.trailingAnchor, constant: -12)
+        ])
         NSLayoutConstraint.activate([
             stationQrView.topAnchor.constraint(equalTo: qrBg.topAnchor, constant: 10),
             stationQrView.bottomAnchor.constraint(equalTo: qrBg.bottomAnchor, constant: -10),

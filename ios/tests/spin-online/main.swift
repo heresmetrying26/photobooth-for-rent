@@ -109,6 +109,25 @@ on.enabled = false
 on.enabled = true
 check("and works again after Admin allows it", wait(25) { on.status().ready }, "\(on.status())")
 
+// ---- Admin > 360 mode ----
+on.enabled = false
+testAdminMode = "online"; on.start()
+check("Admin says Online only: on, whatever the switch was", on.adminMode == .online && on.enabled)
+testAdminMode = "offline"; on.start()
+on.enabled = true
+check("Admin says Offline only: off, and the switch cannot turn it on", on.adminMode == .offline && !on.enabled)
+check("videos that were already sent keep their link", on.link(slug: "ev", filename: "1_360_spin.mp4", noWifi: false) == first)
+testAdminMode = "both"; on.start()
+check("Admin says Both: the switch decides again", on.adminMode == .both && on.enabled)
+PBLocal.shared.spinContext.standaloneAllowed = false
+check("a phone without the 360 on its code has no Online mode", !on.enabled)
+PBLocal.shared.spinContext.standaloneAllowed = true
+check("the event has a name of its own", on.usesAlbumName)
+PBLocal.shared.spinContext.folderKey = "Test360App · Lim Wedding"
+check("inside the booth app the booth's own event is used", !on.usesAlbumName)
+PBLocal.shared.spinContext.folderKey = "Test360App"
+check("and it is ready again", wait(25) { on.status().ready }, "\(on.status())")
+
 // ---- leave one waiting for the next start ----
 makeVideo("8_360_spin.mp4", 600_000)
 _ = ask("/ctl?mode=down")

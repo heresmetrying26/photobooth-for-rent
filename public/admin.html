@@ -564,6 +564,7 @@
       gap: 8px;
       margin: 6px 0 2px;
     }
+    .codemode-row .spin360-note { font-size: 12px; opacity: .8; }
     .codemode-tick {
       display: inline-flex;
       align-items: center;
@@ -3283,6 +3284,20 @@
           '<option value="online"' + (codeDef === 'online' ? ' selected' : '') + '>Online</option>' +
           '</select>' +
           '</div>';
+        // The 360 camera has its own mode (only shown when this code has the 360).
+        if (l.extras && l.extras.spin360 === true) {
+          var m360 = l.spin360Mode === 'online' || l.spin360Mode === 'offline' ? l.spin360Mode : 'both';
+          var m360Note = { both: 'The client turns Online mode on or off in the 360 app.', online: 'Always on. Videos are sent online, and guests scan with their own data.', offline: 'Not allowed. Guests need the booth Wi-Fi.' };
+          codeModeRow += '<div class="codemode-row">' +
+            '<span>360 mode:</span>' +
+            '<select class="devmode-sel m-' + m360 + '" data-spin360mode-for="' + c + '" title="Online mode of the 360 camera, in every 360 app. It does not depend on the app mode above.">' +
+            '<option value="both"' + (m360 === 'both' ? ' selected' : '') + '>Online + Offline (client chooses)</option>' +
+            '<option value="online"' + (m360 === 'online' ? ' selected' : '') + '>Online only</option>' +
+            '<option value="offline"' + (m360 === 'offline' ? ' selected' : '') + '>Offline only</option>' +
+            '</select>' +
+            '<span class="spin360-note">' + m360Note[m360] + '</span>' +
+            '</div>';
+        }
         return '<div class="meta">' + (l.label ? '<b>' + esc(l.label) + '</b><br>' : '') + flags + (emList && emList.length ? (emList.length > 1 ? 'Emails (' + emList.length + '): ' : 'Email: ') + '<b>' + esc(emList.join(', ')) + '</b><br>' : '') + 'Drive folder: <b>' + folder + '</b><br>' + printSummary(l.print) +
           '<br>Mode: <b>' + (l.traditional ? 'Traditional (laptop + guest screen)' : 'Tablet') + '</b><br>GIF mode: <b>' + (l.gifOpt ? 'Yes (Photo + GIF &amp; GIF-only options)' : 'No (Photo only)') + '</b><br>Rush ID &amp; Photo Print station (/rush): <b>' + (l.rushOpt ? 'On' : 'Off') + '</b><br>Offline Print Station (Tools): <b>' + (l.printStationOpt ? 'On' : 'Off') + '</b><br>Arrange &amp; Print: <b>' + (l.arrangePrintOpt ? 'On' : 'Off') + '</b><br>Retake switch in Setup: <b>' + (l.retakeOpt ? 'Yes (renter can turn retakes off)' : 'No (retakes always on)') + '</b><br>Lock booth: <b>' + (l.lockOpt ? 'Yes (guest-only screen with a PIN)' : 'No') + '</b><br>Card &amp; certificate booths: <b>' + (l.typesOpt ? 'Yes (Booth type switch in Setup)' : 'No') + '</b><br>Debug tools (Android printer IDs, colour tests): <b>' + (l.debugOpt ? 'On' : 'Off') + '</b><br>Android screen orientation: <b>' + (l.orientation === 'portrait' ? 'Portrait' : l.orientation === 'either' ? 'Either (renter picks in Setup)' : 'Landscape') + '</b><br>Guest payments: <b>' + (l.payOpt ? 'Yes (QR via their PayMongo, vouchers)' : 'No') + '</b>' + (bonus ? '' : '<br>Offline app (Windows / Mac): <b>' + (l.offlineOpt ? (l.offlineOnly ? 'Laptop app only' : 'Yes') + (appCount(devs) ? ' · ' + appCount(devs) + ' laptop' + (appCount(devs) === 1 ? '' : 's') + ' activated' : ' · none activated yet') : 'No') + '</b>' + codeModeRow) + '<br>' + infoLine(l, st, parentEnd) +
           '<br><span style="font-size:11.5px;">Created ' + fmtDate(l.createdAt) + '</span>' +
@@ -3505,6 +3520,18 @@
             await refresh();
           } catch (err) { if (err.message !== 'auth') toast(err.message, true); openRow(cbCode, true); }
           finally { cmBoth.disabled = false; }
+          return;
+        }
+        var sm = e.target.closest('[data-spin360mode-for]');
+        if (sm) {
+          var smCode = sm.dataset.spin360modeFor;
+          sm.disabled = true;
+          try {
+            var rsm = await api({ action: 'spin360mode', code: smCode, mode: sm.value });
+            toast('360 mode → ' + ({ both: 'Online + Offline (client chooses)', online: 'Online only', offline: 'Offline only' }[rsm && rsm.spin360Mode] || sm.value) + ' · the 360 app follows it at its next check-in (reopen the app with internet)');
+            await refresh();
+          } catch (err) { if (err.message !== 'auth') toast(err.message, true); openRow(smCode, true); }
+          finally { sm.disabled = false; }
           return;
         }
         var cm = e.target.closest('[data-codemode-for]');

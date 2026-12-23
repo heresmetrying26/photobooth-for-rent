@@ -44,6 +44,11 @@ export function effectiveCodeMode(rec) {
 }
 
 // Per-device booth mode: dev.mode overrides the code default without affecting other devices on the same code.
+// Online mode of the 360 camera (guests open their 360 video with their own data). Its own setting in Admin, apart from the
+// booth's mode: 'both' (the default: the client switches it on or off in the app), 'online' (always on) or 'offline' (never).
+export function spin360ModeOf(rec) {
+  return rec && DEVICE_MODES.includes(rec.spin360Mode) ? rec.spin360Mode : 'both';
+}
 export function effectiveDeviceMode(rec, dev) {
   if (dev && DEVICE_MODES.includes(dev.mode)) return dev.mode;
   return effectiveCodeMode(rec);
@@ -118,6 +123,7 @@ export function featuresOf(rec, deviceNo, dev) {
     defaultTheme: rec.defaultTheme || null,
     deviceNo: deviceNo || 1, multiDevice: maxDevicesOf(rec) > 1, pinResetAt: rec.pinResetAt || 0,
     appMode: effectiveDeviceMode(rec, dev),
+    spin360Mode: spin360ModeOf(rec),
     deviceLabel: devLabel
   };
 }
@@ -177,6 +183,7 @@ export function spin360CompanionLicence(key, rec, { lid, mid, name, os, ver }, n
     multiDevice: false,
     pinResetAt: rec.pinResetAt || 0,
     appMode: 'offline',
+    spin360Mode: spin360ModeOf(rec),
     deviceLabel: label,
     final: isFinal
   };
@@ -357,8 +364,9 @@ export const appDevice = (rec, pred) => devicesOf(rec).find((d) => d.app && pred
 
 // Verifies a Desktop / App cloud request carrying { licence, mid }.
 // Returns null when no Desktop licence was provided (caller falls back to web token auth).
-// allowSpin360: also accept the slot-free 360 Arm Cam licence (its Online mode uploads the guests' videos). Only the upload
-// ticket and the guest's own page pass it; every other service keeps refusing that licence.
+// allowSpin360: this service also takes the 360 camera's videos (Online mode of the 360, see spin360ModeOf). It then accepts the
+// slot-free 360 Arm Cam licence, and a booth licence whose request says spin360: true, whatever the booth's own mode is.
+// Only the upload ticket and the guest's own page pass it; every other service keeps refusing the 360 Arm Cam licence.
 export async function verifyDesktopAppAuth(b, { requireOnline = false, allowSpin360 = false } = {}) {
   if (!(b && b.licence && b.mid && process.env.PB_LICENSE_KEY)) return null;
   const lp = readLicence(b.licence);
@@ -374,13 +382,17 @@ export async function verifyDesktopAppAuth(b, { requireOnline = false, allowSpin
   if (rec.status === 'revoked') return { ok: false, status: 401, error: 'locked', reason: 'revoked' };
   if (rec.status !== 'active' || rec.expiresAt <= Date.now()) return { ok: false, status: 401, error: 'locked', reason: 'expired' };
   const mode = effectiveDeviceMode(rec, dev);
-  if (requireOnline && !deviceAllowsOnline(rec, dev)) {
+  const spin360 = allowSpin360 && b.spin360 === true;
+  const no360 = spin360 ? spin360Refusal(rec) : null;
+  if (no360) return no360;
+  if (requireOnline && !spin360 && !deviceAllowsOnline(rec, dev)) {
     return { ok: false, status: 403, error: 'Online mode isn’t enabled for this device. Ask Admin to switch this device to Online or Both.', reason: 'offline-only' };
   }
   const parentRec = (rec.kind === 'bonus' && rec.parent) ? ((await licenses().get(rec.parent, { type: 'json' })) || rec) : rec;
   const owner = (rec.kind === 'bonus' && rec.parent) ? rec.parent : map.key;
   return {
     ok: true,
+    spin360,
     key: map.key,
     owner,
     rec,
@@ -397,22 +409,26 @@ export async function verifyDesktopAppAuth(b, { requireOnline = false, allowSpin
   };
 }
 
-// The 360 Arm Cam licence has no device on the code (it uses 0 slots), so the code itself decides: it must be running, have
-// the 360 add-on, and be allowed online (Admin: booth mode Online or Both). Same shape as verifyDesktopAppAuth.
+// null when the 360 camera of this code may use Online mode, else the answer to send back.
+function spin360Refusal(rec) {
+  if (!extrasOf(rec).spin360) return { ok: false, status: 403, error: 'The 360 add-on isn\u2019t enabled on this code.', reason: 'no-spin360' };
+  if (spin360ModeOf(rec) === 'offline') return { ok: false, status: 403, error: 'Online mode isn\u2019t enabled for this code. Ask photobooth4u to switch it on.', reason: 'spin360-offline' };
+  return null;
+}
+
+// The 360 Arm Cam licence has no device on the code (it uses 0 slots), so only the code itself decides: it must be running, have
+// the 360 add-on, and Admin must not have set its 360 mode to Offline. Same shape as verifyDesktopAppAuth.
 async function verifySpin360Online(lp, mid) {
   const map = await readMap(lp.lid);
   const rec = map && map.mid === mid ? await licenses().get(map.key, { type: 'json' }) : null;
   if (!rec) return { ok: false, status: 401, error: 'locked', reason: 'device-removed' };
   if (rec.status === 'revoked') return { ok: false, status: 401, error: 'locked', reason: 'revoked' };
   if (rec.status !== 'active' || rec.expiresAt <= Date.now()) return { ok: false, status: 401, error: 'locked', reason: 'expired' };
-  if (!extrasOf(rec).spin360) return { ok: false, status: 403, error: 'The 360 add-on isn\u2019t enabled on this code.', reason: 'no-spin360' };
-  const mode = effectiveCodeMode(rec);
-  if (mode === 'offline') {
-    return { ok: false, status: 403, error: 'Online mode isn\u2019t enabled for this code. Ask photobooth4u to switch it on.', reason: 'offline-only' };
-  }
+  const no360 = spin360Refusal(rec);
+  if (no360) return no360;
   const bonus = rec.kind === 'bonus';
   return {
-    ok: true, spin360: true, key: map.key, owner: bonus && rec.parent ? rec.parent : map.key, rec, dev: null, mode,
+    ok: true, spin360: true, key: map.key, owner: bonus && rec.parent ? rec.parent : map.key, rec, dev: null, mode: spin360ModeOf(rec),
     allowsOnline: true, allowsOffline: true, deviceNo: 0,
     folderKey: rec.lifetime ? null : ((rec.folderName || rec.label || '').trim() || null),
     folderPrefix: rec.lifetime ? ((rec.folderName || rec.label || rec.code || '').trim() || null) : null,

@@ -31,6 +31,7 @@ const core = await import(url('netlify/lib/core.mjs'));
 const lic = await import(url('netlify/lib/license.mjs'));
 const ticketFn = (await import(url('netlify/functions/ticket.mjs'))).default;
 const guestFn = (await import(url('netlify/functions/guestview.mjs'))).default;
+const adminFn = (await import(url('netlify/functions/admin.mjs'))).default;
 const eventsFn = (await import(url('netlify/functions/events.mjs'))).default;
 const call = async (fn, path, body) => {
   const r = await fn(new Request('https://photobooth4u.netlify.app' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}));
@@ -97,13 +98,33 @@ r = await call(ticketFn, '/api/ticket', { ...sign(life), event: '///' });
 assert.equal(r.status, 400);
 ok('an empty event name is refused in plain words');
 
+// Admin > 360 mode, through the real Admin service
+const adminCall = async (body, bearer) => {
+  const r = await adminFn(new Request('https://photobooth4u.netlify.app/api/admin', { method: 'POST', headers: { 'content-type': 'application/json', ...(bearer ? { authorization: 'Bearer ' + bearer } : {}) }, body: JSON.stringify(body) }), { ip: '127.0.0.1' });
+  return { status: r.status, body: await r.json() };
+};
+const login = await adminCall({ action: 'login', password: process.env.ADMIN_PASSWORD });
+assert.ok(login.body.token, JSON.stringify(login.body));
+const set360 = (key, mode) => adminCall({ action: 'spin360mode', code: core.displayCode(key), mode }, login.body.token);
+const feat = (licence) => lic.readLicence(licence).feat;
 const off = await code('PBGGGGHHHHJJJJ', { appMode: 'offline' });
-r = await call(ticketFn, '/api/ticket', { ...sign(off), event: 'X' });
-assert.equal(r.status, 403); assert.match(r.body.error, /Online mode isn.t enabled for this code/);
-const flip = { ...off.rec, appMode: 'both' }; await store.setJSON('PBGGGGHHHHJJJJ', flip);
+assert.equal(feat(off.licence).spin360Mode, 'both');
 r = await call(ticketFn, '/api/ticket', { ...sign(off), event: 'X' });
 assert.equal(r.status, 200);
-ok('Admin decides: an offline-only code is refused, and works right after Admin sets it to Both (no new licence needed)');
+ok('by default every code with the 360 may use Online mode, also when its booth is offline-only');
+r = await set360('PBGGGGHHHHJJJJ', 'offline'); assert.deepEqual([r.status, r.body.spin360Mode], [200, 'offline'], JSON.stringify(r.body));
+r = await call(ticketFn, '/api/ticket', { ...sign(off), event: 'X' });
+assert.equal(r.status, 403); assert.equal(r.body.reason, 'spin360-offline'); assert.match(r.body.error, /Online mode isn.t enabled for this code/);
+const rec360 = () => store.get('PBGGGGHHHHJJJJ', { type: 'json' });
+assert.equal(feat(lic.spin360CompanionLicence('PBGGGGHHHHJJJJ', await rec360(), { mid }, Date.now(), false).licence).spin360Mode, 'offline');
+r = await set360('PBGGGGHHHHJJJJ', 'online'); assert.equal(r.body.spin360Mode, 'online');
+assert.equal(feat(lic.spin360CompanionLicence('PBGGGGHHHHJJJJ', await rec360(), { mid }, Date.now(), false).licence).spin360Mode, 'online');
+r = await call(ticketFn, '/api/ticket', { ...sign(off), event: 'X' }); assert.equal(r.status, 200);
+r = await set360('PBGGGGHHHHJJJJ', 'both'); assert.equal((await rec360()).spin360Mode, undefined);
+r = await set360('PBGGGGHHHHJJJJ', 'sometimes'); assert.equal(r.status, 400);
+r = await adminCall({ action: 'spin360mode', code: core.displayCode('PBGGGGHHHHJJJJ'), mode: 'online' }); assert.equal(r.status, 401);
+ok('Admin sets the 360 to Online only, Offline only or Both on a code: the server obeys at once, the app reads it from its licence');
+const flip = await rec360();
 for (const [why, change, status] of [['revoked', { status: 'revoked' }, 401], ['expired', { expiresAt: Date.now() - 1000, lifetime: false }, 401], ['without the 360 add-on', { extras: {} }, 403]]) {
   await store.setJSON('PBGGGGHHHHJJJJ', { ...flip, ...change });
   r = await call(ticketFn, '/api/ticket', { ...sign(off), event: 'X' });
@@ -116,6 +137,30 @@ ok('the licence of another phone is refused');
 r = await call(eventsFn, '/api/events', { ...sign(life), action: 'list' });
 assert.equal(r.status, 401);
 ok('the 360 licence still opens nothing else (events service refuses it)');
+
+// ---------------- the same 360 camera inside the booth apps (iPad / Android booth, a normal licence) ----------------
+async function booth(key, extra) {
+  const rec = { key, code: core.displayCode(key), label: 'Booth One', status: 'active', lifetime: true, expiresAt: core.LIFETIME_EXP, devices: [], extras: { spin360: true }, ...extra };
+  const m = 'BBBB-BBBB-BBBB-BBBB', a = lic.activateOn(rec, { mid: m, name: 'iPad', os: 'ios', ver: '1' }, Date.now());
+  await store.setJSON(key, rec); await lic.saveMap(a.dev.app.lid, key, m);
+  return { licence: lic.licenceFor(key, rec, a.dev, Date.now(), false), mid: m, rec };
+}
+const pad = await booth('PBKKKKLLLLMMMM', { appMode: 'offline' });
+assert.equal(feat(pad.licence).spin360Mode, 'both');
+r = await call(ticketFn, '/api/ticket', { ...sign(pad), folderKey: 'Booth One · Lim Wedding' });
+assert.equal(r.status, 403); assert.equal(r.body.reason, 'offline-only');
+ok('an offline booth still cannot upload photos');
+r = await call(ticketFn, '/api/ticket', { ...sign(pad), spin360: true, folderKey: 'Booth One · Lim Wedding', event: '360 Dec 27 2026' });
+assert.deepEqual([r.status, r.body.folderKey], [200, 'Booth One · Lim Wedding']);
+r = await call(ticketFn, '/api/ticket', { ...sign(pad), spin360: true, folderKey: 'Someone Else · Lim Wedding', event: '360 Dec 27 2026' });
+assert.deepEqual([r.status, r.body.folderKey], [200, 'Booth One · 360 Dec 27 2026']);
+ok('its 360 camera can: videos go into the booth\'s own event, or into a 360 album of the day, never into another client\'s folder');
+await store.setJSON('PBKKKKLLLLMMMM', { ...pad.rec, spin360Mode: 'offline' });
+r = await call(ticketFn, '/api/ticket', { ...sign(pad), spin360: true, event: 'X' }); assert.equal(r.body.reason, 'spin360-offline');
+await store.setJSON('PBKKKKLLLLMMMM', { ...pad.rec, appMode: 'online', extras: { spin360: false } });
+r = await call(ticketFn, '/api/ticket', { ...sign(pad), spin360: true, event: 'X' }); assert.equal(r.body.reason, 'no-spin360');
+r = await call(ticketFn, '/api/ticket', { ...sign(pad), folderKey: 'Booth One · Lim Wedding' }); assert.equal(r.status, 200);
+ok('the 360 setting and the booth\'s own Online / Offline setting do not touch each other');
 
 // ---------------- the way of one video ----------------
 const newCode = () => randomBytes(16).toString('base64url');
@@ -169,27 +214,31 @@ assert.equal(relay(uploadBody(big, '9_360_spin_big.mp4', lifeTicket.ticket)).ok,
 assert.equal(relay(uploadBody(Buffer.alloc(31 * 1024 * 1024, 7), '9_360_spin_huge.mp4', lifeTicket.ticket)).ok, false);
 ok('the app\'s 29 MB limit fits the relay (31 MB would not)');
 
-// ---------------- the apps say what the server says ----------------
+// ---------------- both apps have it, and say what the server says ----------------
 const swift = read('ios/photobooth4u/SpinOnline.swift'), arm = read('ios/photobooth4u/SpinArmViewController.swift'), pbl = read('ios/photobooth4u/PBLocal.swift'), qs = read('ios/photobooth4u/SpinQuickShareViewController.swift');
-assert.ok(swift.includes(core.DRIVE_SCRIPT_URL), 'same relay address as the website');
-assert.match(swift, /obj\?\["fileId"\] as\? String/);
-assert.match(arm, /uJson\["fileId"\] as\? String/);
-assert.match(read('android/app/src/main/java/com/photobooth4u/booth/SpinQuickShareActivity.kt'), /optString\("fileId", ""\)/);
-ok('iPhone and Android read the file id under the name the relay sends (they looked for "id", so the online QR never came up)');
-assert.match(swift, /quota\|storage/); assert.match(swift, /if relayFails >= 3 \{ reachable = false \}/);
-ok('a full Drive or repeated refusals take new guests back to the Wi-Fi QR');
-assert.match(swift, /static var available: Bool \{ SpinAppUpdateChecker\.isStandaloneSpinArm \}/);
-assert.match(swift, /get \{ SpinOnline\.available && UserDefaults\.standard\.bool\(forKey: SpinOnline\.enabledKey\) \}/);
-assert.match(arm, /onlineSwitch\.addTarget\(self, action: #selector\(didToggleOnline\), for: \.valueChanged\)/);
-assert.match(arm, /headerRow, note, modeSeg, onlineStack, standaloneSettingsStack/);
-ok('Online mode is a switch in 360 Settings, off until turned on, and only in the standalone 360 app');
-assert.ok(arm.indexOf('SpinOnline.shared.add(slug: saved.slug, filename: saved.filename, title: saved.eventTitle)     //') < arm.indexOf('        presentQuickShare(share)\n        uploadRenderedVideoToDriveIfConfigured'));
-assert.match(pbl, /SpinOnline\.shared\.link\(slug: slug, filename: filename, noWifi: lanBase\(\)\.isEmpty\)/);
-assert.match(qs, /No QR yet/);
-ok('the video is queued before its QR is drawn, and an empty QR box explains itself');
+const K = 'android/app/src/main/java/com/photobooth4u/booth/';
+const kt = read(K + 'SpinOnline.kt'), kArm = read(K + 'SpinArmActivity.kt'), kQs = read(K + 'SpinQuickShareActivity.kt'), kPbl = read(K + 'PBLocal.kt');
+for (const [name, engine] of [['iPhone', swift], ['Android', kt]]) {
+  assert.ok(engine.includes(core.DRIVE_SCRIPT_URL), name + ': same relay address as the website');
+  assert.match(engine, /"fileId"/, name + ' reads the file id under the name the relay sends');
+  assert.match(engine, /quota\|storage/, name + ': a full Drive takes new guests back to the Wi-Fi QR');
+  assert.match(engine, /spin360Mode/, name + ' follows Admin > 360 mode');
+  assert.match(engine, /spin360"[^\n]*true/, name + ' says it is the 360 camera');
+}
+ok('both engines use the relay\'s own words and follow Admin (the old upload looked for "id", so the online QR never came up)');
+assert.ok(!/uploadRenderedVideoToDriveIfConfigured|onlineUrls/.test(arm + pbl), 'iPhone: the old upload is gone, so no video is sent twice');
+assert.ok(!/uploadClipInBackground|onlineUrls/.test(kArm + kQs + kPbl), 'Android: the old upload is gone, so no video is sent twice');
+assert.match(arm, /headerRow, note, modeSeg, onlineStack, standaloneSettingsStack/); assert.match(kArm, /body\.addView\(buildOnlineSettings\(\)\)/);
+assert.match(arm, /onlineSwitch\.isEnabled = mode == \.both/); assert.match(kArm, /onlineSwitch\.isEnabled = mode == SpinOnline\.Mode\.BOTH/);
+ok('Online mode is a switch in 360 Settings on both, locked when Admin decided');
+assert.ok(arm.indexOf('SpinOnline.shared.add(slug: saved.slug, filename: saved.filename, title: saved.eventTitle)     //') < arm.indexOf('        presentQuickShare(share)\n    }'));
+assert.ok(kArm.indexOf('SpinOnline.add(saved.slug, saved.filename, saved.eventTitle)') < kArm.indexOf('        openQuickShare(share)\n    }'));
+for (const src of [qs, kQs]) assert.match(src, /No QR yet/);
+assert.match(arm, /stationEmptyLabel\.text = "No QR yet/); assert.match(kArm, /text = "No QR yet/);
+ok('the video is queued before its QR is drawn, and an empty QR box always holds words');
 const proj = read('ios/photobooth4u.xcodeproj/project.pbxproj');
 assert.equal((proj.match(/SpinOnline\.swift in Sources \*\/,/g) || []).length, 2);
-ok('SpinOnline.swift is in both app targets that have the 360 screen');
+ok('SpinOnline.swift is in both iPhone / iPad apps that have the 360 screen');
 
 await server.stop();
 console.log('\nOK: 360 Online mode, ' + n + ' checks passed');

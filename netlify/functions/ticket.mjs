@@ -25,10 +25,12 @@ export default safe(async (req) => {
   const asked = String(b.folderKey || '').trim();
   let folder;
   if (desk && desk.spin360) {
-    // 360 Arm Cam: the phone sends only the event's name and gets back the folder it may use (folderKey below).
-    const ev = cleanEventName(b.event);
+    // The 360 camera sends an event name and gets back the folder it may use (folderKey below). Inside the booth app it also
+    // sends the booth's own event, so the videos land in the same online album as the photos.
+    const pre = (lic.folderPrefix || '') + ' · ', own = asked.startsWith(pre) ? asked.slice(pre.length) : '';
+    const ev = own && cleanEventName(own) === own ? own : cleanEventName(b.event);
     if (lic.folderPrefix && !ev) return json({ error: 'Type an event name using letters and numbers.' }, 400);
-    folder = lic.folderPrefix ? lic.folderPrefix + ' · ' + ev : lic.folderKey;
+    folder = lic.folderPrefix ? pre + ev : lic.folderKey;
     if (!folder) return json({ error: 'This code has no event folder yet. Ask photobooth4u.' }, 403);
   } else if (lic.folderPrefix) {
     const pre = lic.folderPrefix + ' · ';

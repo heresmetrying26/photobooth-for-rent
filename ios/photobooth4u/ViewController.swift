@@ -150,6 +150,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         // 4. Request native camera/mic permissions upfront, then boot UI after camera grant settles
         requestMediaPermissionsAndBoot()
 
+        // 360 videos that were still waiting to be sent online when the app was closed (Online mode of the 360)
+        SpinOnline.shared.start()
+
         // 5. Periodic 10-minute background licence check-in when online
         checkinTimer = Timer.scheduledTimer(withTimeInterval: 600.0, repeats: true) { [weak self] _ in
             guard PBLocal.shared.isOnline() else { return }

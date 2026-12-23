@@ -85,16 +85,9 @@ class PBLocal(private val ctx: Context) {
         @Volatile
         var spinContext: SpinCloudContext = SpinCloudContext()
 
-        private val onlineUrls = java.util.concurrent.ConcurrentHashMap<String, String>()
-
-        fun setOnlineShareUrl(slug: String, filename: String, url: String) {
-            if (slug.isEmpty() || filename.isEmpty() || url.isEmpty()) return
-            onlineUrls["$slug/$filename"] = url
-        }
-
-        fun onlineShareUrl(slug: String, filename: String): String {
-            return onlineUrls["$slug/$filename"] ?: ""
-        }
+        /** The guest's own page of a 360 video (360 Settings > Online mode), ready before the upload has finished. "" = use the Wi-Fi link. */
+        fun onlineShareUrl(slug: String, filename: String): String =
+            SpinOnline.link(slug, filename, activeInstance?.lanBase().isNullOrEmpty())
 
         fun ensureActive(ctx: Context): PBLocal {
             activeInstance?.let { return it }
@@ -1222,15 +1215,13 @@ class PBLocal(private val ctx: Context) {
 
     /**
      * Where "one QR for the whole event" points: first the booth Wi-Fi event page (opens on a phone on the booth Wi-Fi),
-     * second the online event gallery (opens on any phone; only while this phone is online with a Drive folder set).
+     * second the online event gallery (opens on any phone; only while Online mode is on and the internet works).
      * Either is "" when it is not available.
      */
     fun spinEventLinks(slug: String): Pair<String, String> {
         val lan = lanBase()
         val local = if (lan.isEmpty() || slug.isEmpty()) "" else "$lan/e/$slug/"
-        val folder = spinContext.driveFolderId
-        val online = if (isOnline() && folder.isNotEmpty()) "${AppLicence.SERVER}/g/$folder" else ""
-        return local to online
+        return local to SpinOnline.eventLink()
     }
 
     // Booth Wi-Fi for guests, set in the 360 Sharing Station card. The Sharing Station shows it as a Wi-Fi join QR

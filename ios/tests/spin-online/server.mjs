@@ -3,6 +3,7 @@ import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+// Also used by the Android test (android/tests/spin-online).
 
 const root = process.env.PB_TEST_ROOT, port = Number(process.env.PB_TEST_PORT || 8099);
 const base = 'http://127.0.0.1:' + port, sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -20,7 +21,7 @@ http.createServer((q, r) => {
   if (u.pathname !== '/relay') {
     q.on('data', (d) => parts.push(d)).on('end', () => {
       const b = JSON.parse(Buffer.concat(parts).toString() || '{}');
-      if (b.licence !== 'LICENCE' || !b.mid) return J(r, { error: 'locked' }, 401);
+      if (b.licence !== 'LICENCE' || !b.mid || b.spin360 !== true) return J(r, { error: 'locked' }, 401);
       if (u.pathname === '/api/ticket') {
         if (mode === 'refuse') return J(r, { error: 'Online mode isn\u2019t enabled for this code. Ask photobooth4u to switch it on.', reason: 'offline-only' }, 403);
         return /^Santos Wedding [A-Z][a-z]{2} \d{1,2} \d{4}$/.test(b.event) ? J(r, { ok: true, ticket: 'TICKET', exp: Date.now() + 43200000, folderKey: 'Test360App · ' + b.event }) : J(r, { error: 'bad event ' + b.event }, 400);

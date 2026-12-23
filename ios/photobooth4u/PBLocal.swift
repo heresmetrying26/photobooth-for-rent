@@ -53,7 +53,6 @@ class PBLocal {
     private var folders: [String: Folder] = [:]
     private var activeSlug: String = ""
     private var codes: [String: GuestCode] = [:]
-    private var onlineUrls: [String: String] = [:]
     private let indexFile: URL
     private let codesFile: URL
     private var _spinContext = SpinCloudContext()
@@ -215,19 +214,9 @@ class PBLocal {
         return folderFor(folderKey: nil, subfolder: nil)
     }
 
-    func setOnlineShareUrl(slug: String, filename: String, url: String) {
-        guard !slug.isEmpty, !filename.isEmpty, !url.isEmpty else { return }
-        lock.lock()
-        onlineUrls["\(slug)/\(filename)"] = url
-        lock.unlock()
-    }
-
+    /// The guest's own page of a 360 video (360 Settings > Online mode), ready before the upload has finished. nil = use the Wi-Fi link.
     func onlineShareUrl(slug: String, filename: String) -> String? {
-        // The standalone 360 app's Online mode: the guest's own page, ready before the upload has finished.
-        if let page = SpinOnline.shared.link(slug: slug, filename: filename, noWifi: lanBase().isEmpty) { return page }
-        lock.lock()
-        defer { lock.unlock() }
-        return onlineUrls["\(slug)/\(filename)"]
+        return SpinOnline.shared.link(slug: slug, filename: filename, noWifi: lanBase().isEmpty)
     }
 
     // Booth Wi-Fi for guests, set in the 360 Sharing Station card. The Sharing Station shows it as a Wi-Fi join QR
@@ -852,14 +841,12 @@ class PBLocal {
     }
 
     /// Where "one QR for the whole event" points. `local` opens on a phone on the booth Wi-Fi (this phone's event page);
-    /// `online` opens on any phone, and only exists while this phone is online with a Drive folder set (the online event
+    /// `online` opens on any phone, and only exists while Online mode is on and the internet works (the online event
     /// gallery). Either is "" when it is not available.
     func spinEventLinks(slug: String) -> (local: String, online: String) {
         let lan = lanBase()
         let local = (lan.isEmpty || slug.isEmpty) ? "" : "\(lan)/e/\(slug)/"
-        let folder = spinContext.driveFolderId
-        let online = (isOnline() && !folder.isEmpty) ? "\(AppLicence.serverUrl)/g/\(folder)" : SpinOnline.shared.eventLink()
-        return (local, online)
+        return (local, SpinOnline.shared.eventLink())
     }
 
     /// Where an operator finds the photos in the Files app (Documents is shared there: Info.plist UIFileSharingEnabled).

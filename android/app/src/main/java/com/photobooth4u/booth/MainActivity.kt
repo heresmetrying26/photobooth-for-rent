@@ -381,6 +381,8 @@ class MainActivity : AppCompatActivity() {
         // 5b. Offline photos: saved on this tablet through window.__PBLocal, and shown to guests' phones
         // over the booth Wi-Fi by a small web server in the app (no internet needed).
         pbLocal = PBLocal(this)
+        // 360 videos that were still waiting to be sent online when the app was closed (Online mode of the 360)
+        SpinOnline.start(applicationContext)
         pbLocal.onOrientationChange = { mode ->
             applyOrientation(mode, savePref = true)
         }

@@ -107,19 +107,6 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
         mainRow.alignment = .fill
     }
 
-    // MARK: - Cloud Status Updates
-
-    func setCloudSyncStatus(_ text: String) {
-        onlineStatusLabel.text = text
-    }
-
-    func setOnlineShareURL(_ url: String) {
-        if wholeEvent { return }   // the QR is the event page: this video's own cloud link is not what guests scan
-        onlineShareURL = url
-        onlineStatusLabel.text = "☁️ Online: WhatsApp & Email ready"
-        refreshShareState()
-    }
-
     // MARK: - UI Construction
 
     private func buildUI() {
@@ -449,7 +436,7 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
         if SpinOnline.shared.enabled {
             return "No QR yet\n\nNo internet and no Wi-Fi right now. The QR shows here when one is back."
         }
-        return "No QR yet\n\nJoin a Wi-Fi or turn on the hotspot" + (SpinOnline.available ? ", or turn on Online mode in ⚙️ Settings." : ".")
+        return "No QR yet\n\nJoin a Wi-Fi or turn on the hotspot" + (SpinOnline.available && SpinOnline.shared.adminMode == .both ? ", or turn on Online mode in ⚙️ Settings." : ".")
     }
 
     private func refreshShareState() {

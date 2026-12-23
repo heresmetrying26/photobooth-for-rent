@@ -406,6 +406,22 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     // Station QR Modal & Shield
     private lateinit var stationOverlay: FrameLayout
     private lateinit var stationQrImg: ImageView
+    private lateinit var stationEmptyLabel: TextView    // in the Station QR's place when there is no address yet
+
+    // Online mode (see SpinOnline.kt)
+    private lateinit var onlineBox: LinearLayout
+    private lateinit var onlineSwitch: Switch
+    private lateinit var onlineNote: TextView
+    private lateinit var onlineNameBtn: Button
+    private lateinit var onlineStatusLabel: TextView
+    private var onlineTag = ""                          // the cloud on the camera screen's bottom line
+    private val onlineTick = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) return
+            refreshOnlineStatus()
+            if (spinVisible) mainHandler.postDelayed(this, 1000L)
+        }
+    }
     private lateinit var stationUrlLabel: TextView
     private lateinit var stationWifiBtn: Button
     private lateinit var lockOverlay: FrameLayout
@@ -474,6 +490,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         requestPermissionsAndBoot()
         pullCloudTemplates(silent = true, forceApply = false)
         checkAppUpdate(manual = false)
+        SpinOnline.start(applicationContext)
         // After the camera has started, so the first render does not compete with camera start-up.
         mainHandler.postDelayed({ queueLeftoverStandaloneClips() }, 4000L)
     }
@@ -487,6 +504,9 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
         if (::appUpdater.isInitialized) appUpdater.onResume()
         spinVisible = true
+        SpinOnline.start(applicationContext)
+        mainHandler.removeCallbacks(onlineTick)
+        mainHandler.post(onlineTick)
         mainHandler.removeCallbacks(goproLetGo)
         if (hasGyro && gyroSensor != null) {
             sensorManager.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_GAME)
@@ -1985,6 +2005,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         updateUIState()
 
         val share = ReadyShare(saved.destFile.absolutePath, saved.pageUrl, saved.eventTitle, saved.slug, saved.filename)
+        SpinOnline.add(saved.slug, saved.filename, saved.eventTitle)     // before the QR is drawn: it can then be the online one
 
         if (fromBgQueue || skipQuickSharePopup || isFinishing || isDestroyed) {
             if (!isFinishing && !isDestroyed) {
@@ -1994,7 +2015,6 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 }
                 showToast("✓ 360 video ready on Sharing Station ($sentCount)")
             }
-            SpinQuickShareActivity.uploadClipInBackground(applicationContext, saved.destFile, saved.slug, saved.filename)
             return
         }
 
@@ -3083,6 +3103,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         modeRow.addView(modeSaBtn); modeRow.addView(modeDeskBtn)
         body.addView(modeRow)
 
+        body.addView(buildOnlineSettings())
+
         // Standalone Hardware Section (Creative controls live in the translucent 360 Studio Sheet)
         standaloneSettingsBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -3395,6 +3417,13 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         qrWrap.addView(stationQrImg)
+        stationEmptyLabel = TextView(this).apply {
+            text = "No QR yet\n\nJoin a Wi-Fi or turn on the hotspot, then open this again."
+            textSize = 13f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#404040")); gravity = Gravity.CENTER
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(qrSide, qrSide, Gravity.CENTER)
+        }
+        qrWrap.addView(stationEmptyLabel)
         stationUrlLabel = TextView(this).apply {
             textSize = 11.5f; typeface = Typeface.MONOSPACE; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             setPadding(0, px(10), 0, px(10))
@@ -3927,15 +3956,94 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             .show()
     }
 
+    // ---------- Online mode (Settings) ----------
+
+    private val onlineNoteText = "On: videos go to your online gallery by themselves, and guests open their QR with their own mobile data. No Wi-Fi needed. It uses this device's internet: about 10 MB for a 20-second video. Videos stay online for 7 days. Off: guests need the booth Wi-Fi."
+
+    private fun buildOnlineSettings(): View {
+        onlineSwitch = Switch(this).apply {
+            text = "☁️ Online mode"
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            // A tap, not every change: refreshOnlineStatus() also moves the switch.
+            setOnClickListener {
+                SpinOnline.enabled = isChecked
+                refreshOnlineStatus()
+                showToast(if (isChecked) "☁️ Online mode on: guests can use their own data" else "Online mode off: guests need the booth Wi-Fi")
+            }
+        }
+        onlineNote = TextView(this).apply { textSize = 11.5f; setTextColor(Color.parseColor("#C2BEC8")); setPadding(0, px(2), 0, px(6)) }
+        onlineNameBtn = hudBtn("Event name", "#26FFFFFF") { promptOnlineName() }
+        onlineNameBtn.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(38)).apply { bottomMargin = px(6) }
+        onlineStatusLabel = TextView(this).apply { textSize = 12f; setTypeface(null, Typeface.BOLD) }
+        onlineBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, px(10), 0, px(4))
+            addView(onlineSwitch); addView(onlineNote); addView(onlineNameBtn); addView(onlineStatusLabel)
+        }
+        return onlineBox
+    }
+
+    private fun promptOnlineName() {
+        val input = EditText(this).apply {
+            hint = "e.g. Santos Wedding"
+            setText(SpinOnline.albumName)
+            isSingleLine = true
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Event name for the online album")
+            .setMessage("The date is added by itself, so every event has its own album.")
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                SpinOnline.albumName = input.text?.toString() ?: ""
+                refreshOnlineStatus()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /** The line under the switch, and the little cloud on the camera screen. */
+    private fun refreshOnlineStatus() {
+        val on = SpinOnline.enabled
+        val s = SpinOnline.status()
+        onlineTag = if (!on && s.waiting == 0) "" else "  ·  ☁️" + (if (s.problem.isEmpty()) "" else "⚠️") + (if (s.waiting > 0) " ${s.waiting}" else "")
+        if (!::onlineBox.isInitialized) return
+        onlineBox.visibility = if (SpinOnline.available && isStandaloneMode) View.VISIBLE else View.GONE
+        if (!isSettingsOpen || onlineBox.visibility != View.VISIBLE) return
+        // Admin > 360 mode can keep it on or off for this code: the switch then only shows it.
+        val mode = SpinOnline.adminMode
+        onlineSwitch.isEnabled = mode == SpinOnline.Mode.BOTH
+        if (onlineSwitch.isChecked != on) onlineSwitch.isChecked = on
+        onlineNote.text = when (mode) {
+            SpinOnline.Mode.BOTH -> onlineNoteText
+            SpinOnline.Mode.ONLINE -> "Always on for this code. Videos go to your online gallery by themselves, and guests open their QR with their own mobile data. If there is no internet, guests can still use the booth Wi-Fi. Videos stay online for 7 days."
+            SpinOnline.Mode.OFFLINE -> "Not switched on for this code, so guests need the booth Wi-Fi. Message photobooth4u if you want it."
+        }
+        onlineNameBtn.visibility = if (on && SpinOnline.usesAlbumName) View.VISIBLE else View.GONE
+        onlineNameBtn.text = "Event name: " + SpinOnline.albumName.ifEmpty { "not set (tap to add)" }
+        val left = if (s.waiting == 1) "1 video" else "${s.waiting} videos"
+        val bad = s.problem.isNotEmpty() && (on || s.waiting > 0)
+        onlineStatusLabel.text = when {
+            bad -> "⚠️ ${s.problem}" + (if (s.waiting > 0) " Still to send: $left." else "")
+            s.waiting > 0 -> "☁️ Sending $left… ${s.percent}%. Keep the app open until it is done."
+            on -> if (s.ready) "✓ Ready. Online album: ${SpinOnline.albumOnline.ifEmpty { SpinOnline.album }}" else "Connecting…"
+            else -> ""
+        }
+        onlineStatusLabel.setTextColor(Color.parseColor(if (bad) "#F5B84D" else "#8CD9AD"))
+        onlineStatusLabel.visibility = if (onlineStatusLabel.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+    }
+
     private fun openStationModal() {
         PBLocal.ensureShareServer(applicationContext)
         val url = store.stationUrl()
         if (url.isEmpty()) {
             stationUrlLabel.text = "Connect this phone to Wi-Fi or Hotspot first, then open Sharing Station on any tablet or laptop."
             stationQrImg.setImageBitmap(null)
+            stationEmptyLabel.visibility = View.VISIBLE
         } else {
             stationUrlLabel.text = url
             stationQrImg.setImageBitmap(SpinQuickShareActivity.generateQrBitmap(url, 480))
+            stationEmptyLabel.visibility = View.GONE
         }
         refreshStationWifiButton()
         stationOverlay.visibility = View.VISIBLE
@@ -4039,6 +4147,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         modeDeskBtn.background = pillBg(if (!isStandaloneMode) "#C93D27" else "#26FFFFFF", 10)
         standaloneSettingsBox.visibility = if (isStandaloneMode) View.VISIBLE else View.GONE
         deskSettingsBox.visibility = if (isStandaloneMode) View.GONE else View.VISIBLE
+        refreshOnlineStatus()
 
         trigAutoBtn.background = pillBg(if (saTrigger == "arm" && isThresholdCalibrated) "#C93D27" else "#26FFFFFF", 10)
         trigManualBtn.background = pillBg(if (saTrigger == "manual" || !isThresholdCalibrated) "#C93D27" else "#26FFFFFF", 10)
@@ -4111,7 +4220,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         } else {
             String.format(Locale.US, "%.0f°/s · Trigger: %.0f°/s", smoothedDps, startThresholdDps)
         }
-        meterValueLabel.text = "$gyroTxt  ·  $lbl: $sentCount"
+        meterValueLabel.text = "$gyroTxt  ·  $lbl: $sentCount" + (if (isStandaloneMode) onlineTag else "")
     }
 
     private fun updatePendingUI() {
@@ -4150,6 +4259,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             putExtra(SpinQuickShareActivity.EXTRA_VIDEO_PATH, share.videoPath)
             putExtra(SpinQuickShareActivity.EXTRA_WHOLE_EVENT, wholeEvent)
             putExtra(SpinQuickShareActivity.EXTRA_LOCAL_PAGE_URL, if (wholeEvent) eventLinks.first else if (lanBase.isNotEmpty()) "$lanBase${share.pageUrl}" else "")
+            putExtra(SpinQuickShareActivity.EXTRA_LOCAL_PATH, share.pageUrl)
             putExtra(SpinQuickShareActivity.EXTRA_STATION_URL, store.stationUrl())
             putExtra(SpinQuickShareActivity.EXTRA_EVENT_TITLE, share.eventTitle)
             putExtra(SpinQuickShareActivity.EXTRA_SLUG, share.slug)

@@ -45,6 +45,7 @@ class SpinQuickShareActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_VIDEO_PATH = "video_path"
         const val EXTRA_LOCAL_PAGE_URL = "local_page_url"
+        const val EXTRA_LOCAL_PATH = "local_path"
         const val EXTRA_STATION_URL = "station_url"
         const val EXTRA_EVENT_TITLE = "event_title"
         const val EXTRA_SLUG = "slug"
@@ -56,17 +57,7 @@ class SpinQuickShareActivity : AppCompatActivity() {
         const val EXTRA_SPIN_START_DPS = "spin_start_dps"
         /** Set when the next guest's spin closed this screen, so the 360 screen keeps a "Show QR" button for it. */
         @Volatile var closedBySpin = false
-        /** Uploads running now (slug/filename -> who to tell), so reopening a QR screen never sends a clip twice. */
-        private val uploading = HashMap<String, MutableList<(String, String) -> Unit>>()
-
-        private const val DRIVE_SCRIPT_URL =
-            "https://script.google.com/macros/s/AKfycbxv0WfF9rxFY9QlseCoSjrA7vePwHE-Uc8QTURZYyN6yIzcTj4SIlktEWT6Xnaw6Pv9OA/exec"
-
         private val MAIL_SIMPLE_RE = Regex("^[^\\s@<>\"']+@[^\\s@<>\"']+\\.[^\\s@<>\"']+$")
-
-        /** Live active quick-share screen so background Drive upload updates it directly if still visible */
-        @Volatile
-        var currentVisible: SpinQuickShareActivity? = null
 
         fun normalizeWhatsAppPhone(raw: String): String {
             var digits = raw.filter { it.isDigit() || it == '+' }
@@ -106,103 +97,11 @@ class SpinQuickShareActivity : AppCompatActivity() {
         private fun encodeQueryValue(v: String): String {
             return URLEncoder.encode(v, "UTF-8").replace("+", "%20")
         }
-
-        /** Shared background Google Drive uploader so both QuickShare popup & skip-popup mode sync online links */
-        fun uploadClipInBackground(
-            appCtx: android.content.Context,
-            videoFile: File,
-            slug: String,
-            filename: String,
-            onResult: ((cloudUrl: String, statusNote: String) -> Unit)? = null
-        ) {
-            val local = PBLocal.ensureActive(appCtx)
-            val ctx = PBLocal.spinContext
-            val lic = AppLicence(appCtx.applicationContext)
-            val licStr = ctx.licence.ifEmpty { lic.currentLicenceString() ?: "" }
-            val midStr = ctx.mid.ifEmpty { lic.machineId() }
-            if (!local.isOnline() || ctx.driveFolderId.isEmpty() || ctx.folderKey.isEmpty() || licStr.isEmpty()) return
-            if (!videoFile.exists() || videoFile.length() <= 0L) return
-            if (videoFile.length() > 27L * 1024L * 1024L) {
-                onResult?.invoke("", "Clip >27 MB — use Local Wi-Fi QR or Quick Share")
-                return
-            }
-
-            val uploadKey = "$slug/$filename"
-            synchronized(uploading) {
-                val waiting = uploading[uploadKey]
-                if (waiting != null) {
-                    if (onResult != null) waiting.add(onResult)
-                    return
-                }
-                uploading[uploadKey] = mutableListOf<(String, String) -> Unit>().apply { if (onResult != null) add(onResult) }
-            }
-
-            Thread({
-                var cloudUrl = ""
-                var statusNote = "Local Wi-Fi QR & Share ready (cloud upload busy)"
-                var conn: HttpURLConnection? = null
-                try {
-                    val tReq = JSONObject()
-                        .put("folderKey", ctx.folderKey)
-                        .put("licence", licStr)
-                        .put("mid", midStr)
-                    conn = (URL("${AppLicence.SERVER}/api/ticket").openConnection() as HttpURLConnection).apply {
-                        requestMethod = "POST"
-                        connectTimeout = 12000
-                        readTimeout = 15000
-                        doOutput = true
-                        setRequestProperty("Content-Type", "application/json")
-                    }
-                    conn.outputStream.use { it.write(tReq.toString().toByteArray(Charsets.UTF_8)) }
-                    val tCode = conn.responseCode
-                    val tTxt = (if (tCode in 200..299) conn.inputStream else conn.errorStream)
-                        ?.bufferedReader(Charsets.UTF_8)?.readText() ?: ""
-                    try { conn.disconnect() } catch (_: Exception) { }
-                    val tObj = try { JSONObject(tTxt) } catch (_: Exception) { null }
-                    val ticket = tObj?.optString("ticket", "") ?: ""
-                    if (tCode == 200 && ticket.isNotEmpty()) {
-                        val bytes = videoFile.readBytes()
-                        val b64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-                        val upObj = JSONObject()
-                            .put("filename", filename)
-                            .put("mimeType", "video/mp4")
-                            .put("imageBase64", b64)
-                            .put("ticket", ticket)
-                        val uConn = (URL(DRIVE_SCRIPT_URL).openConnection() as HttpURLConnection).apply {
-                            requestMethod = "POST"
-                            connectTimeout = 15000
-                            readTimeout = 90000
-                            doOutput = true
-                            setRequestProperty("Content-Type", "text/plain;charset=utf-8")
-                        }
-                        uConn.outputStream.use { it.write(upObj.toString().toByteArray(Charsets.UTF_8)) }
-                        val uCode = uConn.responseCode
-                        val uTxt = (if (uCode in 200..299) uConn.inputStream else uConn.errorStream)
-                            ?.bufferedReader(Charsets.UTF_8)?.readText() ?: ""
-                        try { uConn.disconnect() } catch (_: Exception) { }
-                        val uJson = try { JSONObject(uTxt) } catch (_: Exception) { null }
-                        val fid = uJson?.optString("fileId", "") ?: ""
-                        if (uCode == 200 && uJson?.optBoolean("ok", false) == true && fid.isNotEmpty()) {
-                            cloudUrl = "${AppLicence.SERVER}/g/${ctx.driveFolderId}#$fid"
-                        }
-                    } else {
-                        statusNote = "Offline/Local QR ready (could not reach cloud ticket)"
-                    }
-                } catch (_: Exception) {
-                } finally {
-                    try { conn?.disconnect() } catch (_: Exception) { }
-                }
-                if (cloudUrl.isNotEmpty() && slug.isNotEmpty() && filename.isNotEmpty()) {
-                    PBLocal.setOnlineShareUrl(slug, filename, cloudUrl)
-                }
-                val waiting = synchronized(uploading) { uploading.remove(uploadKey) } ?: mutableListOf()
-                for (tell in waiting) tell(cloudUrl, statusNote)
-            }, "pb-spin-upload").start()
-        }
     }
 
     private lateinit var videoFile: File
     private var localPageUrl: String = ""
+    private var localPath: String = ""      // the video's page without the address, which changes with the Wi-Fi
     private var stationUrl: String = ""
     private var eventTitle: String = "360 Video Booth"
     private var slug: String = ""
@@ -216,6 +115,7 @@ class SpinQuickShareActivity : AppCompatActivity() {
     private lateinit var videoView: VideoView
     private lateinit var muteBtn: Button
     private lateinit var qrImage: ImageView
+    private lateinit var qrEmptyLabel: TextView      // in the QR's place when there is no link to show
     private lateinit var qrSubLabel: TextView
     private lateinit var linkCopyBtn: Button
     private lateinit var onlineStatusLabel: TextView
@@ -258,6 +158,8 @@ class SpinQuickShareActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        ticker.removeCallbacks(followLinks)
+        ticker.post(followLinks)
         if (spinStartDps <= 0.0) return
         val sm = getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager ?: return
         val gyro = sm.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE) ?: return
@@ -265,6 +167,7 @@ class SpinQuickShareActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        ticker.removeCallbacks(followLinks)
         (getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager)?.unregisterListener(spinListener)
         super.onPause()
     }
@@ -278,6 +181,7 @@ class SpinQuickShareActivity : AppCompatActivity() {
         val vPath = intent.getStringExtra(EXTRA_VIDEO_PATH) ?: ""
         videoFile = File(vPath)
         localPageUrl = intent.getStringExtra(EXTRA_LOCAL_PAGE_URL) ?: ""
+        localPath = intent.getStringExtra(EXTRA_LOCAL_PATH) ?: ""
         stationUrl = intent.getStringExtra(EXTRA_STATION_URL) ?: ""
         eventTitle = (intent.getStringExtra(EXTRA_EVENT_TITLE) ?: "").ifBlank { "360 Video Booth" }
         slug = intent.getStringExtra(EXTRA_SLUG) ?: ""
@@ -285,15 +189,12 @@ class SpinQuickShareActivity : AppCompatActivity() {
         onlineShareUrl = intent.getStringExtra(EXTRA_ONLINE_URL) ?: ""
         wholeEvent = intent.getBooleanExtra(EXTRA_WHOLE_EVENT, false)
 
-        currentVisible = this
         buildUI()
         startVideoPlayback()
         refreshShareState()
-        startCloudUploadIfConfigured()
     }
 
     override fun onDestroy() {
-        if (currentVisible === this) currentVisible = null
         try { videoView.stopPlayback() } catch (_: Exception) { }
         activePlayer = null
         super.onDestroy()
@@ -466,6 +367,15 @@ class SpinQuickShareActivity : AppCompatActivity() {
             layoutParams = FrameLayout.LayoutParams(px(172), px(172), Gravity.CENTER)
         }
         qrBg.addView(qrImage)
+        qrEmptyLabel = TextView(this).apply {
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#404040"))
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(px(172), px(172), Gravity.CENTER)
+        }
+        qrBg.addView(qrEmptyLabel)
 
         linkCopyBtn = Button(this).apply {
             textSize = 11.5f
@@ -638,18 +548,64 @@ class SpinQuickShareActivity : AppCompatActivity() {
         videoView.setOnErrorListener { _, _, _ -> true }
     }
 
+    // Every second: has the best link changed (a Wi-Fi joined, signal lost or back), or has this video moved on?
+    private val ticker = android.os.Handler(android.os.Looper.getMainLooper())
+    private val followLinks = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) return
+            val store = PBLocal.ensureActive(this@SpinQuickShareActivity)
+            val lan = store.lanBase()
+            val event = if (wholeEvent) store.spinEventLinks(slug) else null
+            // This video's page on the booth Wi-Fi: the same path as when the screen opened, on today's address.
+            val local = event?.first ?: if (lan.isEmpty() || localPath.isEmpty()) "" else lan + localPath
+            val online = event?.second ?: PBLocal.onlineShareUrl(slug, filename)
+            if (local != localPageUrl || online != onlineShareUrl) {
+                localPageUrl = local
+                onlineShareUrl = online
+                onlineStatusLabel.text = ""
+                refreshShareState()
+            }
+            onlineProgressText()?.let { onlineStatusLabel.text = it }
+            ticker.postDelayed(this, 1000L)
+        }
+    }
+
+    /** Online mode of the 360: where this video is. null for every other link. */
+    private fun onlineProgressText(): String? {
+        if (SpinOnline.guestCode(onlineShareUrl).isEmpty()) return null
+        if (SpinOnline.isReady(slug, filename)) return "☁️ Sent. The video is on the guest's page."
+        val p = SpinOnline.percent(slug, filename)
+        return if (p != null) "☁️ Sending… $p%. The guest can scan now and go: the video opens by itself."
+        else "☁️ Waiting to be sent. The guest can scan now and open the link again later."
+    }
+
+    private fun emptyQrText(): String = when {
+        SpinOnline.enabled -> "No QR yet\n\nNo internet and no Wi-Fi right now. The QR shows here when one is back."
+        SpinOnline.available && SpinOnline.adminMode == SpinOnline.Mode.BOTH -> "No QR yet\n\nJoin a Wi-Fi or turn on the hotspot, or turn on Online mode in ⚙️ Settings."
+        else -> "No QR yet\n\nJoin a Wi-Fi or turn on the hotspot."
+    }
+
     private fun refreshShareState() {
         val qrTarget = onlineShareUrl.ifEmpty { localPageUrl }
         qrImage.setImageBitmap(generateQrBitmap(qrTarget))
         if (qrTarget.isNotEmpty()) {
             linkCopyBtn.text = "🔗 " + qrTarget.replaceFirst(Regex("^https?://", RegexOption.IGNORE_CASE), "")
             linkCopyBtn.visibility = View.VISIBLE
+            qrEmptyLabel.visibility = View.GONE
         } else {
             linkCopyBtn.visibility = View.GONE
+            qrEmptyLabel.text = emptyQrText()
+            qrEmptyLabel.visibility = View.VISIBLE
         }
 
         val online = PBLocal.ensureActive(this).isOnline()
-        if (onlineShareUrl.isNotEmpty() && online) {
+        val progress = onlineProgressText()
+        if (progress != null) {
+            qrSubLabel.text = "Opens on any phone with the guest's own mobile data. No Wi-Fi needed."
+            onlineControlsBox.visibility = View.VISIBLE
+            onlineStatusLabel.text = progress
+            onlineStatusLabel.setTextColor(Color.parseColor("#8CD9AD"))
+        } else if (onlineShareUrl.isNotEmpty() && online) {
             qrSubLabel.text = if (wholeEvent) "One QR opens every 360 video of this event (cloud ready)"
             else "Scan QR or type the link below (cloud ready)"
             onlineControlsBox.visibility = View.VISIBLE
@@ -756,6 +712,7 @@ class SpinQuickShareActivity : AppCompatActivity() {
             .put("kind", "video")
         if (ctx.driveFolderId.isNotEmpty()) payload.put("folderId", ctx.driveFolderId)
         if (ctx.opKey.isNotEmpty()) payload.put("k", ctx.opKey)
+        SpinOnline.guestCode(onlineShareUrl).let { if (it.isNotEmpty()) payload.put("guestCode", it) }
         if (licStr.isNotEmpty()) payload.put("licence", licStr)
         if (midStr.isNotEmpty()) payload.put("mid", midStr)
 
@@ -807,28 +764,5 @@ class SpinQuickShareActivity : AppCompatActivity() {
                 }
             }
         }, "pb-spin-mail").start()
-    }
-
-    private fun startCloudUploadIfConfigured() {
-        val local = PBLocal.ensureActive(this)
-        val ctx = PBLocal.spinContext
-        val licStr = ctx.licence.ifEmpty { AppLicence(applicationContext).currentLicenceString() ?: "" }
-        // Whole event: onlineShareUrl is the event page, so it says nothing about this clip being uploaded yet.
-        if (!wholeEvent && onlineShareUrl.isNotEmpty()) return
-        if (!local.isOnline() || ctx.driveFolderId.isEmpty() || ctx.folderKey.isEmpty() || licStr.isEmpty()) return
-        if (videoFile.length() <= 27L * 1024L * 1024L) {
-            onlineStatusLabel.text = "☁️ Syncing to cloud for WhatsApp & Email…"
-        }
-        uploadClipInBackground(applicationContext, videoFile, slug, filename) { cloudUrl, statusNote ->
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                if (cloudUrl.isNotEmpty()) {
-                    if (!wholeEvent) onlineShareUrl = cloudUrl      // whole event keeps the event page as the QR
-                    refreshShareState()
-                } else {
-                    onlineStatusLabel.text = statusNote
-                }
-            }
-        }
     }
 }

@@ -531,6 +531,7 @@ class LocalShareServer(private val store: PBLocal) {
         val ctx = PBLocal.spinContext
         if (ctx.driveFolderId.isNotEmpty() && !obj.has("folderId")) obj.put("folderId", ctx.driveFolderId)
         if (ctx.opKey.isNotEmpty() && !obj.has("k")) obj.put("k", ctx.opKey)
+        SpinOnline.guestCode(obj.optString("shareUrl", "")).let { if (it.isNotEmpty()) obj.put("guestCode", it) }
         var lic = ctx.licence
         var mid = ctx.mid
         if (lic.isEmpty() || mid.isEmpty()) {

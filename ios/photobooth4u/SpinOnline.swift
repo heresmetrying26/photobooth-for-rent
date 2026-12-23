@@ -3,7 +3,10 @@ import UIKit
 import AVFoundation
 import Security
 
-/// Online mode of the standalone 360 Arm Cam app (360 Settings > Online mode, OFF until the operator turns it on).
+/// Online mode of the 360 camera (360 Settings > Online mode), in the standalone 360 Arm Cam app and in the photobooth4u app.
+///
+/// Admin decides per code (360 mode): "both" lets the operator switch it here, "online" keeps it on, "offline" keeps it off.
+/// With "both" it is OFF until the operator turns it on.
 ///
 /// ON: every finished 360 video gets its own guest page (<site>/p/<code>) at once, so its QR is on the screen before the
 /// upload starts. The guest can scan with their own mobile data and leave; the page shows the video when it has arrived.
@@ -13,7 +16,7 @@ import Security
 /// OFF: no new uploads. Videos whose QR was already shown still finish, because their guests are waiting for them.
 ///
 /// Way of one video: /api/ticket (which folder may this code use) -> Drive relay (the file) -> /api/guestview (puts it on
-/// the guest's page). The booth app (photobooth4u) has its own Online mode, so all of this does nothing there.
+/// the guest's page). Android has the same thing in SpinOnline.kt: change both.
 final class SpinOnline: NSObject, URLSessionDataDelegate {
     static let shared = SpinOnline()
 
@@ -28,13 +31,15 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
     private static let keepSec: Double = 7 * 86_400     // the online gallery keeps files 7 days
 
     enum Step: String, Codable { case upload, link, done, tooBig }
+    enum Mode: String { case both, online, offline }
 
     struct Item: Codable {
         let code: String            // the guest page's secret
         let slug: String            // local event folder
         let filename: String        // local file
         let title: String
-        let album: String
+        let album: String           // the online album: the event's name and date
+        let booth: String           // the booth's own event folder, when the booth app opened the camera
         let at: Double
         var step: Step = .upload
         var folderKey = ""
@@ -60,7 +65,7 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
     private let q = DispatchQueue(label: "com.photobooth4u.spinonline", qos: .userInitiated)
     private let lock = NSLock()
     private var items: [Item] = []
-    private var tickets: [String: Ticket] = [:]         // album -> ticket
+    private var tickets: [String: Ticket] = [:]         // booth folder + album -> ticket
     private var albumFolders: [String: String] = [:]    // folder name -> Drive folder id
     private var running: [String: Double] = [:]         // code -> 0...1
     private var notBefore: [String: Double] = [:]       // code -> do not try again before
@@ -71,6 +76,9 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
     private var nextPing: Double = 0
     private var relayFails = 0                          // uploads refused in a row
     private var started = false
+    private var mode = Mode.both                        // what Admin allows (from the licence)
+    private var nextModeRead: Double = 0
+    private var lastCheckin: Double = 0
     private var bgTask: PBBackgroundTask?
 
     private var uploads: [Int: Upload] = [:]            // URLSession task id -> what it carries
@@ -108,11 +116,34 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
 
     // MARK: - The switch
 
-    /// Only the standalone 360 app has this switch.
-    static var available: Bool { SpinAppUpdateChecker.isStandaloneSpinArm }
+    /// The code has the 360 (a phone that is only paired to the laptop's 360 Desk has none).
+    static var available: Bool { PBLocal.shared.spinContext.standaloneAllowed }
+
+    /// What Admin set for this code (360 mode).
+    var adminMode: Mode {
+        lock.lock()
+        defer { lock.unlock() }
+        return mode
+    }
+
+    private func readMode() {
+        let feat = AppLicence.shared.status().payload?["feat"] as? [String: Any]
+        let now = Mode(rawValue: (feat?["spin360Mode"] as? String) ?? "") ?? .both      // licences from before this setting: both
+        lock.lock()
+        mode = now
+        nextModeRead = Date().timeIntervalSince1970 + 20
+        lock.unlock()
+    }
 
     var enabled: Bool {
-        get { SpinOnline.available && UserDefaults.standard.bool(forKey: SpinOnline.enabledKey) }
+        get {
+            guard SpinOnline.available else { return false }
+            switch adminMode {
+            case .online: return true
+            case .offline: return false
+            case .both: return UserDefaults.standard.bool(forKey: SpinOnline.enabledKey)
+            }
+        }
         set {
             UserDefaults.standard.set(newValue, forKey: SpinOnline.enabledKey)
             lock.lock()
@@ -120,7 +151,7 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
             blocked = false
             notBefore = [:]
             lock.unlock()
-            if newValue { start() }
+            if newValue { start(fresh: true) }
         }
     }
 
@@ -133,11 +164,23 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
         }
     }
 
-    /// Lifetime codes get one online album per event. A booking has one fixed album, so its name cannot be chosen.
+    /// Lifetime codes get one online album per event. A booking has one fixed album, and inside the booth app the booth's own
+    /// event is used, so then there is no name to choose.
     var usesAlbumName: Bool {
         let feat = AppLicence.shared.status().payload?["feat"] as? [String: Any]
-        return !((feat?["folderPrefix"] as? String) ?? "").isEmpty
+        let prefix = (feat?["folderPrefix"] as? String) ?? ""
+        return !prefix.isEmpty && !PBLocal.shared.spinContext.folderKey.hasPrefix(prefix + " · ")
     }
+
+    /// The album as the server named it ("" until it has answered).
+    var albumOnline: String {
+        let key = SpinOnline.ticketKey(PBLocal.shared.spinContext.folderKey, album)
+        lock.lock()
+        defer { lock.unlock() }
+        return tickets[key]?.folderKey ?? ""
+    }
+
+    private static func ticketKey(_ booth: String, _ album: String) -> String { return booth + "\n" + album }
 
     /// "Santos Wedding Dec 27 2026". A party that goes on after midnight stays in the same album until 6 in the morning.
     var album: String {
@@ -148,9 +191,15 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
         return "\(name) \(f.string(from: Date().addingTimeInterval(-6 * 3600)))"
     }
 
-    /// Call when the 360 screen opens and when the app comes back to the front.
-    func start() {
-        guard SpinOnline.available else { return }
+    /// Call when the 360 screen opens or comes back to the front, and when the app starts (videos may be waiting from last time).
+    /// `fresh`: ask the server again even when there is a ticket, because Admin may have changed the code since.
+    func start(fresh: Bool = false) {
+        lock.lock()
+        let waiting = items.contains { $0.step == .upload || $0.step == .link }
+        lock.unlock()
+        guard SpinOnline.available || waiting else { return }
+        readMode()
+        let ask = askAdminMode()
         lock.lock()
         let first = !started
         started = true
@@ -158,12 +207,35 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
         lock.unlock()
         if first {
             Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-                self?.pump()
-                self?.knockIfUnreachable()
+                guard let self = self else { return }
+                self.lock.lock()
+                let readAgain = Date().timeIntervalSince1970 >= self.nextModeRead
+                self.lock.unlock()
+                if readAgain { self.readMode() }
+                self.pump()
+                self.knockIfUnreachable()
             }
         }
-        if enabled { warmUp(fresh: true) }      // asks the server again: Admin may have changed the code since
+        if enabled { warmUp(fresh: fresh || ask) }
         pump()
+    }
+
+    /// Fetches the licence again when the 360 screen opens (at most every 10 minutes), so a change in Admin is there without
+    /// waiting for the daily check.
+    private func askAdminMode() -> Bool {
+        let now = Date().timeIntervalSince1970
+        lock.lock()
+        let due = now - lastCheckin > 600
+        if due { lastCheckin = now }
+        lock.unlock()
+        guard due else { return false }
+        AppLicence.shared.checkin(force: true) { [weak self] result in
+            guard result == "ok", let self = self else { return }
+            let before = self.enabled
+            self.readMode()
+            if self.enabled && !before { self.warmUp(fresh: true) }
+        }
+        return true
     }
 
     // MARK: - What the screens ask
@@ -171,7 +243,7 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
     /// Queues a finished video. Returns at once; `link` then gives its guest page.
     func add(slug: String, filename: String, title: String) {
         guard enabled, !slug.isEmpty, !filename.isEmpty else { return }
-        let item = Item(code: SpinOnline.newCode(), slug: slug, filename: filename, title: title, album: album, at: Date().timeIntervalSince1970)
+        let item = Item(code: SpinOnline.newCode(), slug: slug, filename: filename, title: title, album: album, booth: PBLocal.shared.spinContext.folderKey, at: Date().timeIntervalSince1970)
         lock.lock()
         let known = items.contains { $0.slug == slug && $0.filename == filename }
         if !known { items.append(item) }
@@ -190,7 +262,7 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
         lock.lock()
         defer { lock.unlock() }
         guard let it = items.last(where: { $0.slug == slug && $0.filename == filename }), it.step != .tooBig else { return nil }
-        let willArrive = on && !blocked && (reachable || (noWifi && tickets[it.album] != nil))
+        let willArrive = on && !blocked && (reachable || (noWifi && tickets[SpinOnline.ticketKey(it.booth, it.album)] != nil))
         guard it.step == .done || willArrive else { return nil }
         return "\(AppLicence.serverUrl)/p/\(it.code)?v=1"
     }
@@ -213,10 +285,10 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
     /// The online page with every video of the current event ("Guest QR: Whole event"). "" until the album exists.
     func eventLink() -> String {
         guard enabled else { return "" }
-        let name = album
+        let key = SpinOnline.ticketKey(PBLocal.shared.spinContext.folderKey, album)
         lock.lock()
         defer { lock.unlock() }
-        guard reachable, !blocked, let t = tickets[name], let id = albumFolders[t.folderKey] else { return "" }
+        guard reachable, !blocked, let t = tickets[key], let id = albumFolders[t.folderKey] else { return "" }
         return "\(AppLicence.serverUrl)/g/\(id)"
     }
 
@@ -276,6 +348,7 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
     /// Asks for the ticket and makes the album before the first guest, so their video does not wait for it.
     private func warmUp(fresh: Bool = false) {
         let name = album
+        let booth = PBLocal.shared.spinContext.folderKey
         lock.lock()
         let busy = warmingUp
         if !busy { warmingUp = true }
@@ -289,7 +362,7 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
                 self.warmingUp = false
                 self.lock.unlock()
             }
-            guard let t = self.ticket(for: name, fresh: fresh) else { return }
+            guard let t = self.ticket(for: name, booth: booth, fresh: fresh) else { return }
             self.lock.lock()
             let known = self.albumFolders[t.folderKey] != nil
             self.lock.unlock()
@@ -303,9 +376,9 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
     private func knockIfUnreachable() {
         guard enabled else { return }
         let now = Date().timeIntervalSince1970
-        let name = album
+        let key = SpinOnline.ticketKey(PBLocal.shared.spinContext.folderKey, album)
         lock.lock()
-        let due = (!reachable || tickets[name] == nil) && now >= nextPing
+        let due = (!reachable || tickets[key] == nil) && now >= nextPing
         if due { nextPing = now + (blocked ? 120 : 15) }
         lock.unlock()
         if due { warmUp(fresh: true) }
@@ -373,7 +446,7 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
     }
 
     private func run(_ item: Item) {
-        guard let t = ticket(for: item.album) else { return finished(item.code, ok: false) }
+        guard let t = ticket(for: item.album, booth: item.booth) else { return finished(item.code, ok: false) }
         if item.step == .link { return putOnGuestPage(item) }
 
         guard let folder = PBLocal.shared.folderBySlug(item.slug),
@@ -411,7 +484,7 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
                 let said = (obj?["error"] as? String) ?? ""
                 if said.contains("ticket") {
                     self.lock.lock()
-                    self.tickets[item.album] = nil
+                    self.tickets[SpinOnline.ticketKey(item.booth, item.album)] = nil
                     self.lock.unlock()
                 }
                 self.noteRelayRefusal(said, status: status)
@@ -464,19 +537,22 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
     private func signIn() -> [String: Any] {
         return [
             "licence": AppLicence.shared.currentLicenceString() ?? "",
-            "mid": AppLicence.shared.machineId()
+            "mid": AppLicence.shared.machineId(),
+            "spin360": true         // the 360 camera's own setting in Admin counts, not the booth's Online / Offline
         ]
     }
 
     /// A valid ticket for this album (kept for its 12 hours, so a video does not wait for one).
-    private func ticket(for album: String, fresh: Bool = false) -> Ticket? {
+    private func ticket(for album: String, booth: String, fresh: Bool = false) -> Ticket? {
         let now = Date().timeIntervalSince1970
+        let kept = SpinOnline.ticketKey(booth, album)
         lock.lock()
-        let have = tickets[album]
+        let have = tickets[kept]
         lock.unlock()
         if !fresh, let t = have, t.exp > now + 600 { return t }
         var p = signIn()
         p["event"] = album
+        p["folderKey"] = booth
         let r = postJSON("\(AppLicence.serverUrl)/api/ticket", p, type: "application/json", timeout: 15)
         guard r.status == 200, let v = r.obj?["ticket"] as? String, !v.isEmpty, let key = r.obj?["folderKey"] as? String else {
             noteRefusal(r)
@@ -485,7 +561,7 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
         let exp = ((r.obj?["exp"] as? NSNumber)?.doubleValue ?? 0) / 1000
         let t = Ticket(value: v, exp: exp, folderKey: key)
         lock.lock()
-        tickets[album] = t
+        tickets[kept] = t
         lock.unlock()
         setFine()
         return t

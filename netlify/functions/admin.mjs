@@ -11,7 +11,7 @@ import { cleanEventName, cleanDeviceLabel, sendMail, codeEmail, upgradeEmail, PL
 import { printerDiagStore, camDiagStore } from '../lib/core.mjs';
 import { replaceLifetimeCode } from '../lib/replace.mjs';
 import { buildBackup, backupName, runDriveBackup } from '../lib/backup.mjs';
-import { licenceFor, activateOn, saveMap, dropMap, licenceReady, MID_RE, DEVICE_MODES, effectiveCodeMode, effectiveDeviceMode, readTrialDevice, clearTrialDevice } from '../lib/license.mjs';
+import { licenceFor, activateOn, saveMap, dropMap, licenceReady, MID_RE, DEVICE_MODES, effectiveCodeMode, effectiveDeviceMode, spin360ModeOf, readTrialDevice, clearTrialDevice } from '../lib/license.mjs';
 import { ALL_PLANS, fulfillPlanPayment, getPlanDeliverables } from '../lib/plans.mjs';
 import {
   PHOEBE_GREETING,
@@ -1255,6 +1255,18 @@ export default safe(async (req, context) => {
       await putLicense(store, key, rec);
       await syncBonus(rec, { extras: cur });
       return json({ ok: true, extras: cur });
+    }
+
+    case 'spin360mode': { // Online mode of the 360 camera on this code: both (client chooses, the default) | online (always) | offline (never)
+      const { key, rec } = await getRec();
+      if (!rec) return json({ error: 'Code not found.' }, 404);
+      const mode = String(b.mode || '').trim().toLowerCase();
+      if (!DEVICE_MODES.includes(mode)) return json({ error: 'Mode must be offline, online, or both.' }, 400);
+      if (mode === 'both') delete rec.spin360Mode;      // same as never set
+      else rec.spin360Mode = mode;
+      await putLicense(store, key, rec);
+      await syncBonus(rec, { spin360Mode: rec.spin360Mode });
+      return json({ ok: true, spin360Mode: spin360ModeOf(rec) });
     }
 
     case 'traditional': { // laptop + guest screen mode; applies to an open booth within ~5 minutes

@@ -128,6 +128,10 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         private const val KEY_LOOK = "sa_look"
         private const val KEY_OVERLAY_FILE = "sa_overlay"
         private const val KEY_MUSIC_FILE = "sa_music"
+        private const val KEY_INTRO_FILE = "sa_intro_file"
+        private const val KEY_INTRO_NAME = "sa_intro_name"
+        private const val KEY_OUTRO_FILE = "sa_outro_file"
+        private const val KEY_OUTRO_NAME = "sa_outro_name"
         private const val KEY_TITLE = "sa_title"
         private const val KEY_SUBTITLE = "sa_sub"
         private const val KEY_TRIGGER = "sa_trigger"
@@ -421,6 +425,14 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
     private val musicPickerLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) handlePickedMusic(uri)
+    }
+
+    private val introPickerLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) handlePickedEndClip(uri, intro = true)
+    }
+
+    private val outroPickerLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) handlePickedEndClip(uri, intro = false)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -723,6 +735,58 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             if (f.isFile) return f
         }
         return null
+    }
+
+    /** The intro or outro video chosen on this device (one pair, used with every look), or null. */
+    private fun endClipFile(intro: Boolean): File? {
+        val name = prefs().getString(if (intro) KEY_INTRO_FILE else KEY_OUTRO_FILE, "") ?: ""
+        if (name.isEmpty()) return null
+        return File(store.overlaysDirectory(), name).takeIf { it.isFile }
+    }
+
+    private fun endClipDisplayLabel(intro: Boolean): String {
+        val what = if (intro) "Intro" else "Outro"
+        if (endClipFile(intro) == null) return "$what: none"
+        val name = prefs().getString(if (intro) KEY_INTRO_NAME else KEY_OUTRO_NAME, "") ?: ""
+        return "$what: 🎬 ${name.ifEmpty { "video chosen" }}"
+    }
+
+    private fun removeEndClip(intro: Boolean) {
+        val old = endClipFile(intro)
+        prefs().edit().remove(if (intro) KEY_INTRO_FILE else KEY_OUTRO_FILE).remove(if (intro) KEY_INTRO_NAME else KEY_OUTRO_NAME).apply()
+        try { old?.delete() } catch (_: Exception) { }
+        if (::studioSheet.isInitialized) studioSheet.refreshState(studioLook, savedPresets, syncStatusLabel, isCloudSyncing)
+    }
+
+    /** Copies the picked video into the app (the gallery's permission ends with the app) and checks it can be used. */
+    private fun handlePickedEndClip(uri: Uri, intro: Boolean) {
+        val what = if (intro) "Intro" else "Outro"
+        val name = queryDisplayName(uri) ?: "${what.lowercase()}.mp4"
+        showToast("Adding the ${what.lowercase()}…")
+        Thread({
+            val dest = File(store.overlaysDirectory(), "endclip_${if (intro) "intro" else "outro"}_${System.currentTimeMillis()}.mp4")
+            val ok = try {
+                contentResolver.openInputStream(uri)?.use { ins ->
+                    dest.outputStream().use { outs -> ins.copyTo(outs, 65536) }
+                }
+                SpinRenderer.isUsableEndClip(dest)
+            } catch (_: Exception) { false }
+            mainHandler.post {
+                if (!ok) {
+                    dest.delete()
+                    showToast("That video cannot be used. Choose an MP4 of 2 to 5 seconds.")
+                } else {
+                    val old = endClipFile(intro)
+                    prefs().edit()
+                        .putString(if (intro) KEY_INTRO_FILE else KEY_OUTRO_FILE, dest.name)
+                        .putString(if (intro) KEY_INTRO_NAME else KEY_OUTRO_NAME, name)
+                        .apply()
+                    if (old != null && old != dest) old.delete()
+                    if (::studioSheet.isInitialized) studioSheet.refreshState(studioLook, savedPresets, syncStatusLabel, isCloudSyncing)
+                    showToast("✓ $what added")
+                }
+            }
+        }, "pb-endclip").start()
     }
 
     private fun activeMusicDisplayLabel(): String {
@@ -1709,7 +1773,9 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             customOverlayBitmap = overlayBmp,
             customOverlayKey = overlayKey,
             musicFile = musicFile,
-            rotateOverrideDeg = rawClipRotate(rawFile)
+            rotateOverrideDeg = rawClipRotate(rawFile),
+            introFile = endClipFile(intro = true),
+            outroFile = endClipFile(intro = false)
         )
 
         val renderStart = System.currentTimeMillis()
@@ -1808,7 +1874,9 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             customOverlayBitmap = job.customOverlay,
             customOverlayKey = job.customOverlayKey,
             musicFile = job.musicFile,
-            rotateOverrideDeg = rawClipRotate(job.rawFile)
+            rotateOverrideDeg = rawClipRotate(job.rawFile),
+            introFile = endClipFile(intro = true),
+            outroFile = endClipFile(intro = false)
         )
         val renderStart = System.currentTimeMillis()
         SpinRenderer.render(applicationContext, job.rawFile, opts, onProgress = { p ->
@@ -2863,6 +2931,11 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 studioSheet.refreshState(studioLook, savedPresets, syncStatusLabel, isCloudSyncing)
                 updateUIState()
             }
+            override fun onRequestPickEndClip(intro: Boolean) {
+                (if (intro) introPickerLauncher else outroPickerLauncher).launch("video/*")
+            }
+            override fun onRequestClearEndClip(intro: Boolean) = removeEndClip(intro)
+            override fun endClipLabel(intro: Boolean): String = endClipDisplayLabel(intro)
             override fun onRequestCloudSync() {
                 pullCloudTemplates(silent = false, forceApply = false)
             }

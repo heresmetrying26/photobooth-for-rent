@@ -748,7 +748,9 @@ class LocalShareServer(private val store: PBLocal) {
             val mmr = MediaMetadataRetriever()
             try {
                 mmr.setDataSource(file.path)
-                val frame = mmr.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                // From the middle: an intro at the start is the same for every guest.
+                val midUs = (mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 2000L) * 500L
+                val frame = mmr.getFrameAtTime(midUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                     ?: mmr.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                     ?: return null
                 val scale = 360f / maxOf(frame.width, frame.height)

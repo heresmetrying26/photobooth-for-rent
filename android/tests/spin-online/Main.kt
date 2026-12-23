@@ -82,6 +82,22 @@ fun main(args: Array<String>) {
     log = ask("/log")
     check("without sending the video twice", log.getInt("good") == 6 && log.getInt("pages") == 6, "$log")
 
+    // Google's side is down for a while, although the phone has internet
+    makeVideo("61_360_spin.mp4", 900_001); makeVideo("62_360_spin.mp4", 900_002)
+    ask("/ctl?mode=google")
+    val triesBefore = ask("/log").getInt("tries")
+    on.add("ev", "61_360_spin.mp4", "Test360App")
+    on.add("ev", "62_360_spin.mp4", "Test360App")
+    check("Google down: after three refusals the QR goes back to the Wi-Fi link", wait(40.0) { on.link("ev", "62_360_spin.mp4", false).isEmpty() }, st())
+    var flips = 0
+    wait(20.0) { if (on.link("ev", "62_360_spin.mp4", false).isNotEmpty()) flips++; false }
+    val triesNow = ask("/log").getInt("tries") - triesBefore
+    check("and stays there, without jumping between the two", flips == 0, "$flips")
+    check("and videos are not sent again and again meanwhile", triesNow <= 6, "$triesNow")
+    check("the operator reads why", on.status().problem.contains("busy") && !on.status().ready, st())
+    ask("/ctl?mode=up")
+    check("Google back: both videos arrive and the QR is online again", wait(90.0) { on.status().waiting == 0 && on.status().ready && on.status().problem.isEmpty() }, st())
+
     on.enabled = false
     makeVideo("7_360_spin.mp4", 500_000)
     on.add("ev", "7_360_spin.mp4", "Test360App")

@@ -1,0 +1,6 @@
+appId: com.photobooth4u.spinarm
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: "✓ Video ready — Show QR", timeout: 180000 }
+- tapOn: "✓ Video ready — Show QR"
+- extendedWaitUntil: { visible: "Scan to Save 360 Video", timeout: 20000 }

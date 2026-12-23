@@ -74,7 +74,13 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
     private var reachable = false                       // the last talk with the server worked
     private var warmingUp = false
     private var nextPing: Double = 0
-    private var relayFails = 0                          // uploads refused in a row
+    private var relayFails = 0                          // uploads refused in a row (having internet is not enough: see `fails`)
+    private var relayHold: Double = 0                   // no upload before this time, so a phone does not burn its data on refused videos
+    private var relayProblem = ""
+    /// After this many refused uploads in a row the online gallery counts as down: Wi-Fi QR, and one try after 1, 2, 4, 8, then
+    /// every 10 minutes.
+    private static let fails = 3
+    private static let holdSec: Double = 60
     private var started = false
     private var mode = Mode.both                        // what Admin allows (from the licence)
     private var nextModeRead: Double = 0
@@ -150,6 +156,9 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
             problem = ""
             blocked = false
             notBefore = [:]
+            relayFails = 0
+            relayHold = 0
+            relayProblem = ""
             lock.unlock()
             if newValue { start(fresh: true) }
         }
@@ -262,7 +271,7 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
         lock.lock()
         defer { lock.unlock() }
         guard let it = items.last(where: { $0.slug == slug && $0.filename == filename }), it.step != .tooBig else { return nil }
-        let willArrive = on && !blocked && (reachable || (noWifi && tickets[SpinOnline.ticketKey(it.booth, it.album)] != nil))
+        let willArrive = on && !blocked && relayFails < SpinOnline.fails && (reachable || (noWifi && tickets[SpinOnline.ticketKey(it.booth, it.album)] != nil))
         guard it.step == .done || willArrive else { return nil }
         return "\(AppLicence.serverUrl)/p/\(it.code)?v=1"
     }
@@ -288,7 +297,7 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
         let key = SpinOnline.ticketKey(PBLocal.shared.spinContext.folderKey, album)
         lock.lock()
         defer { lock.unlock() }
-        guard reachable, !blocked, let t = tickets[key], let id = albumFolders[t.folderKey] else { return "" }
+        guard reachable, !blocked, relayFails < SpinOnline.fails, let t = tickets[key], let id = albumFolders[t.folderKey] else { return "" }
         return "\(AppLicence.serverUrl)/g/\(id)"
     }
 
@@ -298,9 +307,9 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
         var s = Status()
         s.waiting = items.filter { $0.step == .upload || $0.step == .link }.count
         if !running.isEmpty { s.percent = Int((running.values.reduce(0, +) / Double(running.count) * 100).rounded()) }
-        s.problem = problem
+        s.problem = problem.isEmpty ? relayProblem : problem
         s.blocked = blocked
-        s.ready = reachable
+        s.ready = reachable && relayFails < SpinOnline.fails
         return s
     }
 
@@ -399,7 +408,8 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
             var next: [Item] = []
             for it in self.items where (it.step == .upload || it.step == .link) && self.running[it.code] == nil && (self.notBefore[it.code] ?? 0) <= now {
                 if self.running.count >= SpinOnline.maxAtOnce { break }
-                if it.step == .upload && self.running.values.contains(where: { $0 < SpinOnline.sentMark }) { continue }
+                if it.step == .upload && (now < self.relayHold || self.running.values.contains(where: { $0 < SpinOnline.sentMark })
+                    || (self.relayFails >= SpinOnline.fails && !self.running.isEmpty)) { continue }
                 self.running[it.code] = it.step == .link ? SpinOnline.sentMark : 0
                 next.append(it)
             }
@@ -492,6 +502,8 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
             }
             self.lock.lock()
             self.relayFails = 0
+            self.relayHold = 0
+            self.relayProblem = ""
             self.lock.unlock()
             self.rememberFolder(t.folderKey, folderId)
             self.change(item.code) {
@@ -571,13 +583,13 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
     /// in a row, takes new guests back to the Wi-Fi QR: a page whose video never comes is worse than no page.
     private func noteRelayRefusal(_ said: String, status: Int) {
         if status == 0 { return setProblem("No internet right now. Videos go up by themselves when it is back.") }
-        if said.range(of: "quota|storage", options: [.regularExpression, .caseInsensitive]) != nil {
-            return setProblem("The online storage is full. Tell photobooth4u.", blocked: true)
-        }
+        let full = said.range(of: "quota|storage", options: [.regularExpression, .caseInsensitive]) != nil
         lock.lock()
-        relayFails += 1
-        problem = "The online gallery is busy. Trying again by itself."
-        if relayFails >= 3 { reachable = false }
+        relayFails = full ? max(relayFails + 1, SpinOnline.fails) : relayFails + 1
+        relayProblem = full ? "The online storage is full. Tell photobooth4u." : "The online gallery is busy. Trying again by itself."
+        if relayFails >= SpinOnline.fails {
+            relayHold = Date().timeIntervalSince1970 + min(600, SpinOnline.holdSec * pow(2, Double(min(relayFails - SpinOnline.fails, 4))))
+        }
         lock.unlock()
     }
 

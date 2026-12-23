@@ -94,6 +94,22 @@ check("a refused guest page is tried again", wait(30) { on.status().waiting == 0
 log = ask("/log")
 check("without sending the video twice", (log["good"] as? Int) == 6 && (log["pages"] as? Int) == 6, "\(log)")
 
+// ---- Google's side is down for a while, although the phone has internet ----
+makeVideo("61_360_spin.mp4", 900_001); makeVideo("62_360_spin.mp4", 900_002)
+_ = ask("/ctl?mode=google")
+let triesBefore = (ask("/log")["tries"] as? Int) ?? 0
+on.add(slug: "ev", filename: "61_360_spin.mp4", title: "Test360App")
+on.add(slug: "ev", filename: "62_360_spin.mp4", title: "Test360App")
+check("Google down: after three refusals the QR goes back to the Wi-Fi link", wait(40) { on.link(slug: "ev", filename: "62_360_spin.mp4", noWifi: false) == nil }, "\(on.status())")
+var flips = 0
+wait(20) { if on.link(slug: "ev", filename: "62_360_spin.mp4", noWifi: false) != nil { flips += 1 }; return false }
+let triesNow = ((ask("/log")["tries"] as? Int) ?? 0) - triesBefore
+check("and stays there, without jumping between the two", flips == 0, "\(flips)")
+check("and videos are not sent again and again meanwhile", triesNow <= 6, "\(triesNow)")
+check("the operator reads why", on.status().problem.contains("busy") && !on.status().ready, "\(on.status())")
+_ = ask("/ctl?mode=up")
+check("Google back: both videos arrive and the QR is online again", wait(90) { on.status().waiting == 0 && on.status().ready && on.status().problem.isEmpty }, "\(on.status())")
+
 // ---- the operator turns it off ----
 on.enabled = false
 makeVideo("7_360_spin.mp4", 500_000)

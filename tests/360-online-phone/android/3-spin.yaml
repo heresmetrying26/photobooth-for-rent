@@ -1,0 +1,8 @@
+appId: com.photobooth4u.spinarm
+---
+- extendedWaitUntil: { visible: "● Record", timeout: 60000 }
+- tapOn: "● Record"
+- extendedWaitUntil: { visible: "■ Stop", timeout: 20000 }
+- waitForAnimationToEnd: { timeout: 6000 }
+- tapOn: "■ Stop"
+- extendedWaitUntil: { visible: "Scan to Save 360 Video", timeout: 300000 }

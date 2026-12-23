@@ -24,3 +24,6 @@ node_modules/.bin/
 
 # Raw natural-voice recordings + listening samples from scripts/gen-voice-clips.mjs (what the booth downloads is public/voice/natural/)
 voice-clips/
+
+# Pictures of a 360 Online mode test run (tests/360-online-phone)
+shots/

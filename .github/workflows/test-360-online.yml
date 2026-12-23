@@ -1,0 +1,95 @@
+# Checks Online mode of the 360 camera from start to end, without a real phone: the real 360 Arm Cam apps on a simulated Android
+# phone and iPhone, talking to the real server code (netlify/functions) and the real Google relay on a pretend Google Drive.
+# Publishes nothing. Run it from the Actions tab before a 360 Arm Cam release. Pictures of every screen are in the run's artifacts.
+name: Test 360 Online mode
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/360-online-mode-intel']
+
+permissions:
+  contents: read
+
+jobs:
+  engine-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload engine (Android)
+        run: bash android/tests/spin-online/run.sh
+      - name: Server side
+        run: node scripts/test-spin-online.mjs
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '17', distribution: 'temurin' }
+      - name: Gradle 8.5
+        run: |
+          curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/g.zip" https://github.com/gradle/gradle-distributions/releases/download/v8.5.0/gradle-8.5-bin.zip
+          unzip -q "$RUNNER_TEMP/g.zip" -d "$RUNNER_TEMP"; echo "$RUNNER_TEMP/gradle-8.5/bin" >> "$GITHUB_PATH"
+      - name: Build the 360 Arm Cam app for the rehearsal server
+        env:
+          SPINARM_VERSION_CODE: '9999'
+          SPINARM_VERSION_NAME: spinarm-android-v9.9.9
+        run: |
+          mkdir -p android/app/src/main/assets && cp protected/booth.html android/app/src/main/assets/booth.html
+          node android/scripts/make-spinarm-variant.mjs
+          node tests/360-online-phone/patch.mjs android http://10.0.2.2:8131 "$(node tests/360-online-phone/server.mjs pubkey)"
+          cd android && gradle assembleDebug --no-daemon -q && cp $(find app/build/outputs/apk -name '*.apk' | head -1) "$RUNNER_TEMP/spinarm.apk" && ls -la "$RUNNER_TEMP/spinarm.apk"
+      - name: Tools
+        run: |
+          npm i --no-save --no-audit --no-fund pngjs jsqr playwright-core
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: On a simulated Android phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect -camera-back virtualscene -camera-front emulated
+          disable-animations: true
+          script: bash tests/360-online-phone/run-android.sh "$RUNNER_TEMP/spinarm.apk"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-pictures, path: shots, include-hidden-files: false }
+
+  iphone:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload engine (iPhone)
+        run: bash ios/tests/spin-online/run.sh
+      - name: Build the 360 Arm Cam app for the rehearsal server
+        run: |
+          node tests/360-online-phone/patch.mjs ios http://127.0.0.1:8131 "$(node tests/360-online-phone/server.mjs pubkey)"
+          xcodebuild -project ios/photobooth4u.xcodeproj -scheme SpinArm360 -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION=9.9.9 build > xcodebuild.log 2>&1 || { grep -E "error:|BUILD FAILED" xcodebuild.log | sort -u | head -30; exit 1; }
+          find build -name "SpinArm360.app" -type d
+      - name: Tools
+        run: |
+          npm i --no-save --no-audit --no-fund pngjs jsqr playwright-core
+          curl -fsSL https://get.maestro.mobile.dev | bash
+      - name: On a simulated iPhone
+        run: |
+          export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+          SIM=$(xcrun simctl list devices available -j | node -pe 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const a=Object.entries(d).filter(([k])=>/iOS/.test(k)).flatMap(([k,v])=>v.map(x=>({k,...x})));(a.find(x=>/^iPhone 16$/.test(x.name))||a.find(x=>/^iPhone 1[5-7]/.test(x.name))||a.find(x=>/iPhone/.test(x.name))).udid')
+          echo "simulated phone $SIM"; xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" -b | tail -1
+          export SIM; bash tests/360-online-phone/run-ios.sh "$(find build -name SpinArm360.app -type d | head -1)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone-pictures, path: shots }

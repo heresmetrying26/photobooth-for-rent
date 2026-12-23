@@ -1,0 +1,13 @@
+appId: com.photobooth4u.spinarm
+---
+- tapOn: "⚙.?"
+- scrollUntilVisible: { element: "☁️ Online mode", direction: DOWN, timeout: 60000, speed: 60 }
+- takeScreenshot: a2-settings-off
+- tapOn: "☁️ Online mode"
+- extendedWaitUntil: { visible: "✓ Ready\\. Online album: .*", timeout: 40000 }
+- tapOn: "Event name: not set.*"
+- inputText: "Santos Wedding"
+- tapOn: "(?i)save"
+- extendedWaitUntil: { visible: "✓ Ready\\. Online album: .*Santos Wedding.*", timeout: 40000 }
+- takeScreenshot: a2-settings-on
+- tapOn: "Done"

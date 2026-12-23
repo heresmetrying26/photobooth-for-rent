@@ -48,6 +48,9 @@ object SpinOnline {
     private const val KEEP_MS = 7L * 86_400_000L        // the online gallery keeps files 7 days
     private const val NO_NET = "No internet right now. Videos go up by themselves when it is back."
     private const val BUSY = "The online gallery is busy. Trying again by itself."
+    /** After [FAILS] refused uploads in a row the online gallery counts as down: Wi-Fi QR, and one try after 1, 2, 4, 8, then every 10 minutes. */
+    private const val FAILS = 3
+    private const val HOLD_MS = 60_000L
 
     enum class Step { UPLOAD, LINK, DONE, TOO_BIG }
     enum class Mode { BOTH, ONLINE, OFFLINE }
@@ -92,7 +95,9 @@ object SpinOnline {
     private var reachable = false
     private var warmingUp = false
     private var nextPing = 0L
-    private var relayFails = 0
+    private var relayFails = 0                              // uploads refused in a row (having internet is not enough: see [FAILS])
+    private var relayHold = 0L                              // no upload before this time, so a phone does not burn its data on refused videos
+    private var relayProblem = ""
     private var mode = Mode.BOTH                            // what Admin allows (from the licence)
     private var nextModeRead = 0L
     private var lastCheckin = 0L
@@ -131,7 +136,7 @@ object SpinOnline {
         }
         set(on) {
             prefs()?.edit()?.putBoolean(KEY_ON, on)?.apply()
-            synchronized(lock) { problem = ""; blocked = false; notBefore.clear() }
+            synchronized(lock) { problem = ""; blocked = false; notBefore.clear(); relayFails = 0; relayHold = 0L; relayProblem = "" }
             if (on) app?.let { start(it, fresh = true) }
         }
 
@@ -229,7 +234,7 @@ object SpinOnline {
         synchronized(lock) {
             val it = find(slug, filename) ?: return ""
             if (it.step == Step.TOO_BIG) return ""
-            val willArrive = on && !blocked && (reachable || (noWifi && tickets[ticketKey(it.booth, it.album)] != null))
+            val willArrive = on && !blocked && relayFails < FAILS && (reachable || (noWifi && tickets[ticketKey(it.booth, it.album)] != null))
             return if (it.step == Step.DONE || willArrive) "${AppLicence.SERVER}/p/${it.code}?v=1" else ""
         }
     }
@@ -246,14 +251,14 @@ object SpinOnline {
         if (!enabled) return ""
         val key = ticketKey(PBLocal.spinContext.folderKey, album)
         synchronized(lock) {
-            if (!reachable || blocked) return ""
+            if (!reachable || blocked || relayFails >= FAILS) return ""
             val id = tickets[key]?.let { albumFolders[it.folderKey] } ?: return ""
             return "${AppLicence.SERVER}/g/$id"
         }
     }
 
     fun status(): Status = synchronized(lock) {
-        Status(items.count { it.open }, if (running.isEmpty()) 0 else (running.values.sum() / running.size * 100).roundToInt(), problem, blocked, reachable)
+        Status(items.count { it.open }, if (running.isEmpty()) 0 else (running.values.sum() / running.size * 100).roundToInt(), problem.ifEmpty { relayProblem }, blocked, reachable && relayFails < FAILS)
     }
 
     /** The guest code inside one of our /p/<code> links (the server's email needs it), or "". */
@@ -334,7 +339,7 @@ object SpinOnline {
             for (it in items) {
                 if (!it.open || running.containsKey(it.code) || (notBefore[it.code] ?: 0L) > now) continue
                 if (running.size >= MAX_AT_ONCE) break
-                if (it.step == Step.UPLOAD && running.values.any { p -> p < SENT }) continue
+                if (it.step == Step.UPLOAD && (now < relayHold || running.values.any { p -> p < SENT } || (relayFails >= FAILS && running.isNotEmpty()))) continue
                 running[it.code] = if (it.step == Step.LINK) SENT else 0.0
                 next.add(it)
             }
@@ -385,7 +390,7 @@ object SpinOnline {
                 return false
             }
             synchronized(lock) {
-                relayFails = 0
+                relayFails = 0; relayHold = 0L; relayProblem = ""
                 albumFolders[t.folderKey] = folder
                 it.fileId = fileId; it.folderId = folder; it.folderKey = t.folderKey; it.step = Step.LINK
             }
@@ -431,11 +436,11 @@ object SpinOnline {
      */
     private fun noteRelayRefusal(said: String, status: Int) {
         if (status == 0) { setProblem(NO_NET); return }
-        if (Regex("quota|storage", RegexOption.IGNORE_CASE).containsMatchIn(said)) { setProblem("The online storage is full. Tell photobooth4u.", true); return }
+        val full = Regex("quota|storage", RegexOption.IGNORE_CASE).containsMatchIn(said)
         synchronized(lock) {
-            relayFails++
-            problem = BUSY
-            if (relayFails >= 3) reachable = false
+            relayFails = if (full) maxOf(relayFails + 1, FAILS) else relayFails + 1
+            relayProblem = if (full) "The online storage is full. Tell photobooth4u." else BUSY
+            if (relayFails >= FAILS) relayHold = System.currentTimeMillis() + min(600_000L, HOLD_MS * (1L shl min(relayFails - FAILS, 4)))
         }
     }
 

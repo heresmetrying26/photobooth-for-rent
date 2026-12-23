@@ -4131,6 +4131,7 @@ final class SpinArmViewController: UIViewController,
         lbl.text = "☁️ Online mode"
         lbl.font = .systemFont(ofSize: 14, weight: .bold)
         lbl.textColor = .white
+        onlineSwitch.accessibilityLabel = "Online mode"
         onlineSwitch.addTarget(self, action: #selector(didToggleOnline), for: .valueChanged)
         let row = UIStackView(arrangedSubviews: [lbl, onlineSwitch])
         row.axis = .horizontal

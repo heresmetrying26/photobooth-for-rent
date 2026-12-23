@@ -1,0 +1,9 @@
+appId: com.photobooth4u.spinarm
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: "⚙️.?", timeout: 60000 }
+- waitForAnimationToEnd: { timeout: 5000 }
+- tapOn: "⚙️.?"
+- scrollUntilVisible: { element: "${NOTE}", direction: DOWN, timeout: 60000, speed: 60 }
+- takeScreenshot: ${NAME}
+- assertVisible: { text: "Online mode", enabled: false }

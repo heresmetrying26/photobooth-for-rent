@@ -1,0 +1,4 @@
+appId: com.photobooth4u.spinarm
+---
+- extendedWaitUntil: { visible: "☁️ Sent\\. .*", timeout: 150000 }
+- takeScreenshot: ${NAME}

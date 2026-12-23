@@ -24,12 +24,13 @@ const sigOf = (id) => hmac('gallery|' + id).slice(0, 22);
 const cKey = (c) => 'c:' + c;
 
 async function boothAuth(b) {
-  let lic = null, owner = '';
+  let lic = null, owner = '', spin360 = false;
   const desk = await verifyDesktopAppAuth(b, { requireOnline: true, allowSpin360: true });
   if (desk) {
     if (!desk.ok) return { res: json({ error: desk.error, reason: desk.reason }, desk.status) };
     lic = { valid: true, folderKey: desk.folderKey, folderPrefix: desk.folderPrefix, exp: desk.exp };
     owner = String(desk.owner);
+    spin360 = !!desk.spin360;
   } else {
     lic = await checkLicense(b.token, String(b.deviceId || ''));
     if (!lic.valid) return { res: json({ error: 'locked', reason: lic.reason }, 401) };
@@ -42,7 +43,7 @@ async function boothAuth(b) {
     const pre = lic.folderPrefix + ' · ', ev = asked.startsWith(pre) ? asked.slice(pre.length) : '';
     if (!ev || cleanEventName(ev) !== ev) return { res: json({ error: 'Type an event name using letters and numbers.' }, 400) };
   } else if (!lic.folderKey || asked !== lic.folderKey) return { res: json({ error: 'This booth can only use its own event folder.' }, 403) };
-  return { lic, owner };
+  return { lic, owner, spin360 };
 }
 
 export default safe(async (req) => {
@@ -57,7 +58,7 @@ export default safe(async (req) => {
     if (!doc) return json({ ok: true, pending: true, files: [] });
     if (doc.exp <= now) return json({ ok: false, error: 'expired' }, 410);
     const mode = await guestViewMode(doc.folder);
-    const canAll = mode !== 'only';
+    const canAll = mode !== 'only' && !doc.solo;
     function fileRank(name) {
       const n = String(name || '');
       if (/_solo_\d+/i.test(n)) return 3;
@@ -122,6 +123,9 @@ export default safe(async (req) => {
     if (d && (d.owner !== owner || d.folder !== folder)) return json({ error: 'Bad request' }, 403);
     d = d || { owner, folder, files: [], first: now };
     for (const f of add) if (!d.files.some((x) => x.id === f.id) && d.files.length < MAX_FILES) d.files.push(f);
+    // A video of the 360 camera (Guest QR: One per video): the guest sees this video only, with no button to everyone's. For the
+    // whole event the camera shows the event's own QR instead.
+    if (a.spin360) d.solo = true;
     d.name = String(b.name || d.name || 'Your photos').slice(0, 80);
     d.exp = now + PAGE_LIFE;
     await s.setJSON(cKey(code), d);

@@ -1,0 +1,4 @@
+appId: com.photobooth4u.spinarm
+---
+- launchApp: { stopApp: true, permissions: { all: allow } }
+- extendedWaitUntil: { visible: "● Record", timeout: 60000 }

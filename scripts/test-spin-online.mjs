@@ -8,8 +8,8 @@ import { pathToFileURL } from 'node:url';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createHmac, generateKeyPairSync, randomBytes } from 'node:crypto';
-import vm from 'node:vm';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
+import { fakeDrive } from './lib/fake-drive.mjs';
 
 const repo = process.cwd();
 const url = (p) => pathToFileURL(join(repo, p)).href;
@@ -39,34 +39,7 @@ const call = async (fn, path, body) => {
 };
 
 // ---------------- fake Google Drive under the real relay ----------------
-let seq = 0; const nodes = new Map();
-const mk = (name, parent, kind, extra = {}) => { const x = { id: 'ID' + String(++seq).padStart(12, '0') + 'abcdefgh', name, parent, kind, kids: [], trashed: false, at: Date.now(), ...extra }; nodes.set(x.id, x); if (parent) parent.kids.push(x); return x; };
-const it = (a) => { let i = 0; return { hasNext: () => i < a.length, next: () => a[i++] }; };
-const F = (x) => ({ getId: () => x.id, getName: () => x.name, isTrashed: () => x.trashed, getMimeType: () => x.mime, getSize: () => x.bytes.length, getDateCreated: () => new Date(x.at), setSharing: (a) => { x.access = a; } });
-const D = (x) => ({
-  getId: () => x.id, getName: () => x.name, isTrashed: () => x.trashed, getUrl: () => 'https://drive.google.com/drive/folders/' + x.id, setSharing: (a) => { x.access = a; }, getDescription: () => '',
-  getParents: () => it(x.parent ? [D(x.parent)] : []), getFolders: () => it(x.kids.filter((k) => k.kind === 'dir').map(D)), getFoldersByName: (m) => it(x.kids.filter((k) => k.kind === 'dir' && k.name === m).map(D)),
-  getFiles: () => it(x.kids.filter((k) => k.kind === 'file').map(F)), getFilesByName: (m) => it(x.kids.filter((k) => k.kind === 'file' && k.name === m).map(F)),
-  createFolder: (m) => D(mk(m, x, 'dir')), createFile: (b) => F(mk(b.name, x, 'file', { mime: b.mime, bytes: b.bytes }))
-});
-const cache = new Map();
-const gas = {
-  console, JSON, Date, Math, parseInt, String, Error, RegExp, Array, Object, Number,
-  DriveApp: { getFolderById: (id) => { const x = nodes.get(id); if (!x || x.kind !== 'dir') throw new Error('No item with the given ID could be found'); return D(x); }, Access: { ANYONE_WITH_LINK: 'link' }, Permission: { VIEW: 'view' } },
-  PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k === 'UPLOAD_SECRET' ? process.env.UPLOAD_SECRET : null) }) },
-  CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) || null, put: (k, v) => cache.set(k, v) }) },
-  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-  ContentService: { createTextOutput: (t) => ({ text: t, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
-  Utilities: {
-    Charset: { UTF_8: 'utf8' }, computeHmacSha256Signature: (d, k) => [...createHmac('sha256', k).update(d).digest()],
-    base64EncodeWebSafe: (b) => Buffer.from(b).toString('base64url'), base64DecodeWebSafe: (s) => [...Buffer.from(s, 'base64url')],
-    base64Decode: (s) => Buffer.from(s, 'base64'), newBlob: (bytes, mime, name) => ({ bytes, mime, name, getDataAsString: () => Buffer.from(bytes).toString('utf8') })
-  }
-};
-vm.createContext(gas);
-vm.runInContext(read('apps-script/upload.gs'), gas);
-const root = mk('photobooth4u', null, 'dir'); nodes.delete(root.id); root.id = gas.ROOT_FOLDER_ID; nodes.set(root.id, root);
-const relay = (text) => JSON.parse(gas.doPost({ postData: { contents: text } }).text);
+const { relay, nodes } = fakeDrive(process.env.UPLOAD_SECRET);
 
 // ---------------- codes ----------------
 const store = core.licenses();
@@ -195,6 +168,8 @@ assert.equal(r.body.files[0].id, sent.up.fileId); assert.equal(r.body.files[0].m
 const saved = nodes.get(sent.up.fileId);
 assert.ok(Buffer.compare(saved.bytes, video) === 0);
 assert.equal(saved.parent.name, '360 Videos'); assert.equal(saved.parent.parent.name, lifeTicket.folderKey); assert.equal(saved.access, 'link');
+assert.equal(r.body.canAll, false); assert.equal(r.body.folder, undefined);
+ok('and it does not lead to the other guests\' videos');
 ok('the same page then shows exactly their video, byte for byte, filed under 360 Videos and open to anyone with the link');
 
 const again = relay(uploadBody(video, uploadName('1_360_spin.mp4', guest1), lifeTicket.ticket));

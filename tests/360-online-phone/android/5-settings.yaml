@@ -1,0 +1,14 @@
+appId: com.photobooth4u.spinarm
+---
+- launchApp: { stopApp: true, permissions: { all: allow } }
+- runFlow:
+    when: { visible: "Open 360 Arm Cam" }
+    commands:
+      - tapOn: "Open 360 Arm Cam"
+- extendedWaitUntil: { visible: "● Record", timeout: 60000 }
+- waitForAnimationToEnd: { timeout: 5000 }
+- tapOn: "⚙.?"
+- scrollUntilVisible: { element: "${NOTE}", direction: DOWN, timeout: 60000, speed: 60 }
+- takeScreenshot: ${NAME}
+- assertVisible: { text: "☁️ Online mode", enabled: false }
+- tapOn: "Done"

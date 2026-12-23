@@ -1,0 +1,16 @@
+appId: com.photobooth4u.spinarm
+---
+- launchApp:
+    clearState: true
+    permissions: { all: allow }
+- extendedWaitUntil: { visible: "PB-XXXX-XXXX-XXXX", timeout: 90000 }
+- tapOn: "PB-XXXX-XXXX-XXXX"
+- inputText: "PB-AAAA-BBBB-CCCC"
+- pressKey: Enter
+- runFlow:
+    when: { visible: "Activate & Open Camera" }
+    commands:
+      - tapOn: "Activate & Open Camera"
+- extendedWaitUntil: { visible: "⚙️.?", timeout: 60000 }
+- tapOn: { text: "Start in Manual Mode", optional: true }
+- takeScreenshot: i1-camera

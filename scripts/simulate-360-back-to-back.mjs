@@ -54,6 +54,7 @@ const C = {
   trimStart: num(/opts\.trimStartSec = ([\d.]+)/, 'render trim'),
   maxSource: num(/opts\.maxSourceSec = ([\d.]+)/, 'render max length'),
 };
+// The model runs with Final Video Length on Auto. With a length chosen, planRecordingLength() makes a shorter fixed time longer.
 // The rules the model copies. If one of these lines changes, the model must be re-checked.
 // (Rules up to 2026-12-13 modelled the old pause: the next spin waited 4 s + 1.2 s of stillness after each saved file.
 // That model is kept in git history; it reproduced the client's lost videos.)
@@ -80,7 +81,7 @@ const RULES = [
   ['Quick Share Done never cancels a recording', /if self\.phase != \.recording \{ self\.phase = \.idle \}/],
   ['the desk Start also works during an on-screen render', /if phase == \.idle \|\| phase == \.cooldown \|\| phase == \.rendering \{\s*if phase == \.cooldown \{ phase = \.idle \}\s*beginRecording\(reason: "desk"\)/],
   ['the camera is never left recording unseen', /guard phase != \.recording, phase != \.calibrating, !recordingStopRequested, currentRecordingURL != nil, movieOutput\.isRecording else \{ return \}/],
-  ['closing waits for renders, with a safety timer', /if phase == \.rendering \|\| isBgRendering \|\| !bgRenderQueue\.isEmpty \|\| movieOutput\.isRecording \{\s*requestExitAfterSave\(\)/],
+  ['closing waits for renders, with a safety timer', /if phase == \.rendering \|\| isBgRendering \|\| !bgRenderQueue\.isEmpty \|\| movieOutput\.isRecording(?: \|\| goproBusy)? \{\s*requestExitAfterSave\(\)/],
   ['closing keeps unrendered clips on disk for the next open', /bgRenderQueue\.removeAll\(\)\s*publishPendingVideos\(\)\s*let done = onDismiss/],
   ['a clip finishing after the screen closed stays in its pending folder', /Screen already closed: a standalone raw clip stays[^\n]*\n\s*guard let self = self else \{ return \}/],
   ['standalone raw clips have their own pending folder', /let dir = isStandaloneMode \? standalonePendingDirectory\(\) : pendingDirectory\(\)/],

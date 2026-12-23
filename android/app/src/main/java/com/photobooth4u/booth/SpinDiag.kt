@@ -40,6 +40,8 @@ object SpinDiag {
     @Volatile var liveRecGood = 0         // recordings during which the live picture went on
     @Volatile var liveRecMissing = 0      // ... during which it should have, but stopped
     @Volatile var clipErrors = 0
+    @Volatile var startRefused = 0        // the GoPro said no to a recording the first time
+    @Volatile var startFailed = 0         // ... and also after everything the app tries then
     @Volatile var renders = 0
     @Volatile var renderErrors = 0
 
@@ -91,6 +93,8 @@ object SpinDiag {
         if (liveRecGood > 0) out.add("✓ The live picture stayed on during $liveRecGood recording${if (liveRecGood == 1) "" else "s"}.")
         if (liveRecMissing > 0) out.add("⚠ The live picture stopped during $liveRecMissing recording${if (liveRecMissing == 1) "" else "s"}. The videos are not affected. Update the GoPro's firmware.")
         if (decoderErrors > 0) out.add("⚠ The tablet's video decoder had $decoderErrors error${if (decoderErrors == 1L) "" else "s"}.")
+        if (startFailed > 0) out.add("⚠ The GoPro would not start $startFailed recording${if (startFailed == 1) "" else "s"}. Unplug its cable, plug it in again, and set Auto Power Off to Never.")
+        if (startRefused > startFailed) (startRefused - startFailed).let { n -> out.add("✓ The GoPro first refused to start $n recording${if (n == 1) "" else "s"}. The app tried again and it recorded.") }
         if (clipErrors > 0) out.add("⚠ $clipErrors recording${if (clipErrors == 1) "" else "s"} could not be saved from the GoPro.")
         if (renderErrors > 0) out.add("⚠ $renderErrors video${if (renderErrors == 1) "" else "s"} could not be rendered with effects.")
         if (out.isEmpty()) out.add("✓ No problems noted yet. Record one test spin, then check again.")
@@ -112,7 +116,7 @@ object SpinDiag {
         append("full picture every ").append(keyGapMs).append(" ms, longest queue ").append(queueMax).append(", receive buffer ").append(receiveBuffer / 1024).append(" KB\n")
         append("\nVIDEOS\n")
         append("live picture during recordings: good ").append(liveRecGood).append(", stopped ").append(liveRecMissing).append('\n')
-        append("GoPro clips ").append(clips).append(" (failed ").append(clipErrors).append("), renders ").append(renders).append(" (failed ").append(renderErrors).append(")\n")
+        append("GoPro clips ").append(clips).append(" (failed ").append(clipErrors).append("), starts refused ").append(startRefused).append(" (failed ").append(startFailed).append("), renders ").append(renders).append(" (failed ").append(renderErrors).append(")\n")
         append("\nLOG\n").append(lines(250)).append('\n')
     }
 }

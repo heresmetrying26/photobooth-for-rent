@@ -488,24 +488,16 @@ class GoProCamera(private val ctx: Context) {
             // Make sure the camera is on its Video presets (a shutter press in Photo mode would take a photo, not a video).
             videoMode(live)
             try {
-                try {
-                    getJson("/gopro/camera/shutter/start", 6000)
-                } catch (e: Exception) {
-                    if (!live) throw e
-                    // It would not record with the picture on: record without it, as before 1.0.17.
-                    SpinDiag.log("No recording with the live picture on (" + (e.message ?: "") + "): trying without it")
-                    live = false
-                    stopStream()
-                    try { Thread.sleep(400) } catch (_: InterruptedException) { }
-                    getJson("/gopro/camera/shutter/start", 6000)
-                    viewfinderFailed = true         // only when that helped; a full card, for example, has nothing to do with the picture
-                }
-            } catch (_: Exception) {
+                live = pressShutter(live)
+            } catch (e: Exception) {
+                SpinDiag.startFailed++
+                val card = storageProblem()
+                SpinDiag.log("Recording NOT started: " + card.ifEmpty { e.message ?: e.javaClass.simpleName })
                 if (movieWasStreaming) {
                     movieWasStreaming = false
                     try { startStream() } catch (_: Exception) { }
                 }
-                throw GoErr("CAPTURE", "The GoPro wouldn't start video recording. Switch it to Video mode and check that its SD card has free space.")
+                throw GoErr("CAPTURE", card.ifEmpty { "The GoPro would not start recording. Close any menu on its screen and try again. If it still will not, unplug its cable and plug it in again." })
             }
             movieLive = live
             recPictures = 0; recGapMs = 0L; recTries = 0; recTriedAt = 0L
@@ -513,6 +505,81 @@ class GoProCamera(private val ctx: Context) {
             movieRec = true
             SpinDiag.log("Recording started on the GoPro, live picture " + (if (live) "stays on" else "off"))
         }
+    }
+
+    /** What the camera says about itself. GoPro asks apps to send a command only when it is neither busy nor recording. */
+    private class CamState(val busy: Boolean, val recording: Boolean, val group: Int) {
+        override fun toString() = "busy $busy, recording $recording, preset group $group"
+    }
+
+    private fun camState(): CamState? = try {
+        getJson("/gopro/camera/state", 2500).optJSONObject("status")?.let { CamState(it.optInt("8", 0) == 1, it.optInt("10", 0) == 1, it.optInt("96", 0)) }
+    } catch (_: Exception) { null }
+
+    /** Waits until the camera takes commands. A recording left running (the app was closed during it) is ended; its clip stays on the card. */
+    private fun waitReady(ms: Long) {
+        val end = System.currentTimeMillis() + ms
+        var stopSent = false
+        while (true) {
+            val st = camState()
+            if (st != null && !st.busy && !st.recording) break
+            if (st != null && st.recording && !stopSent) {
+                stopSent = true
+                SpinDiag.log("The GoPro was still recording from before: ending that first")
+                try { getJson("/gopro/camera/shutter/stop", 6000) } catch (_: Exception) { }
+            }
+            if (System.currentTimeMillis() >= end) break
+            try { Thread.sleep(250) } catch (_: InterruptedException) { }
+        }
+        if (stopSent) moviePrev = try { listMedia().map { it.key }.toHashSet() } catch (_: Exception) { moviePrev }
+    }
+
+    /** null = it records. No answer at all does not have to mean no: then the camera's own state decides. */
+    private fun shutterOn(): Exception? = try {
+        getJson("/gopro/camera/shutter/start", 6000)
+        null
+    } catch (e: GoErr) { e } catch (e: Exception) { if (camState()?.recording == true) null else e }
+
+    /**
+     * Starts the recording and says whether the live picture goes on. A HERO12 was seen to refuse (HTTP 500) every start after the 360
+     * screen had been closed and opened again, with and without the picture, until its cable was unplugged. So a refusal is followed by
+     * what that does: wait until it is ready, picture off, then give up control of the camera and take it again.
+     */
+    private fun pressShutter(withPicture: Boolean): Boolean {
+        val first = shutterOn() ?: return withPicture
+        SpinDiag.startRefused++
+        val st = camState()
+        SpinDiag.log("The GoPro refused to start recording (" + (first.message ?: first.javaClass.simpleName) + " " + (st ?: "no state") + ")")
+        if (st != null && (st.busy || st.recording)) {
+            waitReady(6000)
+            if (shutterOn() == null) { SpinDiag.log("It records after waiting for it"); return withPicture }
+        }
+        stopStream()
+        try { Thread.sleep(400) } catch (_: InterruptedException) { }
+        if (withPicture) {
+            // It may not record with the picture on: record without it, as before 1.0.17.
+            if (shutterOn() == null) {
+                viewfinderFailed = true         // only when that helped; a full card, for example, has nothing to do with the picture
+                SpinDiag.log("It records with the live picture off")
+                return false
+            }
+        }
+        if (storageProblem().let { it.isNotEmpty() && !it.contains("almost") }) throw first      // no card, or a full one: nothing below helps
+        SpinDiag.log("Taking control of the GoPro again")
+        fun ask(path: String) { try { getJson(path, 5000) } catch (_: Exception) { } }
+        if (mode == "usb") {
+            ask("/gopro/webcam/stop")
+            ask("/gopro/webcam/exit")
+            ask("/gopro/camera/control/wired_usb?p=0")
+            try { Thread.sleep(600) } catch (_: InterruptedException) { }
+            ask("/gopro/camera/control/wired_usb?p=1")
+        }
+        ask("/gopro/camera/presets/set_group?id=1000")
+        try { Thread.sleep(500) } catch (_: InterruptedException) { }
+        waitReady(6000)
+        shutterOn()?.let { throw it }
+        SpinDiag.log("It records after taking control again")
+        return false
     }
 
     /** Puts the camera on its Video presets. With the live picture on only when needed, because changing presets makes it stop for a moment. */

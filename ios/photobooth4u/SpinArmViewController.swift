@@ -203,6 +203,14 @@ final class SpinArmViewController: UIViewController,
     // Motion trigger & auto-stop tracking
     private var aboveThresholdSince: CFTimeInterval?
     private var recordingStartedAt: CFTimeInterval = 0
+    // Worked out when a recording starts (planRecordingLength): a time button decides by itself, in Follow the look's video length helps.
+    private var recFixedSec: Double = 8.0
+    private var recMaxSec: Double = 30.0
+    private var recNeedSec: Double = 0.0             // what the look's video length needs; 0 = Auto
+    private var recHint = ""
+    private var recCameraRolling = false             // the camera really records: the seconds count from there
+    private var recArmTurned = false                 // Follow: this recording has seen the arm turn
+    private var recTurnSince: CFTimeInterval?
     private var belowStopSince: CFTimeInterval?
     private var tailStartAt: CFTimeInterval?
     private var cooldownStartedAt: CFTimeInterval = 0
@@ -366,7 +374,9 @@ final class SpinArmViewController: UIViewController,
     private let saSubField = UITextField()
     private let musicStatusLabel = UILabel()
     private let saTriggerSeg = UISegmentedControl(items: ["Auto Spin", "Manual"])
-    private let saStopSeg = UISegmentedControl(items: ["Follow", "8s", "12s", "15s"])
+    private let saStopSeg = UISegmentedControl(items: ["Follow", "8s", "12s", "15s", "20s", "25s", "30s", "45s"])
+    private static let fixedTimes: [Double] = [8.0, 12.0, 15.0, 20.0, 25.0, 30.0, 45.0]     // the segments after "Follow"
+    private let saLengthNote = UILabel()
     private let saFpsSeg = UISegmentedControl(items: ["60 FPS", "120 FPS"])
     private let saTailLabel = UILabel()
     private let saTailSeg = UISegmentedControl(items: ["Normal (1.5 s)", "Quick (0.5 s)"])
@@ -626,7 +636,7 @@ final class SpinArmViewController: UIViewController,
             saStopMode = stStop
         }
         let fx = ud.double(forKey: Keys.saFixedSec)
-        if fx >= 4 && fx <= 30 { saFixedSec = fx }
+        if fx >= 4 && fx <= 45 { saFixedSec = fx }
         saTailSec = ud.double(forKey: Keys.saTailSec) == 0.5 ? 0.5 : 1.5
         skipQuickSharePopup = ud.bool(forKey: Keys.skipQuickShare)
 
@@ -1329,16 +1339,36 @@ final class SpinArmViewController: UIViewController,
     }
 
     private func handleRecordingMotionTick(now: CFTimeInterval) {
+        if !recCameraRolling {
+            // The camera's own "started" call sets this; should it not come, count from the press as before.
+            guard !goproMode, now - recordingStartedAt > 3.0 else { return }
+            recCameraRolling = true
+        }
         let elapsed = now - recordingStartedAt
-        if elapsed >= armConfig.maxSec {
+        if elapsed >= recMaxSec {
             stopRecording(reason: "max")
             return
         }
         if armConfig.stopMode == "fixed" {
-            if elapsed >= armConfig.fixedSec {
+            if elapsed >= recFixedSec {
                 stopRecording(reason: "fixed")
             }
             return
+        }
+
+        // "The arm stopped" needs an arm that turned. A device that is not on the arm (a GoPro is) never sees it turn, and
+        // every recording ended after about 5 s: go by the chosen video length instead.
+        if !recArmTurned && recNeedSec > 0.0 {
+            if smoothedDps >= startThresholdDps {
+                if recTurnSince == nil { recTurnSince = now }
+                if now - (recTurnSince ?? now) >= 0.18 { recArmTurned = true }
+            } else {
+                recTurnSince = nil
+            }
+            if !recArmTurned {
+                if elapsed >= recNeedSec { stopRecording(reason: "videoLength") }
+                return
+            }
         }
 
         // "follow" mode: wait at least 2.5 s into the spin, then stop after 0.8 s still + tailSec
@@ -1404,6 +1434,7 @@ final class SpinArmViewController: UIViewController,
         guard phase != .recording, phase != .calibrating, !recordingStopRequested, currentRecordingURL != nil, movieOutput.isRecording else { return }
         if phase == .rendering { moveOnScreenRenderToBackground() }
         phase = .recording
+        recCameraRolling = true
         belowStopSince = nil
         tailStartAt = nil
         startRecClock()
@@ -1515,6 +1546,56 @@ final class SpinArmViewController: UIViewController,
 
     // MARK: - Recording Start / Stop
 
+    /// Laptop Desk mode: 0, the laptop edits the video and sets the time.
+    private func lookRecordSec() -> Double {
+        isStandaloneMode && armConfig.stopMode != "fixed" ? SpinRenderer.recordSeconds(for: studioLook) : 0.0
+    }
+
+    /// How long the arm has to turn in Follow mode for the look's video length; the recording goes on for 0.8 s plus the tail after it stops.
+    private func followTurnSec() -> Int {
+        guard isStandaloneMode else { return 0 }
+        return max(0, Int((SpinRenderer.shortestRecordSeconds(for: studioLook) - armConfig.tailSec - 0.8).rounded(.up)))
+    }
+
+    /// A time button stops the recording at exactly its seconds. In Follow the arm stops it, or the look's video length when no turning is felt.
+    private func planRecordingLength() {
+        let fixed = armConfig.stopMode == "fixed"
+        let need = lookRecordSec()
+        let plain = need > 0.0 && studioLook.preset.lowercased() != "custom" && SpinRenderer.MotionPreset(compatibleRaw: studioLook.preset) == .original
+        recNeedSec = need
+        recCameraRolling = false
+        recArmTurned = false
+        recTurnSince = nil
+        recFixedSec = armConfig.fixedSec
+        if fixed && isStandaloneMode {
+            recMaxSec = max(armConfig.maxSec, armConfig.fixedSec)
+        } else {
+            recMaxSec = plain ? need : max(armConfig.maxSec, need)       // Original speed: what is over the chosen length would be left out
+        }
+        if fixed {
+            recHint = "Fixed \(Int(armConfig.fixedSec)) s · \(goproMode ? "GoPro" : "\(activeFps) fps")"
+        } else {
+            let turn = followTurnSec()
+            recHint = "Auto-stops when arm stops + \(armConfig.tailSec) s tail"
+            if need > 0.0 && turn > 0 { recHint += "\nFor a \(studioLook.targetDuration) s video keep the arm turning for \(turn) s or longer" }
+        }
+    }
+
+    /// The video length to show: a time button decides it, unless the look is on Auto. 0 = Auto.
+    private func shownVideoSec() -> Int {
+        if studioLook.targetDuration <= 0 { return 0 }
+        return armConfig.stopMode == "fixed" ? Int(armConfig.fixedSec) : studioLook.targetDuration
+    }
+
+    /// The camera records from now on: count the seconds from here, so 20 s is 20 s of video.
+    private func noteCameraRolling(_ outURL: URL) {
+        guard phase == .recording, currentRecordingURL?.lastPathComponent == outURL.lastPathComponent, !recCameraRolling else { return }
+        recCameraRolling = true
+        recordingStartedAt = CACurrentMediaTime()
+        belowStopSince = nil
+        tailStartAt = nil
+    }
+
     private func beginRecording(reason: String) {
         guard phase == .idle || phase == .cooldown || phase == .rendering else { return }
         guard !isPairingScan, !exitAfterSave else { return }
@@ -1554,6 +1635,7 @@ final class SpinArmViewController: UIViewController,
         recordingStopRequested = false
         phase = .recording
         recordingStartedAt = CACurrentMediaTime()
+        planRecordingLength()
         belowStopSince = nil
         tailStartAt = nil
         refreshLiveOverlayPreview()
@@ -1625,9 +1707,9 @@ final class SpinArmViewController: UIViewController,
             let clock = String(format: "● REC %02d:%02d.%d", secs / 60, secs % 60, tenths)
             self.centerTitleLabel.text = clock
             if self.armConfig.stopMode == "fixed" {
-                self.centerProg.progress = Float(min(1.0, el / max(1.0, self.armConfig.fixedSec)))
+                self.centerProg.progress = Float(min(1.0, el / max(1.0, self.recFixedSec)))
             } else {
-                self.centerProg.progress = Float(min(1.0, el / max(1.0, self.armConfig.maxSec)))
+                self.centerProg.progress = Float(min(1.0, el / max(1.0, self.recMaxSec)))
             }
             if self.isScreenLocked {
                 self.lockStatusLabel.text = clock
@@ -1636,6 +1718,10 @@ final class SpinArmViewController: UIViewController,
     }
 
     // MARK: - AVCaptureFileOutputRecordingDelegate
+
+    func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo fileURL: URL, from connections: [AVCaptureConnection]) {
+        DispatchQueue.main.async { [weak self] in self?.noteCameraRolling(fileURL) }
+    }
 
     func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: Error?) {
         let finishedOk: Bool
@@ -1772,7 +1858,8 @@ final class SpinArmViewController: UIViewController,
         opts.introURL = endClipURL(.intro)
         opts.outroURL = endClipURL(.outro)
         opts.trimStartSec = 0.25
-        opts.maxSourceSec = 30.0
+        opts.maxSourceSec = 46.0
+        opts.fixedTime = armConfig.stopMode == "fixed"
         return opts
     }
 
@@ -2607,7 +2694,10 @@ final class SpinArmViewController: UIViewController,
             } catch {
                 failure = (error as? SpinGoProCamera.Failure)?.message ?? error.localizedDescription
             }
-            guard let failure = failure else { return }
+            guard let failure = failure else {
+                DispatchQueue.main.async { [weak self] in self?.noteCameraRolling(outURL) }
+                return
+            }
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
                 self.goproRecording = false
@@ -2900,6 +2990,7 @@ final class SpinArmViewController: UIViewController,
             cleanPreviewOverlay.isHidden = true
         }
         isStudioSheetOpen = true
+        studioSheet.fixedTimeSec = saStopMode == "fixed" ? Int(saFixedSec) : 0
         studioSheet.configure(
             look: studioLook,
             savedPresets: savedPresets,
@@ -3464,7 +3555,8 @@ final class SpinArmViewController: UIViewController,
         musicStatusLabel.text = saMusicFilename.isEmpty ? "No background music" : "🎵 \(saMusicFilename)"
         saTriggerSeg.selectedSegmentIndex = (saTrigger == "manual") ? 1 : 0
         if saStopMode == "fixed" {
-            saStopSeg.selectedSegmentIndex = (saFixedSec >= 14.0) ? 3 : ((saFixedSec >= 10.0) ? 2 : 1)
+            let near = Self.fixedTimes.enumerated().min { abs($0.element - saFixedSec) < abs($1.element - saFixedSec) }
+            saStopSeg.selectedSegmentIndex = (near?.offset ?? 0) + 1
         } else {
             saStopSeg.selectedSegmentIndex = 0
         }
@@ -3478,12 +3570,31 @@ final class SpinArmViewController: UIViewController,
     private func updateTailRowVisibility() {
         saTailLabel.isHidden = saStopMode == "fixed"
         saTailSeg.isHidden = saStopMode == "fixed"
+        updateLengthNote()
+    }
+
+    /// Says what the time button does, or how long the arm has to turn in Follow.
+    private func updateLengthNote() {
+        let len = studioLook.targetDuration
+        let sec = Int(saFixedSec)
+        let turn = followTurnSec()
+        var text = ""
+        if isStandaloneMode && saStopMode == "fixed" {
+            text = len > 0
+                ? "Recording stops at \(sec) s, and the video is \(sec) s long, without intro and outro."
+                : "Recording stops at \(sec) s. Final Video Length is on Auto, so the speed style decides how long the video is."
+        } else if isStandaloneMode && len > 0 && turn > 0 {
+            text = "For a \(len) s video keep the arm turning for \(turn) s or longer. A shorter turn gives a shorter video. If this device is not on the arm, it records for the full length."
+        }
+        saLengthNote.text = text
+        saLengthNote.isHidden = text.isEmpty
     }
 
     @objc private func didChangeSaTail() {
         saTailSec = saTailSeg.selectedSegmentIndex == 1 ? 0.5 : 1.5
         UserDefaults.standard.set(saTailSec, forKey: Keys.saTailSec)
         if isStandaloneMode { armConfig.tailSec = saTailSec }
+        updateLengthNote()
         updateUIState()
     }
 
@@ -3584,19 +3695,17 @@ final class SpinArmViewController: UIViewController,
     }
 
     @objc private func didChangeSaStopMode() {
-        switch saStopSeg.selectedSegmentIndex {
-        case 1:
+        let picked = saStopSeg.selectedSegmentIndex - 1
+        if Self.fixedTimes.indices.contains(picked) {
             saStopMode = "fixed"
-            saFixedSec = 8.0
-        case 2:
-            saStopMode = "fixed"
-            saFixedSec = 12.0
-        case 3:
-            saStopMode = "fixed"
-            saFixedSec = 15.0
-        default:
+            saFixedSec = Self.fixedTimes[picked]
+        } else {
             saStopMode = "follow"
         }
+        saveStopMode()
+    }
+
+    private func saveStopMode() {
         UserDefaults.standard.set(saStopMode, forKey: Keys.saStopMode)
         UserDefaults.standard.set(saFixedSec, forKey: Keys.saFixedSec)
         if isStandaloneMode {
@@ -3605,6 +3714,15 @@ final class SpinArmViewController: UIViewController,
         }
         updateTailRowVisibility()
         updateUIState()
+    }
+
+    /// One number for both: a length chosen in Studio also moves the time button (in Follow there is no button to move).
+    private func studioLengthPicked(_ sec: Int) {
+        guard saStopMode == "fixed", sec > 0, sec != Int(saFixedSec) else { return }
+        saFixedSec = Double(sec)
+        if let i = Self.fixedTimes.firstIndex(of: saFixedSec) { saStopSeg.selectedSegmentIndex = i + 1 }
+        saveStopMode()
+        showToast("Recording time is now \(sec) s too.")
     }
 
     @objc private func didChangeSaFps() {
@@ -4121,6 +4239,7 @@ final class SpinArmViewController: UIViewController,
         studioSheet.isHidden = true
         studioSheet.translatesAutoresizingMaskIntoConstraints = false
         studioSheet.onLookChanged = { [weak self] next in self?.handleStudioLookChanged(next) }
+        studioSheet.onLengthPicked = { [weak self] sec in self?.studioLengthPicked(sec) }
         studioSheet.onDismiss = { [weak self] in self?.closeStudioSheet() }
         studioSheet.onToggleCleanPreview = { [weak self] in self?.enterCleanPreview(returnToStudio: true) }
         studioSheet.onSheetLayoutChanged = { [weak self] in self?.layoutLivePreviewStage() }
@@ -4640,6 +4759,11 @@ final class SpinArmViewController: UIViewController,
         saTailLabel.textColor = UIColor(white: 0.82, alpha: 1)
         saTailLabel.numberOfLines = 0
 
+        saLengthNote.font = .systemFont(ofSize: 11.5, weight: .medium)
+        saLengthNote.textColor = UIColor(red: 0.55, green: 0.89, blue: 0.66, alpha: 1)
+        saLengthNote.numberOfLines = 0
+        saStopSeg.apportionsSegmentWidthsByContent = true
+
         [saTriggerSeg, saStopSeg, saTailSeg, saFpsSeg].forEach { seg in
             seg.selectedSegmentTintColor = UIColor(red: 0.12, green: 0.23, blue: 0.32, alpha: 1)
             seg.setTitleTextAttributes([.foregroundColor: UIColor.white, .font: UIFont.systemFont(ofSize: 12, weight: .bold)], for: .selected)
@@ -4673,7 +4797,7 @@ final class SpinArmViewController: UIViewController,
             self?.openStudioSheet(initialTab: .presets)
         }, for: .touchUpInside)
 
-        [openStudioBtn, trigLabel, saTriggerSeg, saStopSeg, saTailLabel, saTailSeg, saFpsSeg, skipRow].forEach {
+        [openStudioBtn, trigLabel, saTriggerSeg, saStopSeg, saLengthNote, saTailLabel, saTailSeg, saFpsSeg, skipRow].forEach {
             standaloneSettingsStack.addArrangedSubview($0)
         }
 
@@ -5287,7 +5411,7 @@ final class SpinArmViewController: UIViewController,
         if isStandaloneMode {
             let motIcon = SpinPresetCatalog.shared.motionItem(for: studioLook.preset)?.icon ?? "🎬"
             let motShort = SpinPresetCatalog.shared.motionShortLabel(for: studioLook.preset)
-            let durTag = studioLook.targetDuration > 0 ? " · \(studioLook.targetDuration)s" : ""
+            let durTag = shownVideoSec() > 0 ? " · \(shownVideoSec())s" : ""
             let fxTag = (studioLook.fx != "none" && studioLook.fxOpacity > 0) ? " · ✨ \(SpinPresetCatalog.shared.fxName(for: studioLook.fx))" : ""
             let nameTag = studioLook.templateName.isEmpty ? "" : " · \(studioLook.templateName)"
             lookQuickBtn.setTitle("\(motIcon) \(motShort)\(durTag)\(nameTag)\(fxTag) ▾", for: .normal)
@@ -5322,9 +5446,7 @@ final class SpinArmViewController: UIViewController,
             let secs = Int(el)
             let tenths = Int((el - Double(secs)) * 10) % 10
             centerTitleLabel.text = String(format: "● REC %02d:%02d.%d", secs / 60, secs % 60, tenths)
-            centerSubLabel.text = armConfig.stopMode == "fixed"
-                ? "Fixed \(Int(armConfig.fixedSec)) s · \(goproMode ? "GoPro" : "\(activeFps) fps")"
-                : "Auto-stops when arm stops + \(armConfig.tailSec) s tail"
+            centerSubLabel.text = recHint
             stateBanner.text = "Recording 360 spin…"
             recBtn.setTitle("■ Stop", for: .normal)
             recBtn.backgroundColor = UIColor(red: 0.85, green: 0.18, blue: 0.12, alpha: 1)
@@ -5466,13 +5588,49 @@ final class SpinGoProCamera {
         return get("/gopro/camera/state", timeout: 3).0 == 200
     }
 
+    /// Starts the recording. A GoPro that says no is given time to get ready, put on its Video presets and asked again.
     func startRecording() throws {
-        for attempt in 0..<2 {
-            let (code, _) = get("/gopro/camera/shutter/start", timeout: 6)
-            if code == 200 { return }
-            if attempt == 0 { Thread.sleep(forTimeInterval: 0.4) }
+        if shutterOn() { return }
+        waitReady(6)
+        if shutterOn() { return }
+        _ = get("/gopro/camera/presets/set_group?id=1000", timeout: 5)
+        Thread.sleep(forTimeInterval: 0.6)
+        waitReady(6)
+        if shutterOn() { return }
+        throw Failure(message: "The GoPro did not start recording. Close any menu on its screen, check that its SD card has room, then try again. If it still will not, switch it off and on.")
+    }
+
+    /// No answer at all does not have to mean no: then the camera's own state decides.
+    private func shutterOn() -> Bool {
+        let (code, _) = get("/gopro/camera/shutter/start", timeout: 6)
+        if code == 200 { return true }
+        return code < 0 && camState()?.recording == true
+    }
+
+    /// GoPro asks apps to send a command only when the camera is neither busy (status 8) nor recording (status 10).
+    private func camState() -> (busy: Bool, recording: Bool)? {
+        let (code, data) = get("/gopro/camera/state", timeout: 3)
+        guard code == 200,
+              let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let st = j["status"] as? [String: Any] else { return nil }
+        func on(_ key: String) -> Bool { (st[key] as? NSNumber)?.intValue == 1 }
+        return (on("8"), on("10"))
+    }
+
+    /// A recording left running (the app was closed during it) is ended; its clip stays on the card.
+    private func waitReady(_ seconds: TimeInterval) {
+        let end = Date().addingTimeInterval(seconds)
+        var stopSent = false
+        while Date() < end {
+            let st = camState()
+            if let st = st, !st.busy, !st.recording { break }
+            if st?.recording == true, !stopSent {
+                stopSent = true
+                _ = get("/gopro/camera/shutter/stop", timeout: 6)
+            }
+            Thread.sleep(forTimeInterval: 0.25)
         }
-        throw Failure(message: "The GoPro did not start recording. Check it is on, awake and has room on its SD card.")
+        if stopSent { known.formUnion(listVideos().map { $0.path }) }
     }
 
     /// Asked up to 3 times: a HERO13 can take a few seconds to answer after a recording. The media list still decides the outcome.

@@ -7,4 +7,4 @@
 3. `kotlinc -nowarn <that folder> Main.kt -include-runtime -d t.jar`
 4. `python3 gopro.py "HERO12 Black" ok src.ts &` then `java -jar t.jar`
 
-Cases (second argument): `ok`, `photo` (camera in Photo mode), `dies` (stream stops when recording starts), `diesafter` (stops when it ends), `refuse` (no recording with the stream on), `novf` (no viewfinder picture). Use "HERO11 Black" for a model that needs webcam mode.
+Cases (second argument): `ok`, `photo` (camera in Photo mode), `dies` (stream stops when recording starts), `diesafter` (stops when it ends), `refuse` (no recording with the stream on), `novf` (no viewfinder picture), `stuck` (HTTP 500 on every start until the app takes control again), `busy` (busy for 3 seconds), `leftrec` (still recording from before), `late` (records, but answers too late), `nocard`, `dead` (never starts). Use "HERO11 Black" for a model that needs webcam mode.

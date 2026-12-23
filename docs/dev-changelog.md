@@ -4,6 +4,28 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-24 - Release 360 Arm Cam Android 1.0.19 (`spinarm-android-v1.0.19`) and iOS 1.0.17 (`spinarm-ios-v1.0.17`): the video is as long as the time button, GoPro start recovery (NOT tested on a tablet, iPhone or GoPro)
+
+- **Report (owner, GoPro HERO12 on a Lenovo TB376FC, 1.0.18):** 20 s or more chosen, video about 10 s. Fast-Slow-Fast from the 15 s button gave 9.6 s: 1.0.18 only let the chosen length shorten a video. Not a GoPro fault.
+- **Rule asked for:** one number for recording and video. 8s stops the recording at 8 s, 20s at 20 s, and the video is just as long, without intro and outro, with the slow part still short.
+- **Time buttons (Standalone):** the button alone stops the recording. The video is made as long as the recording (`SpinRenderer.lookForFixedTime`), so stopping by hand at 5 s gives a 5 s video. New buttons 20s / 25s / 30s / 45s. A length chosen in Studio moves the time button too. Look on Auto: the speed style decides the video length, as before. Custom speeds that are all slow keep their slow motion, so that video is longer. (A first draft let the look's length make a short button record longer; the owner did not want that.)
+- **Video (`buildMotionPlan`):** longer = only normal and fast parts are eased, never below 0.75x; shorter = everything in proportion. The slow part stays 10% of the recording. Boomerang goes forward and back twice for 30 and 45 s. Reverse passes now write exactly their planned number of frames (they depended on the camera's frame rate).
+- **Follow mode:** a tablet that is not on the arm never feels it turn, so 1.0.18 ended every recording after 4.05 s (1.8 + 0.75 + 1.5); the owner's log has five such clips. With a length chosen it now records the full length until it has felt the arm turn. Once it has, it still stops with the arm, so a short turn gives a shorter video (20 s needs about 13 s of turning).
+- **Auto** lengths are unchanged.
+- **What clients will notice:** the 8s button used to give videos of about 5 to 10 s depending on the style; now always 8 s. Boomerang on the 8s button plays about twice as fast to fit 8 s.
+- **Without a motion sensor** nothing ended a fixed-time recording; the recording clock does it now.
+- **Diagnostics:** one line per video (length, recording, chosen length, style) and the length settings.
+- **Checked:** (1) All Android files type-checked against the Android 14 library: no errors in the 360 and GoPro files. (2) The real 360 screen, Studio and renderer run with pretend hardware (screen, clock, motion sensor, GoPro, video coder): 56 videos (8 styles x 7 time buttons) all the length of the button, 40 effects, 30 presets, 6 colour looks, 5 frames, sound, intro / outro, Follow, stop by hand, calibration, two guests in a row. The same run on 1.0.18 shows the owner's faults (15s button 9.6 s, Follow 4.06 s). (3) All 96 versions of the video shader compile and draw in WebGL. (4) The real length and timer code of the iPhone app, same numbers as Android. (5) The real GoPro code against the pretend GoPro. NOT checked: a real tablet, iPhone or GoPro, the tablet's own cameras, uploads to the laptop, and the iPhone app's screens and effects. Both apps were built by GitHub Actions before the tags.
+- **Release:** on the owner's request, before a test on a real device. The main photobooth4u Android and iPad / iPhone apps share this code but were not released.
+- **iPhone / iPad:** same rules and same numbers (`SpinRenderer.planMotion`, `recordSeconds(for:)`, `SpinArmViewController.planRecordingLength`), same new buttons. The seconds now count from the moment the camera really records (its "started" call, or the GoPro's answer), not from the press.
+- **GoPro refuses to start (owner's log 20:47, three times HTTP 500):** it happened after the 360 screen had been closed and opened again, and unplugging the cable helped. The exact cause is not known. `GoProCamera.pressShutter` now waits while the camera is busy (status 8) or still recording from before (status 10), tries without the live picture, then gives up USB control and takes it again. The camera's state goes into the log. A real failure says what is wrong (no card, card full) and is counted in Diagnostics. iPhone / iPad: waits, sets the Video presets and tries again (no USB there).
+- **Way back (Boomerang, Roller) on Android jumped with 60 fps clips:** every 0.45 s batch was full after 0.23 s and the rest was skipped. Now about 30 pictures a second at any camera frame rate.
+- **Laptop Desk mode on Android** cut a fixed time over 30 s down to 30; now up to 60, like iPhone.
+- **Copy URL (Sharing Station) on Android** did nothing and said nothing without a Wi-Fi network; it now says to join one first.
+- **Seen, not changed:** Fairy Dust and Gold Dust are drawn exactly the same.
+- **Test scripts brought up to date:** `test-spinarm-standalone`, `simulate-360-e2e`, `simulate-360-back-to-back` failed on texts and speeds that had changed earlier. `test-gopro-live` has six new cases.
+- **Known, not changed:** recordings of 14 s or longer are saved in 720p, so nearly all 20 s videos are.
+
 ## 2026-12-23 - Releases: Desktop 1.1.203, Android 1.2.123, iPad & iPhone 1.1.127, Print Helper 1.1.39
 
 - Owner asked for a new version on all devices with the filter box changes (`--ui-filter-scale`, `pb_ui_filter_scale`, `pb_ui_filters_open`, on by default).

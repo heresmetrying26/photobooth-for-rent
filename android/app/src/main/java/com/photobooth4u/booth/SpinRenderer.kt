@@ -29,6 +29,7 @@ import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.util.UUID
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -115,7 +116,10 @@ object SpinRenderer {
         /** The operator's GoPro Rotate setting (90 / 180 / 270, clockwise), used in place of the direction saved in the clip; 0 = go by the clip. */
         val rotateOverrideDeg: Int = 0,
         val trimStartSec: Double = 0.25,
-        val maxSourceSec: Double = 30.0,
+        /** Recorded with a fixed time button: the video is as long as the recording, whatever length the look has (Auto stays Auto). */
+        val fixedTime: Boolean = false,
+        /** A 45 s video is recorded for 45 s; the activity stops every other recording at 30 s or earlier. */
+        val maxSourceSec: Double = 46.0,
         /** Videos played before and after the spin, on their own. null (or a file that cannot be read) = none. */
         val introFile: File? = null,
         val outroFile: File? = null
@@ -125,6 +129,14 @@ object SpinRenderer {
     private const val FRAME_US = 1_000_000L / OUT_FPS
     private const val CODEC_TIMEOUT_US = 10_000L
     private const val MAX_IDLE_SPINS = 400
+    /** Slowest speed the normal and fast parts are eased to when a video has to get longer. Still looks like normal speed. */
+    private const val NORMAL_FLOOR = 0.75
+    /** Boomerang plays at most this much of the recording. */
+    private const val BOOMERANG_SRC_SEC = 10.0
+    /** Original speed cannot be eased by a few percent when a camera starts late, so it records this much more. */
+    private const val PLAIN_MARGIN_SEC = 0.3
+    /** Custom speeds that are all slow cannot be eased either, and the first 0.25 s of a recording is skipped. */
+    private const val CUSTOM_MARGIN_SEC = 0.65
     const val END_CLIP_MAX_SEC = 5.0
     private const val END_CLIP_MIN_SEC = 0.5
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -313,17 +325,24 @@ object SpinRenderer {
         }
         rotationDeg = resolveClipRotation(rotationDeg, options.rotateOverrideDeg, srcWidth, srcHeight)
 
-        val studioLook = options.look
+        val studioLook = if (options.fixedTime) lookForFixedTime(options.look, totalDurSec) else options.look
         val motion = MotionPreset.fromId(studioLook.preset)
         val isCustomPreset = studioLook.preset.equals("custom", ignoreCase = true)
         val aspect = OutputAspect.fromId(studioLook.orient)
         val colorLook = ColorLook.fromId(studioLook.lut)
         val wantsReverse = motion == MotionPreset.BOOMERANG || motion == MotionPreset.SLOW_MO_ROLLER || (isCustomPreset && studioLook.reverse)
 
-        val trimStart = if (totalDurSec > options.trimStartSec + 0.6) options.trimStartSec else 0.0
-        val targetSec = if (studioLook.targetDuration > 0) studioLook.targetDuration.coerceIn(12, 45).toDouble() else 0.0
-        // Always edit 100% of the full raw recording (up to 30s forward; up to 10s full-spin chunked reverse for Boomerang)
-        val usableLimit = if (motion == MotionPreset.BOOMERANG) min(options.maxSourceSec, 10.0) else options.maxSourceSec
+        val targetSec = if (studioLook.targetDuration > 0) studioLook.targetDuration.coerceIn(1, 60).toDouble() else 0.0
+        val fullTrim = if (totalDurSec > options.trimStartSec + 0.6) options.trimStartSec else 0.0
+        // Original speed needs every second of the chosen length: skip less at the start when the recording has none to spare
+        val trimStart = if (motion == MotionPreset.ORIGINAL && !isCustomPreset && targetSec > 0.0) min(fullTrim, max(0.0, totalDurSec - targetSec)) else fullTrim
+        // Always edit 100% of the full raw recording (up to 10s full-spin chunked reverse for Boomerang).
+        // Original speed cannot be fitted to a chosen length, so what is over that length is left out at the end.
+        val usableLimit = when {
+            motion == MotionPreset.BOOMERANG -> min(options.maxSourceSec, BOOMERANG_SRC_SEC)
+            motion == MotionPreset.ORIGINAL && !isCustomPreset && targetSec > 0.0 -> min(options.maxSourceSec, targetSec)
+            else -> options.maxSourceSec
+        }
         val usableDur = max(0.35, min(usableLimit, totalDurSec - trimStart))
         val trimEnd = trimStart + usableDur
 
@@ -333,6 +352,9 @@ object SpinRenderer {
         var (outW, outH) = aspect.dimensions(effectiveQuality)
 
         val plan = buildMotionPlan(studioLook, motion, usableDur)
+        SpinDiag.log(String.format(java.util.Locale.US, "Video: %.1f s from a %.1f s recording, chosen length %s, style %s, %dp%s",
+            plan.totalOutSec, totalDurSec, if (targetSec > 0.0) "${targetSec.toInt()} s" else "Auto", studioLook.preset, effectiveQuality,
+            if (options.introFile != null || options.outroFile != null) ", intro / outro come on top" else ""))
         val videoTemp = File(ctx.cacheDir, "pb4u-spin-v-${UUID.randomUUID()}.mp4")
         val finalOut = File(ctx.cacheDir, "pb4u-spin-${UUID.randomUUID()}.mp4")
         try {
@@ -472,7 +494,7 @@ object SpinRenderer {
     )
 
     private fun buildMotionPlan(look: SpinStudioLook, motion: MotionPreset, usableDur: Double): MotionPlan {
-        // Single continuous pass across 100% of the raw clip (ZERO looping/repeating, ZERO cut-off!)
+        // Single continuous pass across 100% of the raw clip (ZERO cut-off; only a 30-45 s Boomerang goes forward and back twice)
         val segs = mutableListOf<OutSegment>()
         val isCustomPreset = look.preset.equals("custom", ignoreCase = true)
         val includeReverse = motion == MotionPreset.BOOMERANG || motion == MotionPreset.SLOW_MO_ROLLER || (isCustomPreset && look.reverse)
@@ -546,32 +568,38 @@ object SpinRenderer {
         val revSrcOffset = if (includeReverse) max(0.0, usableDur - revSrcDur) else 0.0
         var revPassOut = if (includeReverse) revSrcDur * 1.15 else 0.0
 
-        val targetSec = if (look.targetDuration > 0) look.targetDuration.coerceIn(12, 45).toDouble() else 0.0
-        if (targetSec > 0.0 && motion != MotionPreset.ORIGINAL) {
-            if (motion == MotionPreset.BOOMERANG) {
-                val halfTarget = targetSec * 0.5
-                val clampedHalf = halfTarget.coerceIn(usableDur * 0.85, usableDur * 1.15)
-                segs[0].outDurSec = clampedHalf
-                revPassOut = clampedHalf
+        // A chosen length is the length of the video, without intro and outro.
+        val targetSec = if (look.targetDuration > 0) look.targetDuration.coerceIn(1, 60).toDouble() else 0.0
+        var cycles = 1
+        if (targetSec > 0.0 && motion == MotionPreset.BOOMERANG) {
+            // Forward and back once for 15-25 s, twice for 30-45 s; three times at most, so a recording stopped at once is not repeated over and over.
+            cycles = ceil(targetSec * NORMAL_FLOOR / (2.0 * usableDur) - 0.001).toInt().coerceIn(1, 3)
+            segs[0].outDurSec = min(targetSec / (2.0 * cycles), usableDur / NORMAL_FLOOR)
+            revPassOut = segs[0].outDurSec
+        } else if (targetSec > 0.0 && (motion != MotionPreset.ORIGINAL || isCustomPreset)) {
+            val cur = segs.sumOf { it.outDurSec } + revPassOut
+            if (cur > targetSec) {
+                // Compress proportionally so 100% of the full raw clip fits inside targetSec (never crops!)
+                val scale = targetSec / cur
+                for (seg in segs) seg.outDurSec *= scale
+                revPassOut *= scale
             } else {
-                val curFwd = segs.sumOf { it.outDurSec }
-                val curTotal = curFwd + revPassOut
-                // The chosen length only ever shortens the video: padding it would mean more slow motion.
-                if (curTotal > targetSec + 1.5) {
-                    // Compress proportionally so 100% of the full raw clip fits smoothly inside targetSec (never crops!)
-                    val scale = max(0.45, targetSec / curTotal)
-                    for (i in segs.indices) {
-                        segs[i].outDurSec = max(0.15, segs[i].outDurSec * scale)
-                    }
-                    if (includeReverse) {
-                        revPassOut = max(0.4, revPassOut * scale)
-                    }
+                // Longer: only the normal and fast parts are eased towards normal speed, so the slow part stays as short as it was.
+                fun room(srcDur: Double, outDur: Double) = max(0.0, srcDur / NORMAL_FLOOR - outDur)
+                val easy = segs.filter { !it.isHeroSlow }
+                val revRoom = if (includeReverse) room(revSrcDur, revPassOut) else 0.0
+                val total = easy.sumOf { room(it.srcEndSec - it.srcStartSec, it.outDurSec) } + revRoom
+                if (total > 0.0) {
+                    val share = min(1.0, (targetSec - cur) / total)
+                    for (seg in easy) seg.outDurSec += room(seg.srcEndSec - seg.srcStartSec, seg.outDurSec) * share
+                    revPassOut += revRoom * share
                 }
             }
         }
 
         val totalFwd = segs.sumOf { it.outDurSec }
-        val totalOut = totalFwd + revPassOut
+        val cycleOut = totalFwd + revPassOut
+        val totalOut = cycleOut * cycles
 
         // Beat flash timestamps & Dynamic Zoom window on the single continuous pass
         val flashes = mutableListOf<Double>()
@@ -590,10 +618,14 @@ object SpinRenderer {
             acc += segs[i].outDurSec
         }
         if (includeReverse) flashes.add(totalFwd)
+        if (cycles > 1) {
+            val first = flashes.toList()
+            for (c in 1 until cycles) for (f in first) flashes.add(c * cycleOut + f)
+        }
         if (bestIdx >= 0 && lowestRate < 0.9) {
             var zStart = 0.0
             for (i in 0 until bestIdx) zStart += segs[i].outDurSec
-            zoomWindows.add(Pair(zStart, zStart + segs[bestIdx].outDurSec))
+            for (c in 0 until cycles) zoomWindows.add(Pair(c * cycleOut + zStart, c * cycleOut + zStart + segs[bestIdx].outDurSec))
         } else if (totalOut > 0.6) {
             zoomWindows.add(Pair(totalOut * 0.18, totalOut * 0.78))
         }
@@ -601,7 +633,49 @@ object SpinRenderer {
             flashes.add(totalOut * 0.28)
         }
 
-        return MotionPlan(segs, totalFwd, revSrcOffset, revSrcDur, revPassOut, 1, totalOut, includeReverse, flashes, zoomWindows)
+        return MotionPlan(segs, totalFwd, revSrcOffset, revSrcDur, revPassOut, cycles, totalOut, includeReverse, flashes, zoomWindows)
+    }
+
+    /**
+     * 8s button = 8 s of recording = an 8 s video. Stopped by hand after 5 s: a 5 s video. Custom speeds that are all slow
+     * keep the operator's slow motion, so their video is longer than the recording.
+     */
+    fun lookForFixedTime(look: SpinStudioLook, recordedSec: Double): SpinStudioLook {
+        if (look.targetDuration <= 0) return look
+        val allSlow = look.preset.equals("custom", ignoreCase = true) && look.rates.isNotEmpty() && look.rates.all { it < 0.9 }
+        return look.copy(targetDuration = if (allSlow) 0 else max(1, recordedSec.roundToInt()))
+    }
+
+    /**
+     * Follow only (a fixed time button decides by itself). How long to record for the video length chosen in Studio: 20 s chosen = 20 s of turning = a 20 s video.
+     * Boomerang turns for half of it and plays that forward and back. Custom speeds that make a video longer than its
+     * recording need less, or the slow motion the operator set would be lost. 0 = no length chosen (Auto).
+     */
+    fun recordSecondsFor(look: SpinStudioLook): Double {
+        if (look.targetDuration <= 0) return 0.0
+        val target = look.targetDuration.coerceIn(1, 60).toDouble()
+        val motion = MotionPreset.fromId(look.preset)
+        if (look.preset.equals("custom", ignoreCase = true)) {
+            val natural = buildMotionPlan(look.copy(targetDuration = 0), motion, target).totalOutSec
+            return target / max(1.0, natural / target) + CUSTOM_MARGIN_SEC
+        }
+        return when (motion) {
+            MotionPreset.BOOMERANG -> min(BOOMERANG_SRC_SEC, target / 2.0)
+            MotionPreset.ORIGINAL -> target + PLAIN_MARGIN_SEC
+            else -> target
+        }
+    }
+
+    /** The shortest recording that still gives the chosen length (the arm stopped early). 0 = no length chosen (Auto). */
+    fun shortestRecordSecondsFor(look: SpinStudioLook): Double {
+        val best = recordSecondsFor(look)
+        if (best <= 0.0) return 0.0
+        val target = look.targetDuration.coerceIn(1, 60).toDouble()
+        val motion = MotionPreset.fromId(look.preset)
+        if (motion == MotionPreset.ORIGINAL && !look.preset.equals("custom", ignoreCase = true)) return best
+        var sec = 2.0
+        while (sec < best && buildMotionPlan(look, motion, sec - 0.25).totalOutSec < target - 0.05) sec += 0.25
+        return min(sec, best)
     }
 
     private fun mapOutToRelSrcSec(outSec: Double, segs: List<OutSegment>): Double {
@@ -1002,7 +1076,8 @@ object SpinRenderer {
         val totalFwdFrames = max(2, (plan.totalFwdOutSec * OUT_FPS).roundToInt())
         val totalCycles = max(1, plan.cycles)
         val totalAllEstFrames = max(4, (plan.totalOutSec * OUT_FPS).roundToInt())
-        val revStretch = (plan.revPassOutSec / max(0.25, plan.revSrcDurSec)).coerceIn(0.65, 3.6)
+        val cycleFrames = max(4, ((plan.totalFwdOutSec + plan.revPassOutSec) * OUT_FPS).roundToInt())
+        val totalRevFrames = max(2, cycleFrames - totalFwdFrames)
 
         // Reuse the same 14-buffer pool across chunks & cycles so peak RAM stays <= ~29 MB even for 20-25s Reels!
         val chunkDurUs = 450_000L
@@ -1111,7 +1186,7 @@ object SpinRenderer {
                 // Pass 2: Chunked reverse pass in small 0.45s batches (max ~14 buffers)
                 // Captures color-graded base video only, then composites live FX/Flash/Frame/Text in forward time!
                 var cursorEnd = revEndUs
-                var revEmitAcc = 0.0
+                var revOutCount = 0
                 while (cursorEnd > revStartUs + 20_000L) {
                     val cursorStart = max(revStartUs, cursorEnd - chunkDurUs)
                     val decRev = MediaCodec.createDecoderByType(mime)
@@ -1157,7 +1232,9 @@ object SpinRenderer {
                                 val pts = rInfo.presentationTimeUs
                                 val want = rInfo.size > 0 && pts >= cursorStart - 20_000L && pts < cursorEnd + 5_000L
                                 decRev.releaseOutputBuffer(oi, want)
-                                if (want && pts > lastPts + 15_000L) {
+                                // About 30 pictures a second, whatever the camera records: at 60 a second the batch was full halfway
+                                // and the other half was skipped, so the way back jumped.
+                                if (want && pts > lastPts + 30_000L) {
                                     lastPts = pts
                                     gl.awaitDecoderFrame()
                                     val buf = if (pool.isNotEmpty()) pool.removeAt(pool.lastIndex)
@@ -1175,11 +1252,16 @@ object SpinRenderer {
                         try { decRev.release() } catch (_: Exception) { }
                     }
 
+                    // Each batch fills the video up to its own share of the reverse pass, whatever the camera's frame rate,
+                    // so the pass has exactly its planned length.
+                    val doneShare = if (cursorStart <= revStartUs + 20_000L) 1.0 else (revEndUs - cursorStart).toDouble() / max(1L, revEndUs - revStartUs).toDouble()
+                    val batchFrom = revOutCount
+                    val batchTo = (totalRevFrames * doneShare).roundToInt()
                     for (k in captured.indices.reversed()) {
                         val buf = captured[k]
-                        revEmitAcc += revStretch
-                        val copies = revEmitAcc.toInt().coerceAtLeast(0)
-                        revEmitAcc -= copies
+                        val upTo = batchFrom + ((batchTo - batchFrom) * (captured.size - k).toDouble() / captured.size).roundToInt()
+                        val copies = max(0, upTo - revOutCount)
+                        revOutCount += copies
                         for (rep in 0 until copies) {
                             val outSec = outFrameIdx.toDouble() / OUT_FPS.toDouble()
                             if (particleBuf != null) {

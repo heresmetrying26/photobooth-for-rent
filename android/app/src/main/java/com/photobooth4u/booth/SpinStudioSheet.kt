@@ -99,6 +99,9 @@ class SpinStudioSheet(
     private var musicPlayBtn: Button? = null
 
     var onSheetLayoutChanged: (() -> Unit)? = null
+    /** The time button that is on (seconds); 0 = Follow. With a button on, it decides the video length too. */
+    var fixedTimeSec: Int = 0
+    var onLengthPicked: ((Int) -> Unit)? = null
 
     init {
         SpinPresetCatalog.ensureLoaded(ctx)
@@ -684,7 +687,7 @@ class SpinStudioSheet(
         }
 
         // Final Video Length (Reels / TikTok target duration: Auto | 15s | 20s ★ | 25s | 30s | 45s)
-        contentCol.addView(sectionLabel("Final Video Length (Reels: 15–25s · Extended: 30–45s)", 4))
+        contentCol.addView(sectionLabel("Final Video Length, without intro & outro (Reels: 15–25s · Extended: 30–45s)", 4))
         val durScroll = HorizontalScrollView(ctx).apply {
             isHorizontalScrollBarEnabled = false
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -694,7 +697,10 @@ class SpinStudioSheet(
         val durRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         val durs = listOf(0 to "Auto", 15 to "15s", 20 to "20s ★", 25 to "25s", 30 to "30s", 45 to "45s")
         for ((sec, lbl) in durs) {
-            val b = smallBtn(lbl, if (look.targetDuration == sec) "#C93D27" else "#22FFFFFF") {
+            val current = if (look.targetDuration > 0 && fixedTimeSec > 0) fixedTimeSec else look.targetDuration
+            val b = smallBtn(lbl, if (current == sec) "#C93D27" else "#22FFFFFF") {
+                if (fixedTimeSec > 0 && sec > 0) fixedTimeSec = sec
+                onLengthPicked?.invoke(sec)
                 mutateLook { it.targetDuration = sec }
             }.apply {
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(34)).apply { rightMargin = px(6) }
@@ -703,6 +709,14 @@ class SpinStudioSheet(
         }
         durScroll.addView(durRow)
         contentCol.addView(durScroll)
+        if (look.targetDuration > 0 && fixedTimeSec > 0) {
+            contentCol.addView(TextView(ctx).apply {
+                text = "The ${fixedTimeSec}s time button is on: recording and video are ${fixedTimeSec}s. A length chosen here changes that button too."
+                textSize = 11f
+                setTextColor(Color.parseColor("#8CE2A8"))
+                setPadding(px(2), 0, px(2), px(6))
+            })
+        }
         if (look.targetDuration >= 30) {
             contentCol.addView(TextView(ctx).apply {
                 text = "⚡ Auto-optimised at 720p HD (background priority) so 30–45s clips stay cool, lag-free & quick to share."

@@ -192,6 +192,13 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private var saTrigger: String = "manual"
     private var saStopMode: String = "follow"
     private var saFixedSec: Double = 8.0
+    // Worked out when a recording starts (planRecordingLength): a time button decides by itself, in Follow the look's video length helps.
+    private var recFixedSec: Double = 8.0
+    private var recMaxSec: Double = 30.0
+    private var recHint: String = ""
+    private var recNeedSec: Double = 0.0       // what the look's video length needs; 0 = Auto
+    private var recArmTurned: Boolean = false  // Follow: this recording has seen the arm turn
+    private var recTurnSince: Long = 0L
     private var saTailSec: Double = 1.5    // follow-arm stop: seconds recorded after the arm stops (0.5 = busy events)
     private lateinit var tailLabel: TextView
     private lateinit var tailRow: LinearLayout
@@ -374,6 +381,11 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var stop8Btn: Button
     private lateinit var stop12Btn: Button
     private lateinit var stop15Btn: Button
+    private lateinit var stop20Btn: Button
+    private lateinit var stop25Btn: Button
+    private lateinit var stop30Btn: Button
+    private lateinit var stop45Btn: Button
+    private lateinit var lengthNote: TextView
     private lateinit var fps60Btn: Button
     private lateinit var fps120Btn: Button
     private lateinit var skipShareSwitch: Switch
@@ -694,7 +706,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         saTrigger = if (trig == "arm" && hasGyro && isThresholdCalibrated) "arm" else "manual"
         val stop = sp.getString(KEY_STOP_MODE, "follow") ?: "follow"
         saStopMode = if (stop in listOf("follow", "fixed")) stop else "follow"
-        saFixedSec = sp.getFloat(KEY_FIXED_SEC, 8f).toDouble().coerceIn(4.0, 30.0)
+        saFixedSec = sp.getFloat(KEY_FIXED_SEC, 8f).toDouble().coerceIn(4.0, 45.0)
         skipQuickSharePopup = sp.getBoolean(KEY_SKIP_SHARE, false)
         saTailSec = if (sp.getFloat(KEY_TAIL_SEC, 1.5f) == 0.5f) 0.5 else 1.5
 
@@ -1183,6 +1195,37 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
     }
 
+    /** Laptop Desk mode: 0, the laptop edits the video and sets the time. */
+    private fun lookRecordSec(): Double =
+        if (isStandaloneMode && armConfig.stopMode != "fixed") SpinRenderer.recordSecondsFor(studioLook) else 0.0
+
+    /** A time button stops the recording at exactly its seconds. In Follow the arm stops it, or the look's video length when no turning is felt. */
+    private fun planRecordingLength() {
+        val fixed = armConfig.stopMode == "fixed"
+        val need = lookRecordSec()
+        recNeedSec = need
+        recArmTurned = false
+        recTurnSince = 0L
+        val plain = need > 0.0 && SpinRenderer.MotionPreset.fromId(studioLook.preset) == SpinRenderer.MotionPreset.ORIGINAL
+        recFixedSec = armConfig.fixedSec
+        recMaxSec = when {
+            fixed && isStandaloneMode -> max(armConfig.maxSec, armConfig.fixedSec)
+            plain -> need      // Original speed: what is over the chosen length would be left out
+            else -> max(armConfig.maxSec, need)
+        }
+        recHint = if (fixed) {
+            "Fixed ${armConfig.fixedSec.toInt()}s · ${if (goproMode) "GoPro" else "$activeFps fps"}"
+        } else {
+            val turn = followTurnSec()
+            "Auto-stops when arm stops + ${armConfig.tailSec}s tail" +
+                if (need > 0.0 && turn > 0) "\nFor a ${studioLook.targetDuration}s video keep the arm turning for ${turn}s or longer" else ""
+        }
+    }
+
+    /** The video length to show: a time button decides it, unless the look is on Auto. 0 = Auto. */
+    private fun shownVideoSec(): Int =
+        if (studioLook.targetDuration <= 0) 0 else if (armConfig.stopMode == "fixed") armConfig.fixedSec.toInt() else studioLook.targetDuration
+
     private fun beginRecording(reason: String) {
         // RENDERING allowed: the next guest records while the last video keeps rendering in the background.
         if (phase == ArmPhase.RECORDING || phase == ArmPhase.CALIBRATING) return
@@ -1213,6 +1256,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
         try { if (target.exists()) target.delete() } catch (_: Exception) { }
         currentRecordingFile = target
+        planRecordingLength()
 
         if (goproMode) { beginGoProRecording(); return }
 
@@ -1564,7 +1608,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private fun openDiagnostics() {
         showToast("Checking…")
         val mode = "Mode: " + (if (isStandaloneMode) "Standalone 360" else "Laptop Desk") + ", camera ${lensChoice.label}, step $phase"
-        val look = "Look: ${studioLook.preset}, shape ${studioLook.orient}, quality ${studioLook.quality}, effect ${studioLook.fx}, Beat Flash ${studioLook.flash}, Rotate $goproRotateDeg"
+        val look = "Look: ${studioLook.preset}, shape ${studioLook.orient}, quality ${studioLook.quality}, effect ${studioLook.fx}, Beat Flash ${studioLook.flash}, Rotate $goproRotateDeg\n" +
+            "Video length ${if (shownVideoSec() > 0) "${shownVideoSec()} s" else "Auto"} (look: ${studioLook.targetDuration} s), recording stops by ${if (armConfig.stopMode == "fixed") "the ${armConfig.fixedSec.toInt()}s button" else "the arm (Follow)"}"
         val busy = "Waiting renders ${bgRenderQueue.size}, tablet warm $isThermallyThrottled"
         val g = gopro
         val inGoPro = goproMode
@@ -1775,7 +1820,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             musicFile = musicFile,
             rotateOverrideDeg = rawClipRotate(rawFile),
             introFile = endClipFile(intro = true),
-            outroFile = endClipFile(intro = false)
+            outroFile = endClipFile(intro = false),
+            fixedTime = armConfig.stopMode == "fixed"
         )
 
         val renderStart = System.currentTimeMillis()
@@ -1876,7 +1922,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             musicFile = job.musicFile,
             rotateOverrideDeg = rawClipRotate(job.rawFile),
             introFile = endClipFile(intro = true),
-            outroFile = endClipFile(intro = false)
+            outroFile = endClipFile(intro = false),
+            fixedTime = armConfig.stopMode == "fixed"
         )
         val renderStart = System.currentTimeMillis()
         SpinRenderer.render(applicationContext, job.rawFile, opts, onProgress = { p ->
@@ -2017,13 +2064,25 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             ArmPhase.RECORDING -> {
                 if (goproMode && !goproRolling) return
                 val recElapsed = (now - recordingStartedAt) / 1000.0
-                if (recElapsed >= armConfig.maxSec) {
+                if (recElapsed >= recMaxSec) {
                     stopRecording("max_duration")
                     return
                 }
                 if (armConfig.stopMode == "fixed") {
-                    if (recElapsed >= armConfig.fixedSec) stopRecording("fixed_timer")
+                    if (recElapsed >= recFixedSec) stopRecording("fixed_timer")
                     return
+                }
+                // "The arm stopped" needs an arm that turned. A tablet that is not on the arm (a GoPro is) never sees it turn, and
+                // every recording ended after 4 s: go by the chosen video length instead.
+                if (!recArmTurned && recNeedSec > 0.0) {
+                    if (dps >= startThresholdDps) {
+                        if (recTurnSince == 0L) recTurnSince = now
+                        else if (now - recTurnSince >= 180L) recArmTurned = true
+                    } else recTurnSince = 0L
+                    if (!recArmTurned) {
+                        if (recElapsed >= recNeedSec) stopRecording("video_length")
+                        return
+                    }
                 }
                 if (recElapsed < 1.8) return
                 if (dps <= stopThresholdDps) {
@@ -2289,9 +2348,9 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         val prevFps = armConfig.fps
         armConfig.trigger = arm.optString("trigger", armConfig.trigger)
         armConfig.stopMode = arm.optString("stopMode", armConfig.stopMode)
-        armConfig.fixedSec = arm.optDouble("fixedSec", armConfig.fixedSec).coerceIn(3.0, 30.0)
+        armConfig.fixedSec = arm.optDouble("fixedSec", armConfig.fixedSec).coerceIn(3.0, 60.0)
         armConfig.tailSec = arm.optDouble("tailSec", armConfig.tailSec).coerceIn(0.5, 5.0)
-        armConfig.maxSec = arm.optDouble("maxSec", armConfig.maxSec).coerceIn(5.0, 30.0)
+        armConfig.maxSec = arm.optDouble("maxSec", armConfig.maxSec).coerceIn(5.0, 60.0)
         armConfig.cooldownSec = arm.optDouble("cooldownSec", armConfig.cooldownSec).coerceIn(2.0, 10.0)
         val newFps = arm.optInt("fps", armConfig.fps)
         armConfig.fps = if (newFps in listOf(30, 60, 120)) newFps else armConfig.fps
@@ -2957,6 +3016,13 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             }
             override fun activeMusicLabel(): String = activeMusicDisplayLabel()
         })
+        // One number for both: a length chosen in Studio also moves the time button (in Follow there is no button to move)
+        studioSheet.onLengthPicked = { sec ->
+            if (saStopMode == "fixed" && sec > 0 && sec != saFixedSec.toInt()) {
+                setStandaloneStop("fixed", sec.toDouble())
+                showToast("Recording time is now ${sec}s too.")
+            }
+        }
         studioSheet.onSheetLayoutChanged = { mainHandler.post { updatePreviewStageLayout() } }
         root.addView(studioSheet, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
     }
@@ -3084,6 +3150,27 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             stopRow.addView(b)
         }
         standaloneSettingsBox.addView(stopRow)
+        val stopRow2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(6) }
+        }
+        stop20Btn = hudBtn("20s", "#26FFFFFF") { setStandaloneStop("fixed", 20.0) }
+        stop25Btn = hudBtn("25s", "#26FFFFFF") { setStandaloneStop("fixed", 25.0) }
+        stop30Btn = hudBtn("30s", "#26FFFFFF") { setStandaloneStop("fixed", 30.0) }
+        stop45Btn = hudBtn("45s", "#26FFFFFF") { setStandaloneStop("fixed", 45.0) }
+        for (b in listOf(stop20Btn, stop25Btn, stop30Btn, stop45Btn)) {
+            b.layoutParams = LinearLayout.LayoutParams(0, px(36), 1f).apply { rightMargin = px(4) }
+            stopRow2.addView(b)
+        }
+        standaloneSettingsBox.addView(stopRow2)
+
+        // Says what the button does, or how long the arm has to turn in Follow
+        lengthNote = TextView(this).apply {
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#8CE2A8"))
+            setPadding(0, 0, 0, px(6))
+        }
+        standaloneSettingsBox.addView(lengthNote)
 
         // Follow mode only: how long to keep recording once the arm stops
         tailLabel = TextView(this).apply {
@@ -3318,6 +3405,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("Station", url))
                 showToast("✓ Sharing Station URL copied!")
+            } else {
+                showToast("Join this device to a Wi-Fi network first, then copy the address.")
             }
         }
         val closeBtn = hudBtn("Close", "#26FFFFFF") { stationOverlay.visibility = View.GONE }
@@ -3556,6 +3645,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             cleanPreviewOverlay.visibility = View.GONE
         }
         isStudioSheetOpen = true
+        studioSheet.fixedTimeSec = if (saStopMode == "fixed") saFixedSec.toInt() else 0
         studioSheet.show(studioLook, savedPresets, syncStatusLabel)
         lastStageLayoutSig = ""
         updatePreviewStageLayout()
@@ -3960,7 +4050,12 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         stopFollowBtn.background = pillBg(if (saStopMode == "follow") "#C93D27" else "#26FFFFFF", 10)
         stop8Btn.background = pillBg(if (saStopMode == "fixed" && saFixedSec < 10.0) "#C93D27" else "#26FFFFFF", 10)
         stop12Btn.background = pillBg(if (saStopMode == "fixed" && saFixedSec >= 10.0 && saFixedSec < 14.0) "#C93D27" else "#26FFFFFF", 10)
-        stop15Btn.background = pillBg(if (saStopMode == "fixed" && saFixedSec >= 14.0) "#C93D27" else "#26FFFFFF", 10)
+        stop15Btn.background = pillBg(if (saStopMode == "fixed" && saFixedSec >= 14.0 && saFixedSec < 18.0) "#C93D27" else "#26FFFFFF", 10)
+        stop20Btn.background = pillBg(if (saStopMode == "fixed" && saFixedSec >= 18.0 && saFixedSec < 23.0) "#C93D27" else "#26FFFFFF", 10)
+        stop25Btn.background = pillBg(if (saStopMode == "fixed" && saFixedSec >= 23.0 && saFixedSec < 28.0) "#C93D27" else "#26FFFFFF", 10)
+        stop30Btn.background = pillBg(if (saStopMode == "fixed" && saFixedSec >= 28.0 && saFixedSec < 38.0) "#C93D27" else "#26FFFFFF", 10)
+        stop45Btn.background = pillBg(if (saStopMode == "fixed" && saFixedSec >= 38.0) "#C93D27" else "#26FFFFFF", 10)
+        syncLengthNote()
         tailNormalBtn.background = pillBg(if (saTailSec != 0.5) "#C93D27" else "#26FFFFFF", 10)
         tailQuickBtn.background = pillBg(if (saTailSec == 0.5) "#C93D27" else "#26FFFFFF", 10)
         val tailVis = if (saStopMode == "fixed") View.GONE else View.VISIBLE
@@ -3970,6 +4065,24 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         fps120Btn.background = pillBg(if (targetFps == 120) "#C93D27" else "#26FFFFFF", 10)
         deskSummaryLabel.text = if (sendUrl.isEmpty()) "Not paired with Laptop 360 Desk yet."
         else if (deskConnected) "Connected to $deskLaptopName\n$sendUrl" else "Paired ($sendUrl) — Offline / waiting"
+    }
+
+    /** How long the arm has to turn in Follow mode for the look's video length; the recording goes on for 0.75 s plus the tail after it stops. */
+    private fun followTurnSec(): Int =
+        if (!isStandaloneMode) 0 else max(0, kotlin.math.ceil(SpinRenderer.shortestRecordSecondsFor(studioLook) - armConfig.tailSec - 0.75).toInt())
+
+    private fun syncLengthNote() {
+        val len = studioLook.targetDuration
+        val sec = saFixedSec.toInt()
+        val turn = followTurnSec()
+        lengthNote.text = when {
+            !isStandaloneMode -> ""
+            saStopMode == "fixed" && len > 0 -> "Recording stops at ${sec}s, and the video is ${sec}s long, without intro and outro."
+            saStopMode == "fixed" -> "Recording stops at ${sec}s. Final Video Length is on Auto, so the speed style decides how long the video is."
+            len > 0 && turn > 0 -> "For a ${len}s video keep the arm turning for ${turn}s or longer. A shorter turn gives a shorter video. If this device is not on the arm, it records for the full length."
+            else -> ""
+        }
+        lengthNote.visibility = if (lengthNote.text.isNullOrEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun updateMeterUI() {
@@ -4080,7 +4193,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         goproRotateBtn.text = if (goproRotateDeg == 0) "↻ Rotate" else "↻ $goproRotateDeg°"
         if (isStandaloneMode) {
             val motionTag = SpinRenderer.MotionPreset.fromId(studioLook.preset).shortLabel
-            val durTag = if (studioLook.targetDuration > 0) " · ${studioLook.targetDuration}s" else ""
+            val durTag = if (shownVideoSec() > 0) " · ${shownVideoSec()}s" else ""
             val fxTag = if (SpinPresetCatalog.normalizeFxId(studioLook.fx) != "none" && studioLook.fxOpacity > 0) " · FX ✓" else ""
             val nameTag = studioLook.templateName.takeIf { it.isNotEmpty() }?.take(16) ?: "Studio"
             lookQuickBtn.text = "✨ $nameTag · $motionTag$durTag$fxTag ▾"
@@ -4110,9 +4223,9 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 val el = max(0L, System.currentTimeMillis() - recordingStartedAt)
                 val sec = el / 1000
                 val tenth = (el % 1000) / 100
-                centerTitleLabel.text = if (goproMode && !goproRolling) "Starting the GoPro…" else String.format(Locale.US, "● REC %02d:%02d.%d", sec / 60, sec % 60, tenth)
-                centerSubLabel.text = if (armConfig.stopMode == "fixed") "Fixed ${armConfig.fixedSec.toInt()}s · ${if (goproMode) "GoPro" else "$activeFps fps"}"
-                else "Auto-stops when arm stops + ${armConfig.tailSec}s tail"
+                centerTitleLabel.text = if (goproMode && !goproRolling) "Starting the GoPro…" else String.format(Locale.US, "● REC %02d:%02d.%d", sec / 60, sec % 60, tenth) +
+                    (if (armConfig.stopMode == "fixed") " / ${recFixedSec.roundToInt()}s" else "")
+                centerSubLabel.text = recHint
                 stateBanner.text = "Recording 360 spin…"
                 recBtn.text = "■ Stop"; recBtn.background = pillBg("#D92E1F", 12)
                 recBtn.isEnabled = true; calBtn.isEnabled = false
@@ -4160,6 +4273,11 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         val r = object : Runnable {
             override fun run() {
                 if (phase != ArmPhase.RECORDING || isFinishing || isDestroyed) return
+                // With a motion sensor its samples end the recording (processGyroSample); without one nothing else would.
+                if (!hasGyro && (!goproMode || goproRolling)) {
+                    val sec = (System.currentTimeMillis() - recordingStartedAt) / 1000.0
+                    if (sec >= recMaxSec || (armConfig.stopMode == "fixed" && sec >= recFixedSec) || (armConfig.stopMode != "fixed" && recNeedSec > 0.0 && sec >= recNeedSec)) { stopRecording("timer"); return }
+                }
                 updateUIState()
                 mainHandler.postDelayed(this, 100L)
             }

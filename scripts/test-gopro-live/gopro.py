@@ -1,6 +1,7 @@
 import http.server,socketserver,threading,json,time,sys,socket,re,os
 model=sys.argv[1]; quirk=sys.argv[2]; num=int(re.search(r'\d+',model)[0])
-S=dict(stream=False,webcam=0,rec=False,group=1000 if quirk!='photo' else 1001,files=['GX010001.MP4'],t=time.time(),calls=[])
+S=dict(stream=False,webcam=0,rec=False,group=1000 if quirk!='photo' else 1001,files=['GX010001.MP4'],t=time.time(),calls=[],stuck=quirk in('stuck','dead'),busy=0,late=quirk=='late')
+if quirk=='leftrec': S['rec']=True
 ts=open(sys.argv[3],'rb').read(); clip=os.urandom(6_000_000)
 def sender():
     u=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); i=0; chunk=1316*32
@@ -22,7 +23,7 @@ class H(http.server.BaseHTTPRequestHandler):
         p=s.path; q=p.split('?')[0]
         if 'keep_alive' not in p: S['calls'].append(('%.2f'%(time.time()-S['t']),p.replace('/gopro/','')))
         if q.endswith('/info') and 'client' not in q: return s.out({'model_name':model,'serial_number':'C123','firmware_version':'H.02.32'})
-        if q.endswith('camera/state'): return s.out({'status':{'96':S['group'],'70':90,'33':0,'54':50_000_000,'6':0},'settings':{'2':9,'3':5}})
+        if q.endswith('camera/state'): return s.out({'status':{'96':S['group'],'70':90,'33':2 if quirk=='nocard' else 0,'54':50_000_000,'6':0,'8':int(time.time()<S['busy']),'10':int(S['rec'])},'settings':{'2':9,'3':5}})
         if q.endswith('webcam/status'): return s.out({'status':S['webcam'],'error':0})
         if q.endswith('webcam/start'):
             if S['rec']: return s.out({'error':7})
@@ -35,10 +36,18 @@ class H(http.server.BaseHTTPRequestHandler):
             S['stream']=True; return s.out({})
         if q.endswith('stream/stop'): S['stream']=False; return s.out({})
         if q.endswith('set_group'): S['group']=int(p.split('id=')[1]); return s.out({})
+        if q.endswith('control/wired_usb'):
+            if 'p=0' in p and quirk=='stuck': S['stuck']=False
+            return s.out({})
         if q.endswith('shutter/start'):
+            if S['stuck'] or S['rec']: return s.out({},500)
+            if quirk=='busy' and not S['busy']: S['busy']=time.time()+3
+            if time.time()<S['busy']: return s.out({},500)
+            if quirk=='nocard': return s.out({},500)
             if S['webcam'] or S['group']!=1000: return s.out({},409)
             if quirk=='refuse' and S['stream']: return s.out({},500)
             time.sleep(.47); S['rec']=True
+            if S['late']: S['late']=False; time.sleep(7)      # it records, but its answer comes too late
             if num<12 or quirk=='dies': S['stream']=False
             return s.out({})
         if q.endswith('shutter/stop'):

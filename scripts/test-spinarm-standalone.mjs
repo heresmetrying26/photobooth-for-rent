@@ -296,7 +296,7 @@ await test('360 Arm Cam trigger stays unset until calibrated/enabled and shows f
 
   assert.match(kt, /private var saTrigger: String = "manual"/);
   assert.match(kt, /private var isThresholdCalibrated: Boolean = false/);
-  assert.match(kt, /if \(!isThresholdCalibrated \|\| isSettingsOpen \|\|[^\n]*stationOverlay\.visibility == View\.VISIBLE \|\| calIntroOverlay\.visibility == View\.VISIBLE \|\| armConfig\.trigger != "arm"\)/);
+  assert.match(kt, /if \(!isThresholdCalibrated \|\| isSettingsOpen \|\|[^\n]*stationOverlay\.visibility == View\.VISIBLE \|\| calIntroOverlay\.visibility == View\.VISIBLE \|\| armConfig\.trigger != "arm"(?: \|\| \(goproMode [^\n]*\))?\)/);
   assert.match(kt, /Trigger: Not set/);
   assert.match(kt, /buildCalibrationIntroOverlay\(root\)/);
   assert.match(kt, /showCalibrationIntroIfNeeded\(\)/);

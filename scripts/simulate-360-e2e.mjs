@@ -182,8 +182,8 @@ try {
       'startCalibration()', 'beginRecording("manual")', 'stopRecording("manual")',
       'openStationModal()', 'promptPairMethod()', 'launchQrScanner()', 'promptManualUrl()',
       'overlayPickerLauncher.launch("image/*")', 'musicPickerLauncher.launch("audio/*")',
-      'cycleMotionPreset()', 'cycleColorLook()', 'setMode(true)', 'setMode(false)',
-      'setStandaloneStop("follow"', 'setTargetFps(60)', 'setTargetFps(120)', 'processNextUploadIfNeeded()'
+      'openStudioSheet(', 'setMode(true)', 'setMode(false)',
+      'setStandaloneStop("follow"', 'setStandaloneStop("fixed", 20.0)', 'setStandaloneStop("fixed", 30.0)', 'setTargetFps(60)', 'setTargetFps(120)', 'processNextUploadIfNeeded()'
     ]) {
       assert.ok(andArm.includes(token), `Android SpinArm missing wired button action: ${token}`);
     }
@@ -372,7 +372,8 @@ assert img.getpixel((20, 20)) == (0xC9, 0x3D, 0x27, 255), 'Border must be opaque
     const probed = await SPIN.probe(editedFull);
     assert.equal(probed.width, 720);
     assert.equal(probed.height, 1280);
-    assert.ok(probed.duration > 2.0, `Expected ramped video duration >2s, got ${probed.duration}`);
+    // 3 s clip, speed ramp: 90% at 2x and 10% at 0.5x = 1.95 s (the slow part was made shorter on 2026-12-23)
+    assert.ok(Math.abs(probed.duration - 1.95) < 0.15, `Expected a ramped video of about 1.95 s, got ${probed.duration}`);
 
     // Extract middle frame and pixel-verify BOTH PNG overlay border AND transparent center cutout!
     const framePng = join(workDir, 'rendered-frame.png');

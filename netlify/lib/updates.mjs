@@ -495,7 +495,7 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-24', title: '360 Arm Cam 1.0.17 for iPhone: Online mode, so guests can open their QR with their own data', for: ['ipad'],
+    date: '2026-12-24', title: '360 Arm Cam 1.0.18 for iPhone: Online mode, so guests can open their QR with their own data', for: ['ipad'],
     items: [
       '☁️ New: Online mode. Turn it on or off in 360 Settings. When it is on, your guests open their QR with their own mobile data on any phone, iPhone or Android, with no Wi-Fi to join.',
       '⚡ The QR shows right away, before the video has finished sending. Guests can scan and go: their video opens on the same page by itself when it arrives.',
@@ -503,6 +503,31 @@ export const NOTES = [
       '📱 It uses the internet of the phone that records: about 10 MB for a 20-second video, or about 17 MB in 1080p. Videos stay online for 7 days.',
       '⬜ When there is no Wi-Fi and Online mode is off, the QR box now tells you what to do instead of staying white.',
       '🧪 Online mode is new. Please record a test video and scan it with a phone on its own mobile data before an event.',
+      '📲 To get it, install it over your current 360 Arm Cam with Sideloadly and the same Apple ID.'
+    ]
+  },
+  {
+    date: '2026-12-24', title: '360 Arm Cam 1.0.19 for Android: the video is as long as the button you tap', for: ['android'],
+    items: [
+      '⏱️ Fixed: videos came out shorter than the time you chose. Tap 8s and it records for 8 seconds and makes an 8-second video. Tap 20s and you get 20 seconds. Your intro and outro are added on top.',
+      '🔢 New time buttons in Settings: 20s, 25s, 30s and 45s. If a time button is on and you choose a length in the 360 Studio, the button changes to match.',
+      '👆 If you want 20-second videos, tap 20s once after updating. Tablets set to 15s now make 15-second videos.',
+      '🐢 The slow part is still short. If Final Video Length is on Auto, the speed style decides how long the video is.',
+      '🔄 Follow: if the tablet is not on the turning arm, recording no longer stops after 4 seconds. It uses the length chosen in the 360 Studio.',
+      '🎥 If the GoPro refuses to start recording, the app now tries again and reconnects to it by itself. If it still will not record, unplug its cable and plug it in again.',
+      '🔁 Boomerang and Roller now play smoothly backwards.',
+      '🧪 This has not been tried on a real tablet with a GoPro yet, so please do a few test spins before an event.'
+    ]
+  },
+  {
+    date: '2026-12-24', title: '360 Arm Cam 1.0.17 for iPhone and iPad: the video is as long as the button you tap', for: ['ipad'],
+    items: [
+      '⏱️ Fixed: videos came out shorter than the time you chose. Tap 8s and it records for 8 seconds and makes an 8-second video. Tap 20s and you get 20 seconds. Your intro and outro are added on top.',
+      '🔢 New time buttons in Settings: 20s, 25s, 30s and 45s. If a time button is on and you choose a length in the 360 Studio, the button changes to match.',
+      '👆 If you want 20-second videos, tap 20s once after updating.',
+      '🔄 Follow: if the phone or iPad is not on the turning arm, it now records for the length chosen in the 360 Studio.',
+      '🎥 GoPro: the seconds now count from the moment the GoPro really records, and the app tries again if the GoPro is busy.',
+      '🧪 This has not been tried on a real iPhone or iPad yet, so please do a few test spins before an event.',
       '📲 To get it, install it over your current 360 Arm Cam with Sideloadly and the same Apple ID.'
     ]
   },

@@ -33,6 +33,9 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
 
     // Callbacks into SpinArmViewController
     var onLookChanged: ((SpinStudioLook) -> Void)?
+    /// The time button that is on (seconds); 0 = Follow. With a button on, it decides the video length too.
+    var fixedTimeSec = 0
+    var onLengthPicked: ((Int) -> Void)?
     var onDismiss: (() -> Void)?
     var onToggleCleanPreview: (() -> Void)?
     var onSheetLayoutChanged: (() -> Void)?
@@ -670,14 +673,17 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
         }
 
         // Final Video Length (Reels 15–25s · Extended 30–45s)
-        contentStack.addArrangedSubview(makeSectionLabel("⏱️ Final Video Length (Reels: 15–25s · Extended: 30–45s)"))
+        contentStack.addArrangedSubview(makeSectionLabel("⏱️ Final Video Length, without intro & outro (Reels: 15–25s · Extended: 30–45s)"))
         let durScroll = makeHorizontalChipScroll()
         let durRow = durScroll.subviews.first as! UIStackView
         let durs: [(Int, String)] = [(0, "Auto"), (15, "15s"), (20, "20s ★"), (25, "25s"), (30, "30s"), (45, "45s")]
+        let currentLen = look.targetDuration > 0 && fixedTimeSec > 0 ? fixedTimeSec : look.targetDuration
         for (sec, lbl) in durs {
-            let chip = makeChip(lbl, selected: look.targetDuration == sec)
+            let chip = makeChip(lbl, selected: currentLen == sec)
             chip.addAction(UIAction { [weak self] _ in
                 guard let self = self else { return }
+                if self.fixedTimeSec > 0 && sec > 0 { self.fixedTimeSec = sec }
+                self.onLengthPicked?(sec)
                 var next = self.look
                 next.targetDuration = sec
                 self.commitLook(next)
@@ -685,6 +691,14 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
             durRow.addArrangedSubview(chip)
         }
         contentStack.addArrangedSubview(durScroll)
+        if look.targetDuration > 0 && fixedTimeSec > 0 {
+            let btnNote = UILabel()
+            btnNote.text = "The \(fixedTimeSec)s time button is on: recording and video are \(fixedTimeSec) s. A length chosen here changes that button too."
+            btnNote.font = .systemFont(ofSize: 11, weight: .medium)
+            btnNote.textColor = UIColor(red: 0.55, green: 0.89, blue: 0.66, alpha: 1)
+            btnNote.numberOfLines = 0
+            contentStack.addArrangedSubview(btnNote)
+        }
         if look.targetDuration >= 30 {
             let note = UILabel()
             note.text = "⚡ Auto-optimised at 720p HD (background priority) so 30–45s exports stay cool, lag-free & quick over Wi-Fi."

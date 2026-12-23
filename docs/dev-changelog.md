@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - Releases: Desktop 1.1.202, Android 1.2.122, iPad & iPhone 1.1.126
+
+- Owner asked for the guest choice direction options on all devices. Built from main.
+- **Also ships, both untested on hardware:** L3210 on Android (Best 1440x720 orientation, Black ink, print details in the log) and GoPro over Wi-Fi in the iOS app's 360 Arm Camera.
+- **Not included:** 360 Arm Cam apps (no new version; the standalone iOS app still has no GoPro).
+- GoPro guide wording updated; the parked iPhone GoPro client note is replaced by the 1.1.126 note.
+
 ## 2026-12-23 - Guest picker direction: follow the screen, side by side, top to bottom, or grid
 
 - `guestChoiceDir` ('auto' | 'row' | 'column' | 'grid'; grid adds `.pick-wrap` on top of `.pick-vert`), Setup > Layout `#pickDirTabs`, saved as `choiceDir` only when not 'auto'.
@@ -14,6 +21,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 ## 2026-12-23 - iPhone GoPro merged into main, not released
 
 - Code is in main; no released iPhone or iPad app has it yet (1.1.125 and 360 Arm Cam 1.0.16 are built without it).
+- Update 2026-12-23: the booth app (iPad & iPhone 1.1.126) now includes it; the standalone 360 Arm Cam app still does not. The note below is only for that standalone release.
 - When it is released: add the client note below to `NOTES` with the real version number and date, and remove the "not released yet" wording in `public/how-to-360-gopro-android/`, `public/downloads/` and `netlify/lib/support-kb.mjs`.
 
 ```js

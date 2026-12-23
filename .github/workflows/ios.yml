@@ -4,18 +4,20 @@
 name: iPad app
 
 on:
-  workflow_dispatch:
   push:
-    tags: ['ios-v*']
+    branches: ['ci/ipad-1.1.125-intel']
 
 permissions:
   contents: write
 
 jobs:
   build:
-    runs-on: macos-15      # macos-latest had no free machines on 2026-12-22 (job was never picked up)
+    # One-off: the arm64 macOS runners did not pick up the 1.1.125 release build.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ios-v1.1.125
 
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app
@@ -59,10 +61,9 @@ jobs:
           path: dist/photobooth4u-kiosk-ipad.ipa
 
       - name: Attach IPA to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/ios-v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ios-v1.1.125
           files: dist/photobooth4u-kiosk-ipad.ipa
           make_latest: false
 

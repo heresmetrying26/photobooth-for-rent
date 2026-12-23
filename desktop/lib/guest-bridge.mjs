@@ -798,7 +798,7 @@ export function guestBridgeHtml(tok) {
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Guest screen</title>
 <style>
-:root{--bg:#F5F1EA;--ink:#1C1A1E;--dim:#6B666C;--red:#C93D27;--ui-cd-scale:1;--ui-btn-scale:1;--ui-film-scale:1;--ui-cd-opacity:.6;--ui-btn-opacity:1;--ui-film-opacity:1;}
+:root{--bg:#F5F1EA;--ink:#1C1A1E;--dim:#6B666C;--red:#C93D27;--ui-cd-scale:1;--ui-btn-scale:1;--ui-film-scale:1;--ui-filter-scale:1;--ui-cd-opacity:.6;--ui-btn-opacity:1;--ui-film-opacity:1;}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;height:100%;background:transparent;color:var(--ink);font-family:Manrope,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif;overflow:hidden;user-select:none;}
 .g{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:2.4vw;padding:3vh 2.4vw;align-items:center;background:var(--bg);}
@@ -851,9 +851,10 @@ body.ps .guide span{display:none;}
 .gallery-card h2{margin:0;font:600 22px Fraunces,Georgia,serif;}.gallery-card img{width:min(210px,60vw);aspect-ratio:1;object-fit:contain;margin:8px auto;display:block;}
 .gallery-card button{margin-top:10px;min-height:42px;padding:0 20px;border:1px solid #D6CEC1;border-radius:99px;background:#fff;font:800 13px Manrope,sans-serif;cursor:pointer;}
 .lk{position:absolute;left:0;right:0;bottom:2.6%;z-index:12;display:flex;flex-direction:column;align-items:center;gap:1vh;pointer-events:none;}.lk>*{pointer-events:auto;}
-.lkpill{min-height:max(48px,6vh);padding:0 2vw;border:0;border-radius:99px;background:rgba(20,18,22,.74);color:#fff;font:800 clamp(14px,1.15vw,22px) Manrope,sans-serif;cursor:pointer;}
+.lkpill{min-height:calc(max(48px,6vh) * var(--ui-filter-scale,1));padding:0 calc(2vw * var(--ui-filter-scale,1));border:0;border-radius:99px;background:rgba(20,18,22,.74);color:#fff;font:800 calc(clamp(14px,1.15vw,22px) * var(--ui-filter-scale,1)) Manrope,sans-serif;cursor:pointer;}
 .lkrow{display:flex;gap:1.2vw;max-width:94%;overflow-x:auto;padding:1vh 1.4vw;border-radius:24px;background:rgba(20,18,22,.78);}
-.lkb{flex:none;display:flex;flex-direction:column;align-items:center;gap:.6vh;border:0;background:none;color:#fff;font:700 clamp(11px,.95vw,17px) Manrope,sans-serif;cursor:pointer;padding:8px 14px;border-radius:14px;}
+.lkb{flex:none;display:flex;flex-direction:column;align-items:center;gap:.6vh;border:0;background:none;color:#fff;font:700 calc(clamp(11px,.95vw,17px) * var(--ui-filter-scale,1)) Manrope,sans-serif;cursor:pointer;padding:calc(8px * var(--ui-filter-scale,1)) calc(14px * var(--ui-filter-scale,1));border-radius:99px;}
+.lk.lk-wrap .lkrow{flex-wrap:wrap;justify-content:center;}
 .lkb.on{background:var(--red);}
 .gready{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2vh;padding:4vh 4vw;background:radial-gradient(circle at center,rgba(0,0,0,.15),rgba(0,0,0,.48));text-align:center;color:#fff;}
 .gready-title{margin:0;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:clamp(34px,5vw,76px);line-height:1.05;text-shadow:0 4px 24px rgba(0,0,0,.5);}
@@ -1426,12 +1427,32 @@ body.is-result.pb-reveal-wait #frame img.res{opacity:0 !important;}
   function applyUi(ui){
     if (!ui) return;
     var rs = document.documentElement.style;
-    var map = { cd: '--ui-cd-scale', btn: '--ui-btn-scale', film: '--ui-film-scale', cdOp: '--ui-cd-opacity', btnOp: '--ui-btn-opacity', filmOp: '--ui-film-opacity' };
+    var map = { cd: '--ui-cd-scale', btn: '--ui-btn-scale', film: '--ui-film-scale', filter: '--ui-filter-scale', cdOp: '--ui-cd-opacity', btnOp: '--ui-btn-opacity', filmOp: '--ui-film-opacity' };
     Object.keys(map).forEach(function(k){ var v = parseFloat(ui[k]); if (v > 0) rs.setProperty(map[k], String(v)); });
     document.body.classList.toggle('film-side', ui.filmPos === 'side');
     var cdPos = (ui.cdPos === 'top' || ui.cdPos === 'bottom') ? ui.cdPos : 'center';
     document.body.classList.toggle('cd-pos-center', cdPos === 'center');
     document.body.classList.toggle('cd-pos-bottom', cdPos === 'bottom');
+  }
+  // The chosen filter size, drawn only as big as fits under the "Start" button.
+  var lkHome = null;
+  function fitLooks(st){
+    var el = els.lk, want = parseFloat(st.ui && st.ui.filter) || 1;
+    var set = function(k){ el.style.setProperty('--ui-filter-scale', String(k)); };
+    set(want); el.classList.add('lk-wrap');
+    var btn = els.gReadyBtn, ready = btn && !els.gReady.classList.contains('hide');
+    // An upright tablet has room under the camera picture, so the open looks move out of it on "Are you ready?".
+    if (!lkHome) lkHome = el.parentNode;
+    var below = !!(ready && !els.lkRow.classList.contains('hide') && window.innerHeight > window.innerWidth);
+    var host = below ? document.body : lkHome;
+    if (el.parentNode !== host) host.appendChild(el);
+    el.style.position = below ? 'fixed' : '';
+    if (els.lkRow.classList.contains('hide')) return;
+    var limit = ready ? btn.getBoundingClientRect().bottom + 12 : window.innerHeight * 0.4;
+    var fits = function(){ return els.lkRow.getBoundingClientRect().top >= limit; };
+    var shrink = function(){ var k = want; set(k); while (!fits() && k > 1) { k = Math.max(1, Math.round((k - 0.1) * 100) / 100); set(k); } };
+    shrink();
+    if (!fits()) { el.classList.remove('lk-wrap'); shrink(); }   // too many looks to stack: one line that scrolls sideways
   }
   function applyState(st){
     st = st || {};
@@ -1766,6 +1787,7 @@ body.is-result.pb-reveal-wait #frame img.res{opacity:0 !important;}
       els.lk.classList.toggle('hide', !st.looksShow);
       if (st.looksShow) {
         els.lkPill.textContent = '✨ Look: ' + (st.lookLabel || st.lookKey || 'Normal');
+        els.lkPill.classList.toggle('hide', !!st.looksPinned);
         els.lkRow.classList.toggle('hide', !st.looksOpen);
         var lsig = (st.looks || []).map(function(l){ return l.k; }).join(',');
         if (els.lkRow.getAttribute('data-sig') !== lsig) {
@@ -1779,6 +1801,7 @@ body.is-result.pb-reveal-wait #frame img.res{opacity:0 !important;}
           });
         }
         [].forEach.call(els.lkRow.children, function(b){ b.classList.toggle('on', b.getAttribute('data-k') === st.lookKey); });
+        fitLooks(st);
       }
     });
 

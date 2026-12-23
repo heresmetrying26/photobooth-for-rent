@@ -647,21 +647,40 @@ export function fxShapeFilters(f, inLabel, outLabel, o, kind) {
   }
   f.push(cur + 'null' + outLabel);      // hand the result to the caller under the label it expects
 }
+// Slow motion covers only a short highlight (45% lead-in, 10% slow, 45% tail), so that every normal or fast
+// part of the finished video is longer than the slow part.
+// dropTime (music beat drop, in seconds of the finished video) moves the start of the 2x-0.5x-2x ramp.
+function highlightTimes(speed, d, o) {
+  const drop = speed === 'ramp' && o && o.dropTime != null ? o.dropTime : null;
+  if (drop == null) return [d * 0.45, d * 0.55];
+  const t1 = clamp(drop * 2, 0.4, Math.max(0.5, d * 0.7));
+  return [t1, Math.min(d - 0.2, t1 + Math.max(0.5, d * 0.1))];
+}
+
+// The built-in styles saved as speed lists: how much of the clip each speed gets, under the same rule.
+// ('0.25' is how Super slow-mo was saved before.) Any other list is cut into equal parts.
+const STYLE_PARTS = {
+  '0.25': { rates: [1, 0.25, 1], shares: [0.45, 0.1, 0.45] },
+  '1,0.25,1': { rates: [1, 0.25, 1], shares: [0.45, 0.1, 0.45] },
+  '2,0.5,2': { rates: [2, 0.5, 2], shares: [0.45, 0.1, 0.45] },
+  '2,0.5': { rates: [2, 0.5], shares: [0.9, 0.1] },
+  '1,0.25,2,0.5': { rates: [1, 0.25, 2, 0.5], shares: [0.45, 0.05, 0.45, 0.05] }
+};
+function speedParts(rates) {
+  const list = rates && rates.length ? rates : [1];
+  return STYLE_PARTS[list.join(',')] || { rates: list, shares: list.map(() => 1 / list.length) };
+}
+
 // How long the finished video is.
 export function outDuration(speed, d, o) {
   if (speed === 'custom') {
-    const rates = o && o.rates && o.rates.length ? o.rates : [1];
-    const once = rates.reduce((t, r) => t + (d / rates.length) / r, 0);
+    const { rates, shares } = speedParts(o && o.rates);
+    const once = rates.reduce((t, r, i) => t + (d * shares[i]) / r, 0);
     return o && o.reverse ? once * 2 : once;
   }
-  if (speed === 'slow') return d * 2;
-  if (speed === 'ramp') {
-    if (o && o.dropTime != null) {
-      const t1Val = clamp(o.dropTime * 2, 0.4, Math.max(0.5, d * 0.7));
-      const t2Val = Math.min(d - 0.2, Math.max(t1Val + 0.5, d * 0.75));
-      return (t1Val / 2) + (t2Val - t1Val) * 2 + (d - t2Val) / 2;
-    }
-    return d * 1.25;
+  if (speed === 'slow' || speed === 'ramp') {
+    const [t1, t2] = highlightTimes(speed, d, o);
+    return (d - (t2 - t1)) / (speed === 'ramp' ? 2 : 1) + (t2 - t1) * 2;
   }
   if (speed === 'boomerang') return Math.min(d, BOOMERANG_MAX) * 2;
   return d;
@@ -723,39 +742,35 @@ export function buildArgs({ input, output, overlay, textOverlay, fx, music, intr
   const fit = 'scale=' + o.W + ':' + o.H + ':force_original_aspect_ratio=increase,crop=' + o.W + ':' + o.H + ',setsar=1';
   const f = [];
   let src = '[0:v]';
-  if (o.speed === 'slow') {
-    const smoothSlow = o.smooth && (inFps <= 0 || inFps < 50);
-    const durSlow = D * 2;
-    const zoomFilter = o.zoom ? ',scale=w=\'trunc(iw*(1+0.14*sin(t/' + f2(durSlow) + '*PI))/2)*2\':h=\'trunc(ih*(1+0.14*sin(t/' + f2(durSlow) + '*PI))/2)*2\':eval=frame,crop=' + o.W + ':' + o.H : '';
-    const flashFilter = o.flash ? ',drawbox=x=0:y=0:w=in_w:h=in_h:color=white@0.65:t=fill:enable=\'between(t,0,0.10)\'' : '';
-    f.push(src + fit + ',' + (smoothSlow ? 'minterpolate=fps=60:mi_mode=blend,' : '') + 'setpts=2.0*PTS,fps=30' + zoomFilter + flashFilter + '[v0]');
-  } else if (o.speed === 'ramp') {
-    let t1Val = D * 0.25;
-    if (o.dropTime != null) {
-      t1Val = clamp(o.dropTime * 2, 0.4, Math.max(0.5, D * 0.7));
-    }
-    const t2Val = Math.min(D - 0.2, Math.max(t1Val + 0.5, D * 0.75));
+  if (o.speed === 'slow' || o.speed === 'ramp') {
+    // Three parts: the edges at 1x (slow) or 2x (ramp), only the middle at 0.5x.
+    const ramp = o.speed === 'ramp';
+    const [t1Val, t2Val] = highlightTimes(o.speed, D, o);
     const t1 = f2(t1Val), t2 = f2(t2Val);
     const bDur = (t2Val - t1Val) * 2;
-    const bZoom = o.zoom ? ',scale=w=\'trunc(iw*(1+0.15*sin(t/' + f2(bDur) + '*PI))/2)*2\':h=\'trunc(ih*(1+0.15*sin(t/' + f2(bDur) + '*PI))/2)*2\':eval=frame,crop=' + o.W + ':' + o.H : '';
+    const smoothSlow = !ramp && o.smooth && (inFps <= 0 || inFps < 50);
+    const bZoom = o.zoom ? ',scale=w=\'trunc(iw*(1+0.14*sin(t/' + f2(bDur) + '*PI))/2)*2\':h=\'trunc(ih*(1+0.14*sin(t/' + f2(bDur) + '*PI))/2)*2\':eval=frame,crop=' + o.W + ':' + o.H : '';
+    const edge = ramp ? '/2' : '';
     f.push(src + fit + ',split=3[a][b][c]');
-    f.push('[a]trim=0:' + t1 + ',setpts=(PTS-STARTPTS)/2[v1]');
-    f.push('[b]trim=' + t1 + ':' + t2 + ',setpts=(PTS-STARTPTS)*2' + bZoom + '[v2]');
-    f.push('[c]trim=' + t2 + ',setpts=(PTS-STARTPTS)/2[v3]');
-    const tDrop = t1Val / 2;
-    const rampFlash = o.flash ? ',drawbox=x=0:y=0:w=in_w:h=in_h:color=white@0.65:t=fill:enable=\'between(t,' + f2(tDrop) + ',' + f2(tDrop + 0.10) + ')\'' : '';
-    f.push('[v1][v2][v3]concat=n=3:v=1:a=0,fps=30' + rampFlash + '[v0]');
+    f.push('[a]trim=0:' + t1 + ',setpts=(PTS-STARTPTS)' + edge + ',fps=30[v1]');
+    f.push('[b]trim=' + t1 + ':' + t2 + ',setpts=PTS-STARTPTS,' + (smoothSlow ? 'minterpolate=fps=60:mi_mode=blend,' : '') + 'setpts=2.0*PTS,fps=30' + bZoom + '[v2]');
+    f.push('[c]trim=' + t2 + ',setpts=(PTS-STARTPTS)' + edge + ',fps=30[v3]');
+    const tDrop = ramp ? t1Val / 2 : t1Val;
+    const flashFilter = o.flash ? ',drawbox=x=0:y=0:w=in_w:h=in_h:color=white@0.65:t=fill:enable=\'between(t,' + f2(tDrop) + ',' + f2(tDrop + 0.10) + ')\'' : '';
+    f.push('[v1][v2][v3]concat=n=3:v=1:a=0,fps=30' + flashFilter + '[v0]');
   } else if (o.speed === 'custom') {
-    const n = o.rates.length, part = D / n;
-    const minRate = Math.min(...o.rates);
+    const { rates, shares } = speedParts(o.rates);
+    const n = rates.length;
+    const cuts = shares.reduce((list, share) => list.concat(list[list.length - 1] + D * share), [0]);
+    const minRate = Math.min(...rates);
     const needSmooth = o.smooth && minRate < 1 && (inFps <= 0 || inFps * minRate < 25);
     const pre = needSmooth ? 'minterpolate=fps=60:mi_mode=blend,' : '';
     if (n === 1) {
-      f.push(src + fit + ',' + pre + 'setpts=' + f2(1 / o.rates[0]) + '*PTS,fps=30' + (o.reverse ? ',split[a][b]' : '[v0]'));
+      f.push(src + fit + ',' + pre + 'setpts=' + f2(1 / rates[0]) + '*PTS,fps=30' + (o.reverse ? ',split[a][b]' : '[v0]'));
     } else {
-      f.push(src + fit + ',' + pre + 'split=' + n + o.rates.map((r, i) => '[s' + i + ']').join(''));
-      o.rates.forEach((r, i) => f.push('[s' + i + ']trim=' + f2(i * part) + ':' + f2((i + 1) * part) + ',setpts=(PTS-STARTPTS)/' + f2(r) + '[p' + i + ']'));
-      f.push(o.rates.map((r, i) => '[p' + i + ']').join('') + 'concat=n=' + n + ':v=1:a=0,fps=30' + (o.reverse ? ',split[a][b]' : '[v0]'));
+      f.push(src + fit + ',' + pre + 'split=' + n + rates.map((r, i) => '[s' + i + ']').join(''));
+      rates.forEach((r, i) => f.push('[s' + i + ']trim=' + f2(cuts[i]) + ':' + f2(cuts[i + 1]) + ',setpts=(PTS-STARTPTS)/' + f2(r) + '[p' + i + ']'));
+      f.push(rates.map((r, i) => '[p' + i + ']').join('') + 'concat=n=' + n + ':v=1:a=0,fps=30' + (o.reverse ? ',split[a][b]' : '[v0]'));
     }
     if (o.reverse) {
       const revFlash = o.flash ? ',drawbox=x=0:y=0:w=in_w:h=in_h:color=white@0.65:t=fill:enable=\'between(t,0,0.10)\'' : '';

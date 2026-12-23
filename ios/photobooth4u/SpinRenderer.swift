@@ -264,6 +264,20 @@ final class SpinRenderer {
             }
 
             var segs: [SegSpec] = []
+            // Slow only a short highlight in the middle of the recording (45% lead-in, 10% slow, 45% tail), so that
+            // every normal or fast part is longer than the slow part. Very short clips are slowed whole.
+            func addHighlight(edgeRate: Double, slowRate: Double) {
+                if usedSec < 1.4 {
+                    segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec / 0.50, rate: 0.5, isHeroSlow: true))
+                    return
+                }
+                let p1 = usedSec * 0.45
+                let p2 = usedSec * 0.10
+                let p3 = usedSec - p1 - p2
+                segs.append(SegSpec(srcOffset: 0.0, srcDur: p1, outDur: p1 / edgeRate, rate: edgeRate, isHeroSlow: false))
+                segs.append(SegSpec(srcOffset: p1, srcDur: p2, outDur: p2 / slowRate, rate: slowRate, isHeroSlow: true))
+                segs.append(SegSpec(srcOffset: p1 + p2, srcDur: p3, outDur: p3 / edgeRate, rate: edgeRate, isHeroSlow: false))
+            }
             if isCustomPreset && !look.rates.isEmpty {
                 let clean = look.rates.map { max(0.20, min(4.0, $0)) }
                 let part = usedSec / Double(clean.count)
@@ -275,43 +289,23 @@ final class SpinRenderer {
                 case .original:
                     segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec, rate: 1.0, isHeroSlow: false))
                 case .slowMo:
-                    segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 2.0, rate: 0.5, isHeroSlow: true))
+                    addHighlight(edgeRate: 1.0, slowRate: 0.5)
                 case .superSlow:
-                    segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 4.0, rate: 0.25, isHeroSlow: true))
-                case .speedRamp:
-                    if usedSec < 1.4 {
-                        segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 2.0, rate: 0.5, isHeroSlow: true))
-                    } else {
-                        let p1 = usedSec * 0.22
-                        let p2 = usedSec * 0.56
-                        let p3 = max(0.2, usedSec - p1 - p2)
-                        segs.append(SegSpec(srcOffset: 0.0, srcDur: p1, outDur: p1 / 2.0, rate: 2.0, isHeroSlow: false))
-                        segs.append(SegSpec(srcOffset: p1, srcDur: p2, outDur: p2 / 0.35, rate: 0.35, isHeroSlow: true))
-                        segs.append(SegSpec(srcOffset: p1 + p2, srcDur: p3, outDur: p3 / 2.0, rate: 2.0, isHeroSlow: false))
-                    }
-                case .fastSlowFast:
-                    if usedSec < 1.4 {
-                        segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 2.0, rate: 0.5, isHeroSlow: true))
-                    } else {
-                        let p1 = usedSec * 0.22
-                        let p2 = usedSec * 0.56
-                        let p3 = max(0.2, usedSec - p1 - p2)
-                        segs.append(SegSpec(srcOffset: 0.0, srcDur: p1, outDur: p1 / 2.0, rate: 2.0, isHeroSlow: false))
-                        segs.append(SegSpec(srcOffset: p1, srcDur: p2, outDur: p2 / 0.40, rate: 0.40, isHeroSlow: true))
-                        segs.append(SegSpec(srcOffset: p1 + p2, srcDur: p3, outDur: p3 / 2.0, rate: 2.0, isHeroSlow: false))
-                    }
+                    addHighlight(edgeRate: 1.0, slowRate: 0.25)
+                case .speedRamp, .fastSlowFast:
+                    addHighlight(edgeRate: 2.0, slowRate: 0.5)
                 case .fastThenSlow:
                     if usedSec < 1.4 {
                         segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 2.0, rate: 0.5, isHeroSlow: true))
                     } else {
-                        let p1 = usedSec * 0.28
+                        let p1 = usedSec * 0.90
                         let p2 = max(0.2, usedSec - p1)
                         segs.append(SegSpec(srcOffset: 0.0, srcDur: p1, outDur: p1 / 2.0, rate: 2.0, isHeroSlow: false))
-                        segs.append(SegSpec(srcOffset: p1, srcDur: p2, outDur: p2 / 0.40, rate: 0.40, isHeroSlow: true))
+                        segs.append(SegSpec(srcOffset: p1, srcDur: p2, outDur: p2 / 0.50, rate: 0.50, isHeroSlow: true))
                     }
                 case .slowMoRoller:
                     // Uses 100% of the full raw clip in forward multi-speed roller + crisp reverse finale of the last <=4.5s
-                    let w: [(Double, Double, Bool)] = [(0.20, 1.25, false), (0.35, 0.32, true), (0.15, 2.0, false), (0.30, 0.45, true)]
+                    let w: [(Double, Double, Bool)] = [(0.45, 1.25, false), (0.05, 0.50, true), (0.45, 2.0, false), (0.05, 0.50, true)]
                     var off = 0.0
                     for (idx, item) in w.enumerated() {
                         let d = (idx == w.count - 1) ? max(0.15, usedSec - off) : usedSec * item.0
@@ -334,59 +328,19 @@ final class SpinRenderer {
 
             // Fit ONE seamless continuous pass cleanly toward targetSec by adjusting slow-motion pacing (NEVER looping!)
             if targetSec > 0.0 && motion != .original {
-                let slowMinRate = 0.20
-                let fastMinRate = 1.15
                 if motion == .boomerang {
                     // Single smooth Forward -> Reverse pass hitting targetSec cleanly
                     let halfTarget = targetSec * 0.5
                     let minHalf = usedSec * 0.85
-                    let maxHalf = usedSec / 0.28
+                    let maxHalf = usedSec * 1.15
                     let clampedHalf = max(minHalf, min(maxHalf, halfTarget))
                     segs[0].outDur = clampedHalf
                     revOutSec = clampedHalf
                 } else {
                     let curFwd = segs.reduce(0.0) { $0 + $1.outDur }
                     let curTotal = curFwd + revOutSec
-                    if curTotal < targetSec {
-                        // First expand hero slow-mo segments (down to 0.20x floor) while keeping fast parts snappy!
-                        let slowIdx = segs.indices.filter { segs[$0].isHeroSlow }
-                        let maxSlowExtra = slowIdx.reduce(0.0) { acc, i in
-                            let maxD = segs[i].srcDur / slowMinRate
-                            return acc + max(0.0, maxD - segs[i].outDur)
-                        }
-                        let maxRevExtra = usesReverse ? max(0.0, (revSrcDur / 0.35) - revOutSec) : 0.0
-                        var deficit = targetSec - curTotal
-                        let slowPool = maxSlowExtra + maxRevExtra
-                        if slowPool > 0.01 {
-                            let frac = min(1.0, deficit / slowPool)
-                            for i in slowIdx {
-                                let maxD = segs[i].srcDur / slowMinRate
-                                let add = max(0.0, maxD - segs[i].outDur) * frac
-                                segs[i].outDur += add
-                                deficit -= add
-                            }
-                            if usesReverse && maxRevExtra > 0.01 {
-                                let add = maxRevExtra * frac
-                                revOutSec += add
-                                deficit -= add
-                            }
-                        }
-                        // If still slightly below target, gently ease fast segments down toward 1.15x (still faster than slow-mo!)
-                        if deficit > 0.25 {
-                            let fastIdx = segs.indices.filter { !segs[$0].isHeroSlow }
-                            let maxFastExtra = fastIdx.reduce(0.0) { acc, i in
-                                let maxD = segs[i].srcDur / fastMinRate
-                                return acc + max(0.0, maxD - segs[i].outDur)
-                            }
-                            if maxFastExtra > 0.01 {
-                                let frac = min(1.0, deficit / maxFastExtra)
-                                for i in fastIdx {
-                                    let maxD = segs[i].srcDur / fastMinRate
-                                    segs[i].outDur += max(0.0, maxD - segs[i].outDur) * frac
-                                }
-                            }
-                        }
-                    } else if curTotal > targetSec + 1.5 {
+                    // The chosen length only ever shortens the video: padding it would mean more slow motion.
+                    if curTotal > targetSec + 1.5 {
                         // Compress proportionally so 100% of the full raw clip fits smoothly inside targetSec (never crops!)
                         let scale = max(0.45, targetSec / curTotal)
                         for i in segs.indices {
@@ -750,12 +704,12 @@ final class SpinRenderer {
         let shortSide = min(width, height)
         let isLong = outTotalSec >= 29.0
         if shortSide <= 560 || quality <= 540 {
-            return isLong ? 2_000_000 : 2_400_000
+            return isLong ? 1_400_000 : 1_600_000
         }
         if shortSide <= 740 || quality <= 720 {
-            return isLong ? 3_500_000 : 4_200_000
+            return isLong ? 2_400_000 : 2_800_000
         }
-        return isLong ? 5_500_000 : 7_500_000
+        return isLong ? 4_000_000 : 5_000_000
     }
 
     /// Exports an `AVMutableComposition` + `AVMutableVideoComposition` via `AVAssetReader` + `AVAssetWriter`

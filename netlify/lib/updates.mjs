@@ -493,6 +493,35 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-23', title: 'Laptop app 1.1.202: choose how guests see the choices', for: ['app'], app: '1.1.202',
+    items: [
+      '📱 New: choose how guests see the choices. In Setup, Layout, under How guests see the choices, pick Follow the screen, Side by side, Top to bottom or Grid.',
+      '↕️ Follow the screen is the starting choice: upright screens show the choices from top to bottom, and sideways screens show them side by side, with small arrows pointing the same way.',
+      '🔲 Grid fits several designs on each row.',
+      '🧪 Please check the guest screen before an event.'
+    ]
+  },
+  {
+    date: '2026-12-23', title: 'Android 1.2.122: choose how guests see the choices, and Epson L3210 printing', for: ['android'], android: '1.2.122',
+    items: [
+      '📱 New: choose how guests see the choices. In Setup, Layout, under How guests see the choices, pick Follow the screen, Side by side, Top to bottom or Grid.',
+      '↕️ Follow the screen is the starting choice: upright screens show the choices from top to bottom, and sideways screens show them side by side, with small arrows pointing the same way.',
+      '🔲 Grid fits several designs on each row.',
+      '🖨️ Epson L3210 only: fixed a page that could print turned the wrong way at Best quality, and added a Black ink slider for High and Best on photo paper.',
+      '🧪 The L3210 changes are new and have not been test printed yet, so please do a test print before an event.'
+    ]
+  },
+  {
+    date: '2026-12-23', title: 'iPad & iPhone 1.1.126: choose how guests see the choices, and GoPro for the 360 Arm Camera', for: ['ipad'], ipad: '1.1.126',
+    items: [
+      '📱 New: choose how guests see the choices. In Setup, Layout, under How guests see the choices, pick Follow the screen, Side by side, Top to bottom or Grid.',
+      '↕️ Follow the screen is the starting choice: upright screens show the choices from top to bottom, and sideways screens show them side by side, with small arrows pointing the same way.',
+      '🔲 Grid fits several designs on each row.',
+      '🎥 360 Arm Camera: you can now pick GoPro (HERO10 Black or newer) over the GoPro’s own Wi-Fi. While on that Wi-Fi, guests cannot scan the QR to download and there is no live picture.',
+      '🧪 GoPro on iPad and iPhone is new and has not been tried with a real GoPro yet, so please test it well before using it at an event.'
+    ]
+  },
+  {
     date: '2026-12-23', title: '360 Arm Cam 1.0.18 for Android: your own intro and outro, and a shorter slow part', for: ['android'],
     items: [
       '🎬 New: add a short intro and outro to your 360 videos on the Android phone or tablet itself. Open the 360 Studio, tap Music, then under Intro & Outro choose your videos.',

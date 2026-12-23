@@ -802,6 +802,57 @@
         return 1;
       }
 
+      // The between-photos draw (camQPrewarm) does the clean-up on a second processor core: the same function on the same
+      // pixels, so the same photo, without holding the screen. Laptop app only. A photo needed before its turn comes back,
+      // or on a computer where this can't start, is cleaned on the spot as before.
+      var camQBgOn = false, camQBg = null, camQBgSeq = 0;
+      function camQBgWorker() {
+        if (camQBg !== null) return camQBg;
+        try {
+          if (typeof DESKTOP === 'undefined' || !DESKTOP || typeof Worker !== 'function') return (camQBg = false);
+          const src = 'var clean = ' + pbCleanPixels.toString() + ';\n' +
+            'onmessage = function (e) { var m = e.data; try { clean(new Uint8ClampedArray(m.buf), m.w, m.h, m.mode, m.denoise, m.tune); postMessage({ id: m.id, buf: m.buf }, [m.buf]); } catch (err) { postMessage({ id: m.id }); } };';
+          const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+          w.jobs = new Map();
+          w.onmessage = function (e) { camQBgDone(w, e.data); };
+          w.onerror = function () { camQBg = false; w.jobs.clear(); try { w.terminate(); } catch (e2) { } };
+          return (camQBg = w);
+        } catch (e) { return (camQBg = false); }
+      }
+      // Hands one box's pixels over. False if it can't, and the caller cleans them itself.
+      function camQBgSend(img, cache, key, out, id, mode, denoise, tune) {
+        const w = camQBgWorker(); if (!w) return false;
+        try {
+          const job = { id: ++camQBgSeq, img: img, cache: cache, key: key, out: out };
+          w.postMessage({ id: job.id, buf: id.data.buffer, w: id.width, h: id.height, mode: mode, denoise: denoise, tune: tune }, [id.data.buffer]);
+          w.jobs.set(job.id, job);
+          (img._cqPending || (img._cqPending = new Map())).set(key, job);
+          return true;
+        } catch (e) { return false; }
+      }
+      function camQBgDone(w, m) {
+        const job = w.jobs.get(m.id); if (!job) return;
+        w.jobs.delete(m.id);
+        const img = job.img;
+        if (img._cqPending && img._cqPending.get(job.key) === job) img._cqPending.delete(job.key);
+        try {
+          // Thrown away if the photo was changed or released, or was already cleaned on the spot, in the meantime.
+          if (m.buf && img._cqCache === job.cache && !job.cache.has(job.key)) {
+            job.out.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(m.buf), job.out.width, job.out.height), 0, 0);
+            camQCachePut(job.cache, job.key, job.out);
+          } else { job.out.width = 0; job.out.height = 0; }
+        } catch (e) { }
+      }
+      function camQCachePut(cache, key, out) {
+        if (cache.size >= 8) {
+          const oldestKey = cache.keys().next().value;
+          const oldestCv = cache.get(oldestKey);
+          if (oldestCv) { try { oldestCv.width = 0; oldestCv.height = 0; } catch (e) { } }
+          cache.delete(oldestKey);
+        }
+        cache.set(key, out);
+      }
+
       // The part of a photo that goes in one box, shrunk to the box's own pixel size (halving steps) and cleaned. Cached per shot.
       // Returns null when the photo should be drawn the ordinary way (classic mode, or nothing to gain).
       function camQTile(p, ctx, img, sx, sy, sw, sh, w, h) {
@@ -815,6 +866,8 @@
         const key = [Math.round(sx), Math.round(sy), Math.round(sw), Math.round(sh), tw, th, mode, dk].join(',');
         const cache = img._cqCache || (img._cqCache = new Map());
         if (cache.has(key)) return cache.get(key);
+        const waiting = camQBgOn && img._cqPending && img._cqPending.get(key);
+        if (waiting && waiting.cache === cache) return waiting.out;   // the same box twice in one layout
         let cur = img, cx = sx, cy = sy, cw = sw, ch = sh;
         const releaseRealCanvas = function (cv) {
           if (cv && cv !== img && typeof HTMLCanvasElement !== 'undefined' && cv instanceof HTMLCanvasElement) {
@@ -843,7 +896,10 @@
             // enlarged photo has no grain to remove (the average would only soften it) and a huge box makes the clean-up slow.
             // Sharpening runs in every case: it is what makes a photo look crisp on paper.
             const tune = dk === 1 ? p.tune : Object.assign({}, p.tune, { denoise: p.tune.denoise.map(function (v) { return v * dk; }) });
-            pbCleanPixels(id.data, tw, th, mode, dk > 0 && ratio >= 1 && tw * th <= 2600000, tune); ox.putImageData(id, 0, 0);
+            const denoise = dk > 0 && ratio >= 1 && tw * th <= 2600000;
+            // Between photos: handed to the second core, and kept once it comes back. The off-screen draw is thrown away anyway.
+            if (camQBgOn && camQBgSend(img, cache, key, out, id, mode, denoise, tune)) return out;
+            pbCleanPixels(id.data, tw, th, mode, denoise, tune); ox.putImageData(id, 0, 0);
             const ms = Math.round(performance.now() - c0);
             // A laptop too slow for the clean-up (one box taking over 1.5 s) drops it for the rest of the session, so guests never
             // wait; the stepwise shrink stays. Logged in the camera log; the Camera menu note says so.
@@ -855,13 +911,7 @@
             }
           } catch (e) { }
         }
-        if (cache.size >= 8) {
-          const oldestKey = cache.keys().next().value;
-          const oldestCv = cache.get(oldestKey);
-          if (oldestCv) { try { oldestCv.width = 0; oldestCv.height = 0; } catch (e) { } }
-          cache.delete(oldestKey);
-        }
-        cache.set(key, out);
+        camQCachePut(cache, key, out);
         return out;
       }
 
@@ -904,8 +954,10 @@
         } catch (e) { }
       }
 
-      // Between photos the layout is drawn once off-screen, so each photo's clean-up (cached) is done while the guests pose
+      // Between photos the layout is run once off-screen, so each photo's clean-up (cached) is done while the guests pose
       // for the next one, not while the result screen waits. The last photo is left: the result screen draws it right away.
+      // For your own frame (myframe) nothing is painted (_tilesOnly): only each photo's box is worked out and cleaned, because
+      // painting the whole print-size page just to throw it away froze a 2-core laptop for about a second after every photo.
       function camQPrewarm(p, finalShot) {
         if (finalShot || !p || p.cleanMode() === 'off') return;
         setTimeout(function () {
@@ -914,10 +966,13 @@
             if (!Array.isArray(shotCanvases) || !shotCanvases.some(function (s) { return s && s._cq === p.id; })) return;
             const t0 = performance.now();
             cv._hiRes = true;
+            cv._tilesOnly = currentLayout === 'myframe';
+            camQBgOn = true;
             composeCanvas(currentLayout, cv, shotCanvases);
             usbLog(p.id + '-prewarm', { ms: Math.round(performance.now() - t0), w: cv.width, h: cv.height });
           } catch (e) { }
           finally {
+            camQBgOn = false;
             try { cv.width = 0; cv.height = 0; } catch (e2) { }
           }
         }, 120);

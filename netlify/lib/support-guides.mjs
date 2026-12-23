@@ -2450,6 +2450,7 @@ export const LIVE_UI_SECTIONS = [
       "Show \"Tap to continue\" prompt on video",
       "Float & shimmer sample photo strip",
       "Float corner sample strip over Live Camera / Poster",
+      "Still welcome screen (lighter for slow laptops)",
       "Customise greeting, font, subtitle & 3 steps",
       "Show 3-step guest instructions",
       "Show \"Tap to start\" button",

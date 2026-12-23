@@ -1,0 +1,17 @@
+12-23 01:42:07.178  3111  3111 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-23 01:42:07.192  3111  3111 I AndroidRuntime: Using default boot image
+12-23 01:42:07.192  3111  3111 I AndroidRuntime: Leaving lock profiling enabled
+12-23 01:42:07.321  3111  3111 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+12-23 01:42:10.083  3178  3389 I TestRunner: run started: 1 tests
+12-23 01:42:10.084  3178  3389 I TestRunner: started: renderAll(com.photobooth4u.booth.EndClipRenderTest)
+12-23 01:42:42.000  3178  3389 I E2E     : a_no_clips_music.mp4 done in 31713 ms
+12-23 01:43:41.854  3178  3389 I E2E     : b_both_music.mp4 done in 59854 ms
+12-23 01:44:05.857  3178  3389 I E2E     : c_turned_original.mp4 done in 24002 ms
+12-23 01:45:06.464  3178  3389 I E2E     : d_boomerang_both_music.mp4 done in 60607 ms
+12-23 01:45:36.667  3178  3389 I E2E     : e_muted.mp4 done in 30203 ms
+12-23 01:45:45.942  3178  3389 I E2E     : f_broken_intro.mp4 done in 9275 ms
+12-23 01:45:57.424  3178  3389 I E2E     : g_outro_only_no_music.mp4 done in 11482 ms
+12-23 01:45:57.434  3178  3389 I TestRunner: finished: renderAll(com.photobooth4u.booth.EndClipRenderTest)
+12-23 01:45:57.517  3178  3389 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored
+12-23 01:45:57.558  3678  3678 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-23 01:45:57.560  3111  3111 I AndroidRuntime: VM exiting with result code 0.

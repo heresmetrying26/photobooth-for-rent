@@ -1,0 +1,8 @@
+
+com.photobooth4u.booth.EndClipRenderTest:.
+
+Time: 227.433
+
+OK (1 test)
+
+

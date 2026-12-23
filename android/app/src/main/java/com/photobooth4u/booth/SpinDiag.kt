@@ -37,6 +37,8 @@ object SpinDiag {
     @Volatile var receiveBuffer = 0
     // Recordings and renders
     @Volatile var clips = 0
+    @Volatile var liveRecGood = 0         // recordings during which the live picture went on
+    @Volatile var liveRecMissing = 0      // ... during which it should have, but stopped
     @Volatile var clipErrors = 0
     @Volatile var renders = 0
     @Volatile var renderErrors = 0
@@ -86,6 +88,8 @@ object SpinDiag {
                 else -> out.add("⚠ GoPro live picture: data was lost $lost times. Use a short, good USB-C data cable straight into the tablet, not through a hub.")
             }
         }
+        if (liveRecGood > 0) out.add("✓ The live picture stayed on during $liveRecGood recording${if (liveRecGood == 1) "" else "s"}.")
+        if (liveRecMissing > 0) out.add("⚠ The live picture stopped during $liveRecMissing recording${if (liveRecMissing == 1) "" else "s"}. The videos are not affected. Update the GoPro's firmware.")
         if (decoderErrors > 0) out.add("⚠ The tablet's video decoder had $decoderErrors error${if (decoderErrors == 1L) "" else "s"}.")
         if (clipErrors > 0) out.add("⚠ $clipErrors recording${if (clipErrors == 1) "" else "s"} could not be saved from the GoPro.")
         if (renderErrors > 0) out.add("⚠ $renderErrors video${if (renderErrors == 1) "" else "s"} could not be rendered with effects.")
@@ -107,6 +111,7 @@ object SpinDiag {
         append("picture restarts ").append(restarts).append(", disconnects ").append(disconnects).append('\n')
         append("full picture every ").append(keyGapMs).append(" ms, longest queue ").append(queueMax).append(", receive buffer ").append(receiveBuffer / 1024).append(" KB\n")
         append("\nVIDEOS\n")
+        append("live picture during recordings: good ").append(liveRecGood).append(", stopped ").append(liveRecMissing).append('\n')
         append("GoPro clips ").append(clips).append(" (failed ").append(clipErrors).append("), renders ").append(renders).append(" (failed ").append(renderErrors).append(")\n")
         append("\nLOG\n").append(lines(250)).append('\n')
     }

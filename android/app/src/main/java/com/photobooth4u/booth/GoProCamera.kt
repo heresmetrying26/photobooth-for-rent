@@ -59,6 +59,7 @@ class GoProCamera(private val ctx: Context) {
         private const val WIFI_HOST = "10.5.5.9"
         private const val VENDOR_GOPRO = 0x2672   // GoPro's USB vendor number
         private const val MIN_FRAME_GAP_MS = 80L
+        private const val LIVE_FRAME_GAP_MS = 45L     // the lighter viewfinder picture: every second one, about 15 a second
         private const val QUEUE_MAX = 60          // about 2 seconds of pictures
         private val USB_RE = Regex("^172\\.(2\\d)\\.(1\\d\\d)\\.\\d{1,3}$")
         private val VIDEO_RE = Regex("\\.(mp4|mov|m4v)$", RegexOption.IGNORE_CASE)
@@ -95,6 +96,29 @@ class GoProCamera(private val ctx: Context) {
     @Volatile private var lastRestartAt = 0L
     /** A recording is about to start: do not keep it waiting for the live picture. */
     @Volatile private var movieWanted = false
+
+    /**
+     * Set by the 360 screen before [open]: use the camera's viewfinder picture, which goes on while the camera records to its card. GoPro
+     * supports that from the HERO12 on. Older models (and the photo booth, which wants the 1080p webcam picture) keep webcam mode.
+     */
+    @Volatile var liveWhileRecording = false
+    @Volatile private var viewfinder = false          // the picture that runs now is the viewfinder one, not webcam mode
+    @Volatile private var viewfinderFailed = false    // this connection: it did not work, use webcam mode
+    /** From the start of a recording until its clip is copied. */
+    @Volatile private var movieBusy = false
+    @Volatile private var movieLive = false           // the live picture goes on during this recording
+    @Volatile private var recPictures = 0
+    @Volatile private var recGapMs = 0L
+    @Volatile private var recTries = 0
+    @Volatile private var recTriedAt = 0L
+
+    private fun recordsWithPicture(): Boolean =
+        (Regex("HERO\\s?(\\d+)", RegexOption.IGNORE_CASE).find(name)?.groupValues?.get(1)?.toIntOrNull() ?: 0) >= 12 || name.contains("Mission", true)
+
+    private fun wantsViewfinder(): Boolean = liveWhileRecording && !viewfinderFailed && recordsWithPicture()
+
+    /** True when the live picture keeps moving while this camera records. */
+    fun liveDuringRecording(): Boolean = opened && viewfinder && wantsViewfinder()
 
     fun isOpen(): Boolean = opened
     fun name(): String = name
@@ -239,6 +263,7 @@ class GoProCamera(private val ctx: Context) {
         if (mode == "usb") { try { getJson("/gopro/camera/control/wired_usb?p=1") } catch (_: Exception) { } }
         try { getJson("/gopro/camera/analytics/set_client_info", 3000) } catch (_: Exception) { }
         opened = true
+        viewfinderFailed = false
         startKeep()
         battery = readBattery()
         SpinDiag.init(ctx)
@@ -263,9 +288,13 @@ class GoProCamera(private val ctx: Context) {
     /** The newest picture (JPEG), or null when none has arrived yet. */
     fun frame(): ByteArray? {
         needOpen()
-        if (movieRec) return null     // recording on the card: the live picture is off, and must not be started again
+        if (movieRec || movieBusy) return frameWhileRecording()
         val r = rx
-        if (r == null || !r.alive) synchronized(lock) { startStream() }
+        if (r == null || !r.alive) synchronized(lock) {
+            // A recording may have begun while this waited for its turn: starting a picture now would disturb it.
+            if (movieRec || movieBusy) return frameWhileRecording()
+            startStream()
+        }
         val f = jpeg
         val age = System.currentTimeMillis() - jpegAt
         if (f != null && age < 4000) return f
@@ -275,7 +304,7 @@ class GoProCamera(private val ctx: Context) {
             SpinDiag.restarts++
             SpinDiag.log("GoPro picture stood still for " + age + " ms: starting it again")
             try {
-                synchronized(lock) { if (!movieRec && !movieWanted) { stopStream(); startStream() } }
+                synchronized(lock) { if (!movieRec && !movieBusy && !movieWanted) { stopStream(); startStream() } }
                 return jpeg
             } catch (e: Exception) {
                 SpinDiag.log("GoPro picture did not come back: " + (e.message ?: ""))
@@ -318,13 +347,14 @@ class GoProCamera(private val ctx: Context) {
         opened = false
         stopRx()
         known = null
+        movieBusy = false
         if (was) {
             if (movieRec) {
                 movieRec = false
                 try { getJson("/gopro/camera/shutter/stop", 3000) } catch (_: Exception) { }
             }
             try {
-                if (mode == "usb") { getJson("/gopro/webcam/stop", 3000); getJson("/gopro/webcam/exit", 3000) }
+                if (mode == "usb" && !viewfinder) { getJson("/gopro/webcam/stop", 3000); getJson("/gopro/webcam/exit", 3000) }
                 else getJson("/gopro/camera/stream/stop", 3000)
             } catch (_: Exception) { }
         }
@@ -336,7 +366,26 @@ class GoProCamera(private val ctx: Context) {
         if (!opened) throw GoErr("GONE", "The GoPro isn't connected.")
     }
 
+    /** During a recording and the copy after it: never closes or restarts the camera, that would lose the clip. */
+    private fun frameWhileRecording(): ByteArray? {
+        if (!movieLive) return null
+        val f = jpeg
+        val now = System.currentTimeMillis()
+        val age = now - jpegAt
+        if (movieRec && age > 2500 && recTries < 2 && now - recTriedAt > 4000) {
+            recTries++
+            recTriedAt = now
+            SpinDiag.log("Live picture stopped while recording: asking for it again")
+            try {
+                if (rx?.alive != true) { stopRx(); val r = Rx(STREAM_PORT, net); r.begin(); rx = r }
+                getJson("/gopro/camera/stream/start?port=" + STREAM_PORT, 4000)
+            } catch (_: Exception) { }
+        }
+        return if (f != null && age < 4000) f else null
+    }
+
     private fun markGone() {
+        movieBusy = false
         if (opened) { SpinDiag.disconnects++; SpinDiag.log("GoPro connection lost") }
         opened = false
         movieRec = false
@@ -364,7 +413,7 @@ class GoProCamera(private val ctx: Context) {
                 try { Thread.sleep(3000) } catch (_: InterruptedException) { }
                 if (keepGen != gen || !opened) break
                 // While it records, a HERO13 holds back its answers. Calling it gone then would lose the clip.
-                if (movieRec || copying) { fails = 0; continue }      // a clip is being copied: a slow answer then does not mean the camera is gone
+                if (movieRec || copying || movieBusy) { fails = 0; continue }      // a clip is being copied: a slow answer then does not mean the camera is gone
                 try {
                     get("/gopro/camera/keep_alive", 2500)
                     fails = 0
@@ -419,8 +468,8 @@ class GoProCamera(private val ctx: Context) {
     }
 
     /**
-     * Starts a video on the camera's own card. Over USB the camera cannot send its live webcam picture and record at the same
-     * time, so the live picture is switched off first; [movieStop] puts it back.
+     * Starts a video on the camera's own card. A HERO12 or newer goes on sending its viewfinder picture meanwhile. Webcam mode (older
+     * models) cannot run during a recording, so that picture is switched off first; [movieStop] puts it back.
      */
     fun movieStart() {
         needOpen()
@@ -429,19 +478,28 @@ class GoProCamera(private val ctx: Context) {
             movieWanted = false
             if (movieRec) return
             movieWasStreaming = rx?.alive == true
-            if (mode == "usb") {
+            var live = movieWasStreaming && liveDuringRecording()
+            if (mode == "usb" && !live) {
                 stopStream()
                 try { Thread.sleep(350) } catch (_: InterruptedException) { }
             }
             // The list was read when the camera connected or after the last clip: reading it now, from a full card, would hold up the start.
             moviePrev = known ?: try { listMedia().map { it.key }.toHashSet() } catch (_: Exception) { null }
             // Make sure the camera is on its Video presets (a shutter press in Photo mode would take a photo, not a video).
+            videoMode(live)
             try {
-                getJson("/gopro/camera/presets/set_group?id=1000", 4000)
-                try { Thread.sleep(250) } catch (_: InterruptedException) { }
-            } catch (_: Exception) { }
-            try {
-                getJson("/gopro/camera/shutter/start", 6000)
+                try {
+                    getJson("/gopro/camera/shutter/start", 6000)
+                } catch (e: Exception) {
+                    if (!live) throw e
+                    // It would not record with the picture on: record without it, as before 1.0.17.
+                    SpinDiag.log("No recording with the live picture on (" + (e.message ?: "") + "): trying without it")
+                    live = false
+                    stopStream()
+                    try { Thread.sleep(400) } catch (_: InterruptedException) { }
+                    getJson("/gopro/camera/shutter/start", 6000)
+                    viewfinderFailed = true         // only when that helped; a full card, for example, has nothing to do with the picture
+                }
             } catch (_: Exception) {
                 if (movieWasStreaming) {
                     movieWasStreaming = false
@@ -449,9 +507,24 @@ class GoProCamera(private val ctx: Context) {
                 }
                 throw GoErr("CAPTURE", "The GoPro wouldn't start video recording. Switch it to Video mode and check that its SD card has free space.")
             }
+            movieLive = live
+            recPictures = 0; recGapMs = 0L; recTries = 0; recTriedAt = 0L
+            movieBusy = true
             movieRec = true
-            SpinDiag.log("Recording started on the GoPro")
+            SpinDiag.log("Recording started on the GoPro, live picture " + (if (live) "stays on" else "off"))
         }
+    }
+
+    /** Puts the camera on its Video presets. With the live picture on only when needed, because changing presets makes it stop for a moment. */
+    private fun videoMode(onlyIfNeeded: Boolean) {
+        try {
+            if (onlyIfNeeded) {
+                val g = getJson("/gopro/camera/state", 2500).optJSONObject("status")?.optInt("96", 0) ?: 0
+                if (g == 1000) return
+            }
+            getJson("/gopro/camera/presets/set_group?id=1000", 4000)
+            try { Thread.sleep(250) } catch (_: InterruptedException) { }
+        } catch (_: Exception) { }
     }
 
     /**
@@ -473,6 +546,10 @@ class GoProCamera(private val ctx: Context) {
                     }
                 }
             } finally { movieRec = false }
+            if (movieLive) {
+                SpinDiag.log("Live picture while recording: " + recPictures + " pictures, longest stop " + recGapMs + " ms")
+                if (recPictures < 5) SpinDiag.liveRecMissing++ else SpinDiag.liveRecGood++
+            }
             try { Thread.sleep(450) } catch (_: InterruptedException) { }
             val prev = moviePrev
             var pick: MediaFile? = null
@@ -495,11 +572,24 @@ class GoProCamera(private val ctx: Context) {
             try { return copyClip(clip, destDir, fileName) } finally { copying = false }
         } finally {
             moviePrev = null
+            if (movieWasStreaming && opened && movieLive) {
+                movieWasStreaming = false
+                // Usually it simply goes on. If it stopped at the end of the recording (no new picture for 1.2 s), start it again.
+                val from = System.currentTimeMillis()
+                while (rx?.alive == true && jpegAt < from && System.currentTimeMillis() - from < 1200L) {
+                    try { Thread.sleep(40) } catch (_: InterruptedException) { }
+                }
+                if (jpegAt < from) {
+                    SpinDiag.log("Live picture did not go on after the recording: starting it again")
+                    try { synchronized(lock) { stopStream(); startStream() } } catch (_: Exception) { }
+                }
+            }
             if (movieWasStreaming && opened) {
                 movieWasStreaming = false
                 try { Thread.sleep(300) } catch (_: InterruptedException) { }
-                try { startStream() } catch (_: Exception) { }
+                try { synchronized(lock) { startStream() } } catch (_: Exception) { }
             }
+            movieBusy = false
         }
     }
 
@@ -531,7 +621,7 @@ class GoProCamera(private val ctx: Context) {
 
     /** Android said the GoPro's cable was pulled out: do not wait for the slow time-outs. */
     fun unplugged() {
-        if (mode == "usb" && !movieRec && !copying) markGone()
+        if (mode == "usb" && !movieRec && !copying && !movieBusy) markGone()
     }
 
     /** The USB network can come back under a new number after a short break: find the same camera again, so a clip is not lost. */
@@ -621,14 +711,42 @@ class GoProCamera(private val ctx: Context) {
     private fun startStream() {
         val r0 = rx
         if (r0 != null && r0.alive && jpeg != null) return
+        if (mode == "usb" && wantsViewfinder()) {
+            try {
+                runStream(true)
+                return
+            } catch (e: Exception) {
+                viewfinderFailed = true
+                SpinDiag.log("Viewfinder picture did not start (" + (e.message ?: e.javaClass.simpleName) + "): using webcam mode, the picture will stand still while it records")
+                try { getJson("/gopro/camera/stream/stop", 3000) } catch (_: Exception) { }
+            }
+        }
+        runStream(mode != "usb")
+    }
+
+    private fun runStream(vf: Boolean) {
         stopRx()
         jpeg = null
         jpegAt = 0L
+        viewfinder = vf
         val r = Rx(STREAM_PORT, net)
         r.begin()
         rx = r
         try {
-            if (mode == "usb") {
+            if (vf && mode == "usb") {
+                var st = 0
+                try { st = getJson("/gopro/webcam/status", 4000).optInt("status", 0) } catch (_: Exception) { }
+                if (st >= 2) { try { getJson("/gopro/webcam/stop", 5000) } catch (_: Exception) { } }
+                if (st >= 1) { try { getJson("/gopro/webcam/exit", 5000); Thread.sleep(300) } catch (_: Exception) { } }
+                videoMode(true)
+                try {
+                    getJson("/gopro/camera/stream/start?port=" + STREAM_PORT, 6000)
+                } catch (_: Exception) {        // left running by an earlier app: stop it and start again
+                    try { getJson("/gopro/camera/stream/stop", 4000) } catch (_: Exception) { }
+                    Thread.sleep(400)
+                    getJson("/gopro/camera/stream/start?port=" + STREAM_PORT, 6000)
+                }
+            } else if (mode == "usb") {
                 // The camera's webcam mode: leave any earlier stream, enter preview, then start at 1080p with the Linear lens.
                 var st = 0
                 try { st = getJson("/gopro/webcam/status", 4000).optInt("status", 0) } catch (_: Exception) { }
@@ -641,12 +759,13 @@ class GoProCamera(private val ctx: Context) {
                 getJson("/gopro/camera/stream/start?port=" + STREAM_PORT, 8000)
             }
             val t0 = System.currentTimeMillis()
-            while (jpeg == null && System.currentTimeMillis() - t0 < 14000) {
+            while (jpeg == null && System.currentTimeMillis() - t0 < (if (vf && mode == "usb") 9000 else 14000)) {
                 if (movieWanted) return
                 if (!r.alive) throw GoErr("ERROR", "The tablet could not decode the GoPro picture" + (if (r.err.isNotEmpty()) " (" + r.err + ")" else "") + ".")
                 Thread.sleep(120)
             }
             if (jpeg == null && !movieWanted) throw GoErr("ERROR", "The GoPro started, but no picture reached the tablet. Close photobooth4u and any other app that uses the GoPro, unplug and replug it, then try again.")
+            if (jpeg != null) SpinDiag.log("Live picture: " + (if (vf) "viewfinder" else "webcam mode"))
         } catch (e: Exception) {
             stopRx()
             throw e
@@ -656,7 +775,7 @@ class GoProCamera(private val ctx: Context) {
     private fun stopStream() {
         stopRx()
         try {
-            if (mode == "usb") { getJson("/gopro/webcam/stop", 5000); getJson("/gopro/webcam/exit", 5000) }
+            if (mode == "usb" && !viewfinder) { getJson("/gopro/webcam/stop", 5000); getJson("/gopro/webcam/exit", 5000) }
             else getJson("/gopro/camera/stream/stop", 5000)
         } catch (_: Exception) { }
     }
@@ -790,6 +909,7 @@ class GoProCamera(private val ctx: Context) {
                     val y = newest.poll(500, TimeUnit.MILLISECONDS) ?: continue
                     val out = ByteArrayOutputStream(y.w * y.h / 4)
                     if (YuvImage(y.nv21, ImageFormat.NV21, y.w, y.h, null).compressToJpeg(Rect(0, 0, y.w, y.h), 90, out) && alive) {
+                        if (movieRec) { recPictures++; if (jpegAt > 0L && y.at - jpegAt > recGapMs) recGapMs = y.at - jpegAt }
                         jpeg = out.toByteArray()
                         jpegAt = y.at        // when it was taken, so a photo is never a picture from before the button
                         SpinDiag.shown++
@@ -850,7 +970,7 @@ class GoProCamera(private val ctx: Context) {
                     val o = c.dequeueOutputBuffer(info, 0)
                     if (o >= 0) {
                         val now = System.currentTimeMillis()
-                        if (info.size > 0 && now - lastTakenAt >= MIN_FRAME_GAP_MS && newest.isEmpty()) {
+                        if (info.size > 0 && now - lastTakenAt >= (if (viewfinder && liveWhileRecording) LIVE_FRAME_GAP_MS else MIN_FRAME_GAP_MS) && newest.isEmpty()) {
                             try {
                                 val img = c.getOutputImage(o)
                                 if (img != null) {

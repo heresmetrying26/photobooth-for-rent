@@ -111,7 +111,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 "4. For a portrait video, stand the GoPro on its side on the arm. If the live picture is lying down, tap ↻ Rotate until it is upright. " +
                 "The finished video turns the same way.\n\n" +
                 "5. Spin the arm as usual. The GoPro records, and when the spin ends the clip is copied to the tablet and made into your video. " +
-                "The picture freezes while the arm spins, and the next spin has to wait until the copy is done.\n\n" +
+                "On a HERO12 or newer the live picture stays on while the arm spins; on a HERO10 or HERO11 it stands still. The next spin has to wait until the copy is done.\n\n" +
                 "6. If the GoPro is not found: unplug and replug it, or try another USB-C port. Some tablets cannot use a GoPro over USB. " +
                 "Then use another tablet, or the GoPro's own Wi-Fi (on the GoPro: Connections > Connect Device > GoPro App, then join the tablet to its Wi-Fi), " +
                 "but guests cannot get their QR share while the tablet is on the GoPro's Wi-Fi.\n\n" +
@@ -1285,7 +1285,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     /** Finds the GoPro and shows its live picture. Tapping the GoPro lens again retries; a lost camera is also retried by itself. */
     private fun startGoPro() {
         if (goproConnecting || goproBusy) return
-        val g = gopro ?: GoProCamera(applicationContext).also { gopro = it }
+        val g = gopro ?: GoProCamera(applicationContext).also { it.liveWhileRecording = true; gopro = it }
         goproBox.visibility = View.VISIBLE
         updatePreviewStageLayout()
         if (g.isOpen()) {
@@ -1344,25 +1344,31 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }, 5000L)
     }
 
-    /** The live picture while the arm waits: a JPEG about ten times a second. Paused while the GoPro records or copies a clip. */
+    /** The live picture while the arm waits: 10 to 15 JPEGs a second. Goes on while a HERO12 or newer records; stands still with older models. */
     private fun startGoProPreview() {
         val g = gopro ?: return
         val gen = ++goproPollGen
         goproBox.visibility = View.VISIBLE
         Thread({
             val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+            val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            var last: ByteArray? = null
             while (goproPollGen == gen && !isFinishing && !isDestroyed) {
-                if (goproBusy) {
+                // A HERO12 or newer keeps its picture on while it records; with older ones the picture stands still until the clip is here.
+                if (goproBusy && !g.liveDuringRecording()) {
                     try { Thread.sleep(200) } catch (_: InterruptedException) { }
                     continue
                 }
                 try {
                     val f = g.frame()
-                    if (f != null) {
+                    if (f != null && f !== last) {
+                        last = f
+                        BitmapFactory.decodeByteArray(f, 0, f.size, size)
+                        opts.inSampleSize = if (size.outWidth > 1400) 2 else 1
                         val bmp = BitmapFactory.decodeByteArray(f, 0, f.size, opts)
                         if (bmp != null) mainHandler.post { if (goproPollGen == gen) { goproView.setImageBitmap(bmp); applyGoProMatrix() } }
                     }
-                    Thread.sleep(90)
+                    Thread.sleep(if (g.liveDuringRecording() && !isThermallyThrottled) 25L else 90L)
                 } catch (e: GoProCamera.GoErr) {
                     if (goproPollGen != gen) break
                     if (e.code == "GONE" || !g.isOpen()) {
@@ -1389,7 +1395,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         val vw = goproView.width.toFloat()
         val vh = goproView.height.toFloat()
         if (bw <= 0f || bh <= 0f || vw <= 0f || vh <= 0f) return
-        val deg = if (isStandaloneMode) goproRotateDeg else 0
+        // A picture that already comes in upright is not turned on its side (SpinRenderer.resolveClipRotation does the same with the clip).
+        val deg = if (!isStandaloneMode || (bh > bw && goproRotateDeg != 180)) 0 else goproRotateDeg
         val swap = deg == 90 || deg == 270
         val w = if (swap) bh else bw
         val h = if (swap) bw else bh
@@ -3636,6 +3643,23 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         previewStageBox.layoutParams = lp
     }
 
+    private var centerCompact = false
+
+    /** While the GoPro's picture goes on during a recording, the box with the time is a small one at the top, so it does not cover the guests. */
+    private fun setCenterCompact(on: Boolean) {
+        if (on == centerCompact) return
+        centerCompact = on
+        centerIconLabel.visibility = if (on) View.GONE else View.VISIBLE
+        centerSubLabel.visibility = if (on) View.GONE else View.VISIBLE
+        val p = if (on) px(7) else px(18)
+        centerOverlay.setPadding(px(22), p, px(22), p)
+        val lp = centerOverlay.layoutParams as FrameLayout.LayoutParams
+        lp.width = if (on) FrameLayout.LayoutParams.WRAP_CONTENT else px(310)
+        lp.gravity = if (on) Gravity.TOP or Gravity.CENTER_HORIZONTAL else Gravity.CENTER
+        lp.topMargin = if (on) max(topBar.bottom, px(56)) + px(8) else 0
+        centerOverlay.layoutParams = lp
+    }
+
     private fun placeGoProView(x: Int, y: Int, w: Int, h: Int) {
         if (!::goproView.isInitialized) return
         val lp = goproView.layoutParams as FrameLayout.LayoutParams
@@ -3996,6 +4020,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         updateBgRenderUI()
         updatePendingUI()
         updateMeterUI()
+        setCenterCompact(goproMode && gopro?.liveDuringRecording() == true && (phase == ArmPhase.RECORDING || (phase == ArmPhase.COOLDOWN && goproSaving)))
 
         when (phase) {
             ArmPhase.CALIBRATING -> {

@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - 360 Arm Cam Android 1.0.17 (`spinarm-android-v1.0.17`): live GoPro picture during the recording, HERO12 and newer (NOT tested on a tablet or a GoPro)
+
+- **Why:** the owner wants clients to see the live picture while the arm turns. Up to 1.0.16 the 360 screen used webcam mode over USB, which cannot run during a recording.
+- **Now:** the 360 screen sets `GoProCamera.liveWhileRecording`; on a HERO12 or newer over USB the picture is the viewfinder stream (`/gopro/camera/stream/start`), which is left on during `movieStart` / `movieStop` / the copy. HERO10, HERO11 and the booth page keep webcam mode.
+- **Sources:** Open GoPro docs, stream table: record while streaming "Hero 12 and later"; gopro_ros2 README: verified on a HERO13 over USB, 1080p HEVC; OpenGoPro #352 / #228: HERO11 Mini and HERO10 stop the stream at shutter start.
+- **Fallbacks:** no viewfinder picture in 9 s -> webcam mode; shutter refused with the stream on -> stop the stream and try once more, webcam mode for the rest of the connection; stream stops during a recording -> asked for again at most twice; stopped after it -> restarted after the copy. `movieBusy` keeps the restart / gone logic away from the camera until the clip is copied.
+- **Side effects:** no webcam exit, 350 ms wait and preset change before the shutter (preset group is only set when status 96 is not 1000). Preview about 15 pictures a second, 10 when the tablet is hot. The time box is small and at the top while the picture is live, so it does not cover the guests (`setCenterCompact`). The viewfinder has the camera's own lens and shape, so framing is nearer to the clip than the webcam's Linear.
+- **A picture that arrives upright (taller than wide)** is not turned 90 / 270, same rule as for the clip.
+- **Checked:** `GoProCamera` / `GoProStream` compiled with small stand-ins for the Android classes and run against `scripts/test-gopro-live/gopro.py`, a pretend GoPro (HTTP + live MPEG-TS): HERO12 normal, in Photo mode, stream stops at the start, stream stops at the end, shutter refused with the stream on, no viewfinder picture; HERO11. Every clip was saved. It found two faults, fixed: the picture stood still after a recording when the camera ends the stream there, and a picture start waiting for the lock could run during a recording.
+- **Unknown:** HERO12 at 1080p120 with the stream on; HERO13 HEVC decode load on weak tablets; packet loss while the clip is copied over the same cable. Diagnostics logs the picture kind, the pictures per recording and the longest stop.
+
 ## 2026-12-23 - iOS Sharing Station: the next video waits (360 Arm Cam iOS 1.0.15; NOT tested on an iPhone or iPad)
 
 - **Was:** every new file called `openModal(newest)`, replacing the popup a guest was scanning and clearing what they typed. In Gallery mode a file that arrived behind a popup stayed out of the grid. Two videos saved within 8 s were grouped as one session.

@@ -492,6 +492,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-23', title: '360 Arm Cam 1.0.17 for Android: live GoPro picture while the arm spins', for: ['android'],
+    items: [
+      '🎥 With a HERO12 or HERO13 on the cable, the live picture now stays on while the GoPro records and the arm spins. It also moves more smoothly.',
+      '⚡ Recording starts sooner on these models, because the app no longer has to switch the live picture off first.',
+      'ℹ️ A HERO10 or HERO11 cannot send a picture while it records, so with those the picture still stands still during the spin. The finished video is the same.',
+      '🧪 Please do 3 test spins before an event. Diagnostics in Settings now also says if the live picture stayed on during your recordings.'
+    ]
+  },
+  {
     date: '2026-12-23', title: 'Offer guests only your own frames', for: ['website', 'android', 'ipad'],
     items: [
       '🖼️ With Let guests choose layout on, you can now untick every ready layout, including Classic strip. Tick only your own frames and guests choose straight from them, one card for each.',

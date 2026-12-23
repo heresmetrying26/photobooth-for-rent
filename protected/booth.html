@@ -54567,12 +54567,38 @@ async function encodeMp4(framesObj, opts) {
         if (typeof usbTouchAt === 'number' && (Date.now() - usbTouchAt) >= idleMs) return false;
         return true;
       }
+      // The Photographer desk fills the screen over the booth. Left there with nobody shooting, the live picture was still read and drawn
+      // behind it, which a 2-core laptop (client 2026-12-23, Surface Pro 5) pays for while the desk scrolls. So on a thin laptop the camera
+      // rests once the desk has covered the booth for 10 s, and the 500 ms tick brings it back when the desk closes. The same for the
+      // popped-out desk on a one-screen laptop while the booth window does not have the focus.
+      // Never while a session, a guest screen, the video guestbook or hands-free start needs the picture, nor with Camera power "Always on".
+      var DESK_COVER_REST_MS = 10000, deskCoverAt = 0;
+      function deskCoversCam() {
+        var covered = false;
+        try {
+          covered = DESKTOP && !PHOTOMAN_APP && pbLightLaptop() && usbSaveOn()
+            && ((!!deskOverlay && !deskOverlay.hidden) || (!!deskPhotomanWinOpen && !document.hasFocus() && !(window.screen && window.screen.isExtended)))
+            && !usbCam.shooting && !flowBusy && state !== 'capturing' && !guestOpen()
+            && !(typeof vgIsOpen === 'function' && vgIsOpen()) && !(typeof fx !== 'undefined' && fx && fx.hands !== 'off');
+        } catch (e) { covered = false; }
+        if (!covered) { deskCoverAt = 0; return false; }
+        if (!deskCoverAt) deskCoverAt = Date.now();
+        return Date.now() - deskCoverAt >= DESK_COVER_REST_MS;
+      }
+      // For the screen-speed lines in the diagnostics: was the live picture running, and was the desk open, when something was slow?
+      window.pbPerfInfo = function () {
+        var cam = 'off', desk = false;
+        try { if (streamActive && !camSleeping) cam = 'on'; } catch (e) { }
+        try { desk = !!deskOverlay && !deskOverlay.hidden; } catch (e) { }
+        return { cam: cam, desk: desk };
+      };
       // Does the booth need the camera picture right now? camWantLiveCore says so for what is on screen; on top of that the camera
       // stays on for a few minutes after a guest shot (camBusyHold), but never in Setup, in the background, or while the
       // camera is given up for the spin arm / LAN QR.
       function camWantLive() {
         if (DESK_STANDALONE) return false;
         if ((typeof spinArmOpen !== 'undefined' && spinArmOpen) || (typeof lanQrOpen !== 'undefined' && lanQrOpen)) return false;
+        if (deskCoversCam()) return false;
         var want = camWantLiveCore();
         try { if (want && (usbCam.shooting || flowBusy)) camGuestAt = Date.now(); } catch (e) { }   // a guest is counting down / shooting
         if (want) return true;
@@ -54637,6 +54663,9 @@ async function encodeMp4(framesObj, opts) {
       var usbWantLive = camWantLive;
 
       async function camLiveSleep(force) {
+        // A webcam rests with nothing to wait for, which can leave camWaking set although no wake is running; every later rest is then
+        // refused. Cleared when the Photographer desk covers the booth, so the desk can rest the camera (elsewhere nothing changes).
+        if (deskCoverAt && camWaking && !usbPowerBusy) camWaking = null;
         if (camSleeping || usbCam.shooting || usbPowerBusy || camWaking || camInitInFlight) return;
         if (IS_IOS_APP && currentDeviceId !== USB_CAM_ID) return;   // iPad app: the built-in camera stays open (see camWantLive)
         if (!force && isAndroidBuiltInSteady()) return;            // Android app: built-in camera stays steady while visible
@@ -61584,8 +61613,9 @@ async function encodeMp4(framesObj, opts) {
         const lightCd = (function () { try { return pbLightLaptop(); } catch (e) { return false; } })();
         if (lightCd) document.body.classList.add('pb-counting');
         let lastGuestTick = 0;
+        if (window.pbPerf) window.pbPerf.begin('cd');
         return new Promise(resolveCd => {
-          const resolve = function () { if (lightCd) document.body.classList.remove('pb-counting'); resolveCd(); };
+          const resolve = function () { if (window.pbPerf) window.pbPerf.end('cd'); if (lightCd) document.body.classList.remove('pb-counting'); resolveCd(); };
           const step = () => {
             if (sess && sess.cancelled) { clearInterval(timer); try { voiceStop(); } catch (e) { } resolve(); return; }
             if (sess && sess.cancelAskOpen) {
@@ -61618,6 +61648,7 @@ async function encodeMp4(framesObj, opts) {
             if (left > 0 && vn !== voiced) { voiced = vn; try { voiceNumber(vn); } catch (e) { } }
             if (n !== shown) {
               shown = n; popNum(n, false);
+              if (window.pbPerf) window.pbPerf.end('start');   // only the first number of a session finds it running
               try { fxTick(n); } catch (e) { }
               try { if (window.pb4u && window.pb4u.setWallCue) window.pb4u.setWallCue('countdown', String(n), 1200); } catch (e) { }
               if (n >= 1 && n <= 3 && typeof cashSend === 'function') { try { cashSend('countdown_' + n); } catch (e) { } }
@@ -64042,6 +64073,7 @@ async function encodeMp4(framesObj, opts) {
         try { captureSessionConsent(); } catch (e) { }
         deskResultActive = false;
         if (typeof window.pbDiag === 'function') window.pbDiag('STEP', 'startSession (layout=' + currentLayout + ', printSize=' + (printSize || 'none') + ', autoPrint=' + !!autoPrint + ')', { state: 'start', layout: currentLayout, printSize: printSize || '', autoPrint: !!autoPrint }, true);
+        if (window.pbPerf && skipReady !== true) window.pbPerf.begin('open');
         closeGalleryPop();
         var hasCamSel = !!(typeof cameraSelect !== 'undefined' && cameraSelect && cameraSelect.value);
         var readyWakePromise = null;
@@ -64093,7 +64125,9 @@ async function encodeMp4(framesObj, opts) {
         payPrintAllow = 0;
         if (typeof sessionOptionPrints !== 'undefined') sessionOptionPrints = 0;
         if (typeof sessionNoPrint !== 'undefined') sessionNoPrint = false;
-        const readyRes = skipReady !== true ? await waitForReadyTap(opts) : null;
+        const readyWait = skipReady !== true ? waitForReadyTap(opts) : null;
+        if (readyWait && window.pbPerf) window.pbPerf.end('open');   // Get ready is on the screen
+        const readyRes = readyWait ? await readyWait : null;
         if (readyRes === '__back__' || (sess && sess.readyBack)) {
           state = 'idle';
           sess = null;
@@ -64106,6 +64140,7 @@ async function encodeMp4(framesObj, opts) {
           return '__back__';
         }
         if (sess.cancelled) { endCancelledSession(); return; }
+        if (window.pbPerf) window.pbPerf.begin('start');   // ends at the first countdown number (runCountdown)
         // Start chime as the guest taps Start; the countdown follows straight away (no "LET'S GO!" card in between).
         var readyGoPromise = (skipReady !== true && typeof pbPlayReadyGo === 'function')
           ? Promise.resolve(pbPlayReadyGo()).catch(function () { })
@@ -149246,6 +149281,144 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           if (activeSid) flush(true);
         });
       }
+      // ---- Screen speed (client 2026-12-23, Surface Pro 5 "lag": the report had no timings, because LAG lines are left out of the black
+      // box and only exist with the live trace on). Timed only where a slow laptop is felt: a countdown, desk scrolling, opening Get ready,
+      // Start to the first number, and the answer to a tap. A slow one writes a SLOW line (one a kind every 30 s, unless much worse); all of
+      // them are counted in a short summary at the head of the report, kept for this app version. Numbers and element names only.
+      var SPD_KEY = 'pb_screen_speed';
+      // kind: [words in the report, slow from a freeze of (ms), or a total of (ms, 0 = not judged), or under (frames a second, 0 = not judged)]
+      var SPD_KINDS = {
+        cd: ['Countdown', 300, 0, 15],
+        scroll: ['Desk scrolling', 250, 0, 20],
+        open: ['Opening Get ready', 500, 1500, 0],
+        start: ['Start to first number', 500, 2500, 0],
+        tap: ['Answering a tap', 500, 0, 0]
+      };
+      var SPD_MAX_MS = 60000, SPD_SCROLL_IDLE_MS = 700;
+      var spdRun = {}, spdRaf = 0, spdBeat = 0, spdLine = {}, spdScrollTimer = 0;
+      function spdInfo() { try { return window.pbPerfInfo ? window.pbPerfInfo() : null; } catch (e) { return null; } }
+      function spdStop() {
+        if (spdRaf) { cancelAnimationFrame(spdRaf); spdRaf = 0; }
+        if (spdBeat) { clearInterval(spdBeat); spdBeat = 0; }
+      }
+      function spdFrame() {
+        var now = performance.now(), live = false;
+        spdRaf = 0;
+        for (var k in spdRun) {
+          var w = spdRun[k];
+          if (now - w.t0 > SPD_MAX_MS) { delete spdRun[k]; continue; }   // it never ended (cancelled, camera gone): not counted
+          if (now - w.lastFrame > w.freeze) w.freeze = now - w.lastFrame;
+          w.lastFrame = now; w.frames++; live = true;
+        }
+        if (live) spdRaf = requestAnimationFrame(spdFrame); else spdStop();
+      }
+      // A timer beside the frames: late timers mean the app's own code was busy; a freeze without them is drawing (the graphics chip).
+      function spdTick() {
+        var now = performance.now();
+        for (var k in spdRun) {
+          var w = spdRun[k];
+          if (now - w.lastBeat - 50 > w.busy) w.busy = now - w.lastBeat - 50;
+          w.lastBeat = now;
+        }
+      }
+      function spdBegin(kind) {
+        if (!SPD_KINDS[kind] || document.hidden) return;
+        var now = performance.now(), info = spdInfo();
+        if (kind === 'open') delete spdRun.start;
+        spdRun[kind] = { t0: now, lastFrame: now, lastBeat: now, frames: 0, freeze: 0, busy: 0, cam: !!(info && info.cam === 'on') };
+        if (!spdRaf) spdRaf = requestAnimationFrame(spdFrame);
+        if (!spdBeat) spdBeat = setInterval(spdTick, 50);
+      }
+      // Ends once the next picture is on the screen, so the time includes drawing it.
+      function spdEnd(kind) {
+        var w = spdRun[kind];
+        if (!w) return;
+        requestAnimationFrame(function () { setTimeout(function () { if (spdRun[kind] === w) spdClose(kind); }, 0); });
+      }
+      function spdClose(kind, upTo) {
+        var w = spdRun[kind];
+        if (!w) return;
+        delete spdRun[kind];
+        if (!Object.keys(spdRun).length) spdStop();
+        if (document.hidden) return;
+        var now = performance.now();
+        var ms = (upTo ? upTo.at : now) - w.t0, frames = upTo ? upTo.frames : w.frames;
+        var fps = SPD_KINDS[kind][3] && ms >= 1500 ? Math.max(1, Math.round(frames * 1000 / ms)) : 0;
+        spdNote(kind, ms, Math.max(w.freeze, now - w.lastFrame), Math.max(0, w.busy, now - w.lastBeat - 50), fps, w.cam, '');
+      }
+      function spdLoad() {
+        var ver = ((window.__PB || {}).desktop || {}).v || '';
+        try {
+          var o = JSON.parse(localStorage.getItem(SPD_KEY) || 'null');
+          if (o && o.ver === ver && o.k) return o;
+        } catch (e) { }
+        return { ver: ver, k: {} };
+      }
+      function spdNote(kind, ms, freeze, busy, fps, camOn, what) {
+        var lim = SPD_KINDS[kind];
+        var slow = freeze >= lim[1] || (lim[2] > 0 && ms >= lim[2]) || (fps > 0 && fps < lim[3]);
+        var o = spdLoad(), s = o.k[kind] || { n: 0, slow: 0, freeze: 0, ms: 0, fps: 0, cam: 0 };
+        s.n++;
+        if (slow) s.slow++;
+        if (camOn) s.cam++;
+        s.freeze = Math.max(s.freeze, Math.round(freeze));
+        s.ms = Math.max(s.ms, Math.round(ms));
+        if (fps > 0) s.fps = s.fps > 0 ? Math.min(s.fps, fps) : fps;
+        o.k[kind] = s;
+        try { localStorage.setItem(SPD_KEY, JSON.stringify(o)); } catch (e) { }
+        // The popped-out desk only counts: its black box is a copy of the booth's, and writing it would drop the booth's newer lines.
+        if (!slow || /[?&]desk=photoman/.test(location.search)) return;
+        var now = Date.now(), last = spdLine[kind];
+        if (last && now - last.t < 30000 && freeze < last.freeze * 1.5) return;
+        spdLine[kind] = { t: now, freeze: freeze };
+        var d = { freezeMs: Math.round(freeze) };
+        if (kind !== 'tap') { d.ms = Math.round(ms); d.codeMs = Math.round(busy); }
+        if (fps > 0) d.fps = fps;
+        if (what) d.tap = what;
+        var info = spdInfo();
+        if (info) { d.cam = camOn ? 'on' : 'off'; d.desk = info.desk; }
+        pbDiag('SLOW', lim[0] + ' was slow', d, false);
+      }
+      function spdTap(e) {
+        if (!e || !e.isTrusted || document.hidden) return;
+        var now = performance.now();
+        var t0 = e.timeStamp > 0 && e.timeStamp <= now && now - e.timeStamp < SPD_MAX_MS ? e.timeStamp : now;   // includes the wait to be heard
+        var el = e.target && e.target.closest ? e.target.closest('button,[id]') : null;
+        var what = el ? String(el.id || (typeof el.className === 'string' && el.className.split(' ')[0]) || el.tagName.toLowerCase()).slice(0, 40) : '';
+        var info = spdInfo(), camOn = !!(info && info.cam === 'on');
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            var ms = performance.now() - t0;
+            if (!document.hidden && ms < SPD_MAX_MS) spdNote('tap', ms, ms, 0, 0, camOn, what);
+          });
+        });
+      }
+      function spdScroll(e) {
+        var t = e && e.target, ov = document.getElementById('deskOverlay');
+        if (!ov || ov.hidden || !t || t.nodeType !== 1 || !ov.contains(t)) return;
+        if (!spdRun.scroll) spdBegin('scroll');
+        var w = spdRun.scroll;
+        if (!w) return;
+        w.upTo = { at: performance.now(), frames: w.frames };
+        clearTimeout(spdScrollTimer);
+        spdScrollTimer = setTimeout(function () { if (spdRun.scroll) spdClose('scroll', spdRun.scroll.upTo); }, SPD_SCROLL_IDLE_MS);
+      }
+      function spdLines() {
+        var o = spdLoad(), out = [];
+        for (var kind in SPD_KINDS) {
+          var s = o.k[kind], lim = SPD_KINDS[kind];
+          if (!s || !s.n) continue;
+          out.push(lim[0] + ': ' + s.n + ' timed, ' + s.slow + ' slow, longest freeze ' + s.freeze + ' ms' + (lim[2] > 0 ? ', longest ' + s.ms + ' ms' : '') +
+            (s.fps > 0 ? ', lowest ' + s.fps + ' frames/s' : '') + ', camera on for ' + (s.cam || 0));
+        }
+        return out;
+      }
+      function spdInit() {
+        document.addEventListener('click', spdTap, true);
+        document.addEventListener('scroll', spdScroll, { capture: true, passive: true });
+        document.addEventListener('visibilitychange', function () { if (document.hidden) { spdRun = {}; spdStop(); } });
+        window.pbPerf = { begin: spdBegin, end: spdEnd };
+      }
       function boxReport(note) {
         var pb = window.__PB || {};
         var cs = scanCanvases();
@@ -149261,6 +149434,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           mem: { canvases: cs.canvases, canvasMp: cs.canvasMp },
           open: boxOpen,
           prints: tallyLines(7),
+          speed: spdLines(),
           crumbs: box.slice(-BOX_MAX)
         };
       }
@@ -149272,6 +149446,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         // Print setup and the per-day print totals (just before the blank line that ends the header).
         if (r.device.printCopies) lines.splice(lines.length - 1, 0, 'print setup: via ' + (r.device.printVia || '-') + ' · copies ' + r.device.printCopies + ' · auto-print ' + (r.device.autoPrint ? 'on' : 'off') + ' · 1 strip per sheet ' + (r.device.singleStrip ? 'ON' : 'off') + (r.device.printQuality ? ' · quality ' + r.device.printQuality : ''));
         if (r.prints && r.prints.length) { lines.splice(lines.length - 1, 0, 'prints (handed to the printer, per day):'); for (var pi = 0; pi < r.prints.length; pi++) lines.splice(lines.length - 1, 0, '  ' + r.prints[pi]); }
+        if (r.speed && r.speed.length) { lines.splice(lines.length - 1, 0, 'screen speed (this app version):'); for (var si = 0; si < r.speed.length; si++) lines.splice(lines.length - 1, 0, '  ' + r.speed[si]); }
         for (var i = 0; i < r.crumbs.length; i++) {
           var c = r.crumbs[i];
           lines.push(fmt(c.t) + ' ' + c.g + ' ' + c.m + (c.d ? ' ' + JSON.stringify(c.d) : ''));
@@ -149694,6 +149869,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
       setTimeout(syncShareJobBtn, 2000);
 
       boxInit();
+      spdInit();
       wrapPrintBridgesLite();
       setTimeout(wrapPrintBridgesLite, 2000);      // bridges injected a moment after the page starts
       setTimeout(wrapPrintBridgesLite, 8000);

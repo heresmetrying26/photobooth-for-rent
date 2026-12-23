@@ -4,6 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - Surface Pro 5 lag: camera rests behind the Photographer desk; screen-speed timings in the diagnostics
+
+- Client report: laptop app lags on a Surface Pro 5 (2 cores), Nikon D5300. His videos show the desk grid redrawing about 5 times a second while scrolling and a countdown that sometimes shows no numbers. The emailed log held no timings.
+- Thin laptops only (`pbLightLaptop`): once the Photographer desk has covered the booth for 10 s the camera rests (`deskCoversCam` in `camWantLive`), and the 500 ms tick wakes it on close. Same for the popped-out desk on a one-screen laptop while the booth window has no focus. Not during a session, with a guest screen, video guestbook, hands-free start, or Camera power "Always on".
+- Found on the way (older): a webcam rests with no `await`, so `camSleepPromise` stays set, the next check leaves `camWaking` set, and the webcam never rests again. Cleared only for the desk case here; everywhere else webcams behave as before. A full fix would make webcam booths rest after 3 minutes as "Balanced" says.
+- New `SLOW` lines and a "Screen speed" summary in the report: countdown, desk scrolling, opening Get ready, Start to first number, answering a tap. `codeMs` near `freezeMs` means app code was busy. `diagmail.mjs` prints the summary (needs the site deploy).
+- Checked: release checks listed in CLAUDE.md, and headless Chrome on 2 cores posing as the laptop app with a fake webcam (desk rest, wake, short peek, pop-out focus, Always on, forced slowness reaching the email text).
+- Unknown: not run on a Surface or with a Nikon. Whether resting the camera makes his desk scrolling smoother is unproven; the new "camera on for" counts should tell. Whether his desk is popped out is not clear from the video.
+
 ## 2026-12-23 - Releases: Desktop 1.1.201, Android 1.2.121, iPad & iPhone 1.1.125, 360 Arm Cam iOS 1.0.16, 360 Arm Cam Android 1.0.18
 
 - Owner asked for these as new versions, with the 360 video and audio fixes and intro / outro on Android.

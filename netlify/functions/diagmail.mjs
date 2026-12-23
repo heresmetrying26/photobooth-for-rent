@@ -110,6 +110,10 @@ export function buildDiagMail(raw) {
   const printDays = (Array.isArray(b.prints) ? b.prints : []).slice(-7).map((l) => clean(l, 200)).filter(Boolean);
   const printTotals = printDays.length ? 'Prints handed to the printer, per day:\n' + printDays.map((l) => '  ' + l).join('\n') : '';
 
+  // How long the screen froze during countdowns, desk scrolling, camera start and taps (booth 2026-12-23+; older apps send none of it).
+  const speedLines = (Array.isArray(b.speed) ? b.speed : []).slice(0, 6).map((l) => clean(l, 180)).filter(Boolean);
+  const speed = speedLines.length ? 'Screen speed, this app version:\n' + speedLines.map((l) => '  ' + l).join('\n') : '';
+
   const head = [
     'Device: ' + clean(dev.uaShort || dev.ua || 'unknown', 90) + (dev.iosLowRam ? ' (low-RAM)' : ''),
     modelLine,
@@ -117,6 +121,7 @@ export function buildDiagMail(raw) {
     'Printer: ' + clean(dev.printer || '-', 60) + ' · Paper: ' + clean(dev.printSize || '-', 20) + ' · Layout: ' + clean(dev.layout || '-', 30),
     printSetup,
     printTotals,
+    speed,
     'Client label: ' + clean(b.label || '-', 80) + ' · Type: ' + clean(b.type || '-', 20) + (b.sid ? ' · Live trace code: ' + clean(b.sid, 24) : ''),
     'Canvases in memory: ' + (Number(b.mem && b.mem.canvases) || 0) + ' (' + (Number(b.mem && b.mem.canvasMp) || 0) + ' MP)',
     'Step running when the page last stopped: ' + clean(b.open || 'none', 150),

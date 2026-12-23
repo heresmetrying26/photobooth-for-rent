@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel      # macos-15 (arm64) had no free machines on 2026-12-22 and 2026-12-24: the job was never picked up
     steps:
       - uses: actions/checkout@v4
 

@@ -284,7 +284,9 @@ class SpinEventVideosActivity : AppCompatActivity() {
                 val r = MediaMetadataRetriever()
                 try {
                     r.setDataSource(key)
-                    bmp = r.getFrameAtTime(500_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    // From the middle: an intro at the start is the same for every guest.
+                    val midUs = (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 1000L) * 500L
+                    bmp = r.getFrameAtTime(midUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                         ?.let { Bitmap.createScaledBitmap(it, 160, (160f * it.height / it.width.coerceAtLeast(1)).toInt().coerceAtLeast(1), true) }
                 } catch (_: Exception) {
                 } finally {

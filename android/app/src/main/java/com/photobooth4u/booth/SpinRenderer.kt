@@ -47,6 +47,7 @@ import kotlin.math.sin
  * - Hybrid 40-FX engine: Layer A zero-allocation half-res procedural particle buffer (20 FX) +
  *   Layer B hardware-decoded H.264 screen-blend optical loops from `assets/spin-fx/` (20 FX)
  * - Background music / original audio / mute with volume gain and smooth fade-in/fade-out
+ * - The operator's own intro and outro clips, played before and after the spin
  */
 object SpinRenderer {
 
@@ -114,13 +115,18 @@ object SpinRenderer {
         /** The operator's GoPro Rotate setting (90 / 180 / 270, clockwise), used in place of the direction saved in the clip; 0 = go by the clip. */
         val rotateOverrideDeg: Int = 0,
         val trimStartSec: Double = 0.25,
-        val maxSourceSec: Double = 30.0
+        val maxSourceSec: Double = 30.0,
+        /** Videos played before and after the spin, on their own. null (or a file that cannot be read) = none. */
+        val introFile: File? = null,
+        val outroFile: File? = null
     )
 
     private const val OUT_FPS = 30
     private const val FRAME_US = 1_000_000L / OUT_FPS
     private const val CODEC_TIMEOUT_US = 10_000L
     private const val MAX_IDLE_SPINS = 400
+    const val END_CLIP_MAX_SEC = 5.0
+    private const val END_CLIP_MIN_SEC = 0.5
     private val mainHandler = Handler(Looper.getMainLooper())
 
     fun render(
@@ -167,6 +173,111 @@ object SpinRenderer {
         if (o == 0) return clipDeg
         if (codedH > codedW && o != 180) return clipDeg
         return o
+    }
+
+    // MARK: - Intro / Outro Clips
+
+    /** An intro or outro. Only its first [END_CLIP_MAX_SEC] seconds are used. */
+    private class EndClip(val file: File, val rawW: Int, val rawH: Int, val rotationDeg: Int, val frames: Int) {
+        companion object {
+            /** null = no file, no picture in it, or too short. */
+            fun open(file: File): EndClip? {
+                if (!file.isFile || file.length() <= 0L) return null
+                val mmr = MediaMetadataRetriever()
+                val ex = MediaExtractor()
+                return try {
+                    mmr.setDataSource(file.absolutePath)
+                    ex.setDataSource(file.absolutePath)
+                    if (selectVideoTrack(ex) < 0) return null
+                    val w = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                    val h = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                    val rot = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                    val sec = (mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) / 1000.0
+                    if (w <= 0 || h <= 0 || sec < END_CLIP_MIN_SEC) return null
+                    EndClip(file, w, h, rot, (min(sec, END_CLIP_MAX_SEC) * OUT_FPS).roundToInt())
+                } catch (_: Throwable) {
+                    null
+                } finally {
+                    try { mmr.release() } catch (_: Exception) { }
+                    try { ex.release() } catch (_: Exception) { }
+                }
+            }
+        }
+    }
+
+    /** True when the picked file can be used as an intro or outro. */
+    fun isUsableEndClip(file: File): Boolean = EndClip.open(file) != null
+
+    /** Plays one intro / outro into the open encoder, its first picture at output frame [startFrame]. */
+    private fun drawEndClip(clip: EndClip, startFrame: Int, gl: SpinGlPipeline, drain: () -> Unit) {
+        val extractor = MediaExtractor()
+        var decoder: MediaCodec? = null
+        try {
+            extractor.setDataSource(clip.file.absolutePath)
+            val track = selectVideoTrack(extractor)
+            if (track < 0) throw IllegalStateException("No picture in the intro / outro clip.")
+            extractor.selectTrack(track)
+            val fmt = extractor.getTrackFormat(track)
+            if (fmt.containsKey(MediaFormat.KEY_ROTATION)) fmt.setInteger(MediaFormat.KEY_ROTATION, 0)
+            val dec = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME) ?: MediaFormat.MIMETYPE_VIDEO_AVC)
+            decoder = dec
+            dec.configure(fmt, gl.newClipSurface(), null, 0)
+            dec.start()
+            val info = MediaCodec.BufferInfo()
+            var firstPts = Long.MIN_VALUE
+            var done = 0
+            var extDone = false
+            var decDone = false
+            var idle = 0
+            fun emit() {
+                gl.drawClipToEncoder(clip.rawW, clip.rawH, clip.rotationDeg, (startFrame + done) * FRAME_US * 1000L)
+                done++
+                drain()
+            }
+            while (done < clip.frames) {
+                var progressed = false
+                if (!extDone) {
+                    val ii = dec.dequeueInputBuffer(CODEC_TIMEOUT_US)
+                    if (ii >= 0) {
+                        progressed = true
+                        val ib = dec.getInputBuffer(ii)!!
+                        val sz = extractor.readSampleData(ib, 0)
+                        if (sz < 0) {
+                            dec.queueInputBuffer(ii, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            extDone = true
+                        } else {
+                            dec.queueInputBuffer(ii, 0, sz, extractor.sampleTime, 0)
+                            extractor.advance()
+                        }
+                    }
+                }
+                if (!decDone) {
+                    val oi = dec.dequeueOutputBuffer(info, CODEC_TIMEOUT_US)
+                    if (oi >= 0) {
+                        progressed = true
+                        val eos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                        val show = info.size > 0
+                        val pts = info.presentationTimeUs
+                        dec.releaseOutputBuffer(oi, show)
+                        if (show) {
+                            gl.awaitClipFrame()
+                            if (firstPts == Long.MIN_VALUE) firstPts = pts
+                            while (done < clip.frames && done * FRAME_US <= pts - firstPts + 16_000L) emit()
+                        }
+                        if (eos) decDone = true
+                    }
+                } else {
+                    if (firstPts == Long.MIN_VALUE) break
+                    while (done < clip.frames) emit()      // the pictures ran out a little early: the last one stays
+                }
+                if (progressed) idle = 0 else if (++idle > MAX_IDLE_SPINS) break
+            }
+            if (done < clip.frames) throw IllegalStateException("Could not read the intro / outro clip.")
+        } finally {
+            try { decoder?.stop() } catch (_: Exception) { }
+            try { decoder?.release() } catch (_: Exception) { }
+            try { extractor.release() } catch (_: Exception) { }
+        }
     }
 
     private fun renderSync(
@@ -225,35 +336,80 @@ object SpinRenderer {
         val videoTemp = File(ctx.cacheDir, "pb4u-spin-v-${UUID.randomUUID()}.mp4")
         val finalOut = File(ctx.cacheDir, "pb4u-spin-${UUID.randomUUID()}.mp4")
         try {
+            var intro = options.introFile?.let { EndClip.open(it) }
+            var outro = options.outroFile?.let { EndClip.open(it) }
+            var spinFrames = 0
             fun runEncode(w: Int, h: Int, quality: Int) {
+                videoTemp.delete()
                 val frameBmp = SpinFrameRenderer.renderFrameBitmap(w, h, studioLook, options.customOverlayBitmap, options.customOverlayKey)
                 val textBmp = SpinFrameRenderer.renderTextBitmap(ctx, w, h, studioLook)
-                if (plan.includeReverse) {
+                spinFrames = if (plan.includeReverse) {
                     encodeWithReverse(
                         ctx, sourceFile, videoTemp, w, h, quality, rotationDeg,
-                        colorLook, studioLook, plan, frameBmp, textBmp, trimStart, usableDur, onProgress
+                        colorLook, studioLook, plan, frameBmp, textBmp, trimStart, usableDur, intro, outro, onProgress
                     )
                 } else {
                     encodeForward(
                         ctx, sourceFile, videoTemp, w, h, quality, rotationDeg,
-                        colorLook, studioLook, plan, frameBmp, textBmp, trimStart, trimEnd, onProgress
+                        colorLook, studioLook, plan, frameBmp, textBmp, trimStart, trimEnd, intro, outro, onProgress
                     )
                 }
             }
+            fun encodeAtBestQuality() {
+                val wanted = aspect.dimensions(effectiveQuality)
+                outW = wanted.first
+                outH = wanted.second
+                try {
+                    runEncode(outW, outH, effectiveQuality)
+                } catch (_: MediaCodec.CodecException) {
+                    // Fallback to 720p (or 540p if already 720p) for budget phones with strict codec caps
+                    val fallbackQ = if (min(outW, outH) > 720) 720 else 540
+                    val dims = aspect.dimensions(fallbackQ)
+                    outW = dims.first
+                    outH = dims.second
+                    runEncode(outW, outH, fallbackQ)
+                }
+            }
             try {
-                runEncode(outW, outH, effectiveQuality)
-            } catch (_: MediaCodec.CodecException) {
-                // Fallback to 720p (or 540p if already 720p) for budget phones with strict codec caps
-                val fallbackQ = if (min(outW, outH) > 720) 720 else 540
-                val dims = aspect.dimensions(fallbackQ)
-                outW = dims.first
-                outH = dims.second
-                runEncode(outW, outH, fallbackQ)
+                encodeAtBestQuality()
+            } catch (e: Exception) {
+                if (intro == null && outro == null) throw e
+                // A clip this device cannot play must not cost the guest their video
+                SpinDiag.log("Intro / outro left out: ${e.message}")
+                intro = null
+                outro = null
+                encodeAtBestQuality()
             }
 
             val volGain = (studioLook.volume.coerceIn(0, 100) / 100f)
             val audioMode = studioLook.audio.lowercase()
-            if (audioMode == "music" && options.musicFile != null && options.musicFile.exists() && options.musicFile.length() > 0L && volGain > 0.01f) {
+            if (intro != null || outro != null) {
+                // Clips keep their own sound. Music runs over the spin, and on over a clip that is silent.
+                if (audioMode != "none") {
+                    onProgress(0.88f)
+                    val startUs = (trimStart * 1_000_000.0).toLong()
+                    val music = options.musicFile?.takeIf { audioMode == "music" && it.exists() && it.length() > 0L }
+                    val base = when {
+                        volGain <= 0.01f -> null
+                        music != null -> BaseSound(music, volGain, overClips = true, startOffsetUs = 0L, loop = true)
+                        audioMode == "original" -> {
+                            val plainOnce = motion == MotionPreset.ORIGINAL && !plan.includeReverse && plan.cycles == 1
+                            if (plainOnce) BaseSound(sourceFile, volGain, overClips = false, startOffsetUs = startUs, loop = false)
+                            else BaseSound(
+                                sourceFile, volGain, overClips = false, startOffsetUs = startUs, loop = true,
+                                loopStartUs = startUs, segmentEndUs = (trimEnd * 1_000_000.0).toLong(), dipAtRepeats = true
+                            )
+                        }
+                        else -> null
+                    }
+                    val ok = attachTimelineAudio(videoTemp, finalOut, intro, outro, spinFrames, base)
+                    if (ok && finalOut.exists() && finalOut.length() > 1024L) {
+                        videoTemp.delete()
+                        onProgress(1.0f)
+                        return finalOut
+                    }
+                }
+            } else if (audioMode == "music" && options.musicFile != null && options.musicFile.exists() && options.musicFile.length() > 0L && volGain > 0.01f) {
                 onProgress(0.88f)
                 val okMusic = attachAudio(videoTemp, options.musicFile, finalOut, startOffsetUs = 0L, loop = true, volumeGain = volGain)
                 if (okMusic && finalOut.exists() && finalOut.length() > 1024L) {
@@ -512,8 +668,12 @@ object SpinRenderer {
         textBmp: Bitmap?,
         trimStart: Double,
         trimEnd: Double,
+        intro: EndClip?,
+        outro: EndClip?,
         onProgress: (Float) -> Unit
-    ) {
+    ): Int {
+        val introFrames = intro?.frames ?: 0
+        var spinFrames = 0
         val perCycleFrames = max(2, (plan.totalFwdOutSec * OUT_FPS).roundToInt())
         val totalAllFrames = perCycleFrames * max(1, plan.cycles)
 
@@ -615,8 +775,10 @@ object SpinRenderer {
                 val zoom = computeZoom(outSec, plan, studioLook.zoom)
                 val flash = computeFlash(outSec, plan, studioLook.flash)
                 val textAlpha = computeTextAlpha(outSec, plan.totalOutSec, studioLook.textTiming)
-                gl.drawToEncoder(frameIdx * FRAME_US * 1000L, zoom, flash, textAlpha, if (opticalDec != null) fxOpacityFrac else 0f)
+                gl.drawToEncoder((introFrames + frameIdx) * FRAME_US * 1000L, zoom, flash, textAlpha, if (opticalDec != null) fxOpacityFrac else 0f)
             }
+
+            if (intro != null) drawEndClip(intro, 0, gl) { drainEncoder(false) }
 
             // Fresh decoder per cycle avoids vendor MediaCodec.flush() quirks after EOS while feeding one unbroken H.264 stream.
             for (cycle in 0 until max(1, plan.cycles)) {
@@ -713,6 +875,8 @@ object SpinRenderer {
             if (!anyFrameRendered) {
                 throw IllegalStateException("No video frames decoded in selected range.")
             }
+            spinFrames = globalOutFrame
+            if (outro != null) drawEndClip(outro, introFrames + spinFrames, gl) { drainEncoder(false) }
             drainEncoder(true)
         } finally {
             try { opticalDec?.release() } catch (_: Exception) { }
@@ -724,6 +888,7 @@ object SpinRenderer {
             try { extractor.release() } catch (_: Exception) { }
             gl.release()
         }
+        return spinFrames
     }
 
     // MARK: - Chunked Memory-Safe Reverse Render (Boomerang, Slow-Mo Roller, Custom Reverse)
@@ -743,8 +908,11 @@ object SpinRenderer {
         textBmp: Bitmap?,
         trimStart: Double,
         usableDur: Double,
+        intro: EndClip?,
+        outro: EndClip?,
         onProgress: (Float) -> Unit
-    ) {
+    ): Int {
+        val introFrames = intro?.frames ?: 0
         val extractor = MediaExtractor()
         extractor.setDataSource(sourceFile.absolutePath)
         val trackIdx = selectVideoTrack(extractor)
@@ -843,6 +1011,7 @@ object SpinRenderer {
         val pool = ArrayList<ByteBuffer>(maxBatch)
 
         try {
+            if (intro != null) drawEndClip(intro, 0, gl) { drainEncoder(false) }
             for (cycle in 0 until totalCycles) {
                 // Pass 1: Forward retimed clip (supports Boomerang & Slow-Mo Roller multi-speed)
                 val dec = MediaCodec.createDecoderByType(mime)
@@ -871,7 +1040,7 @@ object SpinRenderer {
                     val zoom = computeZoom(outSec, plan, studioLook.zoom)
                     val flash = computeFlash(outSec, plan, studioLook.flash)
                     val textAlpha = computeTextAlpha(outSec, plan.totalOutSec, studioLook.textTiming)
-                    gl.drawToEncoder(outFrameIdx * FRAME_US * 1000L, zoom, flash, textAlpha, if (opticalDec != null) fxOpacityFrac else 0f)
+                    gl.drawToEncoder((introFrames + outFrameIdx) * FRAME_US * 1000L, zoom, flash, textAlpha, if (opticalDec != null) fxOpacityFrac else 0f)
                     outFrameIdx++
                     fwdOutCount++
                     drainEncoder(false)
@@ -1021,7 +1190,7 @@ object SpinRenderer {
                             val flash = computeFlash(outSec, plan, studioLook.flash)
                             val textAlpha = computeTextAlpha(outSec, plan.totalOutSec, studioLook.textTiming)
                             gl.drawCapturedBufferToEncoder(
-                                buf, outFrameIdx * FRAME_US * 1000L,
+                                buf, (introFrames + outFrameIdx) * FRAME_US * 1000L,
                                 zoom, flash, textAlpha, if (opticalDec != null) fxOpacityFrac else 0f
                             )
                             outFrameIdx++
@@ -1035,6 +1204,7 @@ object SpinRenderer {
                     cursorEnd = cursorStart
                 }
             }
+            if (outro != null) drawEndClip(outro, introFrames + outFrameIdx, gl) { drainEncoder(false) }
             drainEncoder(true)
         } finally {
             try { opticalDec?.release() } catch (_: Exception) { }
@@ -1046,6 +1216,7 @@ object SpinRenderer {
             try { extractor.release() } catch (_: Exception) { }
             gl.release()
         }
+        return outFrameIdx
     }
 
     // MARK: - Background Music / Original Audio Mux + Volume + Fade-In/Out
@@ -1063,8 +1234,6 @@ object SpinRenderer {
     ): Boolean {
         val vExt = MediaExtractor()
         val aExt = MediaExtractor()
-        var muxer: MediaMuxer? = null
-        var muxStarted = false
         try {
             vExt.setDataSource(silentVideo.absolutePath)
             val vTrack = selectVideoTrack(vExt)
@@ -1097,108 +1266,236 @@ object SpinRenderer {
                     loopStartUs, segmentEndUs, dipAtRepeats
                 )
                 if (sampleRate <= 0) return false
-
-                val aacMime = MediaFormat.MIMETYPE_AUDIO_AAC
-                val aacFmt = MediaFormat.createAudioFormat(aacMime, sampleRate, channels).apply {
-                    setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-                    setInteger(MediaFormat.KEY_BIT_RATE, 128_000)
-                    setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
-                }
-                val aEnc = MediaCodec.createEncoderByType(aacMime)
-                aEnc.configure(aacFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-                aEnc.start()
-
-                val m = MediaMuxer(outFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-                muxer = m
-                val outVTrack = m.addTrack(vFmt)
-                var outATrack = -1
-
-                val aBufInfo = MediaCodec.BufferInfo()
-                val pcmStream = pcmFile.inputStream().buffered()
-                val frameBytes = 1024 * channels * 2
-                val pcmChunk = ByteArray(frameBytes)
-                var pcmDone = false
-                var audioEos = false
-                var audioSampleCount = 0L
-
-                val encodedAudioFrames = mutableListOf<Pair<ByteArray, MediaCodec.BufferInfo>>()
-                try {
-                    while (!audioEos) {
-                        if (!pcmDone) {
-                            val inIdx = aEnc.dequeueInputBuffer(CODEC_TIMEOUT_US)
-                            if (inIdx >= 0) {
-                                val ib = aEnc.getInputBuffer(inIdx)!!
-                                var readTotal = 0
-                                while (readTotal < frameBytes) {
-                                    val r = pcmStream.read(pcmChunk, readTotal, frameBytes - readTotal)
-                                    if (r <= 0) break
-                                    readTotal += r
-                                }
-                                if (readTotal <= 0) {
-                                    aEnc.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                                    pcmDone = true
-                                } else {
-                                    ib.clear()
-                                    ib.put(pcmChunk, 0, readTotal)
-                                    val ptsUs = audioSampleCount * 1_000_000L / sampleRate
-                                    audioSampleCount += (readTotal / (channels * 2))
-                                    aEnc.queueInputBuffer(inIdx, 0, readTotal, ptsUs, 0)
-                                }
-                            }
-                        }
-                        val oi = aEnc.dequeueOutputBuffer(aBufInfo, CODEC_TIMEOUT_US)
-                        if (oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                            if (outATrack < 0) outATrack = m.addTrack(aEnc.outputFormat)
-                        } else if (oi >= 0) {
-                            val ob = aEnc.getOutputBuffer(oi)
-                            if (ob != null && (aBufInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && aBufInfo.size > 0) {
-                                ob.position(aBufInfo.offset)
-                                val copy = ByteArray(aBufInfo.size)
-                                ob.get(copy)
-                                val bi = MediaCodec.BufferInfo()
-                                bi.set(0, copy.size, aBufInfo.presentationTimeUs, aBufInfo.flags)
-                                encodedAudioFrames.add(Pair(copy, bi))
-                            }
-                            if ((aBufInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) audioEos = true
-                            aEnc.releaseOutputBuffer(oi, false)
-                        }
-                    }
-                } finally {
-                    try { pcmStream.close() } catch (_: Exception) { }
-                    try { aEnc.stop() } catch (_: Exception) { }
-                    try { aEnc.release() } catch (_: Exception) { }
-                }
-
-                if (outATrack < 0 || encodedAudioFrames.isEmpty()) return false
-                m.start()
-                muxStarted = true
-
-                val vBuf = ByteBuffer.allocate(512 * 1024)
-                val vInfo = MediaCodec.BufferInfo()
-                while (true) {
-                    val sz = vExt.readSampleData(vBuf, 0)
-                    if (sz < 0) break
-                    vInfo.offset = 0
-                    vInfo.size = sz
-                    vInfo.presentationTimeUs = vExt.sampleTime
-                    vInfo.flags = vExt.sampleFlags
-                    m.writeSampleData(outVTrack, vBuf, vInfo)
-                    vExt.advance()
-                }
-                for ((bytes, bi) in encodedAudioFrames) {
-                    m.writeSampleData(outATrack, ByteBuffer.wrap(bytes), bi)
-                }
-                return true
+                return encodeAndMux(silentVideo, pcmFile, sampleRate, channels, outFile)
             } finally {
                 try { pcmFile.delete() } catch (_: Exception) { }
             }
         } catch (_: Throwable) {
             return false
         } finally {
+            try { vExt.release() } catch (_: Exception) { }
+            try { aExt.release() } catch (_: Exception) { }
+        }
+    }
+
+    /** Writes [outFile]: the picture of [silentVideo] plus the PCM in [pcmFile] as AAC. */
+    private fun encodeAndMux(silentVideo: File, pcmFile: File, sampleRate: Int, channels: Int, outFile: File): Boolean {
+        val vExt = MediaExtractor()
+        var muxer: MediaMuxer? = null
+        var muxStarted = false
+        try {
+            vExt.setDataSource(silentVideo.absolutePath)
+            val vTrack = selectVideoTrack(vExt)
+            if (vTrack < 0) return false
+            vExt.selectTrack(vTrack)
+            val vFmt = vExt.getTrackFormat(vTrack)
+
+            val aacMime = MediaFormat.MIMETYPE_AUDIO_AAC
+            val aacFmt = MediaFormat.createAudioFormat(aacMime, sampleRate, channels).apply {
+                setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                setInteger(MediaFormat.KEY_BIT_RATE, 128_000)
+                setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+            }
+            val aEnc = MediaCodec.createEncoderByType(aacMime)
+            aEnc.configure(aacFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            aEnc.start()
+
+            val m = MediaMuxer(outFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer = m
+            val outVTrack = m.addTrack(vFmt)
+            var outATrack = -1
+
+            val aBufInfo = MediaCodec.BufferInfo()
+            val pcmStream = pcmFile.inputStream().buffered()
+            val frameBytes = 1024 * channels * 2
+            val pcmChunk = ByteArray(frameBytes)
+            var pcmDone = false
+            var audioEos = false
+            var audioSampleCount = 0L
+
+            val encodedAudioFrames = mutableListOf<Pair<ByteArray, MediaCodec.BufferInfo>>()
+            try {
+                while (!audioEos) {
+                    if (!pcmDone) {
+                        val inIdx = aEnc.dequeueInputBuffer(CODEC_TIMEOUT_US)
+                        if (inIdx >= 0) {
+                            val ib = aEnc.getInputBuffer(inIdx)!!
+                            var readTotal = 0
+                            while (readTotal < frameBytes) {
+                                val r = pcmStream.read(pcmChunk, readTotal, frameBytes - readTotal)
+                                if (r <= 0) break
+                                readTotal += r
+                            }
+                            if (readTotal <= 0) {
+                                aEnc.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                pcmDone = true
+                            } else {
+                                ib.clear()
+                                ib.put(pcmChunk, 0, readTotal)
+                                val ptsUs = audioSampleCount * 1_000_000L / sampleRate
+                                audioSampleCount += (readTotal / (channels * 2))
+                                aEnc.queueInputBuffer(inIdx, 0, readTotal, ptsUs, 0)
+                            }
+                        }
+                    }
+                    val oi = aEnc.dequeueOutputBuffer(aBufInfo, CODEC_TIMEOUT_US)
+                    if (oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        if (outATrack < 0) outATrack = m.addTrack(aEnc.outputFormat)
+                    } else if (oi >= 0) {
+                        val ob = aEnc.getOutputBuffer(oi)
+                        if (ob != null && (aBufInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && aBufInfo.size > 0) {
+                            ob.position(aBufInfo.offset)
+                            val copy = ByteArray(aBufInfo.size)
+                            ob.get(copy)
+                            val bi = MediaCodec.BufferInfo()
+                            bi.set(0, copy.size, aBufInfo.presentationTimeUs, aBufInfo.flags)
+                            encodedAudioFrames.add(Pair(copy, bi))
+                        }
+                        if ((aBufInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) audioEos = true
+                        aEnc.releaseOutputBuffer(oi, false)
+                    }
+                }
+            } finally {
+                try { pcmStream.close() } catch (_: Exception) { }
+                try { aEnc.stop() } catch (_: Exception) { }
+                try { aEnc.release() } catch (_: Exception) { }
+            }
+
+            if (outATrack < 0 || encodedAudioFrames.isEmpty()) return false
+            m.start()
+            muxStarted = true
+
+            val vBuf = ByteBuffer.allocate(512 * 1024)
+            val vInfo = MediaCodec.BufferInfo()
+            while (true) {
+                val sz = vExt.readSampleData(vBuf, 0)
+                if (sz < 0) break
+                vInfo.offset = 0
+                vInfo.size = sz
+                vInfo.presentationTimeUs = vExt.sampleTime
+                vInfo.flags = vExt.sampleFlags
+                m.writeSampleData(outVTrack, vBuf, vInfo)
+                vExt.advance()
+            }
+            for ((bytes, bi) in encodedAudioFrames) {
+                m.writeSampleData(outATrack, ByteBuffer.wrap(bytes), bi)
+            }
+            return true
+        } catch (_: Throwable) {
+            return false
+        } finally {
             try { if (muxStarted) muxer?.stop() } catch (_: Exception) { }
             try { muxer?.release() } catch (_: Exception) { }
             try { vExt.release() } catch (_: Exception) { }
-            try { aExt.release() } catch (_: Exception) { }
+        }
+    }
+
+    /** Music, or the camera's own sound. [overClips]: it may carry on over a silent intro or outro (music only). */
+    private class BaseSound(
+        val source: File,
+        val gain: Float,
+        val overClips: Boolean,
+        val startOffsetUs: Long,
+        val loop: Boolean,
+        val loopStartUs: Long = 0L,
+        val segmentEndUs: Long = Long.MAX_VALUE,
+        val dipAtRepeats: Boolean = false
+    )
+
+    /** Stereo 16-bit samples and their rate. */
+    private class Pcm(val samples: ShortArray, val rate: Int)
+
+    private fun decodeToStereo(
+        source: File, targetDurUs: Long, gain: Float, startOffsetUs: Long, loop: Boolean, loopStartUs: Long,
+        segmentEndUs: Long, dipAtRepeats: Boolean, fade: Boolean, workDir: File?
+    ): Pcm? {
+        val ext = MediaExtractor()
+        val tmp = File(workDir, "pb4u-pcm-${UUID.randomUUID()}.raw")
+        return try {
+            ext.setDataSource(source.absolutePath)
+            var track = -1
+            for (i in 0 until ext.trackCount) {
+                if ((ext.getTrackFormat(i).getString(MediaFormat.KEY_MIME) ?: "").startsWith("audio/")) { track = i; break }
+            }
+            if (track < 0) return null
+            ext.selectTrack(track)
+            val fmt = ext.getTrackFormat(track)
+            val header = if (fmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 44100
+            val rate = decodeAudioToPcm(
+                ext, fmt, tmp, targetDurUs, header, 2, startOffsetUs, loop, gain, loopStartUs, segmentEndUs, dipAtRepeats, fade
+            )
+            if (rate <= 0) return null
+            val bytes = tmp.readBytes()
+            val samples = ShortArray(bytes.size / 2)
+            ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples)
+            Pcm(samples, rate)
+        } catch (_: Throwable) {
+            null
+        } finally {
+            try { ext.release() } catch (_: Exception) { }
+            try { tmp.delete() } catch (_: Exception) { }
+        }
+    }
+
+    /** A clip's own sound, or null when it has none. A silent track counts as none (many design apps add one). */
+    private fun clipSound(clip: EndClip?, workDir: File?): Pcm? {
+        if (clip == null) return null
+        val durUs = clip.frames * FRAME_US
+        val pcm = decodeToStereo(clip.file, durUs, 1f, 0L, false, 0L, durUs, false, false, workDir) ?: return null
+        return if (pcm.samples.any { it > 100 || it < -100 }) pcm else null
+    }
+
+    /** Copies [src] into [dst] from stereo frame [at], at [dstRate] samples a second. */
+    private fun placeSound(dst: ShortArray, at: Int, maxFrames: Int, src: Pcm, dstRate: Int) {
+        val srcFrames = src.samples.size / 2
+        if (srcFrames <= 0) return
+        val count = min(min(maxFrames.toLong(), srcFrames.toLong() * dstRate / src.rate), (dst.size / 2 - at).toLong()).toInt()
+        val step = src.rate.toDouble() / dstRate
+        for (i in 0 until count) {
+            val pos = i * step
+            val i0 = min(pos.toInt(), srcFrames - 1)
+            val i1 = min(i0 + 1, srcFrames - 1)
+            val f = (pos - i0).toFloat()
+            for (c in 0..1) {
+                dst[(at + i) * 2 + c] = (src.samples[i0 * 2 + c] * (1f - f) + src.samples[i1 * 2 + c] * f).toInt().toShort()
+            }
+        }
+    }
+
+    /** Sound for a video with an intro and / or outro: each clip's own sound over its part, [base] over the rest. */
+    private fun attachTimelineAudio(
+        silentVideo: File, outFile: File, intro: EndClip?, outro: EndClip?, spinFrames: Int, base: BaseSound?
+    ): Boolean {
+        val workDir = outFile.parentFile
+        val pcmFile = File(workDir, "pb4u-mix-${UUID.randomUUID()}.raw")
+        return try {
+            val introUs = (intro?.frames ?: 0) * FRAME_US
+            val spinUs = spinFrames * FRAME_US
+            val totalUs = introUs + spinUs + (outro?.frames ?: 0) * FRAME_US
+            val introPcm = clipSound(intro, workDir)
+            val outroPcm = clipSound(outro, workDir)
+            val baseStartUs = if (base?.overClips == true && introPcm == null) 0L else introUs
+            val baseEndUs = if (base?.overClips == true && outroPcm == null) totalUs else introUs + spinUs
+            val basePcm = base?.let {
+                decodeToStereo(
+                    it.source, max(1L, baseEndUs - baseStartUs), it.gain, it.startOffsetUs, it.loop, it.loopStartUs,
+                    it.segmentEndUs, it.dipAtRepeats, true, workDir
+                )
+            }
+            val rate = basePcm?.rate ?: introPcm?.rate ?: outroPcm?.rate ?: return false
+            fun frameAt(us: Long): Int = (us * rate / 1_000_000L).toInt()
+            val mix = ShortArray(frameAt(totalUs) * 2)
+            if (basePcm != null) placeSound(mix, frameAt(baseStartUs), frameAt(baseEndUs - baseStartUs), basePcm, rate)
+            if (introPcm != null) placeSound(mix, 0, frameAt(introUs), introPcm, rate)
+            if (outroPcm != null) placeSound(mix, frameAt(introUs + spinUs), frameAt(totalUs - introUs - spinUs), outroPcm, rate)
+            val bytes = ByteArray(mix.size * 2)
+            ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(mix)
+            pcmFile.writeBytes(bytes)
+            encodeAndMux(silentVideo, pcmFile, rate, 2, outFile)
+        } catch (_: Throwable) {
+            false
+        } finally {
+            try { pcmFile.delete() } catch (_: Exception) { }
         }
     }
 
@@ -1219,7 +1516,8 @@ object SpinRenderer {
         volumeGain: Float,
         loopStartUs: Long = 0L,
         segmentEndUs: Long = Long.MAX_VALUE,
-        dipAtRepeats: Boolean = false
+        dipAtRepeats: Boolean = false,
+        fade: Boolean = true
     ): Int {
         val mime = fmt.getString(MediaFormat.KEY_MIME) ?: return 0
         var sampleRate = max(8000, headerSampleRate)
@@ -1230,8 +1528,8 @@ object SpinRenderer {
         fun sizeForRate(rate: Int) {
             sampleRate = rate
             totalSamplesTarget = max(1L, (targetDurUs * rate) / 1_000_000L)
-            fadeInSamples = if (totalSamplesTarget > rate) (rate * 0.20).toLong() else 0L
-            fadeOutSamples = if (totalSamplesTarget > (rate * 0.8)) {
+            fadeInSamples = if (fade && totalSamplesTarget > rate) (rate * 0.20).toLong() else 0L
+            fadeOutSamples = if (fade && totalSamplesTarget > (rate * 0.8)) {
                 min((rate * 0.6).toLong(), (totalSamplesTarget * 0.15).toLong())
             } else 0L
         }
@@ -1535,6 +1833,20 @@ object SpinRenderer {
         private var revW = 0
         private var revH = 0
 
+        // Intro / outro
+        private var clipTexId = 0
+        private var clipTexture: SurfaceTexture? = null
+        private var clipSurface: Surface? = null
+        private val clipLock = Object()
+        private var clipFrameAvailable = false
+        private val clipStMatrix = FloatArray(16)
+        private var clipProg = 0
+        private var blurProg = 0
+        private var backFbo = 0
+        private var backTex = 0
+        private var backW = 0
+        private var backH = 0
+
         init {
             eglDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
             if (eglDisplay == EGL14.EGL_NO_DISPLAY) throw RuntimeException("Unable to get EGL14 display")
@@ -1775,6 +2087,127 @@ object SpinRenderer {
             EGL14.eglSwapBuffers(eglDisplay, eglSurface)
         }
 
+        /** A fresh surface for each clip, so a late picture from the intro is never taken for the outro's first one. */
+        fun newClipSurface(): Surface {
+            releaseClipSurface()
+            val ids = IntArray(1)
+            GLES20.glGenTextures(1, ids, 0)
+            clipTexId = ids[0]
+            setupOesTex(clipTexId)
+            val st = SurfaceTexture(clipTexId)
+            synchronized(clipLock) { clipFrameAvailable = false }
+            st.setOnFrameAvailableListener({
+                synchronized(clipLock) {
+                    clipFrameAvailable = true
+                    clipLock.notifyAll()
+                }
+            }, Handler(waitThread.looper))
+            clipTexture = st
+            return Surface(st).also { clipSurface = it }
+        }
+
+        fun awaitClipFrame() {
+            val st = clipTexture ?: return
+            synchronized(clipLock) {
+                val deadline = System.currentTimeMillis() + 600L
+                while (!clipFrameAvailable) {
+                    val left = deadline - System.currentTimeMillis()
+                    if (left <= 0) break
+                    clipLock.wait(left)
+                }
+                clipFrameAvailable = false
+            }
+            st.updateTexImage()
+            st.getTransformMatrix(clipStMatrix)
+        }
+
+        private fun releaseClipSurface() {
+            try { clipSurface?.release() } catch (_: Exception) { }
+            try { clipTexture?.release() } catch (_: Exception) { }
+            if (clipTexId != 0) GLES20.glDeleteTextures(1, intArrayOf(clipTexId), 0)
+            clipSurface = null
+            clipTexture = null
+            clipTexId = 0
+        }
+
+        /**
+         * The clip alone, without the look, frame, text or effects of the spin. Nearly the video's shape: it fills. Another shape
+         * (a wide clip in a tall video): all of it over a blurred copy, so a logo or names are never cut off.
+         */
+        fun drawClipToEncoder(rawW: Int, rawH: Int, rotDeg: Int, ptsNs: Long) {
+            if (clipProg == 0) initClipPrograms()
+            val swap = rotDeg == 90 || rotDeg == 270
+            val clipRatio = (if (swap) rawH else rawW).toFloat() / max(1, if (swap) rawW else rawH)
+            val outRatio = outW.toFloat() / outH
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+            GLES20.glViewport(0, 0, outW, outH)
+            if (max(clipRatio / outRatio, outRatio / clipRatio) < 1.12f) {
+                drawClipQuad(rawW, rawH, rotDeg, outW, outH)
+            } else {
+                GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, backFbo)
+                GLES20.glViewport(0, 0, backW, backH)
+                drawClipQuad(rawW, rawH, rotDeg, backW, backH)
+                GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+                GLES20.glViewport(0, 0, outW, outH)
+                drawBlurredBack()
+                val vw = if (clipRatio > outRatio) outW else (outH * clipRatio).roundToInt()
+                val vh = if (clipRatio > outRatio) (outW / clipRatio).roundToInt() else outH
+                GLES20.glViewport((outW - vw) / 2, (outH - vh) / 2, vw, vh)
+                drawClipQuad(rawW, rawH, rotDeg, vw, vh)
+                GLES20.glViewport(0, 0, outW, outH)
+            }
+            EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, ptsNs)
+            EGL14.eglSwapBuffers(eglDisplay, eglSurface)
+        }
+
+        private fun initClipPrograms() {
+            clipProg = linkProgram(VS_CLIP, FS_CLIP)
+            blurProg = linkProgram(VS_CLIP, FS_BACK)
+            if (clipProg == 0 || blurProg == 0) throw IllegalStateException("This device cannot draw intro / outro clips.")
+            backW = max(2, outW / 16)
+            backH = max(2, outH / 16)
+            backTex = allocDynamic2d(backW, backH)
+            val f = IntArray(1)
+            GLES20.glGenFramebuffers(1, f, 0)
+            backFbo = f[0]
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, backFbo)
+            GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, backTex, 0)
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+        }
+
+        private fun drawClipQuad(rawW: Int, rawH: Int, rotDeg: Int, dstW: Int, dstH: Int) {
+            val crop = FloatArray(16)
+            computeCropRotMatrix(rawW, rawH, rotDeg, dstW, dstH, crop)
+            val combined = FloatArray(16)
+            Matrix.multiplyMM(combined, 0, clipStMatrix, 0, crop, 0)
+            GLES20.glUseProgram(clipProg)
+            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(clipProg, "uTexM"), 1, false, combined, 0)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, clipTexId)
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(clipProg, "uTex"), 0)
+            quad(clipProg, uvVideoBuf)
+        }
+
+        private fun drawBlurredBack() {
+            GLES20.glUseProgram(blurProg)
+            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(blurProg, "uTexM"), 1, false, identMatrix, 0)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, backTex)
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(blurProg, "uTex"), 0)
+            GLES20.glUniform2f(GLES20.glGetUniformLocation(blurProg, "uStep"), 1f / backW, 1f / backH)
+            quad(blurProg, uvFboUpBuf)
+        }
+
+        private fun quad(prog: Int, uv: FloatBuffer) {
+            val aPos = GLES20.glGetAttribLocation(prog, "aPos")
+            val aUv = GLES20.glGetAttribLocation(prog, "aUv")
+            GLES20.glEnableVertexAttribArray(aPos)
+            GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 0, posBuf)
+            GLES20.glEnableVertexAttribArray(aUv)
+            GLES20.glVertexAttribPointer(aUv, 2, GLES20.GL_FLOAT, false, 0, uv)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+        }
+
         fun initReverseFbo(w: Int, h: Int) {
             revW = w
             revH = h
@@ -1922,6 +2355,11 @@ object SpinRenderer {
         }
 
         fun release() {
+            try {
+                releaseClipSurface()
+                if (backFbo != 0) GLES20.glDeleteFramebuffers(1, intArrayOf(backFbo), 0)
+                if (backTex != 0) GLES20.glDeleteTextures(1, intArrayOf(backTex), 0)
+            } catch (_: Exception) { }
             try { decoderSurface.release() } catch (_: Exception) { }
             try { surfaceTexture.release() } catch (_: Exception) { }
             try { fxDecoderSurface?.release() } catch (_: Exception) { }
@@ -1986,6 +2424,44 @@ object SpinRenderer {
         }
 
         companion object {
+            private const val VS_CLIP = """
+                attribute vec2 aPos;
+                attribute vec2 aUv;
+                uniform mat4 uTexM;
+                varying vec2 vUv;
+                void main() {
+                    gl_Position = vec4(aPos, 0.0, 1.0);
+                    vUv = (uTexM * vec4(aUv, 0.0, 1.0)).xy;
+                }
+            """
+
+            private const val FS_CLIP = """#extension GL_OES_EGL_image_external : require
+                precision mediump float;
+                uniform samplerExternalOES uTex;
+                varying vec2 vUv;
+                void main() { gl_FragColor = vec4(texture2D(uTex, vUv).rgb, 1.0); }
+            """
+
+            /** A soft, slightly darkened copy from the small picture (25 taps). */
+            private const val FS_BACK = """
+                precision mediump float;
+                uniform sampler2D uTex;
+                uniform vec2 uStep;
+                varying vec2 vUv;
+                void main() {
+                    vec3 sum = vec3(0.0);
+                    float total = 0.0;
+                    for (int x = -2; x <= 2; x++) {
+                        for (int y = -2; y <= 2; y++) {
+                            float w = (3.0 - abs(float(x))) * (3.0 - abs(float(y)));
+                            sum += texture2D(uTex, vUv + vec2(float(x), float(y)) * uStep).rgb * w;
+                            total += w;
+                        }
+                    }
+                    gl_FragColor = vec4(sum / total * 0.65, 1.0);
+                }
+            """
+
             private const val VS_QUAD = """
                 attribute vec2 aPos;
                 attribute vec2 aUv;

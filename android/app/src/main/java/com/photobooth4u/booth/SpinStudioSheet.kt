@@ -48,6 +48,9 @@ class SpinStudioSheet(
         fun onRequestClearPng()
         fun onRequestPickMusic()
         fun onRequestClearMusic()
+        fun onRequestPickEndClip(intro: Boolean)
+        fun onRequestClearEndClip(intro: Boolean)
+        fun endClipLabel(intro: Boolean): String
         fun onRequestCloudSync()
         fun onRequestSavePreset(name: String)
         fun onRequestDeletePreset(preset: SpinSavedPreset)
@@ -1182,6 +1185,44 @@ class SpinStudioSheet(
         }.apply { layoutParams = LinearLayout.LayoutParams(0, px(40), 1f) }
         pickRow.addView(chooseBtn); pickRow.addView(clrBtn)
         contentCol.addView(pickRow)
+
+        contentCol.addView(sectionLabel("🎬 Intro & Outro", 16))
+        contentCol.addView(endClipCard(true))
+        contentCol.addView(endClipCard(false))
+        contentCol.addView(TextView(ctx).apply {
+            text = "A video of 2 to 5 seconds, played before and after every spin. Longer ones use the first 5 seconds. " +
+                "Not used in Laptop Desk mode, where the laptop adds its own."
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#B8B4C2"))
+        })
+    }
+
+    private fun endClipCard(intro: Boolean): LinearLayout {
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = pillBg("#EB24212D", 12, "#3DFFFFFF")
+            setPadding(px(12), px(10), px(10), px(10))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(8) }
+        }
+        card.addView(TextView(ctx).apply {
+            text = callbacks.endClipLabel(intro)
+            textSize = 12.5f
+            setTextColor(Color.WHITE)
+        })
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(8) }
+        }
+        val choose = smallBtn(if (intro) "Choose intro video" else "Choose outro video", "#1F8E4D") {
+            stopMusicPreview()
+            callbacks.onRequestPickEndClip(intro)
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, px(40), 2.2f).apply { rightMargin = px(6) } }
+        val remove = smallBtn("Remove", "#28FFFFFF") {
+            callbacks.onRequestClearEndClip(intro)
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, px(40), 1f) }
+        row.addView(choose); row.addView(remove)
+        card.addView(row)
+        return card
     }
 
     // MARK: - Sub-Widgets & Dialogs

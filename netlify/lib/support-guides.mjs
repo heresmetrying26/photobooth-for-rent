@@ -1954,6 +1954,10 @@ export const LIVE_UI_SECTIONS = [
     ],
     "buttons": [
       "Tick all layouts",
+      "Follow the screen",
+      "Side by side",
+      "Top to bottom",
+      "Grid",
       "+ Add box",
       "+ Add circle",
       "✓ Done",

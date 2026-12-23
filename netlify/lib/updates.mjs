@@ -557,6 +557,15 @@ export const NOTES = [
     ]
   },
   {
+    date: '2026-12-23', title: 'Guest choices now follow how the screen is turned', for: ['website', 'android', 'ipad'],
+    items: [
+      '📱 With the tablet upright, the choices your guests see now go from top to bottom, with small up and down arrows. Turned sideways, they sit side by side with left and right arrows.',
+      '⚙️ Prefer one way all the time? In Setup, Layout, under How guests see the choices, pick Side by side or Top to bottom. Follow the screen is the starting choice.',
+      '🔲 New choice: Grid fits several designs on each row, and guests move up and down to see more.',
+      '💻 This is on the website, and on iPad and Android tablets when they are online. The Laptop app and offline tablets get it in a later app update.'
+    ]
+  },
+  {
     date: '2026-12-23', title: 'Offer guests only your own frames', for: ['website', 'android', 'ipad'],
     items: [
       '🖼️ With Let guests choose layout on, you can now untick every ready layout, including Classic strip. Tick only your own frames and guests choose straight from them, one card for each.',

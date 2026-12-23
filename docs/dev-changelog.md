@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - Guest picker direction: follow the screen, side by side, top to bottom, or grid
+
+- `guestChoiceDir` ('auto' | 'row' | 'column' | 'grid'; grid adds `.pick-wrap` on top of `.pick-vert`), Setup > Layout `#pickDirTabs`, saved as `choiceDir` only when not 'auto'.
+- `pickDirSync()` puts `.pick-vert` on `#pickOverlay`; 'auto' means column when the overlay is taller than wide (ResizeObserver handles rotation).
+- Behaviour change: upright screens used to show one row; they now show one column unless "Side by side" is picked.
+- Not changed: the second-monitor guest screen (`.pkg`) and the Tablet Bridge guest page keep their own layout.
+
 ## 2026-12-23 - iPhone GoPro merged into main, not released
 
 - Code is in main; no released iPhone or iPad app has it yet (1.1.125 and 360 Arm Cam 1.0.16 are built without it).

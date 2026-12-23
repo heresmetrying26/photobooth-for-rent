@@ -6,6 +6,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ## 2026-12-23 - 360 Arm Cam Android 1.0.17 (`spinarm-android-v1.0.17`): live GoPro picture during the recording, HERO12 and newer (NOT tested on a tablet or a GoPro)
 
+- **Built from branch `gopro-live-rec` (e060c5f8), not from main:** the slow motion and bitrate changes of 2026-12-23 are on main but are NOT in this version (untested, waiting for the owner).
 - **Why:** the owner wants clients to see the live picture while the arm turns. Up to 1.0.16 the 360 screen used webcam mode over USB, which cannot run during a recording.
 - **Now:** the 360 screen sets `GoProCamera.liveWhileRecording`; on a HERO12 or newer over USB the picture is the viewfinder stream (`/gopro/camera/stream/start`), which is left on during `movieStart` / `movieStop` / the copy. HERO10, HERO11 and the booth page keep webcam mode.
 - **Sources:** Open GoPro docs, stream table: record while streaming "Hero 12 and later"; gopro_ros2 README: verified on a HERO13 over USB, 1080p HEVC; OpenGoPro #352 / #228: HERO11 Mini and HERO10 stop the stream at shutter start.
@@ -14,6 +15,21 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **A picture that arrives upright (taller than wide)** is not turned 90 / 270, same rule as for the clip.
 - **Checked:** `GoProCamera` / `GoProStream` compiled with small stand-ins for the Android classes and run against `scripts/test-gopro-live/gopro.py`, a pretend GoPro (HTTP + live MPEG-TS): HERO12 normal, in Photo mode, stream stops at the start, stream stops at the end, shutter refused with the stream on, no viewfinder picture; HERO11. Every clip was saved. It found two faults, fixed: the picture stood still after a recording when the camera ends the stream there, and a picture start waiting for the lock could run during a recording.
 - **Unknown:** HERO12 at 1080p120 with the stream on; HERO13 HEVC decode load on weak tablets; packet loss while the clip is copied over the same cable. Diagnostics logs the picture kind, the pictures per recording and the longest stop.
+
+## 2026-12-23 - 360: slow only a short highlight (Android, iPad, laptop; not released, NOT tested on a device)
+
+- Rule asked for: every normal or fast part of the video is longer than the slow part.
+- Slow slice is now 10% of the recording (was the whole clip for Classic and Super, 50-72% for fsf / ramp / fast-then-slow). Classic 10 s recording: 20 s video -> 11 s; fsf and ramp 6.5 s; Super 13 s.
+- Laptop: the built-in speed lists (super, fsf, fastslow, roller) use uneven parts (STYLE_PARTS in spin.mjs), so saved looks change too. Custom speeds are still equal parts.
+- The chosen video length only shortens now; it no longer adds slow motion (including the Roller's reverse pass).
+- Mobile Boomerang is never slower than 1.15x its natural length.
+- Original speed is unchanged.
+
+## 2026-12-23 - 360: less extreme slow motion and smaller videos (Android + iOS; not released, NOT tested on a device)
+
+- **Speed:** built-in slow sections are now 0.5x (were 0.32x-0.45x). The chosen video length no longer stretches them below 0.5x (floor was 0.2x) and no longer eases the fast parts, so a short spin gives a video shorter than the chosen length.
+- **Unchanged:** Super Slow (0.25x) and custom speeds the operator picks. Laptop/web editor.
+- **Size:** video bitrate 1080p 7.5 -> 5 Mbps, 720p 4-4.2 -> 2.8 Mbps, 540p 2.2-2.4 -> 1.6 Mbps (long clips lower).
 
 ## 2026-12-23 - iOS Sharing Station: the next video waits (360 Arm Cam iOS 1.0.15; NOT tested on an iPhone or iPad)
 

@@ -389,9 +389,9 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
             lock.unlock()
             return finished(item.code, ok: true)
         }
-        let body = uploadBody(file: small.url, item: item, ticket: t.value)
+        let written = uploadBody(file: small.url, item: item, ticket: t.value)
         if small.temporary { try? FileManager.default.removeItem(at: small.url) }
-        guard let body = body else {
+        guard let body = written else {
             setProblem("The phone is almost full, so videos cannot be sent. Free some space.")
             return finished(item.code, ok: false)
         }
@@ -615,9 +615,9 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         lock.lock()
-        let up = uploads.removeValue(forKey: task.taskIdentifier)
+        let ended = uploads.removeValue(forKey: task.taskIdentifier)
         lock.unlock()
-        guard let up = up else { return }
+        guard let up = ended else { return }
         try? FileManager.default.removeItem(at: up.body)
         let status = error == nil ? ((task.response as? HTTPURLResponse)?.statusCode ?? 0) : 0
         up.finish(error == nil ? up.data : nil, status)

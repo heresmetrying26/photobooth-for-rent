@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.203', date: '2026-12-23' },
   { version: '1.1.201', date: '2026-12-23' },
   { version: '1.1.200', date: '2026-12-22' },
   { version: '1.1.199', date: '2026-12-21' },
@@ -313,7 +314,7 @@ export const APP = APP_RELEASES[0];
 export const WINDOWS_ONLY_APP_RELEASES = [
   { version: '1.1.133', date: '2026-11-30', tag: 'desktop-v1.1.133' }
 ];
-export const HELPER = { version: '1.1.38', date: '2026-12-15' };
+export const HELPER = { version: '1.1.39', date: '2026-12-23' };
 // The newest Android tablet app (tag android-v<version> on GitHub). Tablets ask /api/updates at launch and
 // offer to download it when theirs is older. Hosted directly on Netlify CDN for fast, reliable delivery.
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
@@ -493,11 +494,47 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-23', title: 'Laptop app 1.1.202: choose how guests see the choices', for: ['app'], app: '1.1.202',
+    date: '2026-12-23', title: 'Laptop app 1.1.203: bigger filters that stay open, and choose how guests see the choices', for: ['app'], app: '1.1.203',
     items: [
+      '🎨 New: bigger filters. In Setup, Extras, Decorations, Filter, pick a Filter size, or drag it with Resize on the guest screen.',
+      '📌 The filters now stay open on the Are you ready screen, so guests can pick one without tapping Filters first. Switch off Keep filters open if you prefer the button.',
+      '🖥️ The second screen and a bridge tablet follow the same size and keep open settings when Let guests choose a look is on.',
       '📱 New: choose how guests see the choices. In Setup, Layout, under How guests see the choices, pick Follow the screen, Side by side, Top to bottom or Grid.',
       '↕️ Follow the screen is the starting choice: upright screens show the choices from top to bottom, and sideways screens show them side by side, with small arrows pointing the same way.',
       '🔲 Grid fits several designs on each row.',
+      '🧪 Please check the guest screen before an event.'
+    ]
+  },
+  {
+    date: '2026-12-23', title: 'Android 1.2.123: bigger filters that stay open', for: ['android'], android: '1.2.123',
+    items: [
+      '🎨 New: bigger filters. In Setup, Extras, Decorations, Filter, pick a Filter size, or drag it with Resize on the guest screen.',
+      '📌 The filters now stay open on the Are you ready screen, so guests can pick one without tapping Filters first. Switch off Keep filters open if you prefer the button.',
+      '🧪 Please check the guest screen before an event.'
+    ]
+  },
+  {
+    date: '2026-12-23', title: 'iPad & iPhone 1.1.127: bigger filters that stay open', for: ['ipad'], ipad: '1.1.127',
+    items: [
+      '🎨 New: bigger filters. In Setup, Extras, Decorations, Filter, pick a Filter size, or drag it with Resize on the guest screen.',
+      '📌 The filters now stay open on the Are you ready screen, so guests can pick one without tapping Filters first. Switch off Keep filters open if you prefer the button.',
+      '🧪 Please check the guest screen before an event.'
+    ]
+  },
+  {
+    date: '2026-12-23', title: 'Print Helper 1.1.39: a bridge tablet follows your filter settings', for: ['helper'], helper: '1.1.39',
+    items: [
+      '📱 If you use a tablet as a bridge from the website, its filter buttons now follow Filter size and Keep filters open. Download the new Print Helper to get this.',
+      '🔌 The bridge tablet also reconnects and holds its connection better.',
+      '🧪 Please test the tablet before an event.'
+    ]
+  },
+  {
+    date: '2026-12-23', title: 'Website: bigger filters that stay open', for: ['website'],
+    items: [
+      '🎨 New: bigger filters. In Setup, Extras, Decorations, Filter, pick a Filter size, or drag it with Resize on the guest screen.',
+      '📌 The filters now stay open on the Are you ready screen, so guests can pick one without tapping Filters first. Switch off Keep filters open if you prefer the button.',
+      '🖥️ The second screen and a bridge tablet follow the same size and keep open settings when Let guests choose a look is on.',
       '🧪 Please check the guest screen before an event.'
     ]
   },

@@ -4,6 +4,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - Releases: Desktop 1.1.203, Android 1.2.123, iPad & iPhone 1.1.127, Print Helper 1.1.39
+
+- Owner asked for a new version on all devices with the filter box changes (`--ui-filter-scale`, `pb_ui_filter_scale`, `pb_ui_filters_open`, on by default).
+- Second screen (`GUEST_HTML`) and tablet page (`desktop/lib/guest-bridge.mjs`) follow both settings; state adds `ui.filter` and `looksPinned`.
+- Includes the 1.1.202 release commit, which was never merged to main. Desktop 1.1.202 only has a Windows installer (no Mac runner), so its note is folded into 1.1.203.
+- Print Helper 1.1.39 also carries the tablet bridge hardening and auto-reconnect made after 1.1.38.
+- Not tried on a real second monitor, tablet bridge, iPad or Android device.
+
+---
+
 ## 2026-12-23 - Releases: Desktop 1.1.202, Android 1.2.122, iPad & iPhone 1.1.126
 
 - Owner asked for the guest choice direction options on all devices. Built from main.

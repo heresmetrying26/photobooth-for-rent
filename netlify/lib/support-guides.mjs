@@ -2809,6 +2809,8 @@ export const LIVE_UI_SECTIONS = [
       "↗ Pop Out",
       "🔗 Focus Booth",
       "Got it",
+      "📸 Take photo",
+      "⚙ Camera & printer setup",
       "+ Add photos",
       "🖼️ Template: Solo",
       "⚡ Auto: OFF",
@@ -2845,9 +2847,7 @@ export const LIVE_UI_SECTIONS = [
       "👁 Preview",
       "📸 Different photos",
       "🔁 Repeat 1 photo",
-      "+ New template",
-      "🎨 Customize in Template Maker",
-      "📥 Done — Go to Queue →"
+      "+ New template"
     ]
   },
   {

@@ -45,6 +45,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const BUILD = join(HERE, 'build');
 const PAGES = join(HERE, 'pages');
 const ORIGIN = 'app://booth';
+// The separate "photobooth4u Photoman" build (photoman.config.cjs gives it its own name, so its own settings and licence folder).
+const PHOTOMAN_APP = /photoman/i.test(app.getName());
+const APP_TITLE = PHOTOMAN_APP ? 'photobooth4u Photoman' : 'photobooth4u';
+const START_URL = ORIGIN + (PHOTOMAN_APP ? '/?app=photoman' : '/');
 const VERSION = app.getVersion();
 const IS_WIN_STORE = process.platform === 'win32' && !!process.windowsStore;
 const KEY_A = 'pb4u·desk·7f3c1e9a';
@@ -486,7 +490,7 @@ function cleanupForExit() {
   try { L.touchClock(); } catch { /* ignore */ }
 }
 
-function attachStabilityWatchdogs(targetWin, { primary = false, reloadUrl = ORIGIN + '/' } = {}) {
+function attachStabilityWatchdogs(targetWin, { primary = false, reloadUrl = START_URL } = {}) {
   let unrespTimer = null;
   let reloadHits = [];
   const allowReload = (maxCount, windowMs) => {
@@ -574,7 +578,7 @@ function createWindow() {
   if (!SAFE_GFX) markStartupBegin(dataDir());
   win = new BrowserWindow({
     width: 1366, height: 860, minWidth: 900, minHeight: 600, show: false, backgroundColor: '#F5F1EA',
-    title: 'photobooth4u', icon: existsSync(join(HERE, 'resources', 'icon.png')) ? join(HERE, 'resources', 'icon.png') : undefined,
+    title: APP_TITLE, icon: existsSync(join(HERE, 'resources', 'icon.png')) ? join(HERE, 'resources', 'icon.png') : undefined,
     autoHideMenuBar: true,
     webPreferences: { preload: join(HERE, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false }
   });
@@ -597,13 +601,13 @@ function createWindow() {
     }, 5000);
     if (t.unref) t.unref();
   });
-  attachStabilityWatchdogs(win, { primary: true, reloadUrl: ORIGIN + '/' });
+  attachStabilityWatchdogs(win, { primary: true, reloadUrl: START_URL });
   wireContents(win.webContents);
   // Windows is signing out or shutting down / restarting on purpose: that is not a crash, so the next start must not count it.
   win.on('session-end', () => { sessionEnding = true; try { markRunClean(dataDir()); } catch { /* ignore */ } });
   win.on('query-session-end', () => { sessionEnding = true; });   // Windows is shutting down: never hold that for the update question
   win.on('close', (e) => { if (holdCloseForUpdate()) e.preventDefault(); });
-  win.loadURL(ORIGIN + '/');
+  win.loadURL(START_URL);
   win.on('closed', () => {
     clearTimeout(showFallback);
     markStartupReady(dataDir());
@@ -1208,7 +1212,7 @@ function wireIpc() {
   ipcMain.handle('pb4u:usbScan', async () => { try { return await scanUsb(); } catch { return { ok: false, mac: false, count: 0, cameras: [] }; } });
   // Updates (see lib/updater.mjs)
   ipcMain.handle('pb4u:update', () => U.info());
-  ipcMain.handle('pb4u:updateCheck', () => U.check());
+  ipcMain.handle('pb4u:updateCheck', () => (PHOTOMAN_APP ? U.info() : U.check()));
   ipcMain.handle('pb4u:updateDownload', () => U.download());
   ipcMain.handle('pb4u:updateOpen', () => U.openDownloaded());
   ipcMain.handle('pb4u:updateInstall', () => U.installNow());
@@ -1316,7 +1320,7 @@ app.whenReady().then(async () => {
   });
   try { setBoothHtml(decryptBooth()); } catch (e) { console.error('booth', e); dialog.showErrorBox('photobooth4u', 'This copy of the app is damaged. Please download it again.'); app.quit(); return; }
   initPhotos({
-    root: settings.photos || join(app.getPath('pictures'), 'photobooth4u'), dataDir: dataDir(),
+    root: settings.photos || join(app.getPath('pictures'), APP_TITLE), dataDir: dataDir(),
     makeThumb: async (f) => { if (/\.(mp4|m4v|mov|webm)$/i.test(f)) return SPIN.videoPoster(f, 360); const im = nativeImage.createFromPath(f); if (im.isEmpty()) return null; const s = im.getSize(); return im.resize(s.width > s.height ? { height: 360, quality: 'good' } : { width: 360, quality: 'good' }).toJPEG(72); }
   });
   setSpinDir(settings.spinDir || null);
@@ -1451,7 +1455,7 @@ app.whenReady().then(async () => {
   blocker = powerSaveBlocker.start('prevent-display-sleep');
   // Renew / pick up Admin changes in the background, and keep the clock check fresh.
   checkinNow(true).catch(() => { });                      // every start-up, when online
-  U.initUpdater({
+  if (!PHOTOMAN_APP) U.initUpdater({
     server: L.SERVER, version: VERSION, log: (m) => { console.log('[update] ' + m); writeCamLogAsync('[update] ' + m); },
     notify: (i) => { broadcastWin('pb4u:update', i); },
     beforeInstall: () => {

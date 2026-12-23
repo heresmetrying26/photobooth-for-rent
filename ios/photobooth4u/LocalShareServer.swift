@@ -44,6 +44,8 @@ class LocalShareServer {
     private let acceptQueue = DispatchQueue(label: "com.photobooth4u.shareserver.accept", qos: .userInitiated, attributes: .concurrent)
     private let clientQueue = DispatchQueue(label: "com.photobooth4u.shareserver.client", qos: .userInitiated, attributes: .concurrent)
     private let connLimit = DispatchSemaphore(value: 32)
+    private let roveLock = NSLock()
+    private var roveRecent: [String: (name: String, at: Date)] = [:]
 
     func start() -> UInt16 {
         serverLock.lock()
@@ -257,7 +259,9 @@ class LocalShareServer {
 
         var rangeHeader: String? = nil
         var contentLength: Int = 0
-        for h in reqLines.dropFirst() where !h.isEmpty {
+        var roveId = ""
+        for h in reqLines.dropFirst() {
+            if h.isEmpty { break }   // the body starts here
             if let colon = h.firstIndex(of: ":") {
                 let k = h[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
                 let v = h[h.index(after: colon)...].trimmingCharacters(in: .whitespaces)
@@ -265,6 +269,8 @@ class LocalShareServer {
                     rangeHeader = v
                 } else if k == "content-length" {
                     contentLength = Int(v) ?? 0
+                } else if k == "x-rove-id" {
+                    roveId = v
                 }
             }
         }
@@ -274,6 +280,11 @@ class LocalShareServer {
         let comps = rawTarget.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
         let path = String(comps[0])
         let query = comps.count > 1 ? String(comps[1]) : ""
+
+        if path.hasPrefix("/send/") {
+            handleRove(sock: sock, method: method, path: path, query: query, initial: reqBytes, contentLength: contentLength, headerId: roveId)
+            return
+        }
 
         if method == "POST" && path == "/station-mail" {
             let bodyData = readHttpBody(sock: sock, initialData: reqBytes, contentLength: contentLength)
@@ -287,6 +298,88 @@ class LocalShareServer {
         }
 
         route(sock: sock, path: path, query: query, rangeHeader: rangeHeader, headOnly: method == "HEAD")
+    }
+
+    // /send/<token>/photos = upload page; /hello = connection check; POST /photo?name=...&id=... = one photo.
+    private func handleRove(sock: Int32, method: String, path: String, query: String, initial: Data, contentLength: Int, headerId: String) {
+        let c = path.split(separator: "/").map(String.init)
+        func json(_ status: Int, _ obj: [String: Any]) {
+            let d = (try? JSONSerialization.data(withJSONObject: obj)) ?? Data()
+            sendResponse(sock, status: status, type: "application/json; charset=utf-8", body: d)
+        }
+        guard c.count == 3, c[1] == PBLocal.shared.roveToken else {
+            sendResponse(sock, status: 404, type: "text/plain", body: Data("Not found".utf8))
+            return
+        }
+        let get = method == "GET" || method == "HEAD"
+        if c[2] == "photos" && get {
+            guard let url = Bundle.main.url(forResource: "rove", withExtension: "html"), let html = try? Data(contentsOf: url) else {
+                sendResponse(sock, status: 404, type: "text/plain", body: Data("Page missing".utf8))
+                return
+            }
+            sendResponse(sock, status: 200, type: "text/html; charset=utf-8", body: html, headOnly: method == "HEAD")
+            return
+        }
+        if c[2] == "hello" && get {
+            json(200, ["ok": true, "app": "photobooth4u", "kind": "tablet"])
+            return
+        }
+        guard c[2] == "photo", method == "POST" else {
+            sendResponse(sock, status: 404, type: "text/plain", body: Data("Not found".utf8))
+            return
+        }
+        guard contentLength > 0, contentLength <= PBLocal.roveMax else {
+            json(413, ["ok": false, "error": "Too big"])
+            return
+        }
+        var params: [String: String] = [:]
+        for pair in query.split(separator: "&") {
+            let kv = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            if kv.count == 2 { params[kv[0]] = kv[1].removingPercentEncoding ?? kv[1] }
+        }
+        let id = String((headerId.isEmpty ? (params["id"] ?? "") : headerId).prefix(120))
+
+        // Stream the photo to a hidden file, then rename it: the desk never sees half a photo.
+        let name = PBLocal.shared.roveNewName(params["name"] ?? "")
+        let part = PBLocal.shared.roveDir.appendingPathComponent(".\(name).part")
+        guard FileManager.default.createFile(atPath: part.path, contents: nil), let fh = try? FileHandle(forWritingTo: part) else {
+            json(500, ["ok": false, "error": "Could not save"])
+            return
+        }
+        var left = contentLength
+        var ok = true
+        if let sep = initial.range(of: Data("\r\n\r\n".utf8)) {
+            let early = Data(initial[sep.upperBound...].prefix(left))
+            ok = (try? fh.write(contentsOf: early)) != nil
+            left -= early.count
+        }
+        var buf = [UInt8](repeating: 0, count: 65536)
+        while ok && left > 0 {
+            let n = read(sock, &buf, min(buf.count, left))
+            if n <= 0 { ok = false; break }
+            ok = (try? fh.write(contentsOf: Data(buf[0..<n]))) != nil
+            left -= n
+        }
+        try? fh.close()
+
+        roveLock.lock()
+        defer { roveLock.unlock() }
+        // The phone sends a photo again when it did not hear the answer: keep only the first copy.
+        if ok, !id.isEmpty, let prev = roveRecent[id], Date().timeIntervalSince(prev.at) < 30 * 60 {
+            try? FileManager.default.removeItem(at: part)
+            json(200, ["ok": true, "name": prev.name, "duplicate": true])
+            return
+        }
+        guard ok, (try? FileManager.default.moveItem(at: part, to: PBLocal.shared.roveDir.appendingPathComponent(name))) != nil else {
+            try? FileManager.default.removeItem(at: part)
+            json(500, ["ok": false, "error": "Could not save"])
+            return
+        }
+        if !id.isEmpty {
+            if roveRecent.count > 500 { roveRecent.removeAll() }
+            roveRecent[id] = (name, Date())
+        }
+        json(200, ["ok": true, "name": name])
     }
 
     private func readHttpBody(sock: Int32, initialData: Data, contentLength: Int) -> Data {
@@ -907,6 +1000,7 @@ class LocalShareServer {
         case 206: reason = "Partial Content"
         case 404: reason = "Not Found"
         case 405: reason = "Method Not Allowed"
+        case 413: reason = "Too Large"
         default: reason = "Error"
         }
         let extra = extraHeaders.isEmpty ? "" : (extraHeaders.joined(separator: "\r\n") + "\r\n")

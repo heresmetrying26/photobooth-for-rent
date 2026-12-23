@@ -30,6 +30,7 @@
 		100100012CE8000100000008 /* AppLicence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000008 /* AppLicence.swift */; };
 		100100012CE8000100000009 /* booth.html in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000009 /* booth.html */; };
 		100100012CE8000100000026 /* station.html in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000026 /* station.html */; };
+		1001000A2CE80001000000A1 /* rove.html in Resources */ = {isa = PBXBuildFile; fileRef = 2001000A2CE80001000000A1 /* rove.html */; };
 		100100012CE8000100000027 /* qr.js in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000027 /* qr.js */; };
 		100100012CE8000100000028 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000028 /* Assets.xcassets */; };
 		100100012CE8000100000035 /* spin-presets.json in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000035 /* spin-presets.json */; };
@@ -58,6 +59,7 @@
 		100300012CE8000100000008 /* PBLocal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000006 /* PBLocal.swift */; };
 		100300012CE8000100000009 /* AppLicence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000008 /* AppLicence.swift */; };
 		100300012CE8000100000010 /* station.html in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000026 /* station.html */; };
+		1003000A2CE80001000000A1 /* rove.html in Resources */ = {isa = PBXBuildFile; fileRef = 2001000A2CE80001000000A1 /* rove.html */; };
 		100300012CE8000100000011 /* qr.js in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000027 /* qr.js */; };
 		100300012CE8000100000012 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200300012CE8000100000005 /* Assets.xcassets */; };
 		100300012CE8000100000013 /* SpinPresetCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000030 /* SpinPresetCatalog.swift */; };
@@ -100,6 +102,7 @@
 		200100012CE8000100000008 /* AppLicence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLicence.swift; sourceTree = "<group>"; };
 		200100012CE8000100000009 /* booth.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = booth.html; sourceTree = "<group>"; };
 		200100012CE8000100000026 /* station.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = station.html; sourceTree = "<group>"; };
+		2001000A2CE80001000000A1 /* rove.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = rove.html; sourceTree = "<group>"; };
 		200100012CE8000100000027 /* qr.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = qr.js; sourceTree = "<group>"; };
 		200100012CE8000100000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		200100012CE8000100000028 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -180,6 +183,7 @@
 				200100012CE8000100000008 /* AppLicence.swift */,
 				200100012CE8000100000009 /* booth.html */,
 				200100012CE8000100000026 /* station.html */,
+				2001000A2CE80001000000A1 /* rove.html */,
 				200100012CE8000100000027 /* qr.js */,
 				200100012CE8000100000035 /* spin-presets.json */,
 				200100012CE8000100000036 /* Fonts */,
@@ -330,6 +334,7 @@
 			files = (
 				100100012CE8000100000009 /* booth.html in Resources */,
 				100100012CE8000100000026 /* station.html in Resources */,
+				1001000A2CE80001000000A1 /* rove.html in Resources */,
 				100100012CE8000100000027 /* qr.js in Resources */,
 				100100012CE8000100000028 /* Assets.xcassets in Resources */,
 				100100012CE8000100000035 /* spin-presets.json in Resources */,
@@ -350,6 +355,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				100300012CE8000100000010 /* station.html in Resources */,
+				1003000A2CE80001000000A1 /* rove.html in Resources */,
 				100300012CE8000100000011 /* qr.js in Resources */,
 				100300012CE8000100000012 /* Assets.xcassets in Resources */,
 				100300012CE8000100000018 /* spin-presets.json in Resources */,

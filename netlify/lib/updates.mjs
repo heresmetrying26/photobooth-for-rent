@@ -495,15 +495,26 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-24', title: '360 Arm Cam 1.0.18 for iPhone: Online mode, so guests can open their QR with their own data', for: ['ipad'],
+    date: '2026-12-24', title: '360 Arm Cam 1.0.18 for iPhone and iPad: Online mode, so guests can open their QR with their own data', for: ['ipad'],
     items: [
-      '☁️ New: Online mode. Turn it on or off in 360 Settings. When it is on, your guests open their QR with their own mobile data on any phone, iPhone or Android, with no Wi-Fi to join.',
+      '☁️ New: Online mode, in 360 Settings. When it is on, guests open their QR with their own mobile data on any phone, iPhone or Android, with no Wi-Fi to join. Turn it off any time to go back to the booth Wi-Fi.',
       '⚡ The QR shows right away, before the video has finished sending. Guests can scan and go: their video opens on the same page by itself when it arrives.',
-      '📶 Lost signal? Videos wait on the phone and are sent by themselves when the internet is back. Keep the app open until the cloud on the camera screen shows no number.',
-      '📱 It uses the internet of the phone that records: about 10 MB for a 20-second video, or about 17 MB in 1080p. Videos stay online for 7 days.',
-      '⬜ When there is no Wi-Fi and Online mode is off, the QR box now tells you what to do instead of staying white.',
+      '📶 Lost signal? Videos wait on the device and are sent by themselves when the internet is back. Keep the app open until the cloud on the camera screen shows no number.',
+      '📱 It uses the internet of the device that records: about 10 MB for a 20-second video. Videos stay online for 7 days.',
+      '⬜ When there is no QR to show yet, the white box now tells you what to do instead of staying empty.',
       '🧪 Online mode is new. Please record a test video and scan it with a phone on its own mobile data before an event.',
       '📲 To get it, install it over your current 360 Arm Cam with Sideloadly and the same Apple ID.'
+    ]
+  },
+  {
+    date: '2026-12-24', title: '360 Arm Cam 1.0.20 for Android: Online mode, so guests can open their QR with their own data', for: ['android'],
+    items: [
+      '☁️ New: Online mode, in 360 Settings. When it is on, guests open their QR with their own mobile data on any phone, iPhone or Android, with no Wi-Fi to join. Turn it off any time to go back to the booth Wi-Fi.',
+      '⚡ The QR shows right away, before the video has finished sending. Guests can scan and go: their video opens on the same page by itself when it arrives.',
+      '📶 Lost signal? Videos wait on the device and are sent by themselves when the internet is back. Keep the app open until the cloud on the camera screen shows no number.',
+      '📱 It uses the internet of the device that records: about 10 MB for a 20-second video. Videos stay online for 7 days.',
+      '⬜ When there is no QR to show yet, the white box now tells you what to do instead of staying empty.',
+      '🧪 Online mode is new. Please record a test video and scan it with a phone on its own mobile data before an event.'
     ]
   },
   {

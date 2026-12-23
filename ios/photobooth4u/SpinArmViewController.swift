@@ -4075,7 +4075,7 @@ final class SpinArmViewController: UIViewController,
 
     // MARK: - Online mode
 
-    private static let onlineNoteText = "On: videos go to your online gallery by themselves, and guests open their QR with their own mobile data. No Wi-Fi needed. It uses this phone's internet: about 10 MB for a 20-second video (17 MB in 1080p). Videos stay online for 7 days. Off: guests need the booth Wi-Fi."
+    private static let onlineNoteText = "On: videos go to your online gallery by themselves, and guests open their QR with their own mobile data. No Wi-Fi needed. It uses this phone's internet: about 10 MB for a 20-second video. Videos stay online for 7 days. Off: guests need the booth Wi-Fi."
 
     @objc private func didToggleOnline() {
         SpinOnline.shared.enabled = onlineSwitch.isOn

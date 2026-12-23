@@ -231,8 +231,9 @@ assert.ok(!/uploadClipInBackground|onlineUrls/.test(kArm + kQs + kPbl), 'Android
 assert.match(arm, /headerRow, note, modeSeg, onlineStack, standaloneSettingsStack/); assert.match(kArm, /body\.addView\(buildOnlineSettings\(\)\)/);
 assert.match(arm, /onlineSwitch\.isEnabled = mode == \.both/); assert.match(kArm, /onlineSwitch\.isEnabled = mode == SpinOnline\.Mode\.BOTH/);
 ok('Online mode is a switch in 360 Settings on both, locked when Admin decided');
-assert.ok(arm.indexOf('SpinOnline.shared.add(slug: saved.slug, filename: saved.filename, title: saved.eventTitle)     //') < arm.indexOf('        presentQuickShare(share)\n    }'));
-assert.ok(kArm.indexOf('SpinOnline.add(saved.slug, saved.filename, saved.eventTitle)') < kArm.indexOf('        openQuickShare(share)\n    }'));
+// queued in the same function, before the QR screen opens
+assert.match(arm, /SpinOnline\.shared\.add\(slug: saved\.slug, filename: saved\.filename, title: saved\.eventTitle\)[^\n]*before the QR is drawn(?:(?!\n    \}\n)[\s\S])*presentQuickShare\(share\)\n    \}/);
+assert.match(kArm, /SpinOnline\.add\(saved\.slug, saved\.filename, saved\.eventTitle\)(?:(?!\n    \}\n)[\s\S])*openQuickShare\(share\)\n    \}/);
 for (const src of [qs, kQs]) assert.match(src, /No QR yet/);
 assert.match(arm, /stationEmptyLabel\.text = "No QR yet/); assert.match(kArm, /text = "No QR yet/);
 ok('the video is queued before its QR is drawn, and an empty QR box always holds words');

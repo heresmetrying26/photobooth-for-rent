@@ -86,13 +86,13 @@ const sQS = read('ios/photobooth4u/SpinQuickShareViewController.swift');
 check('iOS: the setting is stored and defaults to one QR per video',
   /var spinQrWholeEvent: Bool \{\s*get \{ UserDefaults\.standard\.bool\(forKey: "pb4u_spin_qr_whole_event"\) \}/.test(sPBL));
 check('iOS: event links are the event page and the online gallery',
-  /"\\\(lan\)\/e\/\\\(slug\)\/"/.test(sPBL) && /\\\(AppLicence\.serverUrl\)\/g\/\\\(folder\)/.test(sPBL));
+  /"\\\(lan\)\/e\/\\\(slug\)\/"/.test(sPBL) && /return \(local, SpinOnline\.shared\.eventLink\(\)\)/.test(sPBL) && /\\\(AppLicence\.serverUrl\)\/g\/\\\(id\)/.test(read('ios/photobooth4u/SpinOnline.swift')));
 check('iOS: station feed carries eventQr', /jsonObj\["eventQr"\]/.test(sLSS) && /"on": PBLocal\.shared\.spinQrWholeEvent/.test(sLSS));
 check('iOS: QR screen gets the event link and wholeEvent in whole-event mode',
   /localPageURL: wholeEvent \? eventLinks\.local/.test(sArm) && /wholeEvent: wholeEvent\s*\n\s*\)/.test(sArm));
 check('iOS: Settings has the Guest QR control wired to didChangeQrMode',
   /UISegmentedControl\(items: \["One per video", "Whole event"\]\)/.test(sArm) && /#selector\(didChangeQrMode\(_:\)\)/.test(sArm) && /qrModeStack, eventVideosBtn/.test(sArm));
-check('iOS: the QR screen ignores this video\'s cloud link in whole-event mode', /if wholeEvent \{ return \}/.test(sQS));
+check('iOS: the QR screen ignores this video\'s cloud link in whole-event mode', /if wholeEvent \{ return PBLocal\.shared\.spinEventLinks\(slug: share\.slug\) \}/.test(sArm) && /onlineShareURL = online\n/.test(sQS));
 
 // ---- Android ----
 const kPBL = read('android/app/src/main/java/com/photobooth4u/booth/PBLocal.kt');
@@ -102,13 +102,13 @@ const kQS = read('android/app/src/main/java/com/photobooth4u/booth/SpinQuickShar
 check('Android: the setting is stored and defaults to one QR per video',
   /var spinQrWholeEvent: Boolean/.test(kPBL) && /getBoolean\("whole_event", false\)/.test(kPBL));
 check('Android: event links are the event page and the online gallery',
-  /"\$lan\/e\/\$slug\/"/.test(kPBL) && /\$\{AppLicence\.SERVER\}\/g\/\$folder/.test(kPBL));
+  /"\$lan\/e\/\$slug\/"/.test(kPBL) && /return local to SpinOnline\.eventLink\(\)/.test(kPBL) && /\$\{AppLicence\.SERVER\}\/g\/\$id/.test(read('android/app/src/main/java/com/photobooth4u/booth/SpinOnline.kt')));
 check('Android: station feed carries eventQr', /put\("eventQr"/.test(kLSS) && /\.put\("on", store\.spinQrWholeEvent\)/.test(kLSS));
 check('Android: QR screen gets the event link and the flag in whole-event mode',
   /EXTRA_WHOLE_EVENT, wholeEvent/.test(kArm) && /if \(wholeEvent\) eventLinks\.first/.test(kArm) && /if \(wholeEvent\) eventLinks\.second/.test(kArm));
 check('Android: Settings has the Guest QR switch', /Guest QR: one for the whole event/.test(kArm) && /store\.spinQrWholeEvent = c/.test(kArm));
 check('Android: this video\'s cloud link does not replace the event QR, and the clip is still uploaded',
-  /if \(!wholeEvent\) onlineShareUrl = cloudUrl/.test(kQS) && /if \(!wholeEvent && onlineShareUrl\.isNotEmpty\(\)\) return/.test(kQS));
+  /val event = if \(wholeEvent\) store\.spinEventLinks\(slug\) else null/.test(kQS) && /SpinOnline\.add\(saved\.slug, saved\.filename, saved\.eventTitle\)/.test(kArm));
 
 // ---- the same default and wording on both phones ----
 check('both apps default to one QR per video and say the same thing in Settings',

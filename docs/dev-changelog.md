@@ -4,15 +4,18 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-24 - 360 Arm Cam iPhone 1.0.18: Online mode (guests on their own data)
+## 2026-12-24 - Online mode of the 360 camera, in every 360 app, and Admin > 360 mode
 
-- **Report:** client's guest QR opened on his iPhone (same Wi-Fi) but "can't be reached" on an Android; with the iPhone on mobile data only, the QR box was white.
-- **Causes:** (1) `SpinArmGateViewController.configureSpinContext` never sets `driveFolderId`, so the standalone app never uploaded. (2) `/api/ticket` and `/api/guestview` refused `spin360Only` licences. (3) Both apps read `id` from the relay, which answers `fileId`, so the online 360 QR never came up in the booth apps either.
-- **New `ios/photobooth4u/SpinOnline.swift`** (standalone only, switch `pb4u_spin_online_mode`, off by default): guest page `/p/<code>?v=1` is made when the video is saved, so its QR shows before the upload. Queue in `pb4u-internal/spin-online.json`; one video sends at a time, the next starts when the last byte is out; retries 3 s to 60 s; 12 h ticket and album made on switch-on. Request body is written to a file in pieces (no whole video in memory). Over 29 MB: 720p copy, then 540p.
-- **Server:** `verifyDesktopAppAuth(..., { allowSpin360: true })` only in `ticket` and `guestview`; needs the 360 add-on and a code whose booth mode is Online or Both (Admin). The server names the folder: `<prefix> · <event> <date>` for Lifetime, the booking's folder otherwise.
-- **QR choice:** online page when the server answered lately, else the booth Wi-Fi link, else (no Wi-Fi) the online page anyway, else a message in the box. `SpinQuickShareViewController.followLinks()` re-checks every second.
-- **Tests:** `scripts/test-spin-online.mjs` (new). Guest page checked in Chrome at phone size, Android and iPhone user agents.
-- **Unknown:** not run on a real iPhone, upload time to the real relay not measured. Android's standalone 360 app has no Online mode yet.
+- **Report:** a client's guest QR opened on his iPhone (same Wi-Fi) but "can't be reached" on an Android; with the iPhone on mobile data only, the QR box was white. Owner then asked for an Online / Offline switch in all 360 apps by default, set in Admin.
+- **Causes:** (1) the standalone 360 app never had a Drive folder, so it never uploaded. (2) `/api/ticket` and `/api/guestview` refused `spin360Only` licences. (3) Both apps read `id` from the relay, which answers `fileId`, so the online 360 QR never came up in the booth apps either.
+- **Engine:** `ios/photobooth4u/SpinOnline.swift` and `android/.../SpinOnline.kt`, same rules, change both. The guest page `/p/<code>?v=1` is made when the video is saved, so its QR shows before the upload. The queue is a file on the device; one video sends at a time, the next starts when the last byte is out; retries 3 s to 60 s; 12 h ticket and album made on switch-on; the video is read in pieces, never whole in memory. Limit 29 MB: iPhone then makes a 720p / 540p copy, Android keeps the Wi-Fi QR. It replaces the older upload code of the booth apps (`uploadRenderedVideoToDriveIfConfigured`, `uploadClipInBackground`).
+- **Admin:** new `rec.spin360Mode` = `online` | `offline` | missing (both: the client's switch decides, off at first), action `spin360mode`, shown under App mode for codes with the 360. Separate from `appMode`: an offline-only booth may still use the 360 online. Apps read `feat.spin360Mode` from the licence (fetched again when the 360 screen opens, at most every 10 minutes); the server refuses at once with `spin360-offline`.
+- **Server:** requests of the 360 camera carry `spin360: true`. `verifyDesktopAppAuth(..., { allowSpin360: true })` only in `ticket` and `guestview`. Folder: the booth's own event when the booth app opened the camera, else `<prefix> · <event> <date>` for Lifetime, the booking's folder otherwise.
+- **QR choice:** online page when the server answered lately, else the booth Wi-Fi link, else (no Wi-Fi) the online page anyway, else words in the box. Checked every second while the QR screen is open. The Sharing Station card also has words instead of an empty box.
+- **Laptop 360 Desk:** unchanged, it follows the laptop's own Online / Offline.
+- **Checked:** `scripts/test-spin-online.mjs` (real server functions, real relay code on a fake Drive). Both real engines against a stand-in server: `ios/tests/spin-online/run.sh` on a Mac, `android/tests/spin-online/run.sh` on Linux, 31 checks each (slow upload, signal lost and back, error page, app closed with a video waiting, Admin modes). All four apps built by GitHub Actions. Admin page and guest page in Chrome at phone size.
+- **Unknown:** not run on a real iPhone, iPad or Android device; upload time to the real relay not measured.
+- **Not released yet:** iPad / iPhone booth app and Android booth app share this code.
 
 ## 2026-12-24 - Release 360 Arm Cam Android 1.0.19 (`spinarm-android-v1.0.19`) and iOS 1.0.17 (`spinarm-ios-v1.0.17`): the video is as long as the time button, GoPro start recovery (NOT tested on a tablet, iPhone or GoPro)
 

@@ -494,7 +494,7 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-23', title: 'Laptop app 1.1.203: bigger filters that stay open, and choose how guests see the choices', for: ['app'], app: '1.1.203',
+    date: '2026-12-23', title: 'Laptop app 1.1.203: bigger filters, choose how guests see the choices, and lighter on slow laptops', for: ['app'], app: '1.1.203',
     items: [
       '🎨 New: bigger filters. In Setup, Extras, Decorations, Filter, pick a Filter size, or drag it with Resize on the guest screen.',
       '📌 The filters now stay open on the Are you ready screen, so guests can pick one without tapping Filters first. Switch off Keep filters open if you prefer the button.',
@@ -502,6 +502,9 @@ export const NOTES = [
       '📱 New: choose how guests see the choices. In Setup, Layout, under How guests see the choices, pick Follow the screen, Side by side, Top to bottom or Grid.',
       '↕️ Follow the screen is the starting choice: upright screens show the choices from top to bottom, and sideways screens show them side by side, with small arrows pointing the same way.',
       '🔲 Grid fits several designs on each row.',
+      '🐢 Laptops with a 2-core processor now show a still welcome screen, so it looks different but runs lighter. To bring the movement back, switch off Still welcome screen in Setup.',
+      '⚡ Slower laptops: shorter freezes between photos and when tapping a photo on the Photographer desk, and the camera rests while the desk covers the booth.',
+      '⏳ On slower laptops a GIF and its download link may be ready a little later while the next guest is being photographed.',
       '🧪 Please check the guest screen before an event.'
     ]
   },
@@ -510,6 +513,7 @@ export const NOTES = [
     items: [
       '🎨 New: bigger filters. In Setup, Extras, Decorations, Filter, pick a Filter size, or drag it with Resize on the guest screen.',
       '📌 The filters now stay open on the Are you ready screen, so guests can pick one without tapping Filters first. Switch off Keep filters open if you prefer the button.',
+      '⚡ Tapping a photo on the Photographer desk should now hold up the screen for less time.',
       '🧪 Please check the guest screen before an event.'
     ]
   },
@@ -518,6 +522,7 @@ export const NOTES = [
     items: [
       '🎨 New: bigger filters. In Setup, Extras, Decorations, Filter, pick a Filter size, or drag it with Resize on the guest screen.',
       '📌 The filters now stay open on the Are you ready screen, so guests can pick one without tapping Filters first. Switch off Keep filters open if you prefer the button.',
+      '⚡ Tapping a photo on the Photographer desk should now hold up the screen for less time.',
       '🧪 Please check the guest screen before an event.'
     ]
   },
@@ -535,6 +540,7 @@ export const NOTES = [
       '🎨 New: bigger filters. In Setup, Extras, Decorations, Filter, pick a Filter size, or drag it with Resize on the guest screen.',
       '📌 The filters now stay open on the Are you ready screen, so guests can pick one without tapping Filters first. Switch off Keep filters open if you prefer the button.',
       '🖥️ The second screen and a bridge tablet follow the same size and keep open settings when Let guests choose a look is on.',
+      '⚡ Tapping a photo on the Photographer desk should now hold up the screen for less time.',
       '🧪 Please check the guest screen before an event.'
     ]
   },

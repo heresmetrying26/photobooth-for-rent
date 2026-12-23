@@ -10,7 +10,41 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - Second screen (`GUEST_HTML`) and tablet page (`desktop/lib/guest-bridge.mjs`) follow both settings; state adds `ui.filter` and `looksPinned`.
 - Includes the 1.1.202 release commit, which was never merged to main. Desktop 1.1.202 only has a Windows installer (no Mac runner), so its note is folded into 1.1.203.
 - Print Helper 1.1.39 also carries the tablet bridge hardening and auto-reconnect made after 1.1.38.
+- Also ships PR #43 (Surface Pro 5 lag), merged to main during the release; not run on a real Surface or Nikon. Its client note is folded into the 1.1.203 notes.
 - Not tried on a real second monitor, tablet bridge, iPad or Android device.
+
+---
+
+## 2026-12-23 - Surface Pro 5 lag, part 4: tapping a photo on the Photographer desk
+
+- `deskPreviewBitmap(it)`: the desk's on-screen preview (also the large viewer and the phone preview) asks `createImageBitmap` for a 760 px copy, so a 24 MP frame is no longer shrunk on the screen's thread. `deskCanvas()` (prints and saved files) is unchanged.
+- Measured in headless Chrome, 2 cores, no GPU, posing as the laptop app: longest freeze per tap on a new photo 0.3-0.5 s before, 0.09-0.15 s after (300 photos queued). Portrait and EXIF-rotated photos come out the same size and the right way up. Desk prints byte-identical before and after (one landscape, one rotated photo).
+- Unknown: not run on a real Surface, an iPad or an Android tablet, and Windows `smoke-test.ps1` not run.
+
+## 2026-12-23 - Surface Pro 5 lag, part 3: hidden live view slowed, between-photos prep without painting the page, Setup labels wait
+
+- `usbLiveUnseen()` (laptop app): while the result screen or a plain welcome screen covers the booth and nothing else needs the picture (guest screen, video guestbook, desk, wave/smile, Setup, countdown), live view drops to about one picture a second, polled every 100 ms so it is back at once. Full speed returned in about 0.2 s after a tap.
+- `camQPrewarm`: on `myframe` the throwaway canvas is `_tilesOnly`, so only each photo's box is worked out and cleaned; the print-size page is no longer painted. `pbCleanPixels` runs in a blob Worker (`camQBgSend` / `camQBgDone`), with the old on-the-spot path for anything needed first or if the worker can't start. A worker result is dropped if the photo's cache was cleared meanwhile. Other layouts still paint the page and only move the clean-up.
+- `nameControls`: Setup changes made while Setup is hidden are labelled when it is next shown.
+- Measured in headless Chrome, 2 cores, no GPU, posing as the laptop app with a stand-in camera: saved layout, solo photos, GIF and print job byte-identical before and after. Per-photo prep 0.7-0.9 s to 0.15-0.23 s; freezes during a countdown run 4.1 s to 2.3 s in total; result screen 42% to 9% of a core; welcome after a guest 40% to 20%; printing and GIF 75% to 34%.
+- Unknown: not run on a real Surface or Nikon, Windows `smoke-test.ps1` not run, video not compared.
+
+## 2026-12-23 - Surface Pro 5 lag, part 2: still welcome screen, nothing animating behind the desk, GIF waits for the next guest
+
+- Welcome under the Photographer desk: `syncBoothAttractAnimations` treats the desk as covering (`pbDeskCoversBooth`), and `body.pb-desk-over` hides `#welcomeOverlay` (the CSS float/sheen kept compositing under the opaque desk). The guest window is untouched.
+- Still welcome screen (laptop app only): `pbStillWelcome()` is on by default when `hardwareConcurrency <= 4`, stored per laptop in `pb_still_welcome`. No strip float/sheen and no Auto decorations; a specifically chosen decoration still plays. Setup switch `#welcomeStillToggle`; picking Auto or ticking the float switch turns it off with a toast.
+- GIF build pause (`pbLightLaptop` only): `gifHolder()` waits before the job and before each frame while the next guest is being photographed, capped at 60 s per job. Held time is left out of the GIF timings and the freeze watch, and logged as "waited Ns". MediaRecorder is not paused (it records in real time).
+- Measured in headless Chrome, 2 cores, no GPU, posing as the laptop app (% of one core): welcome 112% before, about 25% with the still screen; desk open over the welcome screen 47-56% before, 15% after. Back-to-back guests: GIF worker messages during guest 2's countdown 51 before, 0 after. The first GIF waited about 23 s; the second one started about 10 s later than before.
+- Unknown: not run on a real Surface or a Nikon, and Windows `smoke-test.ps1` not run. A client release note (`NOTES`) is still needed when this is released, because the welcome screen looks different on 2-core laptops.
+
+## 2026-12-23 - Surface Pro 5 lag: camera rests behind the Photographer desk; screen-speed timings in the diagnostics
+
+- Client report: laptop app lags on a Surface Pro 5 (2 cores), Nikon D5300. His videos show the desk grid redrawing about 5 times a second while scrolling and a countdown that sometimes shows no numbers. The emailed log held no timings.
+- Thin laptops only (`pbLightLaptop`): once the Photographer desk has covered the booth for 10 s the camera rests (`deskCoversCam` in `camWantLive`), and the 500 ms tick wakes it on close. Same for the popped-out desk on a one-screen laptop while the booth window has no focus. Not during a session, with a guest screen, video guestbook, hands-free start, or Camera power "Always on".
+- Found on the way (older): a webcam rests with no `await`, so `camSleepPromise` stays set, the next check leaves `camWaking` set, and the webcam never rests again. Cleared only for the desk case here; everywhere else webcams behave as before. A full fix would make webcam booths rest after 3 minutes as "Balanced" says.
+- New `SLOW` lines and a "Screen speed" summary in the report: countdown, desk scrolling, opening Get ready, Start to first number, answering a tap. `codeMs` near `freezeMs` means app code was busy. `diagmail.mjs` prints the summary (needs the site deploy).
+- Checked: release checks listed in CLAUDE.md, and headless Chrome on 2 cores posing as the laptop app with a fake webcam (desk rest, wake, short peek, pop-out focus, Always on, forced slowness reaching the email text).
+- Unknown: not run on a Surface or with a Nikon. Whether resting the camera makes his desk scrolling smoother is unproven; the new "camera on for" counts should tell. Whether his desk is popped out is not clear from the video.
 
 ---
 

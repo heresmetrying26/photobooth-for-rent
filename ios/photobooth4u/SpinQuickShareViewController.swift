@@ -7,7 +7,10 @@ import CoreImage
 final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate {
 
     private let videoURL: URL
-    private let localPageURL: String
+    private var localPageURL: String
+    /// The links that work right now (booth Wi-Fi page, online page). Asked every second while this screen is open.
+    var linksNow: (() -> (local: String, online: String))?
+    private var linkTimer: Timer?
     private let stationURL: String
     private let eventTitle: String
     private let slug: String
@@ -32,6 +35,7 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
 
     private let shareCard = UIView()
     private let qrImageView = UIImageView()
+    private let qrEmptyLabel = UILabel()        // in the QR's place when there is no link to show
     private let qrSubLabel = UILabel()
     private let linkCopyBtn = UIButton(type: .system)
     private let stationBadgeLabel = UILabel()
@@ -76,6 +80,7 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
     deinit {
         NotificationCenter.default.removeObserver(self)
         if let obs = endObserver { NotificationCenter.default.removeObserver(obs) }
+        linkTimer?.invalidate()
         player?.pause()
     }
 
@@ -85,6 +90,7 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
         buildUI()
         setupPlayer()
         refreshShareState()
+        linkTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.followLinks() }
 
         NotificationCenter.default.addObserver(self, selector: #selector(handleKeyboard(_:)), name: UIResponder.keyboardWillShowNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(handleKeyboard(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
@@ -226,7 +232,17 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
         qrImageView.contentMode = .scaleAspectFit
         qrImageView.translatesAutoresizingMaskIntoConstraints = false
         qrBg.addSubview(qrImageView)
+        qrEmptyLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        qrEmptyLabel.textColor = UIColor(white: 0.25, alpha: 1)
+        qrEmptyLabel.textAlignment = .center
+        qrEmptyLabel.numberOfLines = 0
+        qrEmptyLabel.isHidden = true
+        qrEmptyLabel.translatesAutoresizingMaskIntoConstraints = false
+        qrBg.addSubview(qrEmptyLabel)
         NSLayoutConstraint.activate([
+            qrEmptyLabel.centerYAnchor.constraint(equalTo: qrBg.centerYAnchor),
+            qrEmptyLabel.leadingAnchor.constraint(equalTo: qrBg.leadingAnchor, constant: 12),
+            qrEmptyLabel.trailingAnchor.constraint(equalTo: qrBg.trailingAnchor, constant: -12),
             qrImageView.topAnchor.constraint(equalTo: qrBg.topAnchor, constant: 10),
             qrImageView.bottomAnchor.constraint(equalTo: qrBg.bottomAnchor, constant: -10),
             qrImageView.leadingAnchor.constraint(equalTo: qrBg.leadingAnchor, constant: 10),
@@ -405,6 +421,37 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
 
     // MARK: - State Refresh & QR
 
+    /// Every second: has the best link changed (Wi-Fi joined, signal lost or back), or has this video moved on?
+    private func followLinks() {
+        if let now = linksNow?() {
+            let online = now.online.isEmpty ? nil : now.online
+            if now.local != localPageURL || online != onlineShareURL {
+                localPageURL = now.local
+                onlineShareURL = online
+                onlineStatusLabel.text = nil
+                refreshShareState()
+            }
+        }
+        if let text = onlineProgressText() { onlineStatusLabel.text = text }
+    }
+
+    /// Online mode of the 360 app: where this video is. nil for every other link.
+    private func onlineProgressText() -> String? {
+        guard let link = onlineShareURL, SpinOnline.guestCode(in: link) != nil else { return nil }
+        if SpinOnline.shared.isReady(slug: slug, filename: filename) { return "☁️ Sent. The video is on the guest's page." }
+        if let p = SpinOnline.shared.percent(slug: slug, filename: filename) {
+            return "☁️ Sending… \(p)%. The guest can scan now and go: the video opens by itself."
+        }
+        return "☁️ Waiting to be sent. The guest can scan now and open the link again later."
+    }
+
+    private func emptyQrText() -> String {
+        if SpinOnline.shared.enabled {
+            return "No QR yet\n\nNo internet and no Wi-Fi right now. The QR shows here when one is back."
+        }
+        return "No QR yet\n\nJoin a Wi-Fi or turn on the hotspot" + (SpinOnline.available ? ", or turn on Online mode in ⚙️ Settings." : ".")
+    }
+
     private func refreshShareState() {
         let targetQR = (onlineShareURL?.isEmpty == false ? onlineShareURL : nil) ?? localPageURL
         if !targetQR.isEmpty {
@@ -412,13 +459,21 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
             let display = targetQR.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")
             linkCopyBtn.setTitle("🔗 \(display)", for: .normal)
             linkCopyBtn.isHidden = false
+            qrEmptyLabel.isHidden = true
         } else {
             qrImageView.image = nil
             linkCopyBtn.isHidden = true
+            qrEmptyLabel.text = emptyQrText()
+            qrEmptyLabel.isHidden = false
         }
 
         let online = PBLocal.shared.isOnline()
-        if let cloud = onlineShareURL, !cloud.isEmpty, online {
+        if let progress = onlineProgressText() {
+            qrSubLabel.text = "Opens on any phone with the guest's own mobile data. No Wi-Fi needed."
+            onlineControlsStack.isHidden = false
+            onlineStatusLabel.text = progress
+            onlineStatusLabel.textColor = UIColor(red: 0.55, green: 0.85, blue: 0.68, alpha: 1)
+        } else if let cloud = onlineShareURL, !cloud.isEmpty, online {
             qrSubLabel.text = wholeEvent
                 ? "One QR opens every 360 video of this event (cloud ready)"
                 : "Scan QR or type the link below (cloud ready)"
@@ -573,6 +628,7 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
         ]
         if !ctx.driveFolderId.isEmpty { payload["folderId"] = ctx.driveFolderId }
         if !ctx.opKey.isEmpty { payload["k"] = ctx.opKey }
+        if let code = SpinOnline.guestCode(in: shareUrl) { payload["guestCode"] = code }
         let licStr = ctx.licence.isEmpty ? (AppLicence.shared.currentLicenceString() ?? "") : ctx.licence
         let midStr = ctx.mid.isEmpty ? AppLicence.shared.machineId() : ctx.mid
         if !licStr.isEmpty { payload["licence"] = licStr }

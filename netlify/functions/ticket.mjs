@@ -13,7 +13,7 @@ export default safe(async (req) => {
   if (!b) return json({ error: 'Bad request' }, 400);
 
   let lic = null;
-  const desk = await verifyDesktopAppAuth(b, { requireOnline: true });
+  const desk = await verifyDesktopAppAuth(b, { requireOnline: true, allowSpin360: true });
   if (desk) {
     if (!desk.ok) return json({ error: desk.error, reason: desk.reason }, desk.status);
     lic = { valid: true, folderKey: desk.folderKey, folderPrefix: desk.folderPrefix, subfolder: desk.subfolder, exp: desk.exp };
@@ -24,7 +24,13 @@ export default safe(async (req) => {
 
   const asked = String(b.folderKey || '').trim();
   let folder;
-  if (lic.folderPrefix) {
+  if (desk && desk.spin360) {
+    // 360 Arm Cam: the phone sends only the event's name and gets back the folder it may use (folderKey below).
+    const ev = cleanEventName(b.event);
+    if (lic.folderPrefix && !ev) return json({ error: 'Type an event name using letters and numbers.' }, 400);
+    folder = lic.folderPrefix ? lic.folderPrefix + ' · ' + ev : lic.folderKey;
+    if (!folder) return json({ error: 'This code has no event folder yet. Ask photobooth4u.' }, 403);
+  } else if (lic.folderPrefix) {
     const pre = lic.folderPrefix + ' · ';
     const ev = asked.startsWith(pre) ? asked.slice(pre.length) : '';
     if (!ev || cleanEventName(ev) !== ev) return json({ error: 'Type an event name using letters and numbers.' }, 400);

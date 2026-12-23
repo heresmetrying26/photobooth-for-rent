@@ -25,7 +25,7 @@ const cKey = (c) => 'c:' + c;
 
 async function boothAuth(b) {
   let lic = null, owner = '';
-  const desk = await verifyDesktopAppAuth(b, { requireOnline: true });
+  const desk = await verifyDesktopAppAuth(b, { requireOnline: true, allowSpin360: true });
   if (desk) {
     if (!desk.ok) return { res: json({ error: desk.error, reason: desk.reason }, desk.status) };
     lic = { valid: true, folderKey: desk.folderKey, folderPrefix: desk.folderPrefix, exp: desk.exp };

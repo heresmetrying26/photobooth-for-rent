@@ -411,6 +411,7 @@ class LocalShareServer {
         let ctx = PBLocal.shared.spinContext
         if !ctx.driveFolderId.isEmpty && payload["folderId"] == nil { payload["folderId"] = ctx.driveFolderId }
         if !ctx.opKey.isEmpty && payload["k"] == nil { payload["k"] = ctx.opKey }
+        if let code = SpinOnline.guestCode(in: (payload["shareUrl"] as? String) ?? "") { payload["guestCode"] = code }
         let licStr = ctx.licence.isEmpty ? (AppLicence.shared.currentLicenceString() ?? "") : ctx.licence
         let midStr = ctx.mid.isEmpty ? AppLicence.shared.machineId() : ctx.mid
         if !licStr.isEmpty && payload["licence"] == nil { payload["licence"] = licStr }

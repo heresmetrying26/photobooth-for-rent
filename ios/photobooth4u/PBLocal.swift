@@ -223,6 +223,8 @@ class PBLocal {
     }
 
     func onlineShareUrl(slug: String, filename: String) -> String? {
+        // The standalone 360 app's Online mode: the guest's own page, ready before the upload has finished.
+        if let page = SpinOnline.shared.link(slug: slug, filename: filename, noWifi: lanBase().isEmpty) { return page }
         lock.lock()
         defer { lock.unlock() }
         return onlineUrls["\(slug)/\(filename)"]
@@ -856,7 +858,7 @@ class PBLocal {
         let lan = lanBase()
         let local = (lan.isEmpty || slug.isEmpty) ? "" : "\(lan)/e/\(slug)/"
         let folder = spinContext.driveFolderId
-        let online = (isOnline() && !folder.isEmpty) ? "\(AppLicence.serverUrl)/g/\(folder)" : ""
+        let online = (isOnline() && !folder.isEmpty) ? "\(AppLicence.serverUrl)/g/\(folder)" : SpinOnline.shared.eventLink()
         return (local, online)
     }
 

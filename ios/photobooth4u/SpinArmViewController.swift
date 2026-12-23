@@ -375,6 +375,15 @@ final class SpinArmViewController: UIViewController,
     private let threshReadoutLabel = UILabel()
     private let liveGyroSettingsLabel = UILabel()
     private let savePhotosSwitch = UISwitch()
+
+    // Online mode (standalone 360 app only, see SpinOnline.swift)
+    private let onlineStack = UIStackView()
+    private let onlineSwitch = UISwitch()
+    private let onlineNameRow = UIStackView()
+    private let onlineNameField = UITextField()
+    private let onlineStatusLabel = UILabel()
+    private var onlineTimer: Timer?
+    private var onlineTag = ""      // the cloud on the camera screen's bottom line
     private let deskCfgSummaryLabel = UILabel()
     private let settingsPendingBtn = UIButton(type: .system)
     private let updateStatusLabel = UILabel()
@@ -421,6 +430,7 @@ final class SpinArmViewController: UIViewController,
             self?.syncOrientationIfIdle()
             self?.ensureCameraRunningIfNeeded()
             self?.syncTemplatesFromCloud(forceApply: false, silent: true)
+            SpinOnline.shared.start()
         }
         thermalObserver = NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.handleThermalStateChanged()
@@ -437,6 +447,10 @@ final class SpinArmViewController: UIViewController,
         }
 
         requestPermissionsAndStart()
+        SpinOnline.shared.start()
+        if SpinOnline.available {
+            onlineTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.refreshOnlineStatus() }
+        }
         checkForAppUpdate(manual: false)
     }
 
@@ -489,6 +503,8 @@ final class SpinArmViewController: UIViewController,
     }
 
     private func teardownRuntime() {
+        onlineTimer?.invalidate()
+        onlineTimer = nil
         guard !hasTornDown else { return }
         hasTornDown = true
         exitFallbackWork?.cancel()
@@ -1868,7 +1884,10 @@ final class SpinArmViewController: UIViewController,
             saveToPhotos: wantPhotos
         )
         try? FileManager.default.removeItem(at: renderedURL)
-        if saved.ok { try? FileManager.default.removeItem(at: rawURL) }
+        if saved.ok {
+            try? FileManager.default.removeItem(at: rawURL)
+            SpinOnline.shared.add(slug: saved.slug, filename: saved.filename, title: saved.eventTitle)
+        }
     }
 
     private func processNextBgRenderIfNeeded() {
@@ -1931,6 +1950,12 @@ final class SpinArmViewController: UIViewController,
                 : PBLocal.shared.onlineShareUrl(slug: share.slug, filename: share.filename),
             wholeEvent: wholeEvent
         )
+        // The QR follows what works now: a Wi-Fi joined, or the signal coming back, while the screen is open.
+        vc.linksNow = {
+            if wholeEvent { return PBLocal.shared.spinEventLinks(slug: share.slug) }
+            let lan = PBLocal.shared.lanBase()
+            return (lan.isEmpty ? "" : "\(lan)\(share.pageUrl)", PBLocal.shared.onlineShareUrl(slug: share.slug, filename: share.filename) ?? "")
+        }
         vc.onDone = { [weak self] in
             guard let self = self else { return }
             self.activeQuickShareVC = nil
@@ -2041,6 +2066,7 @@ final class SpinArmViewController: UIViewController,
         }
 
         let share = ReadyShare(videoURL: destURL, pageUrl: saved.pageUrl, eventTitle: saved.eventTitle, slug: saved.slug, filename: saved.filename)
+        SpinOnline.shared.add(slug: saved.slug, filename: saved.filename, title: saved.eventTitle)     // before the QR is drawn: it can then be the online one
 
         if skipQuickSharePopup || isBackground {
             if !skipQuickSharePopup {       // QR screens are on: offer this one on the card instead of interrupting
@@ -2134,7 +2160,7 @@ final class SpinArmViewController: UIViewController,
                           let uData = uData,
                           let uJson = (try? JSONSerialization.jsonObject(with: uData)) as? [String: Any],
                           (uJson["ok"] as? Bool) == true,
-                          let fileId = uJson["id"] as? String, !fileId.isEmpty else {
+                          let fileId = uJson["fileId"] as? String, !fileId.isEmpty else {
                         DispatchQueue.main.async { [weak self] in
                             self?.activeQuickShareVC?.setCloudSyncStatus("Local QR & AirDrop ready (cloud upload busy)")
                         }
@@ -3234,7 +3260,9 @@ final class SpinArmViewController: UIViewController,
         if url.isEmpty {
             stationUrlLabel.text = "Connect this iPhone/iPad to Wi-Fi or Personal Hotspot first, then open Sharing Station on any tablet or laptop."
             stationQrView.image = nil
+            stationQrView.superview?.isHidden = true        // no address yet: an empty white box looks broken
         } else {
+            stationQrView.superview?.isHidden = false
             stationUrlLabel.text = url
             stationQrView.image = SpinQuickShareViewController.generateQRCode(from: url)
         }
@@ -3430,6 +3458,10 @@ final class SpinArmViewController: UIViewController,
 
         threshSlider.value = Float(startThresholdDps)
         savePhotosSwitch.isOn = saveToPhotos
+        onlineStack.isHidden = !SpinOnline.available || !isStandaloneMode
+        onlineSwitch.isOn = SpinOnline.shared.enabled
+        onlineNameField.text = SpinOnline.shared.albumName
+        refreshOnlineStatus()
         threshReadoutLabel.text = isThresholdCalibrated
             ? String(format: "Trigger: %.0f°/s (Stop: %.0f°/s)", startThresholdDps, stopThresholdDps)
             : "Trigger: Not set — calibrate or drag slider"
@@ -4009,6 +4041,95 @@ final class SpinArmViewController: UIViewController,
     @objc private func didTapEventVideos() {
         guard presentedViewController == nil else { return }
         present(SpinEventVideosViewController(), animated: true)
+    }
+
+    // MARK: - Online mode
+
+    @objc private func didToggleOnline() {
+        SpinOnline.shared.enabled = onlineSwitch.isOn
+        refreshOnlineStatus()
+        showToast(onlineSwitch.isOn ? "☁️ Online mode on: guests can use their own data" : "Online mode off: guests need the booth Wi-Fi")
+    }
+
+    @objc private func didEditOnlineName() {
+        let name = (onlineNameField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard name != SpinOnline.shared.albumName else { return }
+        SpinOnline.shared.albumName = name
+        refreshOnlineStatus()
+    }
+
+    /// The line under the switch, and the little cloud on the camera screen.
+    private func refreshOnlineStatus() {
+        let on = SpinOnline.shared.enabled
+        let s = SpinOnline.shared.status()
+        if !on && s.waiting == 0 {
+            onlineTag = ""
+        } else {
+            onlineTag = "  ·  ☁️" + (s.problem.isEmpty ? "" : "⚠️") + (s.waiting > 0 ? " \(s.waiting)" : "")
+        }
+        guard isSettingsOpen, !onlineStack.isHidden else { return }
+        onlineNameRow.isHidden = !on || !SpinOnline.shared.usesAlbumName
+        let left = s.waiting == 1 ? "1 video" : "\(s.waiting) videos"
+        var text = ""
+        var color = UIColor(red: 0.55, green: 0.85, blue: 0.68, alpha: 1)
+        if !s.problem.isEmpty && (on || s.waiting > 0) {
+            text = "⚠️ \(s.problem)" + (s.waiting > 0 ? " Still to send: \(left)." : "")
+            color = UIColor(red: 0.96, green: 0.72, blue: 0.30, alpha: 1)
+        } else if s.waiting > 0 {
+            text = "☁️ Sending \(left)… \(s.percent)%. Keep the app open until it is done."
+        } else if on {
+            text = s.ready ? "✓ Ready. Online album: \(SpinOnline.shared.album)" : "Connecting…"
+        }
+        onlineStatusLabel.text = text
+        onlineStatusLabel.textColor = color
+        onlineStatusLabel.isHidden = text.isEmpty
+    }
+
+    private func buildOnlineSettings() {
+        let lbl = UILabel()
+        lbl.text = "☁️ Online mode"
+        lbl.font = .systemFont(ofSize: 14, weight: .bold)
+        lbl.textColor = .white
+        onlineSwitch.addTarget(self, action: #selector(didToggleOnline), for: .valueChanged)
+        let row = UIStackView(arrangedSubviews: [lbl, onlineSwitch])
+        row.axis = .horizontal
+        row.alignment = .center
+
+        let note = UILabel()
+        note.text = "On: videos go to your online gallery by themselves, and guests open their QR with their own mobile data. No Wi-Fi needed. It uses this phone's internet: about 10 MB for a 20-second video (17 MB in 1080p). Videos stay online for 7 days. Off: guests need the booth Wi-Fi."
+        note.font = .systemFont(ofSize: 11.5, weight: .regular)
+        note.textColor = UIColor(white: 0.76, alpha: 1)
+        note.numberOfLines = 0
+
+        let nameLbl = UILabel()
+        nameLbl.text = "Event name"
+        nameLbl.font = .systemFont(ofSize: 12.5, weight: .medium)
+        nameLbl.textColor = UIColor(white: 0.85, alpha: 1)
+        nameLbl.setContentHuggingPriority(.required, for: .horizontal)
+        nameLbl.setContentCompressionResistancePriority(.required, for: .horizontal)
+        onlineNameField.attributedPlaceholder = NSAttributedString(string: "e.g. Santos Wedding (the date is added)", attributes: [.foregroundColor: UIColor(white: 0.55, alpha: 1)])
+        onlineNameField.font = .systemFont(ofSize: 13, weight: .medium)
+        onlineNameField.textColor = .white
+        onlineNameField.backgroundColor = UIColor(white: 1, alpha: 0.10)
+        onlineNameField.layer.cornerRadius = 8
+        onlineNameField.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 10))
+        onlineNameField.leftViewMode = .always
+        onlineNameField.returnKeyType = .done
+        onlineNameField.autocorrectionType = .no
+        onlineNameField.delegate = self
+        onlineNameField.addTarget(self, action: #selector(didEditOnlineName), for: .editingDidEnd)
+        onlineNameField.heightAnchor.constraint(equalToConstant: 38).isActive = true
+        [nameLbl, onlineNameField].forEach { onlineNameRow.addArrangedSubview($0) }
+        onlineNameRow.axis = .horizontal
+        onlineNameRow.alignment = .center
+        onlineNameRow.spacing = 8
+
+        onlineStatusLabel.font = .systemFont(ofSize: 12, weight: .semibold)
+        onlineStatusLabel.numberOfLines = 0
+
+        [row, note, onlineNameRow, onlineStatusLabel].forEach { onlineStack.addArrangedSubview($0) }
+        onlineStack.axis = .vertical
+        onlineStack.spacing = 6
     }
 
     /// Settings > Guest QR: one QR per video (default), or one QR for the whole event (the event page with every video).
@@ -4708,6 +4829,8 @@ final class SpinArmViewController: UIViewController,
         saveRow.axis = .horizontal
         saveRow.alignment = .center
 
+        buildOnlineSettings()
+
         // Guest QR: one per video (default), or one for the whole event (the event page: every video of this event).
         let qrModeLbl = UILabel()
         qrModeLbl.text = "Guest QR code"
@@ -4828,7 +4951,7 @@ final class SpinArmViewController: UIViewController,
         doneBtn.addTarget(self, action: #selector(didTapCloseSettings), for: .touchUpInside)
 
         let stack = UIStackView(arrangedSubviews: [
-            headerRow, note, modeSeg, standaloneSettingsStack,
+            headerRow, note, modeSeg, onlineStack, standaloneSettingsStack,
             threshReadoutLabel, threshSlider, liveGyroSettingsLabel,
             calInSettingsBtn, saveRow, qrModeStack, eventVideosBtn, deskSettingsStack, updateCard, doneBtn
         ])
@@ -5268,6 +5391,7 @@ final class SpinArmViewController: UIViewController,
         } else {
             meterValueLabel.text = String(format: "%.0f°/s  ·  Trigger: %.0f°/s  ·  %@: %d", smoothedDps, startThresholdDps, countLbl, sentCount)
         }
+        if !onlineTag.isEmpty && isStandaloneMode { meterValueLabel.text = (meterValueLabel.text ?? "") + onlineTag }
     }
 
     private func updateUIState() {

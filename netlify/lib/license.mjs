@@ -357,10 +357,13 @@ export const appDevice = (rec, pred) => devicesOf(rec).find((d) => d.app && pred
 
 // Verifies a Desktop / App cloud request carrying { licence, mid }.
 // Returns null when no Desktop licence was provided (caller falls back to web token auth).
-export async function verifyDesktopAppAuth(b, { requireOnline = false } = {}) {
+// allowSpin360: also accept the slot-free 360 Arm Cam licence (its Online mode uploads the guests' videos). Only the upload
+// ticket and the guest's own page pass it; every other service keeps refusing that licence.
+export async function verifyDesktopAppAuth(b, { requireOnline = false, allowSpin360 = false } = {}) {
   if (!(b && b.licence && b.mid && process.env.PB_LICENSE_KEY)) return null;
   const lp = readLicence(b.licence);
   const mid = String(b.mid || '').trim().toUpperCase();
+  if (allowSpin360 && lp && lp.typ === 'pb4u-desktop' && lp.mid === mid && lp.feat && lp.feat.spin360Only) return verifySpin360Online(lp, mid);
   if (!lp || lp.typ !== 'pb4u-desktop' || lp.mid !== mid || (lp.feat && (lp.feat.spin360Only || lp.feat.rovingOnly))) {
     return { ok: false, status: 401, error: 'locked', reason: 'invalid' };
   }
@@ -390,6 +393,30 @@ export async function verifyDesktopAppAuth(b, { requireOnline = false } = {}) {
     folderKey: rec.lifetime ? null : ((rec.folderName || rec.label || '').trim() || null),
     folderPrefix: rec.lifetime ? ((rec.folderName || rec.label || rec.code || '').trim() || null) : null,
     subfolder: rec.kind === 'bonus' ? (rec.subfolder || 'Bonus') : null,
+    exp: rec.expiresAt
+  };
+}
+
+// The 360 Arm Cam licence has no device on the code (it uses 0 slots), so the code itself decides: it must be running, have
+// the 360 add-on, and be allowed online (Admin: booth mode Online or Both). Same shape as verifyDesktopAppAuth.
+async function verifySpin360Online(lp, mid) {
+  const map = await readMap(lp.lid);
+  const rec = map && map.mid === mid ? await licenses().get(map.key, { type: 'json' }) : null;
+  if (!rec) return { ok: false, status: 401, error: 'locked', reason: 'device-removed' };
+  if (rec.status === 'revoked') return { ok: false, status: 401, error: 'locked', reason: 'revoked' };
+  if (rec.status !== 'active' || rec.expiresAt <= Date.now()) return { ok: false, status: 401, error: 'locked', reason: 'expired' };
+  if (!extrasOf(rec).spin360) return { ok: false, status: 403, error: 'The 360 add-on isn\u2019t enabled on this code.', reason: 'no-spin360' };
+  const mode = effectiveCodeMode(rec);
+  if (mode === 'offline') {
+    return { ok: false, status: 403, error: 'Online mode isn\u2019t enabled for this code. Ask photobooth4u to switch it on.', reason: 'offline-only' };
+  }
+  const bonus = rec.kind === 'bonus';
+  return {
+    ok: true, spin360: true, key: map.key, owner: bonus && rec.parent ? rec.parent : map.key, rec, dev: null, mode,
+    allowsOnline: true, allowsOffline: true, deviceNo: 0,
+    folderKey: rec.lifetime ? null : ((rec.folderName || rec.label || '').trim() || null),
+    folderPrefix: rec.lifetime ? ((rec.folderName || rec.label || rec.code || '').trim() || null) : null,
+    subfolder: bonus ? (rec.subfolder || 'Bonus') : null,
     exp: rec.expiresAt
   };
 }

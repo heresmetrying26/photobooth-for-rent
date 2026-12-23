@@ -26,6 +26,7 @@
 		100100012CE8000100000031 /* SpinFrameRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000031 /* SpinFrameRenderer.swift */; };
 		100100012CE8000100000032 /* SpinFxEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000032 /* SpinFxEngine.swift */; };
 		100100012CE8000100000033 /* SpinCloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000033 /* SpinCloudSync.swift */; };
+		100100012CE80001000000A1 /* SpinOnline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE80001000000A1 /* SpinOnline.swift */; };
 		100100012CE8000100000034 /* SpinStudioSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000034 /* SpinStudioSheetView.swift */; };
 		100100012CE8000100000008 /* AppLicence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000008 /* AppLicence.swift */; };
 		100100012CE8000100000009 /* booth.html in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000009 /* booth.html */; };
@@ -66,6 +67,7 @@
 		100300012CE8000100000014 /* SpinFrameRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000031 /* SpinFrameRenderer.swift */; };
 		100300012CE8000100000015 /* SpinFxEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000032 /* SpinFxEngine.swift */; };
 		100300012CE8000100000016 /* SpinCloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000033 /* SpinCloudSync.swift */; };
+		100300012CE80001000000A1 /* SpinOnline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE80001000000A1 /* SpinOnline.swift */; };
 		100300012CE8000100000017 /* SpinStudioSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000034 /* SpinStudioSheetView.swift */; };
 		100300012CE8000100000018 /* spin-presets.json in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000035 /* spin-presets.json */; };
 		100300012CE8000100000019 /* Fonts in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000036 /* Fonts */; };
@@ -95,6 +97,7 @@
 		200100012CE8000100000031 /* SpinFrameRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinFrameRenderer.swift; sourceTree = "<group>"; };
 		200100012CE8000100000032 /* SpinFxEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinFxEngine.swift; sourceTree = "<group>"; };
 		200100012CE8000100000033 /* SpinCloudSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinCloudSync.swift; sourceTree = "<group>"; };
+		200100012CE80001000000A1 /* SpinOnline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinOnline.swift; sourceTree = "<group>"; };
 		200100012CE8000100000034 /* SpinStudioSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinStudioSheetView.swift; sourceTree = "<group>"; };
 		200100012CE8000100000035 /* spin-presets.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "spin-presets.json"; sourceTree = "<group>"; };
 		200100012CE8000100000036 /* Fonts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fonts; sourceTree = "<group>"; };
@@ -179,6 +182,7 @@
 				200100012CE8000100000031 /* SpinFrameRenderer.swift */,
 				200100012CE8000100000032 /* SpinFxEngine.swift */,
 				200100012CE8000100000033 /* SpinCloudSync.swift */,
+				200100012CE80001000000A1 /* SpinOnline.swift */,
 				200100012CE8000100000034 /* SpinStudioSheetView.swift */,
 				200100012CE8000100000008 /* AppLicence.swift */,
 				200100012CE8000100000009 /* booth.html */,
@@ -390,6 +394,7 @@
 				100100012CE8000100000031 /* SpinFrameRenderer.swift in Sources */,
 				100100012CE8000100000032 /* SpinFxEngine.swift in Sources */,
 				100100012CE8000100000033 /* SpinCloudSync.swift in Sources */,
+				100100012CE80001000000A1 /* SpinOnline.swift in Sources */,
 				100100012CE8000100000034 /* SpinStudioSheetView.swift in Sources */,
 				100100012CE8000100000008 /* AppLicence.swift in Sources */,
 			);
@@ -429,6 +434,7 @@
 				100300012CE8000100000014 /* SpinFrameRenderer.swift in Sources */,
 				100300012CE8000100000015 /* SpinFxEngine.swift in Sources */,
 				100300012CE8000100000016 /* SpinCloudSync.swift in Sources */,
+				100300012CE80001000000A1 /* SpinOnline.swift in Sources */,
 				100300012CE8000100000017 /* SpinStudioSheetView.swift in Sources */,
 				100300012CE8000100000007 /* LocalShareServer.swift in Sources */,
 				100300012CE8000100000008 /* PBLocal.swift in Sources */,

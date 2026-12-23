@@ -181,7 +181,7 @@ class SpinQuickShareActivity : AppCompatActivity() {
                             ?.bufferedReader(Charsets.UTF_8)?.readText() ?: ""
                         try { uConn.disconnect() } catch (_: Exception) { }
                         val uJson = try { JSONObject(uTxt) } catch (_: Exception) { null }
-                        val fid = uJson?.optString("id", "") ?: ""
+                        val fid = uJson?.optString("fileId", "") ?: ""
                         if (uCode == 200 && uJson?.optBoolean("ok", false) == true && fid.isNotEmpty()) {
                             cloudUrl = "${AppLicence.SERVER}/g/${ctx.driveFolderId}#$fid"
                         }

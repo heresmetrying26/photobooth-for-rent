@@ -104,6 +104,7 @@
     .tile{position:relative}
     .tile .badge{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.62);color:#fff;font-size:10.5px;font-weight:700;padding:3px 7px;border-radius:999px;letter-spacing:.04em;text-transform:uppercase;backdrop-filter:blur(4px);pointer-events:none}
     .tile .play{position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;pointer-events:none}
+    .v-hint{margin:0;padding:10px 18px 0;text-align:center;font-size:13.5px;line-height:1.45;color:#E9E3EA}
     #vFrame{width:min(100%,900px);height:min(78vh,560px);border:0;border-radius:12px;background:#000}
     #vVid{max-width:100%;max-height:100%;border-radius:10px;background:#000;object-fit:contain}
     .qrsheet p{margin:0 0 14px;color:var(--muted);font-size:14px;font-weight:600;line-height:1.45}
@@ -209,6 +210,7 @@
       <button class="v-nav v-prev" id="vPrev" type="button" aria-label="Previous">‹</button>
       <button class="v-nav v-next" id="vNext" type="button" aria-label="Next">›</button>
     </div>
+    <p class="v-hint hidden" id="vHint"></p>
     <div class="v-bottom">
       <button class="btn hidden" id="vReq" type="button">Ask for a print at the booth</button>
       <button class="btn" id="vPrint" type="button">Print photo</button>
@@ -272,7 +274,9 @@
   var FROM = (/[?&]c=([A-Za-z0-9_-]{16,40})/.exec(location.search) || [])[1] || '';      // came here from a guest's own page: offer the way back
   var SESSION = (/[?&]session=([^&]+)/.exec(location.search) || [])[1] || '';
   if (SESSION) { try { SESSION = decodeURIComponent(SESSION); } catch(e) {} }
-  var FOLDER = !CODE && m ? m[1] : null, pendTries = 0, pendT = null;
+  var FOLDER = !CODE && m ? m[1] : null, pendTries = 0, pendT = null, pendingNow = false;
+  // /p/<code>?v=1: the page of ONE 360 video (360 Arm Cam, Online mode). Its QR is shown before the upload has finished.
+  var VID1 = !!CODE && /[?&]v=1(?:&|$)/.test(location.search);
   var DL_ALL = (CODE || SESSION) ? 'Download all my files' : 'Download all files';
   var DL_P = (CODE || SESSION) ? 'Download my prints' : 'Download all prints', DL_S = (CODE || SESSION) ? 'Download my solo photos' : 'Download all solo photos', DL_G = (CODE || SESSION) ? 'Download my GIFs' : 'Download all GIFs', DL_GB = (CODE || SESSION) ? 'Download my guestbook video' : 'Download all guestbook videos';
   var DRIVE = FOLDER ? 'https://drive.google.com/drive/folders/' + FOLDER : null;
@@ -396,10 +400,19 @@
     }
     if(CODE && j && j.ok && j.pending){
       // The booth is still saving: this page checks again by itself until the photos arrive.
-      if(firstLoad){ $('sub').textContent = ''; showState('Your photos are on their way', 'They appear here in a few seconds. You can keep this page open.', false); }
-      if(++pendTries < 200){ clearTimeout(pendT); pendT = setTimeout(load, 4000); }
+      if(firstLoad){
+        $('sub').textContent = '';
+        if(VID1){
+          document.title = 'Your 360 video | photobooth4u'; $('title').textContent = 'Your 360 video';
+          showState('Your video is on its way', 'The booth is sending it now. It opens here by itself as soon as it arrives. You don\u2019t have to wait at the booth: this link stays the same, so you can also open it later.', false);
+        }else showState('Your photos are on their way', 'They appear here in a few seconds. You can keep this page open.', false);
+      }
+      pendingNow = true;
+      // A 360 video can wait for the booth's signal to come back: keep checking, more slowly after a while.
+      if(++pendTries < (VID1 ? 500 : 200)){ clearTimeout(pendT); pendT = setTimeout(load, VID1 && pendTries > 60 ? 10000 : 4000); }
       return;
     }
+    pendingNow = false;
     if(!j || !j.ok){
       if(!firstLoad) return;
       $('sub').textContent = '';
@@ -483,6 +496,18 @@
     if(WANT) openWanted();
   }
 
+  // A guest who comes back to a page that was still waiting (phone unlocked, other app closed) sees it checked at once.
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden && pendingNow){ clearTimeout(pendT); pendTries = 0; load(); } });
+  // Under a video on the guest's own page: how to keep a copy. Google's player needs a minute or two for a brand-new video, but
+  // the file itself can be downloaded straight away.
+  function videoHint(f){
+    var h = $('vHint'), on = !!CODE && !!f && isVideo(f);
+    h.classList.toggle('hidden', !on);
+    if(!on) return;
+    var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    h.textContent = (f.t && f.t > Date.now() - 15 * 60000 ? 'Preview not playing yet? Your video is ready: tap Download. ' : 'Tap Download to keep your video. ') +
+      (ios ? 'On iPhone: tap Download, open it from the arrow at the top or bottom of Safari, then Share and Save Video.' : 'It is saved in your Downloads.');
+  }
   function syncOpenViewerAfterRender(){
     if(cur < 0 || !curFile) return;
     var ni = -1;
@@ -636,10 +661,12 @@
       }
       $('vCount').textContent = viewerLabel ? viewerLabel + ' \u00b7 ' + (cur + 1) + ' of ' + view.length : (cur + 1) + ' of ' + view.length;
       $('vDownload').href = downloadUrl(f);
+      videoHint(f);
       $('vPrev').style.visibility = cur > 0 ? '' : 'hidden';
       $('vNext').style.visibility = cur < view.length - 1 ? '' : 'hidden';
       return;
     }
+    videoHint(null);
     stopViewerVideo();
     img.classList.remove('hidden'); $('vFrame').classList.add('hidden'); $('vFrame').removeAttribute('src'); $('vPrint').classList.toggle('hidden', isGif(f)); reqButton(f);
     $('vSpin').classList.remove('hidden'); img.style.opacity = '0';

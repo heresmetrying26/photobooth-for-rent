@@ -6,12 +6,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ## 2026-12-23 - 360: slow only a short highlight (Android, iPad, laptop; not released, NOT tested on a device)
 
-- Classic / Slow-Mo: was the whole recording at 0.5x. Now 1x for the first 35%, 0.5x for the middle 30%, 1x for the last 35% (10 s recording: 20 s video -> 13 s).
-- Fast-Slow-Fast and Speed Ramp: slow slice is the middle 30% (was 56% on mobile, 50% for laptop ramp). Laptop fsf already slowed a third and is unchanged.
-- Super Slow: 0.25x for the middle only (laptop: three equal parts 1x/0.25x/1x; a saved Super look keeps its old rates until the style is picked again).
-- Mobile Fast -> Slow: 2x for 65%, 0.5x for the last 35% (was 28/72).
-- Mobile: the chosen video length no longer pads short recordings with extra slow motion, so videos can be shorter than it.
-- Unchanged: Roller, Boomerang, Original, custom rates, laptop Fast then slow.
+- Rule asked for: every normal or fast part of the video is longer than the slow part.
+- Slow slice is now 10% of the recording (was the whole clip for Classic and Super, 50-72% for fsf / ramp / fast-then-slow). Classic 10 s recording: 20 s video -> 11 s; fsf and ramp 6.5 s; Super 13 s.
+- Laptop: the built-in speed lists (super, fsf, fastslow, roller) use uneven parts (STYLE_PARTS in spin.mjs), so saved looks change too. Custom speeds are still equal parts.
+- The chosen video length only shortens now; it no longer adds slow motion (including the Roller's reverse pass).
+- Mobile Boomerang is never slower than 1.15x its natural length.
+- Original speed is unchanged.
 
 ## 2026-12-23 - 360: less extreme slow motion and smaller videos (Android + iOS; not released, NOT tested on a device)
 

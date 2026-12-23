@@ -334,15 +334,15 @@ object SpinRenderer {
                 }
             }
         } else {
-            // Slow only a short highlight in the middle of the recording (35% lead-in, 30% slow, 35% tail), so the
-            // video is not one long slow motion. Very short clips are slowed whole.
+            // Slow only a short highlight in the middle of the recording (45% lead-in, 10% slow, 45% tail), so that
+            // every normal or fast part is longer than the slow part. Very short clips are slowed whole.
             fun highlight(edgeRate: Double, slowRate: Double) {
                 if (usableDur < 1.4) {
                     segs.add(OutSegment(usableDur / 0.50, 0.0, usableDur, 0.5, true))
                     return
                 }
-                val t1 = usableDur * 0.35
-                val t2 = usableDur * 0.65
+                val t1 = usableDur * 0.45
+                val t2 = usableDur * 0.55
                 segs.add(OutSegment(t1 / edgeRate, 0.0, t1, edgeRate, false))
                 segs.add(OutSegment((t2 - t1) / slowRate, t1, t2, slowRate, true))
                 segs.add(OutSegment((usableDur - t2) / edgeRate, t2, usableDur, edgeRate, false))
@@ -356,7 +356,7 @@ object SpinRenderer {
                     if (usableDur < 1.4) {
                         segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5, true))
                     } else {
-                        val t1 = usableDur * 0.65
+                        val t1 = usableDur * 0.90
                         segs.add(OutSegment(t1 / 2.0, 0.0, t1, 2.0, false))
                         segs.add(OutSegment((usableDur - t1) / 0.50, t1, usableDur, 0.50, true))
                     }
@@ -364,10 +364,10 @@ object SpinRenderer {
                 MotionPreset.SLOW_MO_ROLLER -> {
                     // Uses 100% of the full raw clip forward + crisp reverse finale of the last <=4.5s
                     val specs = listOf(
-                        Triple(0.20, 1.25, false),
-                        Triple(0.35, 0.50, true),
-                        Triple(0.15, 2.0, false),
-                        Triple(0.30, 0.50, true)
+                        Triple(0.45, 1.25, false),
+                        Triple(0.05, 0.50, true),
+                        Triple(0.45, 2.0, false),
+                        Triple(0.05, 0.50, true)
                     )
                     var off = 0.0
                     specs.forEachIndexed { idx, (frac, r, hero) ->
@@ -392,40 +392,16 @@ object SpinRenderer {
 
         val targetSec = if (look.targetDuration > 0) look.targetDuration.coerceIn(12, 45).toDouble() else 0.0
         if (targetSec > 0.0 && motion != MotionPreset.ORIGINAL) {
-            val slowMinRate = 0.50
             if (motion == MotionPreset.BOOMERANG) {
                 val halfTarget = targetSec * 0.5
-                val clampedHalf = halfTarget.coerceIn(usableDur * 0.85, usableDur / 0.50)
+                val clampedHalf = halfTarget.coerceIn(usableDur * 0.85, usableDur * 1.15)
                 segs[0].outDurSec = clampedHalf
                 revPassOut = clampedHalf
             } else {
                 val curFwd = segs.sumOf { it.outDurSec }
                 val curTotal = curFwd + revPassOut
-                if (curTotal < targetSec) {
-                    // First expand hero slow-mo segments (down to the 0.50x floor). Fast parts stay fast.
-                    val slowIdx = segs.indices.filter { segs[it].isHeroSlow }
-                    val maxSlowExtra = slowIdx.sumOf { i ->
-                        val maxD = (segs[i].srcEndSec - segs[i].srcStartSec) / slowMinRate
-                        max(0.0, maxD - segs[i].outDurSec)
-                    }
-                    val maxRevExtra = if (includeReverse) max(0.0, (revSrcDur / slowMinRate) - revPassOut) else 0.0
-                    var deficit = targetSec - curTotal
-                    val slowPool = maxSlowExtra + maxRevExtra
-                    if (slowPool > 0.01) {
-                        val frac = min(1.0, deficit / slowPool)
-                        for (i in slowIdx) {
-                            val maxD = (segs[i].srcEndSec - segs[i].srcStartSec) / slowMinRate
-                            val add = max(0.0, maxD - segs[i].outDurSec) * frac
-                            segs[i].outDurSec += add
-                            deficit -= add
-                        }
-                        if (includeReverse && maxRevExtra > 0.01) {
-                            val add = maxRevExtra * frac
-                            revPassOut += add
-                            deficit -= add
-                        }
-                    }
-                } else if (curTotal > targetSec + 1.5) {
+                // The chosen length only ever shortens the video: padding it would mean more slow motion.
+                if (curTotal > targetSec + 1.5) {
                     // Compress proportionally so 100% of the full raw clip fits smoothly inside targetSec (never crops!)
                     val scale = max(0.45, targetSec / curTotal)
                     for (i in segs.indices) {

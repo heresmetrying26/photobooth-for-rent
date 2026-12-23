@@ -647,20 +647,35 @@ export function fxShapeFilters(f, inLabel, outLabel, o, kind) {
   }
   f.push(cur + 'null' + outLabel);      // hand the result to the caller under the label it expects
 }
-// Slow motion covers only a short highlight in the middle of the clip (35% lead-in, 30% slow, 35% tail).
+// Slow motion covers only a short highlight (45% lead-in, 10% slow, 45% tail), so that every normal or fast
+// part of the finished video is longer than the slow part.
 // dropTime (music beat drop, in seconds of the finished video) moves the start of the 2x-0.5x-2x ramp.
 function highlightTimes(speed, d, o) {
   const drop = speed === 'ramp' && o && o.dropTime != null ? o.dropTime : null;
-  if (drop == null) return [d * 0.35, d * 0.65];
+  if (drop == null) return [d * 0.45, d * 0.55];
   const t1 = clamp(drop * 2, 0.4, Math.max(0.5, d * 0.7));
-  return [t1, Math.min(d - 0.2, t1 + Math.max(0.5, d * 0.3))];
+  return [t1, Math.min(d - 0.2, t1 + Math.max(0.5, d * 0.1))];
+}
+
+// The built-in styles saved as speed lists: how much of the clip each speed gets, under the same rule.
+// ('0.25' is how Super slow-mo was saved before.) Any other list is cut into equal parts.
+const STYLE_PARTS = {
+  '0.25': { rates: [1, 0.25, 1], shares: [0.45, 0.1, 0.45] },
+  '1,0.25,1': { rates: [1, 0.25, 1], shares: [0.45, 0.1, 0.45] },
+  '2,0.5,2': { rates: [2, 0.5, 2], shares: [0.45, 0.1, 0.45] },
+  '2,0.5': { rates: [2, 0.5], shares: [0.9, 0.1] },
+  '1,0.25,2,0.5': { rates: [1, 0.25, 2, 0.5], shares: [0.45, 0.05, 0.45, 0.05] }
+};
+function speedParts(rates) {
+  const list = rates && rates.length ? rates : [1];
+  return STYLE_PARTS[list.join(',')] || { rates: list, shares: list.map(() => 1 / list.length) };
 }
 
 // How long the finished video is.
 export function outDuration(speed, d, o) {
   if (speed === 'custom') {
-    const rates = o && o.rates && o.rates.length ? o.rates : [1];
-    const once = rates.reduce((t, r) => t + (d / rates.length) / r, 0);
+    const { rates, shares } = speedParts(o && o.rates);
+    const once = rates.reduce((t, r, i) => t + (d * shares[i]) / r, 0);
     return o && o.reverse ? once * 2 : once;
   }
   if (speed === 'slow' || speed === 'ramp') {
@@ -744,16 +759,18 @@ export function buildArgs({ input, output, overlay, textOverlay, fx, music, intr
     const flashFilter = o.flash ? ',drawbox=x=0:y=0:w=in_w:h=in_h:color=white@0.65:t=fill:enable=\'between(t,' + f2(tDrop) + ',' + f2(tDrop + 0.10) + ')\'' : '';
     f.push('[v1][v2][v3]concat=n=3:v=1:a=0,fps=30' + flashFilter + '[v0]');
   } else if (o.speed === 'custom') {
-    const n = o.rates.length, part = D / n;
-    const minRate = Math.min(...o.rates);
+    const { rates, shares } = speedParts(o.rates);
+    const n = rates.length;
+    const cuts = shares.reduce((list, share) => list.concat(list[list.length - 1] + D * share), [0]);
+    const minRate = Math.min(...rates);
     const needSmooth = o.smooth && minRate < 1 && (inFps <= 0 || inFps * minRate < 25);
     const pre = needSmooth ? 'minterpolate=fps=60:mi_mode=blend,' : '';
     if (n === 1) {
-      f.push(src + fit + ',' + pre + 'setpts=' + f2(1 / o.rates[0]) + '*PTS,fps=30' + (o.reverse ? ',split[a][b]' : '[v0]'));
+      f.push(src + fit + ',' + pre + 'setpts=' + f2(1 / rates[0]) + '*PTS,fps=30' + (o.reverse ? ',split[a][b]' : '[v0]'));
     } else {
-      f.push(src + fit + ',' + pre + 'split=' + n + o.rates.map((r, i) => '[s' + i + ']').join(''));
-      o.rates.forEach((r, i) => f.push('[s' + i + ']trim=' + f2(i * part) + ':' + f2((i + 1) * part) + ',setpts=(PTS-STARTPTS)/' + f2(r) + '[p' + i + ']'));
-      f.push(o.rates.map((r, i) => '[p' + i + ']').join('') + 'concat=n=' + n + ':v=1:a=0,fps=30' + (o.reverse ? ',split[a][b]' : '[v0]'));
+      f.push(src + fit + ',' + pre + 'split=' + n + rates.map((r, i) => '[s' + i + ']').join(''));
+      rates.forEach((r, i) => f.push('[s' + i + ']trim=' + f2(cuts[i]) + ':' + f2(cuts[i + 1]) + ',setpts=(PTS-STARTPTS)/' + f2(r) + '[p' + i + ']'));
+      f.push(rates.map((r, i) => '[p' + i + ']').join('') + 'concat=n=' + n + ':v=1:a=0,fps=30' + (o.reverse ? ',split[a][b]' : '[v0]'));
     }
     if (o.reverse) {
       const revFlash = o.flash ? ',drawbox=x=0:y=0:w=in_w:h=in_h:color=white@0.65:t=fill:enable=\'between(t,0,0.10)\'' : '';

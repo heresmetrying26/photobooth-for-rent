@@ -2322,18 +2322,18 @@
       display: flex !important;
       flex-direction: column !important;
       align-items: center !important;
-      gap: 8px !important;
+      gap: calc(8px * var(--ui-filter-scale, 1)) !important;
       width: max-content !important;
-      min-width: 112px;
-      max-width: min(260px, calc(100vw - 24px)) !important;
+      min-width: calc(112px * var(--ui-filter-scale, 1));
+      max-width: min(calc(260px * max(var(--ui-filter-scale, 1), var(--filter-cols, 2) / 2)), calc(100vw - 24px)) !important;
       box-sizing: border-box !important;
       margin: 0 !important;
-      padding: 10px 10px !important;
+      padding: calc(10px * var(--ui-filter-scale, 1)) !important;
       background: rgba(18, 14, 22, 0.82) !important;
       -webkit-backdrop-filter: blur(14px);
       backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 22px;
+      border-radius: calc(22px * var(--ui-filter-scale, 1));
       box-shadow: 0 14px 34px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .15);
       max-height: calc(var(--vh) - 32px);
       max-height: calc(100dvh - 32px);
@@ -2355,9 +2355,9 @@
     .app-shell.getting-ready .session-controls .sc-filters {
       order: 1 !important;
       display: grid !important;
-      grid-template-columns: repeat(2, auto) !important;
+      grid-template-columns: repeat(var(--filter-cols, 2), auto) !important;
       justify-content: center !important;
-      gap: 8px 10px !important;
+      gap: calc(8px * var(--ui-filter-scale, 1)) calc(10px * var(--ui-filter-scale, 1)) !important;
       position: static !important;
       width: auto !important;
       max-width: none !important;
@@ -2370,29 +2370,29 @@
       overflow: visible !important;
     }
 
-    .app-shell.getting-ready .session-controls .sc-filter {
+    .app-shell.getting-ready .session-controls .sc-filters .sc-filter {
       flex: none;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 2px;
       color: rgba(255, 255, 255, 0.85);
-      font: 700 10px 'Manrope', sans-serif;
+      font: 700 calc(10px * var(--ui-filter-scale, 1)) 'Manrope', sans-serif;
       cursor: pointer;
       padding: 1px 0;
       transition: transform 0.15s ease, color 0.15s ease;
     }
 
     @media (hover:hover) {
-      .app-shell.getting-ready .session-controls .sc-filter:hover {
+      .app-shell.getting-ready .session-controls .sc-filters .sc-filter:hover {
         transform: scale(1.06);
         color: #fff;
       }
     }
 
-    .app-shell.getting-ready .session-controls .sc-filter i {
-      width: 42px;
-      height: 42px;
+    .app-shell.getting-ready .session-controls .sc-filters .sc-filter i {
+      width: calc(36px * var(--ui-filter-scale, 1));
+      height: calc(36px * var(--ui-filter-scale, 1));
       border-radius: 50%;
       border: 2px solid rgba(255, 255, 255, 0.4);
       background: linear-gradient(135deg, #f4c6a5, #c98a6a 55%, #7a4f3a);
@@ -2403,12 +2403,12 @@
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
-    .app-shell.getting-ready .session-controls .sc-filter.on {
+    .app-shell.getting-ready .session-controls .sc-filters .sc-filter.on {
       color: #fff;
       font-weight: 800;
     }
 
-    .app-shell.getting-ready .session-controls .sc-filter.on i {
+    .app-shell.getting-ready .session-controls .sc-filters .sc-filter.on i {
       border-color: #fff;
       box-shadow: 0 0 0 2.5px var(--blue-deep, #c93d27), 0 3px 10px rgba(201, 61, 39, .55);
     }
@@ -2433,10 +2433,10 @@
     }
 
     .app-shell.getting-ready .session-controls .sc-btn {
-      min-height: 30px !important;
-      padding: 5px 10px !important;
+      min-height: calc(30px * var(--ui-filter-scale, 1)) !important;
+      padding: calc(5px * var(--ui-filter-scale, 1)) calc(10px * var(--ui-filter-scale, 1)) !important;
       border-radius: 999px !important;
-      font-size: 12px !important;
+      font-size: calc(12px * var(--ui-filter-scale, 1)) !important;
       font-weight: 700 !important;
       background: rgba(255, 255, 255, .12) !important;
       border: 1px solid rgba(255, 255, 255, .22) !important;
@@ -26689,6 +26689,7 @@
       --ui-cd-scale: 1;
       --ui-btn-scale: 1;
       --ui-film-scale: 1;
+      --ui-filter-scale: 1;
       --ui-cd-opacity: 0.6;
       --ui-btn-opacity: 1;
       --ui-film-opacity: 1;
@@ -28028,6 +28029,80 @@
 
     .app-shell:not(.getting-ready) #stageLookBtn {
       display: none !important;
+    }
+
+    /* Setup > Filter > "Keep filters open": the list never folds away, so there is no Filters button */
+    .app-shell.getting-ready .session-controls.filters-pinned #stageLookBtn {
+      display: none !important;
+    }
+
+    /* The Filters button grows with the box. Named by id so the full-screen button rules do not win. */
+    .app-shell.getting-ready .session-controls #stageLookBtn {
+      min-height: calc(44px * var(--ui-filter-scale, 1)) !important;
+      padding: calc(6px * var(--ui-filter-scale, 1)) calc(16px * var(--ui-filter-scale, 1)) !important;
+      font-size: calc(15px * var(--ui-filter-scale, 1)) !important;
+    }
+
+    /* measure final sizes, not a button halfway through its hover transition */
+    .session-controls.filters-measuring,
+    .session-controls.filters-measuring * {
+      transition: none !important;
+    }
+
+    /* A big filter box would sit on Cancel / Start: fitFilterBox() moves and limits it */
+    body:not(.layout-editing) .app-shell.getting-ready .session-controls.filters-fit {
+      bottom: var(--filter-lift) !important;
+      max-height: var(--filter-max-h) !important;
+    }
+
+    /* Resize editor: a sample of the filter box, in the corner where guests see it */
+    .leb-filter-preview {
+      position: fixed;
+      left: max(12px, env(safe-area-inset-left));
+      bottom: max(16px, env(safe-area-inset-bottom));
+      z-index: 62;
+      touch-action: none;
+    }
+
+    /* .leb-resizable makes things position:relative while editing; this one must stay in its corner */
+    body.layout-editing .leb-filter-preview.leb-resizable {
+      position: fixed !important;
+    }
+
+    body:not(.layout-editing) .leb-filter-preview {
+      display: none !important;
+    }
+
+    .leb-filter-preview .leb-fp-box {
+      display: grid;
+      grid-template-columns: repeat(var(--filter-cols, 2), auto);
+      justify-content: center;
+      gap: calc(8px * var(--ui-filter-scale, 1)) calc(10px * var(--ui-filter-scale, 1));
+      padding: calc(10px * var(--ui-filter-scale, 1));
+      max-width: calc(100vw - 24px);
+      max-height: max(240px, calc(100dvh - 350px));   /* stays under the resize toolbar, so every corner can be grabbed */
+      overflow: hidden;
+      background: rgba(18, 14, 22, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: calc(22px * var(--ui-filter-scale, 1));
+      pointer-events: none;
+    }
+
+    .leb-filter-preview .sc-filter {
+      gap: 2px;
+      color: rgba(255, 255, 255, 0.85);
+      font: 700 calc(10px * var(--ui-filter-scale, 1)) 'Manrope', sans-serif;
+    }
+
+    .leb-filter-preview .sc-filter i {
+      width: calc(36px * var(--ui-filter-scale, 1));
+      height: calc(36px * var(--ui-filter-scale, 1));
+      border-width: 2px;
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+
+    .leb-filter-preview .sc-filter.on i {
+      border-color: #fff;
     }
 
     /* ---- QR & Sharing Screen: Match 1. Welcome screen design ---- */
@@ -34284,6 +34359,23 @@
                   the Check your photos screen)</span><input type="checkbox" id="guestLooksToggle"></label>
             </div>
 
+            <div class="sub-group" id="filterBoxOpts" style="margin-top:12px;">
+              <p class="sub-label">Filter box on the &ldquo;Are you ready?&rdquo; screen</p>
+              <label class="switch-row"><span>Keep filters open (guests don&rsquo;t need to tap Filters)</span><input type="checkbox"
+                  id="filtersOpenToggle" autocomplete="off" checked></label>
+              <div class="opt-row" style="margin-top:8px;">
+                <span class="lbl">Filter size</span>
+                <select class="mini-select pillify" id="uiFilterScaleSelect">
+                  <option value="1" selected>Standard</option>
+                  <option value="1.3">Large (130%)</option>
+                  <option value="1.6">Extra Large (160%)</option>
+                  <option value="2">Jumbo (200%)</option>
+                  <option value="2.5">Max (250%)</option>
+                </select>
+              </div>
+              <p class="panel-hint" style="margin-top:6px;">You can also drag it bigger: <b>Session</b> &rarr; <b>Display &amp; lock</b> &rarr; <b>Resize on the guest screen</b>.</p>
+            </div>
+
             <div id="guestLooksPick" class="fb-card" style="margin-top:10px;" hidden>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
                 <p class="sub-label" style="margin:0;">Looks offered to guests</p>
@@ -38814,6 +38906,10 @@
           <input type="range" class="leb-op" id="lebFilmOp" min="25" max="100" step="5" value="100"
             aria-label="Shot bar opacity" aria-valuetext="100%">
           <span class="leb-opval" id="lebFilmOpVal">100%</span>
+        </div>
+        <div class="leb-row">
+          <span class="leb-lbl">🎨 Filters:</span>
+          <span class="leb-val" id="lebFilterVal">100%</span>
         </div>
         <div class="leb-row" style="justify-content:space-between; padding-top:2px;">
           <span class="leb-lbl">↕️ Position:</span>
@@ -56817,6 +56913,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var UI_CD_SCALE_KEY = 'pb_ui_cd_scale';
       var UI_BTN_SCALE_KEY = 'pb_ui_btn_scale';
       var UI_FILM_SCALE_KEY = 'pb_ui_film_scale';
+      var UI_FILTER_SCALE_KEY = 'pb_ui_filter_scale';
+      var UI_FILTERS_OPEN_KEY = 'pb_ui_filters_open';
       var UI_CD_OP_KEY = 'pb_ui_cd_opacity';
       // The countdown starts see-through (60%) so it never hides a face. A saved 100% from before that was the old default, not a choice,
       // so it counts as "not set" until the operator moves the slider (that flips this flag, which is saved with the setup too).
@@ -56891,10 +56989,109 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
 
       var UI_SCALE_PRESETS = {
-        compact: { cd: 1.5, btn: 0.88, film: 0.95 },   // Tailored for 11.5" monitors: big countdown for guests, snug buttons, crisp shot bar
-        normal: { cd: 1.0, btn: 1.0, film: 1.0 },    // Standard 13"-16"
-        large: { cd: 1.3, btn: 1.2, film: 1.15 }    // Large displays / TV
+        compact: { cd: 1.5, btn: 0.88, film: 0.95, filter: 1.0 },   // Tailored for 11.5" monitors: big countdown for guests, snug buttons, crisp shot bar
+        normal: { cd: 1.0, btn: 1.0, film: 1.0, filter: 1.0 },    // Standard 13"-16"
+        large: { cd: 1.3, btn: 1.2, film: 1.15, filter: 1.3 }    // Large displays / TV
       };
+
+      // ---- Filter box on "Are you ready?": its own size, and whether it stays open ----
+      function getUiFilterScale() {
+        var v = 1;
+        try { v = parseFloat(localStorage.getItem(UI_FILTER_SCALE_KEY)) || 1; } catch (e) { }
+        return Math.min(2.5, Math.max(0.8, v));
+      }
+      function applyUiFilterScale(value) {
+        var k = Math.min(2.5, Math.max(0.8, Math.round((+value || 1) * 100) / 100));
+        document.documentElement.style.setProperty('--ui-filter-scale', String(k));
+        try { localStorage.setItem(UI_FILTER_SCALE_KEY, String(k)); } catch (e) { }
+        var sel = document.getElementById('uiFilterScaleSelect');
+        if (sel) {
+          var vStr = String(k);
+          var custom = sel.querySelector('option[data-custom="1"]');
+          var known = Array.prototype.some.call(sel.options, function (o) { return o.value === vStr && !o.dataset.custom; });
+          if (!known) {
+            if (!custom) { custom = document.createElement('option'); custom.dataset.custom = '1'; sel.appendChild(custom); }
+            custom.value = vStr;
+            custom.textContent = 'Custom (' + Math.round(k * 100) + '%)';
+          } else if (custom) custom.remove();
+          if (typeof sel._pillRefresh === 'function') sel._pillRefresh();
+          sel.value = vStr;
+        }
+        fitFilterBox();
+        try { if (typeof guestRender === 'function') guestRender(); } catch (e) { }
+      }
+      // Open unless the operator switched "Keep filters open" off.
+      function filtersStayOpen() {
+        try { return localStorage.getItem(UI_FILTERS_OPEN_KEY) !== '0'; } catch (e) { return true; }
+      }
+      // A bigger box gets more columns so the filters show without scrolling, and never sits on Cancel / Start:
+      // wide screens have room beside the buttons; upright screens spread it sideways underneath them.
+      // Where the chosen size cannot show every filter on this screen, it is drawn as big as does fit.
+      function fitFilterBox() {
+        var box = document.getElementById('sessionControls');
+        if (!box) return;
+        box.classList.add('filters-measuring');
+        box.style.removeProperty('--ui-filter-scale');
+        layoutFilterBox(box);
+        for (var k = getUiFilterScale() - 0.1; k >= 0.99 && box.classList.contains('look-open') && box.scrollHeight > box.clientHeight + 1; k -= 0.1) {
+          box.style.setProperty('--ui-filter-scale', k.toFixed(2));
+          layoutFilterBox(box);
+        }
+        void box.offsetWidth;
+        box.classList.remove('filters-measuring');
+      }
+      function layoutFilterBox(box) {
+        var shell = document.querySelector('.app-shell');
+        function place(cols, bottom, maxH) {
+          box.style.setProperty('--filter-cols', String(cols));
+          if (maxH) {
+            box.style.setProperty('--filter-lift', bottom + 'px');
+            box.style.setProperty('--filter-max-h', maxH + 'px');
+          }
+          box.classList.toggle('filters-fit', !!maxH);
+          return box.getBoundingClientRect();
+        }
+        box.classList.remove('filters-fit');
+        box.style.removeProperty('--filter-cols');
+        if (!shell || !shell.classList.contains('getting-ready') || document.body.classList.contains('layout-editing')) return;
+        var r = box.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        var vw = window.innerWidth, vh = window.innerHeight;
+        var row = document.querySelector('#readyOverlay .ready-actions');
+        var a = row ? row.getBoundingClientRect() : null;
+        if (a && !a.width) a = null;
+        var open = box.classList.contains('look-open');
+        var scrolls = function () { return box.scrollHeight > box.clientHeight + 1; };
+        var onButtons = function () { return !!a && r.right > a.left - 8 && r.left < a.right + 8 && r.bottom > a.top - 8 && r.top < a.bottom + 8; };
+        var cols = 2, next;
+        // 1. Beside the buttons: add columns while that stays clear of them and of the middle of the picture.
+        while (open && scrolls() && cols < 6) {
+          next = place(cols + 1);
+          if (next.width > vw * 0.5 || (a && next.right > a.left - 8 && next.bottom > a.top - 8)) break;
+          cols++; r = next;
+        }
+        r = place(cols);
+        if (!onButtons()) return;
+        // 2. Underneath the buttons, as wide as it needs.
+        var gapBelow = Math.max(12, Math.round(vh - r.bottom));
+        var room = Math.floor(vh - a.bottom - 10 - gapBelow);
+        if (room >= (open ? 120 : r.height)) {
+          r = place(cols, gapBelow, room);
+          while (open && scrolls() && cols < 8) {
+            next = place(cols + 1, gapBelow, room);
+            if (next.width > vw - 24) break;
+            cols++; r = next;
+          }
+          place(cols, gapBelow, room);
+          return;
+        }
+        // 3. No room underneath either: sit above the buttons.
+        var bottom = Math.round(vh - a.top + 14);
+        var title = document.getElementById('readyTitle');
+        var t = title ? title.getBoundingClientRect() : null;
+        var top = (t && t.height && r.right > t.left) ? t.bottom + 8 : 16;
+        place(cols, bottom, Math.max(120, Math.round(vh - bottom - top)));
+      }
 
       function syncGuestUiScale() {
         // The tablet's guest screen (Laptop Guest + Camera Bridge) reads the same size, position and opacity settings.
@@ -57127,6 +57324,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (cdEl) cdEl.textContent = Math.round(cd * 100) + '%';
         if (btnEl) btnEl.textContent = Math.round(btn * 100) + '%';
         if (filmEl) filmEl.textContent = Math.round(film * 100) + '%';
+        var filterEl = document.getElementById('lebFilterVal');
+        if (filterEl && typeof getUiFilterScale === 'function') filterEl.textContent = Math.round(getUiFilterScale() * 100) + '%';
 
         syncUiOpacityControls('cd', getUiOpacity('cd'));
         syncUiOpacityControls('btn', getUiOpacity('btn'));
@@ -57267,6 +57466,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (scRow) attachCornerResize(scRow, 'btn');
         }
 
+        if (typeof showFilterPreview === 'function') showFilterPreview();
+
         updateLebLabels();
         syncGuestEditorPreview(true);
         if (typeof applyStageAspect === 'function') applyStageAspect();
@@ -57346,6 +57547,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           delete sc._lebPrevHidden;
         }
 
+        var fp = document.getElementById('lebFilterPreview');
+        if (fp) fp.remove();
+
         // Remove sample frames if real session hasn't started
         var ft = document.getElementById('filmTrack');
         if (ft) {
@@ -57368,7 +57572,39 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!(o && o.silent) && typeof showToast === 'function') showToast('✓ Layout saved for this monitor', 2500);
       }
 
+      // The real filter box only exists on "Are you ready?", so the editor shows a copy of it to drag bigger.
+      function showFilterPreview() {
+        var source = document.getElementById('quickFilters');
+        if (!source || !source.children.length) return;
+        var wrap = document.getElementById('lebFilterPreview');
+        if (!wrap) {
+          wrap = document.createElement('div');
+          wrap.id = 'lebFilterPreview';
+          wrap.className = 'leb-filter-preview';
+          document.body.appendChild(wrap);
+        }
+        wrap.innerHTML = '<div class="leb-fp-box">' + source.innerHTML + '</div>';
+        var copies = wrap.querySelectorAll('canvas');
+        source.querySelectorAll('canvas').forEach(function (cv, i) {
+          var to = copies[i];
+          if (!to) return;
+          to.style.filter = cv.style.filter;
+          try { to.getContext('2d').drawImage(cv, 0, 0); } catch (e) { }
+        });
+        attachCornerResize(wrap, 'filter');
+        columnFilterPreview();
+      }
+      function columnFilterPreview() {
+        var grid = document.querySelector('#lebFilterPreview .leb-fp-box');
+        if (!grid) return;
+        for (var cols = 2; cols <= 6; cols++) {
+          grid.style.setProperty('--filter-cols', String(cols));
+          if (grid.scrollHeight <= grid.clientHeight + 1) break;
+        }
+      }
+
       function setLebScale(which, value) {
+        if (which === 'filter') { applyUiFilterScale(value); updateLebLabels(); columnFilterPreview(); return; }
         var min = which === 'btn' ? 0.6 : 0.7;
         var max = which === 'cd' ? 2.5 : (which === 'film' ? 2.5 : 2.0);
         var updated = Math.round(value * 100) / 100;
@@ -57442,7 +57678,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var r = el.getBoundingClientRect();
           var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
           var d0 = Math.max(24, Math.hypot(e.clientX - cx, e.clientY - cy));
-          var key = which === 'cd' ? UI_CD_SCALE_KEY : (which === 'btn' ? UI_BTN_SCALE_KEY : UI_FILM_SCALE_KEY);
+          var key = which === 'cd' ? UI_CD_SCALE_KEY : (which === 'btn' ? UI_BTN_SCALE_KEY : (which === 'filter' ? UI_FILTER_SCALE_KEY : UI_FILM_SCALE_KEY));
           var s0 = parseFloat(localStorage.getItem(key)) || 1;
           var target = e.currentTarget || el;
           try { target.setPointerCapture(e.pointerId); } catch (err) { }
@@ -57513,6 +57749,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           _uiBooting = false;
         }
         applyUiScale(cd, btn, film, savedPreset || 'normal');
+        if (typeof applyUiFilterScale === 'function') applyUiFilterScale(getUiFilterScale());
+        var filterSel = document.getElementById('uiFilterScaleSelect');
+        if (filterSel) filterSel.addEventListener('change', function () { applyUiFilterScale(filterSel.value); });
 
         ['cdPosChips', 'lebCdPosChips'].forEach(function (id) {
           var cdWrap = document.getElementById(id);
@@ -57546,6 +57785,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             var pr = c.dataset.scale;
             if (UI_SCALE_PRESETS[pr]) {
               applyUiScale(UI_SCALE_PRESETS[pr].cd, UI_SCALE_PRESETS[pr].btn, UI_SCALE_PRESETS[pr].film, pr);
+              applyUiFilterScale(UI_SCALE_PRESETS[pr].filter);
             }
           });
         }
@@ -57612,7 +57852,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             var pr = chip.dataset.scale;
             if (UI_SCALE_PRESETS[pr]) {
               applyUiScale(UI_SCALE_PRESETS[pr].cd, UI_SCALE_PRESETS[pr].btn, UI_SCALE_PRESETS[pr].film, pr);
+              applyUiFilterScale(UI_SCALE_PRESETS[pr].filter);
               updateLebLabels();
+              columnFilterPreview();
             }
           });
         });
@@ -60092,6 +60334,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (rs && readySub) rs.textContent = readySub.textContent;
         if (on) { popNum('', true); cdShot.textContent = ''; }
         if (typeof applyStageAspect === 'function') applyStageAspect();   // room for the summary + filters below
+        if (on && typeof fitFilterBox === 'function') [60, 450, 1200].forEach(function (ms) { setTimeout(fitFilterBox, ms); });
+        else if (typeof fitFilterBox === 'function') fitFilterBox();
       }
       // Smile / wave to start: the Get ready screen waits for the same gesture (or a tap) instead of a Start button.
       function readyHandsMode() { return fx.hands === 'smile' && !hf.failed ? 'smile' : fx.hands === 'wave' ? 'wave' : ''; }
@@ -75690,10 +75934,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '.fs{position:fixed;top:1.6vh;left:50%;transform:translateX(-50%);z-index:25;padding:10px 18px;border-radius:99px;border:1.5px solid rgba(255,255,255,.28);background:rgba(20,18,22,.72);color:#fff;font:700 13px Manrope,sans-serif;cursor:pointer;backdrop-filter:blur(8px);}' +
         '.gallery-pill{position:fixed;right:2vw;bottom:2vh;z-index:7;padding:12px 18px;border:0;border-radius:99px;background:var(--red);color:#fff;font:800 clamp(12px,1vw,17px) Manrope,sans-serif;box-shadow:0 8px 24px rgba(28,26,30,.22);cursor:pointer;}.gallery-card{position:fixed;right:2vw;bottom:calc(2vh + 58px);z-index:8;width:min(300px,90vw);padding:18px;border-radius:18px;background:#fff;box-shadow:0 18px 44px rgba(28,26,30,.28);text-align:center;}.gallery-card.hide{display:none !important;}.gallery-card h2{margin:0;font:600 22px Fraunces,Georgia,serif;}.gallery-card img{width:min(210px,60vw);aspect-ratio:1;object-fit:contain;margin:8px auto;display:block;}.gallery-card a{display:block;overflow-wrap:anywhere;color:var(--red);font-weight:700;font-size:12px;}.gallery-card button{margin-top:10px;min-height:42px;padding:0 20px;border:1px solid #D6CEC1;border-radius:99px;background:#fff;font:800 13px Manrope,sans-serif;cursor:pointer;}' +
         '.lk{position:absolute;left:0;right:0;bottom:2.6%;z-index:6;display:flex;flex-direction:column;align-items:center;gap:1vh;pointer-events:none;}.lk>*{pointer-events:auto;}' +
-        '.lkpill{min-height:max(48px,6vh);padding:0 2vw;border:0;border-radius:99px;background:rgba(20,18,22,.74);color:#fff;font:800 clamp(14px,1.15vw,22px) Manrope,sans-serif;cursor:pointer;touch-action:manipulation;}' +
-        '.lkrow{display:flex;gap:1.2vw;max-width:94%;overflow-x:auto;padding:1vh 1.4vw;border-radius:24px;background:rgba(20,18,22,.78);}' +
-        '.lkb{flex:none;display:flex;flex-direction:column;align-items:center;gap:.6vh;border:0;background:none;color:#fff;font:700 clamp(11px,.95vw,17px) Manrope,sans-serif;cursor:pointer;touch-action:manipulation;}' +
-        '.lkb canvas{width:max(64px,7.5vh);height:max(64px,7.5vh);border-radius:50%;border:3px solid transparent;display:block;}.lkb.on canvas{border-color:#fff;}' +
+        '.lkpill{min-height:calc(max(48px,6vh) * var(--ui-filter-scale,1));padding:0 calc(2vw * var(--ui-filter-scale,1));border:0;border-radius:99px;background:rgba(20,18,22,.74);color:#fff;font:800 calc(clamp(14px,1.15vw,22px) * var(--ui-filter-scale,1)) Manrope,sans-serif;cursor:pointer;touch-action:manipulation;}' +
+        '.lkrow{display:flex;gap:1.2vw;max-width:94%;overflow-x:auto;padding:1vh 1.4vw;border-radius:24px;background:rgba(20,18,22,.78);}.lk.lk-wrap .lkrow{flex-wrap:wrap;justify-content:center;}' +
+        '.lkb{flex:none;display:flex;flex-direction:column;align-items:center;gap:.6vh;border:0;background:none;color:#fff;font:700 calc(clamp(11px,.95vw,17px) * var(--ui-filter-scale,1)) Manrope,sans-serif;cursor:pointer;touch-action:manipulation;}' +
+        '.lkb canvas{width:calc(max(64px,7.5vh) * var(--ui-filter-scale,1));height:calc(max(64px,7.5vh) * var(--ui-filter-scale,1));border-radius:50%;border:3px solid transparent;display:block;}.lkb.on canvas{border-color:#fff;}' +
         '.gready{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2vh;padding:4vh 4vw;background:radial-gradient(circle at center,rgba(0,0,0,.15),rgba(0,0,0,.48));text-align:center;color:#fff;}' +
         '.gready-title{margin:0;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:clamp(34px,5vw,76px);line-height:1.05;text-shadow:0 4px 24px rgba(0,0,0,.5);}' +
         '.gready-sub{margin:0;font:700 clamp(13px,1.3vw,22px) Manrope,sans-serif;color:rgba(255,255,255,.88);letter-spacing:.03em;}' +
@@ -79036,18 +79280,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!hasRows) return;
         var src = camFrameSource(), sz = camVideoSize();
         if (!sz.w || !sz.h || (!nativeCam.active && (!video.videoWidth || video.readyState < 2 || video.style.display === 'none')) || (nativeCam.active && (!src || !src.width))) return;
-        if (!filterThumbScratch) { filterThumbScratch = document.createElement('canvas'); filterThumbScratch.width = 72; filterThumbScratch.height = 72; }
+        var thumbPx = getUiFilterScale() > 1.4 ? 144 : 72;
+        if (!filterThumbScratch) filterThumbScratch = document.createElement('canvas');
+        if (filterThumbScratch.width !== thumbPx) { filterThumbScratch.width = thumbPx; filterThumbScratch.height = thumbPx; }
         var vw = (nativeCam.active ? src.width : sz.w), vh = (nativeCam.active ? src.height : sz.h), side = Math.min(vw, vh) * 0.8;
         var sx = (vw - side) / 2, sy = (vh - side) / 2, mir = mirrorPreview();
         var scx = filterThumbScratch.getContext('2d');
         scx.save();
         scx.setTransform(1, 0, 0, 1, 0, 0);
-        if (mir) { scx.translate(72, 0); scx.scale(-1, 1); }
-        try { scx.drawImage(src, sx, sy, side, side, 0, 0, 72, 72); } catch (e) { }
+        if (mir) { scx.translate(thumbPx, 0); scx.scale(-1, 1); }
+        try { scx.drawImage(src, sx, sy, side, side, 0, 0, thumbPx, thumbPx); } catch (e) { }
         scx.restore();
         rows.forEach(function (r) {
           r.querySelectorAll('canvas').forEach(function (cv) {
             try {
+              var cvPx = thumbPx > 72 ? thumbPx : 96;
+              if (cv.width !== cvPx) { cv.width = cvPx; cv.height = cvPx; }
               cv.getContext('2d').drawImage(filterThumbScratch, 0, 0, cv.width, cv.height);
               var fk = cv.dataset.filter || (cv.closest('.sc-filter') && cv.closest('.sc-filter').dataset.filter);
               var info = (fk && typeof activeFilterLut === 'function') ? activeFilterLut(fk) : null;
@@ -79191,6 +79439,31 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           renderReviewLooks();
         });
       })();
+      // "Keep filters open" on the second screen and the tablet: the looks stay out on "Are you ready?", as on the main screen.
+      function guestLooksPinned() {
+        try { return typeof filtersStayOpen === 'function' && filtersStayOpen() && readyOverlay.classList.contains('ready-active'); } catch (e) { return false; }
+      }
+      // Second screen: the chosen filter size, drawn only as big as fits under the "Tap to start" button.
+      function fitGuestLooks() {
+        var el = G && G.lk; if (!el || el.classList.contains('hide')) return;
+        var want = typeof getUiFilterScale === 'function' ? getUiFilterScale() : 1;
+        var set = function (k) { el.style.setProperty('--ui-filter-scale', String(k)); };
+        set(want); el.classList.add('lk-wrap');
+        var btn = G.d.getElementById('gReadyBtn');
+        var ready = G.gReady && !G.gReady.classList.contains('hide') && btn;
+        // An upright screen has room under the camera picture, so the open looks move out of it on "Are you ready?".
+        if (!G.lkHome) G.lkHome = el.parentNode;
+        var below = !!(ready && !G.lkRow.classList.contains('hide') && guestWin.innerHeight > guestWin.innerWidth);
+        var host = below ? G.d.body : G.lkHome;
+        if (el.parentNode !== host) host.appendChild(el);
+        el.style.position = below ? 'fixed' : '';
+        if (G.lkRow.classList.contains('hide')) return;
+        var limit = ready ? btn.getBoundingClientRect().bottom + 12 : guestWin.innerHeight * 0.4;
+        var fits = function () { return G.lkRow.getBoundingClientRect().top >= limit; };
+        var shrink = function () { var k = want; set(k); while (!fits() && k > 1) { k = Math.max(1, Math.round((k - 0.1) * 100) / 100); set(k); } };
+        shrink();
+        if (!fits()) { el.classList.remove('lk-wrap'); shrink(); }   // too many looks to stack: one line that scrolls sideways
+      }
       function guestLooksRender() {
         if (!guestOpen()) return;
         if (typeof tabletBridgeSync === 'function') tabletBridgeSync();
@@ -79203,23 +79476,26 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var reviewing = !!(sess && sess.reviewing && !sess.decorating && !sess.cancelled);
           var show = guestLooksOn && isTraditional() && !pickOpen && (ready || reviewing || state === 'idle');
           G.lk.classList.toggle('hide', !show);
-          if (!show) { guestLookOpen = false; G.lkRow.classList.add('hide'); return; }
+          if (!show) { guestLookOpen = false; G.lkRow.classList.add('hide'); if (guestLookTick) { clearInterval(guestLookTick); guestLookTick = null; } return; }
+          var pinned = guestLooksPinned(), open = guestLookOpen || pinned;
           G.lkPill.textContent = '✨ Look: ' + filterLabel(filterKey);
-          G.lkRow.classList.toggle('hide', !guestLookOpen);
+          G.lkPill.classList.toggle('hide', pinned);
+          G.lkRow.classList.toggle('hide', !open);
           var keys = guestLookKeys(), sig = keys.map(function (k) { return k + ':' + filterLabel(k); }).join(',');
           if (G.lkSig !== sig) {
             G.lkSig = sig; G.lkRow.innerHTML = '';
             keys.forEach(function (k) {
               var b = G.d.createElement('button'); b.type = 'button'; b.className = 'lkb'; b.dataset.k = k;
-              var cv = G.d.createElement('canvas'); cv.width = 96; cv.height = 96; cv.dataset.k = k;
+              var cv = G.d.createElement('canvas'); cv.width = 144; cv.height = 144; cv.dataset.k = k;
               cv.style.filter = isCustomLutKey(k) ? 'none' : (FILTERS[k] || 'none');
               var sp = G.d.createElement('span'); sp.textContent = filterLabel(k);
               b.append(cv, sp); G.lkRow.appendChild(b);
             });
           }
           [].forEach.call(G.lkRow.children, function (b) { b.classList.toggle('on', b.dataset.k === filterKey); });
-          if (guestLookOpen && !guestLookTick) guestLookTick = setInterval(guestLooksThumbs, 250);
-          if (!guestLookOpen && guestLookTick) { clearInterval(guestLookTick); guestLookTick = null; }
+          fitGuestLooks();
+          if (open && !guestLookTick) guestLookTick = setInterval(guestLooksThumbs, 250);
+          if (!open && guestLookTick) { clearInterval(guestLookTick); guestLookTick = null; }
         } catch (e) { /* guest window closed */ }
       }
       var _guestThumbHostCv = null, _guestThumbTmp = null;
@@ -79230,7 +79506,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var shot0 = (sess && sess.reviewing && Array.isArray(shotCanvases)) ? shotCanvases.find(function (c) { return c && c.width; }) : null;
         var still = shot0 ? (shot0._raw || shot0) : null;
         if (still) { src = still; sz = { w: still.width, h: still.height }; }
-        if (!guestOpen() || !guestLookOpen || !sz.w || ((nativeCam.active || still) && (!src || !src.width))) { if (guestLookTick && !guestOpen()) { clearInterval(guestLookTick); guestLookTick = null; } return; }
+        if (!guestOpen() || !(guestLookOpen || guestLooksPinned()) || !sz.w || ((nativeCam.active || still) && (!src || !src.width))) { if (guestLookTick && !guestOpen()) { clearInterval(guestLookTick); guestLookTick = null; } return; }
         try {
           var vw = (nativeCam.active || still) ? src.width : sz.w, vh = (nativeCam.active || still) ? src.height : sz.h, side = Math.min(vw, vh) * 0.8, sx = (vw - side) / 2, sy = (vh - side) / 2, mir = still ? false : mirrorPreview();
           if (!_guestThumbHostCv) { _guestThumbHostCv = document.createElement('canvas'); _guestThumbHostCv.width = 96; _guestThumbHostCv.height = 96; }
@@ -79271,16 +79547,52 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       markMirrorQuick();
       var stageLookBtn = document.getElementById('stageLookBtn'), sessionCtrlsEl = document.getElementById('sessionControls');
       if (stageLookBtn && sessionCtrlsEl) {
+        var setLookOpen = function (open) {
+          sessionCtrlsEl.classList.toggle('look-open', open);
+          stageLookBtn.innerHTML = open ? '🎨 Filters &#9652;' : '🎨 Filters &#9662;';
+          fitFilterBox();
+        };
         stageLookBtn.addEventListener('click', function (e) {
           e.stopPropagation();
-          var open = sessionCtrlsEl.classList.toggle('look-open');
-          stageLookBtn.innerHTML = open ? '🎨 Filters &#9652;' : '🎨 Filters &#9662;';
+          setLookOpen(!sessionCtrlsEl.classList.contains('look-open'));
         });
         document.addEventListener('click', function (e) {
-          if (sessionCtrlsEl.classList.contains('look-open') && !e.target.closest('#sessionControls')) {
-            sessionCtrlsEl.classList.remove('look-open');
-            stageLookBtn.innerHTML = '🎨 Filters &#9662;';
-          }
+          if (filtersStayOpen()) return;
+          if (sessionCtrlsEl.classList.contains('look-open') && !e.target.closest('#sessionControls')) setLookOpen(false);
+        });
+        var filtersOpenToggle = document.getElementById('filtersOpenToggle');
+        var syncFiltersPinned = function () {
+          var on = filtersStayOpen();
+          sessionCtrlsEl.classList.toggle('filters-pinned', on);
+          if (filtersOpenToggle) filtersOpenToggle.checked = on;
+          setLookOpen(on);
+        };
+        if (filtersOpenToggle) filtersOpenToggle.addEventListener('change', function () {
+          try { localStorage.setItem(UI_FILTERS_OPEN_KEY, filtersOpenToggle.checked ? '1' : '0'); } catch (e) { }
+          syncFiltersPinned();
+          try { guestRender(); } catch (e) { }
+        });
+        syncFiltersPinned();
+        window.addEventListener('resize', function () { requestAnimationFrame(fitFilterBox); });
+        // The box and the Cancel / Start row change size as the ready screen appears and as custom filters load.
+        if (window.ResizeObserver) {
+          var fitSeen = '';
+          var fitWatch = new ResizeObserver(function () {
+            requestAnimationFrame(function () {
+              var row = document.querySelector('#readyOverlay .ready-actions');
+              var key = [sessionCtrlsEl.offsetWidth, sessionCtrlsEl.scrollHeight, row ? row.offsetWidth : 0, row ? row.offsetHeight : 0, window.innerWidth, window.innerHeight].join();
+              if (key === fitSeen) return;
+              fitSeen = key;
+              fitFilterBox();
+            });
+          });
+          fitWatch.observe(sessionCtrlsEl);
+          var fitRow = document.querySelector('#readyOverlay .ready-actions');
+          if (fitRow) fitWatch.observe(fitRow);
+        }
+        var readyBox = document.getElementById('readyOverlay');
+        if (readyBox) ['animationend', 'transitionend'].forEach(function (ev) {
+          readyBox.addEventListener(ev, function () { requestAnimationFrame(fitFilterBox); });
         });
       }
       var softSkinToggle = document.getElementById('softSkinToggle');

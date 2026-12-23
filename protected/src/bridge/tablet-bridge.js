@@ -187,6 +187,7 @@ function tabletUiVars() {
     o[k] = sc > 0 ? sc : 1;
     o[k + 'Op'] = op > 0 ? op : (k === 'cd' ? 0.6 : 1);   // the countdown starts at 60%
   });
+  o.filter = typeof getUiFilterScale === 'function' ? getUiFilterScale() : 1;
   o.filmPos = typeof getUiFilmPos === 'function' ? getUiFilmPos() : 'bottom';
   o.cdPos = typeof getUiCdPos === 'function' ? getUiCdPos() : 'center';
   return o;
@@ -1168,7 +1169,8 @@ async function buildAndPushTabletState() {
     pickBwStep: !!(pickOpen && !ed && !pickTierMode && pickTierFilter === 'receipt'),
     layouts,
     looksShow,
-    looksOpen: !!guestLookOpen,
+    looksOpen: !!guestLookOpen || (typeof guestLooksPinned === 'function' && guestLooksPinned()),
+    looksPinned: typeof guestLooksPinned === 'function' && guestLooksPinned(),
     lookKey: filterKey,
     lookLabel: T('looks', () => typeof filterLabel === 'function' ? filterLabel(filterKey) : (FILTER_LABELS[filterKey] || filterKey), ''),
     looks,

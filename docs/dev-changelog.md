@@ -4,6 +4,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - Surface Pro 5 lag, part 4: tapping a photo on the Photographer desk
+
+- `deskPreviewBitmap(it)`: the desk's on-screen preview (also the large viewer and the phone preview) asks `createImageBitmap` for a 760 px copy, so a 24 MP frame is no longer shrunk on the screen's thread. `deskCanvas()` (prints and saved files) is unchanged.
+- Measured in headless Chrome, 2 cores, no GPU, posing as the laptop app: longest freeze per tap on a new photo 0.3-0.5 s before, 0.09-0.15 s after (300 photos queued). Portrait and EXIF-rotated photos come out the same size and the right way up. Desk prints byte-identical before and after (one landscape, one rotated photo).
+- Unknown: not run on a real Surface, an iPad or an Android tablet, and Windows `smoke-test.ps1` not run.
+
 ## 2026-12-23 - Surface Pro 5 lag, part 3: hidden live view slowed, between-photos prep without painting the page, Setup labels wait
 
 - `usbLiveUnseen()` (laptop app): while the result screen or a plain welcome screen covers the booth and nothing else needs the picture (guest screen, video guestbook, desk, wave/smile, Setup, countdown), live view drops to about one picture a second, polled every 100 ms so it is back at once. Full speed returned in about 0.2 s after a tap.

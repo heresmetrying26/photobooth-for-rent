@@ -83100,12 +83100,23 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
 
       // ---- Live Preview Renderer (updates immediately on button/template/fill/selection changes) ----
+      // The preview is at most 760 px, so the photo is shrunk while it is being opened, off the screen's thread. Opening a
+      // 24 MP frame at full size and shrinking it here froze the desk on every tap on a 2-core laptop.
+      // For screens only: prints and saved files are made by deskCanvas() from the full photo.
+      async function deskPreviewBitmap(it) {
+        var w = it.w || 0, h = it.h || 0;
+        if (Math.max(w, h) > 760) {
+          var small = { imageOrientation: 'from-image', resizeQuality: 'high' };
+          small[w >= h ? 'resizeWidth' : 'resizeHeight'] = 760;
+          try { return await createImageBitmap(it.blob, small); } catch (e) { }
+        }
+        try { return await createImageBitmap(it.blob, { imageOrientation: 'from-image' }); } catch (e) { return await createImageBitmap(it.blob); }
+      }
       async function deskPreviewShot(it, tplOverride) {
         var pt = deskActivePmTemplate(tplOverride), useFilter = !(pt && pt.applyBoothFilter === false);
         var fSig = (useFilter ? ((typeof filterKey !== 'undefined' ? filterKey : 'none') + '|' + (typeof softSkin !== 'undefined' && softSkin ? 1 : 0)) : 'raw') + '|' + (typeof dateStamp !== 'undefined' && dateStamp ? 1 : 0) + '|' + JSON.stringify(it.adj || null);
         if (it._pvCanvas && it._pvSig === fSig) return it._pvCanvas;
-        var bmp;
-        try { bmp = await createImageBitmap(it.blob, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(it.blob); }
+        var bmp = await deskPreviewBitmap(it);
         var c;
         try { c = pbSteppedDecodeBitmap(bmp, 760); } finally { try { bmp.close(); } catch (e) { } }
         try { await deskMasksReady(c, it.adj); } catch (e) { } try { deskApplyAdj(c, it.adj); } catch (e) { }

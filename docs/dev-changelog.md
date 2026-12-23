@@ -15,6 +15,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Laptop 360 Desk:** unchanged, it follows the laptop's own Online / Offline.
 - **Checked:** `scripts/test-spin-online.mjs` (real server functions, real relay code on a fake Drive). Both real engines against a stand-in server: `ios/tests/spin-online/run.sh` on a Mac, `android/tests/spin-online/run.sh` on Linux, 31 checks each (slow upload, signal lost and back, error page, app closed with a video waiting, Admin modes). All four apps built by GitHub Actions. Admin page and guest page in Chrome at phone size.
 - **Unknown:** not run on a real iPhone, iPad or Android device; upload time to the real relay not measured.
+- **Guide:** `/how-to-360-app/` has a new Step 5, Guest QR: Online or Offline (compare table, four steps each, drawn sample screens). Links that open the right tab: `#qr-online`, `#qr-offline`. Drawings sit between `<!--sample-->` and `<!--/sample-->`, which `build-support-kb.mjs` skips. When the wording in the app changes, change the drawings too.
 - **Not released yet:** iPad / iPhone booth app and Android booth app share this code.
 
 ## 2026-12-24 - Release 360 Arm Cam Android 1.0.19 (`spinarm-android-v1.0.19`) and iOS 1.0.17 (`spinarm-ios-v1.0.17`): the video is as long as the time button, GoPro start recovery (NOT tested on a tablet, iPhone or GoPro)

@@ -45,6 +45,7 @@ function decodeEntities(s) {
 
 function htmlToPlain(fragment) {
   let s = String(fragment || '');
+  s = s.replace(/<!--sample-->[\s\S]*?<!--\/sample-->/gi, ' ');   // drawings of app screens in a guide
   s = s.replace(/<!--[\s\S]*?-->/g, ' ');
   s = s.replace(/<(script|style|svg|noscript|template)\b[\s\S]*?<\/\1>/gi, ' ');
   s = s.replace(/<br\s*\/?>/gi, '\n');

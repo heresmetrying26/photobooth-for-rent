@@ -69,6 +69,7 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
     private var reachable = false                       // the last talk with the server worked
     private var warmingUp = false
     private var nextPing: Double = 0
+    private var relayFails = 0                          // uploads refused in a row
     private var started = false
     private var bgTask: PBBackgroundTask?
 
@@ -302,8 +303,9 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
     private func knockIfUnreachable() {
         guard enabled else { return }
         let now = Date().timeIntervalSince1970
+        let name = album
         lock.lock()
-        let due = !reachable && now >= nextPing
+        let due = (!reachable || tickets[name] == nil) && now >= nextPing
         if due { nextPing = now + (blocked ? 120 : 15) }
         lock.unlock()
         if due { warmUp(fresh: true) }
@@ -412,9 +414,12 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
                     self.tickets[item.album] = nil
                     self.lock.unlock()
                 }
-                self.setProblem(status == 0 ? "No internet right now. Videos go up by themselves when it is back." : "The online gallery is busy. Trying again by itself.")
+                self.noteRelayRefusal(said, status: status)
                 return self.finished(item.code, ok: false)
             }
+            self.lock.lock()
+            self.relayFails = 0
+            self.lock.unlock()
             self.rememberFolder(t.folderKey, folderId)
             self.change(item.code) {
                 $0.step = .link
@@ -484,6 +489,20 @@ final class SpinOnline: NSObject, URLSessionDataDelegate {
         lock.unlock()
         setFine()
         return t
+    }
+
+    /// The upload itself failed. One hiccup keeps the online QR (the next try is seconds away). A full Drive, or three failures
+    /// in a row, takes new guests back to the Wi-Fi QR: a page whose video never comes is worse than no page.
+    private func noteRelayRefusal(_ said: String, status: Int) {
+        if status == 0 { return setProblem("No internet right now. Videos go up by themselves when it is back.") }
+        if said.range(of: "quota|storage", options: [.regularExpression, .caseInsensitive]) != nil {
+            return setProblem("The online storage is full. Tell photobooth4u.", blocked: true)
+        }
+        lock.lock()
+        relayFails += 1
+        problem = "The online gallery is busy. Trying again by itself."
+        if relayFails >= 3 { reachable = false }
+        lock.unlock()
     }
 
     private func noteRefusal(_ r: (obj: [String: Any]?, status: Int)) {

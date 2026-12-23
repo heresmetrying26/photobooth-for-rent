@@ -4,6 +4,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-24 - 360 Arm Cam iPhone 1.0.17: Online mode (guests on their own data)
+
+- **Report:** client's guest QR opened on his iPhone (same Wi-Fi) but "can't be reached" on an Android; with the iPhone on mobile data only, the QR box was white.
+- **Causes:** (1) `SpinArmGateViewController.configureSpinContext` never sets `driveFolderId`, so the standalone app never uploaded. (2) `/api/ticket` and `/api/guestview` refused `spin360Only` licences. (3) Both apps read `id` from the relay, which answers `fileId`, so the online 360 QR never came up in the booth apps either.
+- **New `ios/photobooth4u/SpinOnline.swift`** (standalone only, switch `pb4u_spin_online_mode`, off by default): guest page `/p/<code>?v=1` is made when the video is saved, so its QR shows before the upload. Queue in `pb4u-internal/spin-online.json`; one video sends at a time, the next starts when the last byte is out; retries 3 s to 60 s; 12 h ticket and album made on switch-on. Request body is written to a file in pieces (no whole video in memory). Over 29 MB: 720p copy, then 540p.
+- **Server:** `verifyDesktopAppAuth(..., { allowSpin360: true })` only in `ticket` and `guestview`; needs the 360 add-on and a code whose booth mode is Online or Both (Admin). The server names the folder: `<prefix> · <event> <date>` for Lifetime, the booking's folder otherwise.
+- **QR choice:** online page when the server answered lately, else the booth Wi-Fi link, else (no Wi-Fi) the online page anyway, else a message in the box. `SpinQuickShareViewController.followLinks()` re-checks every second.
+- **Tests:** `scripts/test-spin-online.mjs` (new). Guest page checked in Chrome at phone size, Android and iPhone user agents.
+- **Unknown:** not run on a real iPhone, upload time to the real relay not measured. Android's standalone 360 app has no Online mode yet.
+
 ## 2026-12-23 - Releases: Desktop 1.1.203, Android 1.2.123, iPad & iPhone 1.1.127, Print Helper 1.1.39
 
 - Owner asked for a new version on all devices with the filter box changes (`--ui-filter-scale`, `pb_ui_filter_scale`, `pb_ui_filters_open`, on by default).

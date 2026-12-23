@@ -176,6 +176,8 @@ assert.match(swift, /obj\?\["fileId"\] as\? String/);
 assert.match(arm, /uJson\["fileId"\] as\? String/);
 assert.match(read('android/app/src/main/java/com/photobooth4u/booth/SpinQuickShareActivity.kt'), /optString\("fileId", ""\)/);
 ok('iPhone and Android read the file id under the name the relay sends (they looked for "id", so the online QR never came up)');
+assert.match(swift, /quota\|storage/); assert.match(swift, /if relayFails >= 3 \{ reachable = false \}/);
+ok('a full Drive or repeated refusals take new guests back to the Wi-Fi QR');
 assert.match(swift, /static var available: Bool \{ SpinAppUpdateChecker\.isStandaloneSpinArm \}/);
 assert.match(swift, /get \{ SpinOnline\.available && UserDefaults\.standard\.bool\(forKey: SpinOnline\.enabledKey\) \}/);
 assert.match(arm, /onlineSwitch\.addTarget\(self, action: #selector\(didToggleOnline\), for: \.valueChanged\)/);

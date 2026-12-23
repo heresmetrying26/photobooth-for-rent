@@ -278,6 +278,7 @@ async function gifMp4EncodeWebCodecs(framesObj, timeline, outW, outH, repeatCoun
     var tUs = startTimeUs;
     var steps = timeline.steps;
     for (var i = 0; i < steps.length; i++) {
+      if (opts && opts.hold) await opts.hold();
       if (isCancelled && isCancelled()) return { cancelled: true, endUs: tUs };
       var st = steps[i];
       var srcIdx = st.srcIdx;
@@ -497,6 +498,7 @@ async function gifMp4EncodeWebCodecsMultiPass(framesObj, timeline, outW, outH, r
     var tUs = 0;
     for (var rep = 0; rep < repeatCount; rep++) {
       for (var i = 0; i < timeline.steps.length; i++) {
+        if (opts && opts.hold) await opts.hold();
         if (isCancelled && isCancelled()) return null;
         var st = timeline.steps[i];
         var c = cache[st.srcIdx];
@@ -552,6 +554,7 @@ async function gifMp4EncodeDesktopFfmpeg(framesObj, timeline, outW, outH, repeat
     var idxToCompact = {};
     var uniqueJpegs = [];
     for (var ui = 0; ui < timeline.uniqueIndices.length; ui++) {
+      if (opts && opts.hold) await opts.hold();
       if (isCancelled && isCancelled()) return null;
       var srcIdx = timeline.uniqueIndices[ui];
       var bmp = await gifFrameSource(framesObj.frames[srcIdx]);

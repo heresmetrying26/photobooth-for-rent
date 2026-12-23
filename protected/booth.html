@@ -29092,6 +29092,12 @@ html.fs-open .toast { z-index: 2147483000; }
       bottom: 12%;
     }
 
+    /* The Photographer desk is solid and full-screen: nothing of the welcome screen under it needs drawing. */
+    body.pb-desk-over #welcomeOverlay,
+    body.pb-desk-over #welcomeOverlay * {
+      visibility: hidden !important;
+    }
+
     .pb-sample-float-in {
       position: relative;
       width: 100%;
@@ -36530,6 +36536,13 @@ If you want to offset all timestamps of a track such that the first one is zero,
                     <span>Float corner sample strip over Live Camera / Poster</span>
                     <input type="checkbox" id="welcomeCornerSampleToggle">
                   </label>
+                </div>
+                <div id="welcomeStillRow" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--line); display:none;">
+                  <label class="switch-row" style="margin-top:0;">
+                    <span>Still welcome screen (lighter for slow laptops)</span>
+                    <input type="checkbox" id="welcomeStillToggle">
+                  </label>
+                  <p class="panel-hint" style="margin:6px 0 0;">Stops the sample strip floating and turns off the Auto decorations, so the laptop has less to draw. A decoration you pick yourself still plays. Kept on this laptop only.</p>
                 </div>
               </div>
 
@@ -48902,6 +48915,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               sampleHeight: sampleH
             }, initTransfer, 'initDone');
             for (var i = 0; i < frames.length; i++) {
+              if (opts && opts.hold) await opts.hold();
               if (isCancelled && isCancelled()) {
                 worker.postMessage({ cmd: 'abort', jobId: jobId });
                 return null;
@@ -48968,6 +48982,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var fbReuseLeft = new Int32Array(reuseLeft);
 
         for (var i = 0; i < frames.length; i++) {
+          if (opts && opts.hold) await opts.hold();
           if (isCancelled && isCancelled()) return null;
           var frame = frames[i];
           var nextTime = i + 1 < frames.length ? frames[i + 1].time : framesObj.durationMs;
@@ -50712,6 +50727,7 @@ async function gifMp4EncodeWebCodecs(framesObj, timeline, outW, outH, repeatCoun
     var tUs = startTimeUs;
     var steps = timeline.steps;
     for (var i = 0; i < steps.length; i++) {
+      if (opts && opts.hold) await opts.hold();
       if (isCancelled && isCancelled()) return { cancelled: true, endUs: tUs };
       var st = steps[i];
       var srcIdx = st.srcIdx;
@@ -50931,6 +50947,7 @@ async function gifMp4EncodeWebCodecsMultiPass(framesObj, timeline, outW, outH, r
     var tUs = 0;
     for (var rep = 0; rep < repeatCount; rep++) {
       for (var i = 0; i < timeline.steps.length; i++) {
+        if (opts && opts.hold) await opts.hold();
         if (isCancelled && isCancelled()) return null;
         var st = timeline.steps[i];
         var c = cache[st.srcIdx];
@@ -50986,6 +51003,7 @@ async function gifMp4EncodeDesktopFfmpeg(framesObj, timeline, outW, outH, repeat
     var idxToCompact = {};
     var uniqueJpegs = [];
     for (var ui = 0; ui < timeline.uniqueIndices.length; ui++) {
+      if (opts && opts.hold) await opts.hold();
       if (isCancelled && isCancelled()) return null;
       var srcIdx = timeline.uniqueIndices[ui];
       var bmp = await gifFrameSource(framesObj.frames[srcIdx]);
@@ -51256,6 +51274,31 @@ async function encodeMp4(framesObj, opts) {
           src.capture = null;
         }
       }
+      // Slower laptops and tablets build a GIF in 7-14 s, which lands on top of the next guest's countdown when they start straight
+      // away. The GIF of the guest before waits at its next frame while a countdown or photos are running, then carries on. A GIF is never
+      // held for more than GIF_HOLD_MAX_MS in all, so it can't get stuck behind a booth that stays busy.
+      var GIF_HOLD_MAX_MS = 60000;
+      function gifNextGuestShooting() {
+        try {
+          return state === 'capturing' && !readyOverlay.classList.contains('ready-active') && !(sess && (sess.reviewing || sess.decorating));
+        } catch (e) { return false; }
+      }
+      function gifHolder() {
+        var held = 0;
+        var hold = async function () {
+          if (held >= GIF_HOLD_MAX_MS || !gifNextGuestShooting() || !pbLightLaptop()) return;
+          var t0 = performance.now(), before = held;
+          window._pbGifHolding = (window._pbGifHolding || 0) + 1;
+          try {
+            while (held < GIF_HOLD_MAX_MS && gifNextGuestShooting()) {
+              await new Promise(function (r) { setTimeout(r, 250); });
+              held = before + (performance.now() - t0);
+            }
+          } finally { window._pbGifHolding--; }
+        };
+        hold.ms = function () { return held; };
+        return hold;
+      }
       // GIF timing for the diagnostics log (Setup > Diagnostics, Send / Copy log): one line per GIF with how long it took to build and the longest
       // moment this device's screen froze meanwhile. A 40 ms timer arrives late by as long as the main thread was busy; time spent hidden is ignored.
       function gifFreezeWatch() {
@@ -51272,7 +51315,7 @@ async function encodeMp4(framesObj, opts) {
           id = setInterval(function () {
             var now = performance.now();
             if (document.hidden) { hid = true; last = now; return; }
-            if (hid) { hid = false; last = now; return; }
+            if (hid || (typeof window !== 'undefined' && window._pbGifHolding > 0)) { hid = false; last = now; return; }
             var late = now - last - STEP;
             last = now;
             if (late > worst) worst = late;
@@ -51287,7 +51330,7 @@ async function encodeMp4(framesObj, opts) {
         var kb = Math.round(i.kb);
         return {
           msg: (i.mp4 ? 'GIF video' : 'GIF') + ' built in ' + sec(i.totalMs) + ' (frames ' + sec(i.frameMs) + ' + encode ' + sec(i.encMs) + '), longest freeze '
-            + Math.round(i.freezeMs) + 'ms, ' + i.w + 'x' + i.h + ', ' + i.frames + ' frames, ' + kb + 'KB' + (i.fb ? ', MP4 not supported' : ''),
+            + Math.round(i.freezeMs) + 'ms, ' + i.w + 'x' + i.h + ', ' + i.frames + ' frames, ' + kb + 'KB' + (i.heldMs > 500 ? ', waited ' + sec(i.heldMs) : '') + (i.fb ? ', MP4 not supported' : ''),
           data: {
             fmt: i.mp4 ? 'mp4' : 'gif', ms: Math.round(i.totalMs), frameMs: Math.round(i.frameMs), encMs: Math.round(i.encMs),
             freezeMs: Math.round(i.freezeMs), frames: i.frames, kb: kb, waitMs: Math.round(i.waitMs), fb: !!i.fb
@@ -51358,7 +51401,9 @@ async function encodeMp4(framesObj, opts) {
           }
         } catch (e) { }
 
-        var _dgGifFz = gifFreezeWatch(), _dgGif0 = performance.now(), _dgWaitMs = Math.round(_dgGif0 - _dgJob0);
+        var hold = gifHolder();
+        await hold();   // a countdown may already be running
+        var _dgGifFz = gifFreezeWatch(), _dgGif0 = performance.now(), _dgWaitMs = Math.round(_dgGif0 - _dgJob0), _dgHeld0 = hold.ms();
         var framesObj;
         var shotCountDone = (src.shots || []).filter(Boolean).length;
         var slideshowBlocked = (gifMotionStyle === 'slideshow' && !src.flip && shotCountDone <= 1);
@@ -51413,7 +51458,7 @@ async function encodeMp4(framesObj, opts) {
         if (statusEl) statusEl.textContent = (wantMp4 ? 'Creating your GIF video' : 'Creating your GIF') + gifPartTxt(src) + ', please wait…';
 
         var blob = null, fellBackToGif = false;
-        var _dgEnc0 = performance.now(), _dgW = framesObj && framesObj.width, _dgH = framesObj && framesObj.height;
+        var _dgHeldEnc0 = hold.ms(), _dgEnc0 = performance.now(), _dgW = framesObj && framesObj.width, _dgH = framesObj && framesObj.height;
         var _dgN = (framesObj && framesObj.frames) ? framesObj.frames.length : 0;
         // A slideshow built big for a video (up to 1080p, no card) must not go into the GIF encoder as it is: if the video cannot be made,
         // the slideshow is built again at GIF size (card, <= 1200 px).
@@ -51432,15 +51477,15 @@ async function encodeMp4(framesObj, opts) {
         };
         try {
           if (wantMp4 && typeof encodeMp4 === 'function') {
-            blob = await encodeMp4(framesObj, { repeats: wantRepeats });
+            blob = await encodeMp4(framesObj, { repeats: wantRepeats, hold: hold });
             if (!blob) {
               fellBackToGif = true;
               if (statusEl) statusEl.textContent = 'Creating your GIF, please wait…';
               await gifRebuildSmall();
-              blob = await encodeGif(framesObj, {});
+              blob = await encodeGif(framesObj, { hold: hold });
             }
           } else {
-            blob = await encodeGif(framesObj, {});
+            blob = await encodeGif(framesObj, { hold: hold });
           }
         } catch (e) {
           console.error((wantMp4 ? 'MP4' : 'GIF') + ' encode failed:', e);
@@ -51450,7 +51495,7 @@ async function encodeMp4(framesObj, opts) {
               fellBackToGif = true;
               if (statusEl) statusEl.textContent = 'Creating your GIF, please wait…';
               await gifRebuildSmall();
-              blob = await encodeGif(framesObj, {});
+              blob = await encodeGif(framesObj, { hold: hold });
             } catch (e2) {
               console.error('GIF fallback encode failed:', e2);
               blob = null;
@@ -51471,7 +51516,8 @@ async function encodeMp4(framesObj, opts) {
         try {
           var _dgNow = performance.now();
           var _dgLine = gifTimingEntry({
-            mp4: /^video\/mp4/i.test(blob.type || ''), totalMs: _dgNow - _dgGif0, frameMs: _dgEnc0 - _dgGif0, encMs: _dgNow - _dgEnc0,
+            mp4: /^video\/mp4/i.test(blob.type || ''), totalMs: _dgNow - _dgGif0 - (hold.ms() - _dgHeld0), frameMs: _dgEnc0 - _dgGif0 - (_dgHeldEnc0 - _dgHeld0),
+            encMs: _dgNow - _dgEnc0 - (hold.ms() - _dgHeldEnc0), heldMs: hold.ms(),
             freezeMs: _dgFreeze, w: _dgW, h: _dgH, frames: _dgN, kb: blob.size / 1024, waitMs: _dgWaitMs, fb: fellBackToGif
           });
           if (typeof window.pbDiag === 'function') window.pbDiag('GIF', _dgLine.msg, _dgLine.data, false);
@@ -129077,12 +129123,45 @@ function pbEnsureAttractHost(id, container, win, small) {
   return h;
 }
 
+// The Photographer desk fills the whole window and is solid: whatever the welcome screen animates behind it is never seen.
+function pbDeskCoversBooth() {
+  var ov = document.getElementById('deskOverlay');
+  return !!(ov && !ov.hidden);
+}
+
+// 2-core laptops (a Surface Pro 5, say): the moving welcome decorations alone can keep a whole core busy, so there the welcome screen
+// holds still unless the operator turns that off (Setup > Welcome screen). Kept per laptop: '1' on, '0' off, not set = by laptop.
+function pbStillWelcome() {
+  if (typeof DESKTOP === 'undefined' || !DESKTOP) return false;
+  try {
+    var v = localStorage.getItem('pb_still_welcome');
+    if (v === '1') return true;
+    if (v === '0') return false;
+  } catch (e) { }
+  return navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4;
+}
+
+function pbSetStillWelcome(on) {
+  try { localStorage.setItem('pb_still_welcome', on ? '1' : '0'); } catch (e) { }
+  var cb = document.getElementById('welcomeStillToggle');
+  if (cb) cb.checked = !!on;
+  syncBoothAttractAnimations();
+}
+
+// Asking for movement (the float switch, or Auto) while the screen is held still lets it move again.
+function pbAllowWelcomeMotion() {
+  if (!pbStillWelcome()) return;
+  pbSetStillWelcome(false);
+  if (typeof showToast === 'function') showToast('Still welcome screen turned off, so it can move again.', 4000);
+}
+
 function pbRunAttractHost(id, container, win, small, shouldRun) {
   var style = pbResolveWelcomeAnim();
   var tier = pbPerfTier();
   // On 2-3 GB iPads & Android tablets, skip Auto canvas particles while Live Camera mirror is active so the camera stays 30fps cool
   var liveCamSave = (tier !== 'full' && welcomeAnimStyle === 'auto' && typeof isLiveCamWelcomeShowing === 'function' && isLiveCamWelcomeShowing());
-  var active = !!(shouldRun && container && style !== 'none' && !liveCamSave && !_pbAnimKilled && !pbReducedMotion() && !document.hidden);
+  var heldStill = welcomeAnimStyle === 'auto' && pbStillWelcome();
+  var active = !!(shouldRun && container && style !== 'none' && !heldStill && !liveCamSave && !_pbAnimKilled && !pbReducedMotion() && !document.hidden);
 
   if (!active) {
     if (_pbAttractHosts[id]) pbStopAttractHost(id, id === 'guest');
@@ -129250,6 +129329,14 @@ function pbPlaceSampleFloat(container, opts) {
     wrap.style.width = (opts.rect.w * 100).toFixed(3) + '%';
     wrap.style.height = (opts.rect.h * 100).toFixed(3) + '%';
   }
+  // Held still: the strip stays where it is, at its usual tilt, without floating or shimmering.
+  var still = pbStillWelcome();
+  var inner = wrap.querySelector('.pb-sample-float-in'), sheen = wrap.querySelector('.pb-sample-sheen');
+  if (inner) {
+    inner.style.animation = still ? 'none' : '';
+    inner.style.transform = still ? ('rotate(' + (opts.corner ? 3 : opts.land ? -3.4 : -1.2) + 'deg)') : '';
+  }
+  if (sheen) sheen.style.display = still ? 'none' : '';
   wrap.style.display = 'block';
 }
 
@@ -129285,14 +129372,15 @@ function pbEncodeSampleFloatUrl(srcCanvas) {
 function syncBoothAttractAnimations() {
   try {
     var mainWel = document.getElementById('welcomeOverlay');
-    var mainActive = !!(mainWel && mainWel.classList.contains('on') && typeof isMainWelcomeActive === 'function' && isMainWelcomeActive());
+    var deskOver = pbDeskCoversBooth();
+    var mainActive = !!(!deskOver && mainWel && mainWel.classList.contains('on') && typeof isMainWelcomeActive === 'function' && isMainWelcomeActive());
     pbRunAttractHost('main', mainWel, window, false, mainActive);
 
     var pvFrame = document.getElementById('welcomePvFrame');
     var pvCard = document.getElementById('welcomePvCard');
     // Check cheap non-layout flags BEFORE offsetParent so booth sessions never force synchronous layout reflow.
     var pvSetupOpen = (typeof tabSetup === 'undefined' || !tabSetup || !tabSetup.classList.contains('hidden'));
-    var pvVisible = !!(pvSetupOpen && (typeof welcomeOn === 'undefined' || welcomeOn) && pvFrame && (!pvCard || !pvCard.classList.contains('pv-collapsed')) && pvFrame.offsetParent !== null);
+    var pvVisible = !!(!deskOver && pvSetupOpen && (typeof welcomeOn === 'undefined' || welcomeOn) && pvFrame && (!pvCard || !pvCard.classList.contains('pv-collapsed')) && pvFrame.offsetParent !== null);
     pbRunAttractHost('pv', pvFrame, window, true, pvVisible);
 
     // Floating sample strip sync
@@ -130206,6 +130294,7 @@ function initBoothAnimationsUI() {
     wChips.addEventListener('click', function (e) {
       var b = e.target.closest('[data-anim]'); if (!b) return;
       setWelcomeAnimStyleUI(b.dataset.anim);
+      if (b.dataset.anim === 'auto') pbAllowWelcomeMotion();
       if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
     });
   }
@@ -130213,9 +130302,26 @@ function initBoothAnimationsUI() {
   if (floatCb) {
     floatCb.addEventListener('change', function () {
       setWelcomeFloatSampleUI(floatCb.checked);
+      if (floatCb.checked) pbAllowWelcomeMotion();
       if (typeof scheduleWelcomeRender === 'function') scheduleWelcomeRender();
       if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
     });
+  }
+  var stillCb = document.getElementById('welcomeStillToggle'), stillRow = document.getElementById('welcomeStillRow');
+  if (stillCb && stillRow && typeof DESKTOP !== 'undefined' && DESKTOP) {
+    stillRow.style.display = '';
+    stillCb.checked = pbStillWelcome();
+    stillCb.addEventListener('change', function () { pbSetStillWelcome(stillCb.checked); });
+  }
+  // Hide the welcome screen while the Photographer desk covers it (nothing of it can be seen), and bring it back after.
+  var deskOv = document.getElementById('deskOverlay');
+  if (deskOv && typeof MutationObserver === 'function') {
+    var deskOverApply = function () {
+      document.body.classList.toggle('pb-desk-over', !deskOv.hidden);
+      syncBoothAttractAnimations();
+    };
+    new MutationObserver(deskOverApply).observe(deskOv, { attributes: true, attributeFilter: ['hidden'] });
+    deskOverApply();
   }
   var cornerCb = document.getElementById('welcomeCornerSampleToggle');
   if (cornerCb) {

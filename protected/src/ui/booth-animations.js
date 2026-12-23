@@ -1332,12 +1332,45 @@ function pbEnsureAttractHost(id, container, win, small) {
   return h;
 }
 
+// The Photographer desk fills the whole window and is solid: whatever the welcome screen animates behind it is never seen.
+function pbDeskCoversBooth() {
+  var ov = document.getElementById('deskOverlay');
+  return !!(ov && !ov.hidden);
+}
+
+// 2-core laptops (a Surface Pro 5, say): the moving welcome decorations alone can keep a whole core busy, so there the welcome screen
+// holds still unless the operator turns that off (Setup > Welcome screen). Kept per laptop: '1' on, '0' off, not set = by laptop.
+function pbStillWelcome() {
+  if (typeof DESKTOP === 'undefined' || !DESKTOP) return false;
+  try {
+    var v = localStorage.getItem('pb_still_welcome');
+    if (v === '1') return true;
+    if (v === '0') return false;
+  } catch (e) { }
+  return navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4;
+}
+
+function pbSetStillWelcome(on) {
+  try { localStorage.setItem('pb_still_welcome', on ? '1' : '0'); } catch (e) { }
+  var cb = document.getElementById('welcomeStillToggle');
+  if (cb) cb.checked = !!on;
+  syncBoothAttractAnimations();
+}
+
+// Asking for movement (the float switch, or Auto) while the screen is held still lets it move again.
+function pbAllowWelcomeMotion() {
+  if (!pbStillWelcome()) return;
+  pbSetStillWelcome(false);
+  if (typeof showToast === 'function') showToast('Still welcome screen turned off, so it can move again.', 4000);
+}
+
 function pbRunAttractHost(id, container, win, small, shouldRun) {
   var style = pbResolveWelcomeAnim();
   var tier = pbPerfTier();
   // On 2-3 GB iPads & Android tablets, skip Auto canvas particles while Live Camera mirror is active so the camera stays 30fps cool
   var liveCamSave = (tier !== 'full' && welcomeAnimStyle === 'auto' && typeof isLiveCamWelcomeShowing === 'function' && isLiveCamWelcomeShowing());
-  var active = !!(shouldRun && container && style !== 'none' && !liveCamSave && !_pbAnimKilled && !pbReducedMotion() && !document.hidden);
+  var heldStill = welcomeAnimStyle === 'auto' && pbStillWelcome();
+  var active = !!(shouldRun && container && style !== 'none' && !heldStill && !liveCamSave && !_pbAnimKilled && !pbReducedMotion() && !document.hidden);
 
   if (!active) {
     if (_pbAttractHosts[id]) pbStopAttractHost(id, id === 'guest');
@@ -1505,6 +1538,14 @@ function pbPlaceSampleFloat(container, opts) {
     wrap.style.width = (opts.rect.w * 100).toFixed(3) + '%';
     wrap.style.height = (opts.rect.h * 100).toFixed(3) + '%';
   }
+  // Held still: the strip stays where it is, at its usual tilt, without floating or shimmering.
+  var still = pbStillWelcome();
+  var inner = wrap.querySelector('.pb-sample-float-in'), sheen = wrap.querySelector('.pb-sample-sheen');
+  if (inner) {
+    inner.style.animation = still ? 'none' : '';
+    inner.style.transform = still ? ('rotate(' + (opts.corner ? 3 : opts.land ? -3.4 : -1.2) + 'deg)') : '';
+  }
+  if (sheen) sheen.style.display = still ? 'none' : '';
   wrap.style.display = 'block';
 }
 
@@ -1540,14 +1581,15 @@ function pbEncodeSampleFloatUrl(srcCanvas) {
 function syncBoothAttractAnimations() {
   try {
     var mainWel = document.getElementById('welcomeOverlay');
-    var mainActive = !!(mainWel && mainWel.classList.contains('on') && typeof isMainWelcomeActive === 'function' && isMainWelcomeActive());
+    var deskOver = pbDeskCoversBooth();
+    var mainActive = !!(!deskOver && mainWel && mainWel.classList.contains('on') && typeof isMainWelcomeActive === 'function' && isMainWelcomeActive());
     pbRunAttractHost('main', mainWel, window, false, mainActive);
 
     var pvFrame = document.getElementById('welcomePvFrame');
     var pvCard = document.getElementById('welcomePvCard');
     // Check cheap non-layout flags BEFORE offsetParent so booth sessions never force synchronous layout reflow.
     var pvSetupOpen = (typeof tabSetup === 'undefined' || !tabSetup || !tabSetup.classList.contains('hidden'));
-    var pvVisible = !!(pvSetupOpen && (typeof welcomeOn === 'undefined' || welcomeOn) && pvFrame && (!pvCard || !pvCard.classList.contains('pv-collapsed')) && pvFrame.offsetParent !== null);
+    var pvVisible = !!(!deskOver && pvSetupOpen && (typeof welcomeOn === 'undefined' || welcomeOn) && pvFrame && (!pvCard || !pvCard.classList.contains('pv-collapsed')) && pvFrame.offsetParent !== null);
     pbRunAttractHost('pv', pvFrame, window, true, pvVisible);
 
     // Floating sample strip sync
@@ -2461,6 +2503,7 @@ function initBoothAnimationsUI() {
     wChips.addEventListener('click', function (e) {
       var b = e.target.closest('[data-anim]'); if (!b) return;
       setWelcomeAnimStyleUI(b.dataset.anim);
+      if (b.dataset.anim === 'auto') pbAllowWelcomeMotion();
       if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
     });
   }
@@ -2468,9 +2511,26 @@ function initBoothAnimationsUI() {
   if (floatCb) {
     floatCb.addEventListener('change', function () {
       setWelcomeFloatSampleUI(floatCb.checked);
+      if (floatCb.checked) pbAllowWelcomeMotion();
       if (typeof scheduleWelcomeRender === 'function') scheduleWelcomeRender();
       if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
     });
+  }
+  var stillCb = document.getElementById('welcomeStillToggle'), stillRow = document.getElementById('welcomeStillRow');
+  if (stillCb && stillRow && typeof DESKTOP !== 'undefined' && DESKTOP) {
+    stillRow.style.display = '';
+    stillCb.checked = pbStillWelcome();
+    stillCb.addEventListener('change', function () { pbSetStillWelcome(stillCb.checked); });
+  }
+  // Hide the welcome screen while the Photographer desk covers it (nothing of it can be seen), and bring it back after.
+  var deskOv = document.getElementById('deskOverlay');
+  if (deskOv && typeof MutationObserver === 'function') {
+    var deskOverApply = function () {
+      document.body.classList.toggle('pb-desk-over', !deskOv.hidden);
+      syncBoothAttractAnimations();
+    };
+    new MutationObserver(deskOverApply).observe(deskOv, { attributes: true, attributeFilter: ['hidden'] });
+    deskOverApply();
   }
   var cornerCb = document.getElementById('welcomeCornerSampleToggle');
   if (cornerCb) {

@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - Surface Pro 5 lag, part 2: still welcome screen, nothing animating behind the desk, GIF waits for the next guest
+
+- Welcome under the Photographer desk: `syncBoothAttractAnimations` treats the desk as covering (`pbDeskCoversBooth`), and `body.pb-desk-over` hides `#welcomeOverlay` (the CSS float/sheen kept compositing under the opaque desk). The guest window is untouched.
+- Still welcome screen (laptop app only): `pbStillWelcome()` is on by default when `hardwareConcurrency <= 4`, stored per laptop in `pb_still_welcome`. No strip float/sheen and no Auto decorations; a specifically chosen decoration still plays. Setup switch `#welcomeStillToggle`; picking Auto or ticking the float switch turns it off with a toast.
+- GIF build pause (`pbLightLaptop` only): `gifHolder()` waits before the job and before each frame while the next guest is being photographed, capped at 60 s per job. Held time is left out of the GIF timings and the freeze watch, and logged as "waited Ns". MediaRecorder is not paused (it records in real time).
+- Measured in headless Chrome, 2 cores, no GPU, posing as the laptop app (% of one core): welcome 112% before, about 25% with the still screen; desk open over the welcome screen 47-56% before, 15% after. Back-to-back guests: GIF worker messages during guest 2's countdown 51 before, 0 after. The first GIF waited about 23 s; the second one started about 10 s later than before.
+- Unknown: not run on a real Surface or a Nikon, and Windows `smoke-test.ps1` not run. A client release note (`NOTES`) is still needed when this is released, because the welcome screen looks different on 2-core laptops.
+
 ## 2026-12-23 - Surface Pro 5 lag: camera rests behind the Photographer desk; screen-speed timings in the diagnostics
 
 - Client report: laptop app lags on a Surface Pro 5 (2 cores), Nikon D5300. His videos show the desk grid redrawing about 5 times a second while scrolling and a countdown that sometimes shows no numbers. The emailed log held no timings.

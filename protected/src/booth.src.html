@@ -29020,6 +29020,12 @@
       bottom: 12%;
     }
 
+    /* The Photographer desk is solid and full-screen: nothing of the welcome screen under it needs drawing. */
+    body.pb-desk-over #welcomeOverlay,
+    body.pb-desk-over #welcomeOverlay * {
+      visibility: hidden !important;
+    }
+
     .pb-sample-float-in {
       position: relative;
       width: 100%;
@@ -36454,6 +36460,13 @@
                     <span>Float corner sample strip over Live Camera / Poster</span>
                     <input type="checkbox" id="welcomeCornerSampleToggle">
                   </label>
+                </div>
+                <div id="welcomeStillRow" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--line); display:none;">
+                  <label class="switch-row" style="margin-top:0;">
+                    <span>Still welcome screen (lighter for slow laptops)</span>
+                    <input type="checkbox" id="welcomeStillToggle">
+                  </label>
+                  <p class="panel-hint" style="margin:6px 0 0;">Stops the sample strip floating and turns off the Auto decorations, so the laptop has less to draw. A decoration you pick yourself still plays. Kept on this laptop only.</p>
                 </div>
               </div>
 
@@ -48826,6 +48839,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               sampleHeight: sampleH
             }, initTransfer, 'initDone');
             for (var i = 0; i < frames.length; i++) {
+              if (opts && opts.hold) await opts.hold();
               if (isCancelled && isCancelled()) {
                 worker.postMessage({ cmd: 'abort', jobId: jobId });
                 return null;
@@ -48892,6 +48906,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var fbReuseLeft = new Int32Array(reuseLeft);
 
         for (var i = 0; i < frames.length; i++) {
+          if (opts && opts.hold) await opts.hold();
           if (isCancelled && isCancelled()) return null;
           var frame = frames[i];
           var nextTime = i + 1 < frames.length ? frames[i + 1].time : framesObj.durationMs;
@@ -50461,6 +50476,31 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           src.capture = null;
         }
       }
+      // Slower laptops and tablets build a GIF in 7-14 s, which lands on top of the next guest's countdown when they start straight
+      // away. The GIF of the guest before waits at its next frame while a countdown or photos are running, then carries on. A GIF is never
+      // held for more than GIF_HOLD_MAX_MS in all, so it can't get stuck behind a booth that stays busy.
+      var GIF_HOLD_MAX_MS = 60000;
+      function gifNextGuestShooting() {
+        try {
+          return state === 'capturing' && !readyOverlay.classList.contains('ready-active') && !(sess && (sess.reviewing || sess.decorating));
+        } catch (e) { return false; }
+      }
+      function gifHolder() {
+        var held = 0;
+        var hold = async function () {
+          if (held >= GIF_HOLD_MAX_MS || !gifNextGuestShooting() || !pbLightLaptop()) return;
+          var t0 = performance.now(), before = held;
+          window._pbGifHolding = (window._pbGifHolding || 0) + 1;
+          try {
+            while (held < GIF_HOLD_MAX_MS && gifNextGuestShooting()) {
+              await new Promise(function (r) { setTimeout(r, 250); });
+              held = before + (performance.now() - t0);
+            }
+          } finally { window._pbGifHolding--; }
+        };
+        hold.ms = function () { return held; };
+        return hold;
+      }
       // GIF timing for the diagnostics log (Setup > Diagnostics, Send / Copy log): one line per GIF with how long it took to build and the longest
       // moment this device's screen froze meanwhile. A 40 ms timer arrives late by as long as the main thread was busy; time spent hidden is ignored.
       function gifFreezeWatch() {
@@ -50477,7 +50517,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           id = setInterval(function () {
             var now = performance.now();
             if (document.hidden) { hid = true; last = now; return; }
-            if (hid) { hid = false; last = now; return; }
+            if (hid || (typeof window !== 'undefined' && window._pbGifHolding > 0)) { hid = false; last = now; return; }
             var late = now - last - STEP;
             last = now;
             if (late > worst) worst = late;
@@ -50492,7 +50532,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var kb = Math.round(i.kb);
         return {
           msg: (i.mp4 ? 'GIF video' : 'GIF') + ' built in ' + sec(i.totalMs) + ' (frames ' + sec(i.frameMs) + ' + encode ' + sec(i.encMs) + '), longest freeze '
-            + Math.round(i.freezeMs) + 'ms, ' + i.w + 'x' + i.h + ', ' + i.frames + ' frames, ' + kb + 'KB' + (i.fb ? ', MP4 not supported' : ''),
+            + Math.round(i.freezeMs) + 'ms, ' + i.w + 'x' + i.h + ', ' + i.frames + ' frames, ' + kb + 'KB' + (i.heldMs > 500 ? ', waited ' + sec(i.heldMs) : '') + (i.fb ? ', MP4 not supported' : ''),
           data: {
             fmt: i.mp4 ? 'mp4' : 'gif', ms: Math.round(i.totalMs), frameMs: Math.round(i.frameMs), encMs: Math.round(i.encMs),
             freezeMs: Math.round(i.freezeMs), frames: i.frames, kb: kb, waitMs: Math.round(i.waitMs), fb: !!i.fb
@@ -50563,7 +50603,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
         } catch (e) { }
 
-        var _dgGifFz = gifFreezeWatch(), _dgGif0 = performance.now(), _dgWaitMs = Math.round(_dgGif0 - _dgJob0);
+        var hold = gifHolder();
+        await hold();   // a countdown may already be running
+        var _dgGifFz = gifFreezeWatch(), _dgGif0 = performance.now(), _dgWaitMs = Math.round(_dgGif0 - _dgJob0), _dgHeld0 = hold.ms();
         var framesObj;
         var shotCountDone = (src.shots || []).filter(Boolean).length;
         var slideshowBlocked = (gifMotionStyle === 'slideshow' && !src.flip && shotCountDone <= 1);
@@ -50618,7 +50660,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (statusEl) statusEl.textContent = (wantMp4 ? 'Creating your GIF video' : 'Creating your GIF') + gifPartTxt(src) + ', please wait…';
 
         var blob = null, fellBackToGif = false;
-        var _dgEnc0 = performance.now(), _dgW = framesObj && framesObj.width, _dgH = framesObj && framesObj.height;
+        var _dgHeldEnc0 = hold.ms(), _dgEnc0 = performance.now(), _dgW = framesObj && framesObj.width, _dgH = framesObj && framesObj.height;
         var _dgN = (framesObj && framesObj.frames) ? framesObj.frames.length : 0;
         // A slideshow built big for a video (up to 1080p, no card) must not go into the GIF encoder as it is: if the video cannot be made,
         // the slideshow is built again at GIF size (card, <= 1200 px).
@@ -50637,15 +50679,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         };
         try {
           if (wantMp4 && typeof encodeMp4 === 'function') {
-            blob = await encodeMp4(framesObj, { repeats: wantRepeats });
+            blob = await encodeMp4(framesObj, { repeats: wantRepeats, hold: hold });
             if (!blob) {
               fellBackToGif = true;
               if (statusEl) statusEl.textContent = 'Creating your GIF, please wait…';
               await gifRebuildSmall();
-              blob = await encodeGif(framesObj, {});
+              blob = await encodeGif(framesObj, { hold: hold });
             }
           } else {
-            blob = await encodeGif(framesObj, {});
+            blob = await encodeGif(framesObj, { hold: hold });
           }
         } catch (e) {
           console.error((wantMp4 ? 'MP4' : 'GIF') + ' encode failed:', e);
@@ -50655,7 +50697,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               fellBackToGif = true;
               if (statusEl) statusEl.textContent = 'Creating your GIF, please wait…';
               await gifRebuildSmall();
-              blob = await encodeGif(framesObj, {});
+              blob = await encodeGif(framesObj, { hold: hold });
             } catch (e2) {
               console.error('GIF fallback encode failed:', e2);
               blob = null;
@@ -50676,7 +50718,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try {
           var _dgNow = performance.now();
           var _dgLine = gifTimingEntry({
-            mp4: /^video\/mp4/i.test(blob.type || ''), totalMs: _dgNow - _dgGif0, frameMs: _dgEnc0 - _dgGif0, encMs: _dgNow - _dgEnc0,
+            mp4: /^video\/mp4/i.test(blob.type || ''), totalMs: _dgNow - _dgGif0 - (hold.ms() - _dgHeld0), frameMs: _dgEnc0 - _dgGif0 - (_dgHeldEnc0 - _dgHeld0),
+            encMs: _dgNow - _dgEnc0 - (hold.ms() - _dgHeldEnc0), heldMs: hold.ms(),
             freezeMs: _dgFreeze, w: _dgW, h: _dgH, frames: _dgN, kb: blob.size / 1024, waitMs: _dgWaitMs, fb: fellBackToGif
           });
           if (typeof window.pbDiag === 'function') window.pbDiag('GIF', _dgLine.msg, _dgLine.data, false);

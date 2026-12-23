@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - Epson L3210 on Android: Best 1440x720 turned upright pages, Black ink setting, print details in the log (branch only, NOT released, NOT test printed)
+
+- **Why (client screenshots, Messenger 2026-12-22, Epson L3210 on an Android tablet):** a landscape layout printed as portrait at Best, right at High 720; black looks greenish; she had picked the L382 rich colour option.
+- **Best 1440x720 bug:** `EpsonL3210RasterJob.stream` compared raw raster dots (`aw > ah`) to decide whether to turn the page. At 1440 dpi `aw` is doubled (6048x4490 borderless 4x6), so every upright page was turned and squashed. Now `placement()` fits in square 720 dpi units (`aw / hx`) and the matrix stretches by `hx` last. The JVM charts never saw it: they feed a source already at raster size.
+- **Black ink (0..100, default 0):** `withBlackInk()` moves dark, nearly neutral nodes of the photo paper table (luminance below 112, chroma below 48) towards the matte table of the same resolution. 0 returns the table itself: the job at 0 matches the previous engine byte for byte apart from the time stamp. Option `blackInk`, capability `supportsL3210BlackInk`, slider under Paper type for High / Best on non-matte paper, with a warning when L382 rich colour (K = 0) is picked. Solid black at 720: C/M/Y/K 39/43/43/36 % average drop level at 0, 0/11/2/70 % at 100. **How it looks on glossy paper is not known until a test print.**
+- **Log:** `printEpsonL` returns `diag` lines (job settings, page and raster size, turned or not, ink per colour, bytes / time / transport, printer port status, USB ids and the CMD list only, tablet and app version); `__PBNetResult` logs them, and the booth logs the page it built and the colour sliders. No pictures, no serial number.
+- **Tests:** `tools/epson-raster/jvm-sim/PlacementTest.kt` (real engine, upright page, both dpi, Black ink), `scripts/test-epson-l3210.mjs`.
+- **Not done:** matching the client's laptop colour settings (needs a driver capture from her laptop). Note that the laptop drivers she named are L382 and the printer is an L3210.
+
+---
+
 ## 2026-12-23 - Releases: Desktop 1.1.201, Android 1.2.121, iPad & iPhone 1.1.125, 360 Arm Cam iOS 1.0.16, 360 Arm Cam Android 1.0.18
 
 - Owner asked for these as new versions, with the 360 video and audio fixes and intro / outro on Android.

@@ -51072,6 +51072,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // 127.0.0.1:17321/uvc; here they become one more "webcam" in the camera menu (a canvas stream), so everything else
       // in the booth works unchanged.
       const UVC_ID = 'pb-uvc-webcam';
+      const UVC_OPEN_MS = 96000;   // longest wait for the app to open it (its own limit is 95 s, see uvcShim)
       const IS_ANDROID_APP = /PB4uAndroid/.test(navigator.userAgent || '') || !!(window.__PB && window.__PB.android);
       const IS_IOS_APP = /PB4uIOS/.test(navigator.userAgent || '') || !!(window.__PB && window.__PB.ios);
       function activeCamVideo() {
@@ -51635,6 +51636,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const origEnum = md.enumerateDevices.bind(md);
         const origGum = md.getUserMedia.bind(md);
         let present = null;   // { name } when the app has a webcam to offer
+        let uvcOpenSeq = 0;   // the app has one webcam for the whole page: only the newest open may close it again
         let usbSeen = '';
         async function probe() {
           try {
@@ -51686,6 +51688,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         };
         md.getUserMedia = async function (c) {
           if (!c || !wantsUvc(c.video)) return origGum(c);
+          const mySeq = ++uvcOpenSeq;
           const r = await fetch(BASE + '/open?preview=' + encodeURIComponent(webcamRes.preview), { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(95000) });
           const j = await r.json().catch(() => ({}));
           if (!r.ok || !j.ok) {
@@ -51711,6 +51714,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           track.stop = function () {
             if (!alive) return;
             alive = false; origStop();
+            if (mySeq !== uvcOpenSeq) return;   // a newer open is using the webcam now
             fetch(BASE + '/close', { method: 'POST', cache: 'no-store' }).catch(() => { });
           };
           let drawn = 0, closedSeen = 0;
@@ -52398,7 +52402,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // (about 8 s in all), which then stopped without a word. Now it keeps trying for this long, every 3 s, and a try that finds
         // another open still running waits for it instead of using itself up.
         const GIVE_UP_AFTER_MS = 75000;
-        const STALE_INIT_MS = 12000;
+        // The app's USB webcam may take far longer to open, and tapping OK on Android's USB question is itself a "resume":
+        // calling that open stuck after 12 s threw it away just before the first picture.
+        const STALE_INIT_MS = (cameraSelect && cameraSelect.value === UVC_ID) ? UVC_OPEN_MS + 4000 : 12000;
         const attempt = retry === true ? 1 : (typeof retry === 'number' && retry > 0 ? retry : 0);
         if (androidAppPaused) return;
         if (document.hidden && !fromNative) return;
@@ -52851,6 +52857,25 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             reject(e);
           });
         });
+        // USB webcam opened by the Android app (UvcWebcam.kt): one open can take from 1 s up to about 90 s, because it waits for Android's
+        // "Allow access" question and then tries one picture size after another. It gets that time, it is asked once, and it is never
+        // swapped for the tablet's own camera. (With the 9 s below, an EMEET that started slowly was given up, the tablet camera
+        // came up instead, and the webcam was closed at the moment it gave its first picture. Its own error was never shown.)
+        if (typeof UVC_ID !== 'undefined' && deviceId === UVC_ID) {
+          const noteTimer = setTimeout(() => {
+            try { if (camInitInFlight && state !== 'capturing') showToast('Starting the USB webcam\u2026 If Android asks to allow it, tap OK.', 8000); } catch (e) { }
+          }, 5000);
+          try {
+            for (const again of [500, 1000, 0]) {
+              const began = Date.now();
+              try { return await gum({ deviceId: { exact: UVC_ID } }, UVC_OPEN_MS); }
+              catch (e) {
+                if (!again || Date.now() - began > 3000) throw e;   // only a quick "no" (webcam just coming back on USB) is asked again
+                await wait(again);
+              }
+            }
+          } finally { clearTimeout(noteTimer); }
+        }
         const stop = e => e && (e.uvcMsg || e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError' || e.name === 'SecurityError');
         let lastErr = null;
         // The video guestbook's Flip camera asks for a side (front / back) by name when the phone does not list its cameras separately.

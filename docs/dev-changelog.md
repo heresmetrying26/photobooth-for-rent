@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-23 - Releases: Desktop 1.1.203, Android 1.2.123, iPad & iPhone 1.1.127, Print Helper 1.1.39
+
+- Owner asked for a new version on all devices with the filter box changes (`--ui-filter-scale`, `pb_ui_filter_scale`, `pb_ui_filters_open`, on by default).
+- Second screen (`GUEST_HTML`) and tablet page (`desktop/lib/guest-bridge.mjs`) follow both settings; state adds `ui.filter` and `looksPinned`.
+- Includes the 1.1.202 release commit, which was never merged to main. Desktop 1.1.202 only has a Windows installer (no Mac runner), so its note is folded into 1.1.203.
+- Print Helper 1.1.39 also carries the tablet bridge hardening and auto-reconnect made after 1.1.38.
+- Also ships PR #43 (Surface Pro 5 lag), merged to main during the release; not run on a real Surface or Nikon. Its client note is folded into the 1.1.203 notes.
+- Not tried on a real second monitor, tablet bridge, iPad or Android device.
+
+---
+
 ## 2026-12-23 - Surface Pro 5 lag, part 4: tapping a photo on the Photographer desk
 
 - `deskPreviewBitmap(it)`: the desk's on-screen preview (also the large viewer and the phone preview) asks `createImageBitmap` for a 760 px copy, so a 24 MP frame is no longer shrunk on the screen's thread. `deskCanvas()` (prints and saved files) is unchanged.
@@ -43,6 +54,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - New `SLOW` lines and a "Screen speed" summary in the report: countdown, desk scrolling, opening Get ready, Start to first number, answering a tap. `codeMs` near `freezeMs` means app code was busy. `diagmail.mjs` prints the summary (needs the site deploy).
 - Checked: release checks listed in CLAUDE.md, and headless Chrome on 2 cores posing as the laptop app with a fake webcam (desk rest, wake, short peek, pop-out focus, Always on, forced slowness reaching the email text).
 - Unknown: not run on a Surface or with a Nikon. Whether resting the camera makes his desk scrolling smoother is unproven; the new "camera on for" counts should tell. Whether his desk is popped out is not clear from the video.
+
+---
+
+## 2026-12-23 - Releases: Desktop 1.1.202, Android 1.2.122, iPad & iPhone 1.1.126
+
+- Owner asked for the guest choice direction options on all devices. Built from main.
+- **Also ships, both untested on hardware:** L3210 on Android (Best 1440x720 orientation, Black ink, print details in the log) and GoPro over Wi-Fi in the iOS app's 360 Arm Camera.
+- **Not included:** 360 Arm Cam apps (no new version; the standalone iOS app still has no GoPro).
+- GoPro guide wording updated; the parked iPhone GoPro client note is replaced by the 1.1.126 note.
+
 ## 2026-12-23 - Guest picker direction: follow the screen, side by side, top to bottom, or grid
 
 - `guestChoiceDir` ('auto' | 'row' | 'column' | 'grid'; grid adds `.pick-wrap` on top of `.pick-vert`), Setup > Layout `#pickDirTabs`, saved as `choiceDir` only when not 'auto'.
@@ -53,6 +74,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 ## 2026-12-23 - iPhone GoPro merged into main, not released
 
 - Code is in main; no released iPhone or iPad app has it yet (1.1.125 and 360 Arm Cam 1.0.16 are built without it).
+- Update 2026-12-23: the booth app (iPad & iPhone 1.1.126) now includes it; the standalone 360 Arm Cam app still does not. The note below is only for that standalone release.
 - When it is released: add the client note below to `NOTES` with the real version number and date, and remove the "not released yet" wording in `public/how-to-360-gopro-android/`, `public/downloads/` and `netlify/lib/support-kb.mjs`.
 
 ```js

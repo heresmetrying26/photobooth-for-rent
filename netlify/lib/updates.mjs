@@ -312,6 +312,7 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
+  { version: '1.1.203', date: '2026-12-23', tag: 'desktop-v1.1.203' },
   { version: '1.1.133', date: '2026-11-30', tag: 'desktop-v1.1.133' }
 ];
 export const HELPER = { version: '1.1.39', date: '2026-12-23' };

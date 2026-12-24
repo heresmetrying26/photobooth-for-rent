@@ -25,11 +25,13 @@ await p.goto(BASE + m[1]); await p.waitForTimeout(1500);
 const early = await pend(); await p.screenshot({ path: name + '-guest-1.png' });
 console.log('  opened while still sending: ' + early);
 await dl.waitFor({ state: 'visible', timeout: Number(process.env.PB_WAIT || 150) * 1000 }).then(() => say(true, 'the video comes up by itself on the page'), (e) => say(false, 'the video comes up by itself on the page', e.message.split('\n')[0]));
-await p.waitForTimeout(1500); await p.screenshot({ path: name + '-guest-2.png' });
+const playing = await p.waitForFunction(() => { const v = document.getElementById('vVid'); return !v.classList.contains('hidden') && v.readyState >= 3 && v.currentTime > 0.3; }, null, { timeout: 30000 }).then(() => true, () => false);
+say(playing, 'and plays at once'); await p.screenshot({ path: name + '-guest-2.png' });
 if (process.exitCode) { await b.close(); process.exit(); }
 const [file] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), dl.click()]), bytes = readFileSync(await file.path()), sha = createHash('sha256').update(bytes).digest('hex');
 const st = await (await fetch(BASE + '/state?test=1')).json(), up = st.uploads.find((x) => x.sha === sha);
 writeFileSync(name + '-video.mp4', bytes);
+say(!st.tooBig, 'no reply was too big for Netlify', st.tooBig);
 say(!!up && bytes.length > 20000, 'Download saves the whole video, exactly as the phone sent it', bytes.length + ' bytes');
 console.log('  ' + (bytes.length / 1e6).toFixed(1) + ' MB, ' + (up ? up.seconds.toFixed(0) + ' s to send' : ''));
 await p.keyboard.press('Escape'); await p.locator('#vClose').click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(500); await p.screenshot({ path: name + '-guest-3.png' });

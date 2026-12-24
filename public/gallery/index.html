@@ -295,6 +295,7 @@
   function isGif(f){ return f.mime === 'image/gif' || /\.gif$/i.test(f.name || '') || (isVideoFile(f) && /_gif[._]/i.test(f.name || '')); }
   function isVideo(f){ return isVideoFile(f) && !isGif(f); }
   function isSolo(f){ return !isVideoFile(f) && !isGif(f) && /_solo_\d+/i.test(f.name || ''); }
+  function is360(f){ return isVideoFile(f) && !isGif(f) && /(?:^|[_-])360(?:[_.-]|$)/i.test(f.name || ''); }
   function isGuestbook(f){ return isVideoFile(f) && /_guestbook/i.test(f.name || ''); }
   function catOf(f){ return isGuestbook(f) ? 'guestbook' : isGif(f) ? 'gifs' : isVideoFile(f) ? 'videos' : isSolo(f) ? 'solo' : 'photos'; }
   function categoryFiles(category){
@@ -498,15 +499,13 @@
 
   // A guest who comes back to a page that was still waiting (phone unlocked, other app closed) sees it checked at once.
   document.addEventListener('visibilitychange', function(){ if(!document.hidden && pendingNow){ clearTimeout(pendT); pendTries = 0; load(); } });
-  // Under a video on the guest's own page: how to keep a copy. Google's player needs a minute or two for a brand-new video, but
-  // the file itself can be downloaded straight away.
+  // Under a video on the guest's own page: how to keep a copy.
   function videoHint(f){
     var h = $('vHint'), on = !!CODE && !!f && isVideo(f);
     h.classList.toggle('hidden', !on);
     if(!on) return;
-    var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    h.textContent = (f.t && f.t > Date.now() - 15 * 60000 ? 'Preview not playing yet? Your video is ready: tap Download. ' : 'Tap Download to keep your video. ') +
-      (ios ? 'On iPhone: tap Download, open it from the arrow at the top or bottom of Safari, then Share and Save Video.' : 'It is saved in your Downloads.');
+    dlLabel('');
+    h.textContent = IOS ? 'To keep your video: tap Download, then choose Save Video. It goes to your Photos.' : 'Tap Download to keep your video. It is saved in your Downloads.';
   }
   function syncOpenViewerAfterRender(){
     if(cur < 0 || !curFile) return;
@@ -621,8 +620,10 @@
     // iPhones ask once before a page may read the tilt of the phone (must come from a tap).
     try{ if(isCard(view[i]) && window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(function(){}); }catch(e){}
     cur = i; viewerLabel = label || ''; $('viewer').classList.remove('hidden'); document.body.style.overflow = 'hidden'; show(); }
+  var vidT = 0;
   function stopViewerVideo(){
     var v = $('vVid');
+    clearTimeout(vidT);
     if(!v) return;
     v.onerror = null;
     try{ v.pause(); }catch(e){}
@@ -639,18 +640,22 @@
     if(isVideoFile(f)){
       img.classList.add('hidden'); img.removeAttribute('src'); $('vSpin').classList.add('hidden'); $('vPrint').classList.add('hidden'); $('vReq').classList.add('hidden');
       var vidEl = $('vVid');
-      if(f.vsrc && (isGif(f) || isGuestbook(f)) && vidEl){
+      if(f.vsrc && (isGif(f) || isGuestbook(f) || (CODE && is360(f))) && vidEl){
         // Play looping MP4 GIFs and short guestbook clips natively via the Range-enabled signed relay
-        // so guests see instant motion without waiting for Google Drive's transcoding queue.
+        // so guests see instant motion without waiting for Google Drive's transcoding queue. The same for the 360 video on a
+        // guest's own page: they often open it seconds after it arrived, when Google's player only says "still processing".
         $('vFrame').classList.add('hidden'); $('vFrame').removeAttribute('src');
         vidEl.loop = isGif(f);
         vidEl.muted = isGif(f);
         vidEl.autoplay = true;
-        vidEl.onerror = function(){
+        var spare = function(){
+          if(curFile !== f || vidEl.classList.contains('hidden')) return;
           stopViewerVideo();
           $('vFrame').classList.remove('hidden');
           $('vFrame').src = 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/preview';
         };
+        vidEl.onerror = spare;
+        clearTimeout(vidT); vidT = setTimeout(function(){ if(vidEl.readyState < 1) spare(); }, 20000);
         vidEl.classList.remove('hidden');
         vidEl.src = f.vsrc;
         try{ var p = vidEl.play(); if(p && p.catch) p.catch(function(){}); }catch(e){}
@@ -792,9 +797,25 @@
     if(isVideoFile(f)) return n + (/webm/.test(f.mime || '') ? '.webm' : '.mp4');
     return n + (isGif(f) ? '.gif' : f.mime === 'image/png' ? '.png' : f.mime === 'image/webp' ? '.webp' : '.jpg');
   }
-  async function fetchPhoto(f){
+  // A video comes in pieces of 4 MB (our server cannot send a big file in one reply), so there is progress to show as well.
+  async function fetchVideo(f, onPercent){
+    var parts = [], got = 0, total = 0, type = 'video/mp4';
+    do{
+      var r = await fetch(f.vsrc, { headers: { Range: 'bytes=' + got + '-' + (got + 4194303) }, cache: 'no-store' });
+      type = (r.headers.get('content-type') || '').toLowerCase();
+      if(!r.ok || !/^video\//.test(type)) throw new Error('HTTP ' + r.status + ' ' + type);
+      var b = await r.blob(), cr = /^bytes (\d+)-\d+\/(\d+)$/.exec(r.headers.get('content-range') || '');
+      if(r.status !== 206 || !cr) return b;                 // the whole file after all
+      if(Number(cr[1]) !== got || !b.size) throw new Error('Wrong piece');
+      parts.push(b); got += b.size; total = Number(cr[2]);
+      if(onPercent) onPercent(Math.min(100, Math.round(got / total * 100)));
+    }while(got < total);
+    return new Blob(parts, { type: type.split(';')[0] });
+  }
+  async function fetchPhoto(f, onPercent){
     var url = f.src || f.vsrc;
     if(!url) throw new Error('No media URL');
+    if(isVideoFile(f) && f.vsrc) return fetchVideo(f, onPercent);
     var r = await fetch(url, { cache: 'default' });      // videos come through the signed relay (vsrc)
     if(!r.ok) throw new Error('HTTP ' + r.status);
     var ct = (r.headers.get('content-type') || '').toLowerCase();
@@ -873,10 +894,37 @@
   $('dlGifsBtn').addEventListener('click', function(){ downloadCategory('gifs'); });
   $('dlGuestbookBtn').addEventListener('click', function(){ downloadCategory('guestbook'); });
   // Single item: save it directly; on mobile HTTPS offer the native Share / Save Video sheet for MP4s so iPhone saves straight to Photos.
+  // A 360 video is big: the button counts while it comes in. An iPhone opens its Share sheet (Save Video puts it in Photos), but only
+  // right after a tap, so when fetching took too long the button asks for one more tap. Android saves it to Downloads.
+  var IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var got360 = null, busy360 = false, dlHome = $('vDownload').innerHTML;
+  function dlLabel(t){ if(t) $('vDownload').textContent = t; else $('vDownload').innerHTML = dlHome; }
+  async function save360(f, idx){
+    if(busy360) return;
+    var name = fileName(f, idx), mine = function(){ return curFile === f; };
+    if(!got360 || got360.id !== f.id){
+      busy360 = true; dlLabel('Getting your video\u2026');
+      try{ got360 = { id: f.id, blob: await fetchPhoto(f, function(p){ if(mine()) dlLabel('Getting your video\u2026 ' + p + '%'); }) }; }
+      catch(err){ got360 = null; location.href = downloadUrl(f); return; }
+      finally{ busy360 = false; dlLabel(''); }
+      if(!mine()) return;
+    }
+    if(IOS && typeof File === 'function' && navigator.share && navigator.canShare){
+      try{
+        var file = new File([got360.blob], name, { type: got360.blob.type || 'video/mp4' });
+        if(navigator.canShare({ files: [file] })){ await navigator.share({ files: [file] }); dlLabel(''); videoHint(f); return; }
+      }catch(se){
+        if(se && se.name === 'AbortError'){ dlLabel(''); return; }
+        if(se && se.name === 'NotAllowedError'){ dlLabel('Save to Photos'); $('vHint').textContent = 'Your video is ready. Tap Save to Photos, then choose Save Video.'; return; }
+      }
+    }
+    saveBlob(got360.blob, name); toast('Saved to your Downloads');
+  }
   $('vDownload').addEventListener('click', async function(e){
     var f = curFile || view[cur]; if(!f) return;
     var idx = cur >= 0 ? cur : 0;
     e.preventDefault();
+    if(is360(f) && f.vsrc) return save360(f, idx);
     try{
       var blob = await fetchPhoto(f);
       var name = fileName(f, idx);

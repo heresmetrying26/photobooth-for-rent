@@ -35,7 +35,7 @@ if flow 1-activate && flow 2-turn-on; then
   echo "##### 4. Google refuses uploads for a while"
   curl -s "$S/ctl?net=google" > /dev/null
   if flow 3-spin; then until_ok 's.refused>=3' 30; sleep 4; shot a6-qr-google-down; guest a6-qr-google-down.png a6 wifi
-    curl -s "$S/ctl?net=up" > /dev/null; until_ok 's.pages.length===4' 90; check "Google back: the video went up by itself" 's.pages.length===4'; check "and was not sent again and again meanwhile" 's.refused<=6'; flow 4-sent -e NAME=a6-sent; fi
+    curl -s "$S/ctl?net=up" > /dev/null; until_ok 's.pages.length===4' 90; check "Google back: the video went up by itself" 's.pages.length===4'; check "and was not sent again and again meanwhile" 's.refusedAt.slice(3).every((x,i)=>x-s.refusedAt[i+2]>=14)'; flow 4-sent -e NAME=a6-sent; fi
   curl -s "$S/ctl?net=up" > /dev/null
   echo "##### 5. Admin: Offline only, then Online only"
   curl -s "$S/ctl?mode=offline" > /dev/null; flow 5-settings -e NAME=a7-admin-offline -e "NOTE=Not switched on for this code.*"

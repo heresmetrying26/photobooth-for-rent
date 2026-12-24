@@ -56,59 +56,59 @@ async function serveImage(id, sig, req, vary, v = '') {
   return new Response(isHead ? null : buf, { status: 200, headers });
 }
 
-// A session's short video for the moving-picture page (/ar/<code>) and native MP4 GIF / guestbook
-// playback in the online gallery: same signature rule as images, so only listed files can be fetched.
+// A session's short video for the moving-picture page (/ar/<code>), native MP4 GIF / guestbook playback in the online gallery,
+// and a guest's own 360 video (/p/<code>): same signature rule as images, so only listed files can be fetched.
 // Supports HTTP Range requests (206 Partial Content) so iOS Safari plays <video> inline immediately.
+// Netlify refuses a reply over 6 MB, or over 20 MB when it is streamed, and a 20 second 360 video is about 7 MB. So: a Range is
+// passed on to Drive (only that piece is fetched), a big reply is streamed, and one reply never carries more than PIECE_MAX (the
+// player or the page then asks for the next piece).
+const PLAIN_MAX = 4.5 * 1024 * 1024, PIECE_MAX = 16 * 1024 * 1024;
+const streamOf = (u8) => new ReadableStream({ start(k) { for (let i = 0; i < u8.length; i += 262144) k.enqueue(u8.subarray(i, i + 262144)); k.close(); } });
 async function serveVideo(id, sig, req, vary, v = '') {
   if (!sigOk(id, sig, v)) return notFound();
-  let r;
-  try { r = await fetch('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id), { redirect: 'follow' }); }
-  catch { return notFound(); }
-  const type = (r.headers.get('content-type') || '').split(';')[0].trim();
-  if (!r.ok || !/^video\/(mp4|webm|quicktime|x-m4v)$/.test(type)) return notFound();
-  const buf = await r.arrayBuffer();
-  const total = buf.byteLength;
-  if (!total || total > MAX_BYTES) return notFound();
   const isHead = req && req.method === 'HEAD';
   const range = req && req.headers ? req.headers.get('range') : null;
-  if (range) {
-    const m = /^bytes=(\d*)-(\d*)$/i.exec(range.trim());
-    if (!m || (m[1] === '' && m[2] === '')) {
-      return new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + total, 'accept-ranges': 'bytes' } });
-    }
-    let start, end;
-    if (m[1] === '') {
-      const suffix = Math.min(total, Number(m[2]));
-      if (!Number.isFinite(suffix) || suffix <= 0) {
-        return new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + total, 'accept-ranges': 'bytes' } });
-      }
-      start = total - suffix;
-      end = total - 1;
-    } else {
-      start = Number(m[1]);
-      end = m[2] === '' ? total - 1 : Math.min(total - 1, Number(m[2]));
-    }
-    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= total || end < start) {
-      return new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + total, 'accept-ranges': 'bytes' } });
-    }
-    const slice = isHead ? null : buf.slice(start, end + 1);
-    return new Response(slice, {
-      status: 206,
-      headers: {
-        'content-type': type,
-        'accept-ranges': 'bytes',
-        'content-range': 'bytes ' + start + '-' + end + '/' + total,
-        'content-length': String(end - start + 1),
-        'x-content-type-options': 'nosniff',
-        'cache-control': 'private, max-age=3600',
-        'vary': 'Range'
-      }
-    });
+  const badRange = (total) => new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + total, 'accept-ranges': 'bytes' } });
+  const m = range ? /^bytes=(\d*)-(\d*)$/i.exec(range.trim()) : null;
+  const okRange = !!m && !(m[1] === '' && m[2] === '');
+  let ask = '';                       // the piece to ask Drive for
+  if (okRange) {
+    if (m[1] === '') ask = 'bytes=-' + Math.min(PIECE_MAX, Number(m[2]));
+    else ask = 'bytes=' + Number(m[1]) + '-' + Math.min(m[2] === '' ? Infinity : Number(m[2]), Number(m[1]) + PIECE_MAX - 1);
   }
+  let r;
+  try { r = await fetch('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id), { redirect: 'follow', ...(ask ? { headers: { range: ask } } : {}) }); }
+  catch { return notFound(); }
+  const drop = () => { try { if (r.body) r.body.cancel().catch(() => {}); } catch { /* already read */ } };
+  if (r.status === 416) { drop(); const t = /\/(\d+)$/.exec(r.headers.get('content-range') || ''); return badRange(t ? t[1] : '*'); }
+  const type = (r.headers.get('content-type') || '').split(';')[0].trim();
+  if (!r.ok || !/^video\/(mp4|webm|quicktime|x-m4v)$/.test(type)) { drop(); return notFound(); }
+  const piece = (start, end, total, body) => new Response(isHead ? null : body, {
+    status: 206,
+    headers: {
+      'content-type': type,
+      'accept-ranges': 'bytes',
+      'content-range': 'bytes ' + start + '-' + end + '/' + total,
+      'content-length': String(end - start + 1),
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'private, max-age=3600',
+      'vary': 'Range'
+    }
+  });
+
+  // Drive sent just the piece
+  const cr = r.status === 206 ? /^bytes (\d+)-(\d+)\/(\d+)$/.exec(r.headers.get('content-range') || '') : null;
+  if (cr) {
+    const start = Number(cr[1]), end = Number(cr[2]), total = Number(cr[3]);
+    if (!total || total > MAX_BYTES) { drop(); return notFound(); }
+    if (isHead) { drop(); return piece(start, end, total, null); }
+    return piece(start, end, total, end - start + 1 > PLAIN_MAX ? r.body : await r.arrayBuffer());
+  }
+
+  // Drive sent the whole file
   const headers = {
     'content-type': type,
     'accept-ranges': 'bytes',
-    'content-length': String(total),
     'x-content-type-options': 'nosniff',
     'cache-control': isHead ? 'no-store' : 'public, max-age=86400'
   };
@@ -116,7 +116,30 @@ async function serveVideo(id, sig, req, vary, v = '') {
     headers['netlify-cdn-cache-control'] = 'public, durable, max-age=604800';
     headers['netlify-vary'] = vary;
   }
-  return new Response(isHead ? null : buf, { status: 200, headers });
+  const said = Number(r.headers.get('content-length')) || 0;
+  if (said > MAX_BYTES) { drop(); return notFound(); }
+  if (!range && !isHead && said > PLAIN_MAX) return new Response(r.body, { status: 200, headers: { ...headers, 'content-length': String(said) } });
+  const buf = new Uint8Array(await r.arrayBuffer());
+  const total = buf.byteLength;
+  if (!total || total > MAX_BYTES) return notFound();
+  if (range) {
+    if (!okRange) return badRange(total);
+    let start, end;
+    if (m[1] === '') {
+      const suffix = Math.min(total, Number(m[2]), PIECE_MAX);
+      if (!Number.isFinite(suffix) || suffix <= 0) return badRange(total);
+      start = total - suffix;
+      end = total - 1;
+    } else {
+      start = Number(m[1]);
+      end = Math.min(m[2] === '' ? total - 1 : Math.min(total - 1, Number(m[2])), start + PIECE_MAX - 1);
+    }
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= total || end < start) return badRange(total);
+    const part = buf.slice(start, end + 1);
+    return piece(start, end, total, part.length > PLAIN_MAX ? streamOf(part) : part);
+  }
+  headers['content-length'] = String(total);
+  return new Response(isHead ? null : total > PLAIN_MAX ? streamOf(buf) : buf, { status: 200, headers });
 }
 
 export default safe(async (req) => {

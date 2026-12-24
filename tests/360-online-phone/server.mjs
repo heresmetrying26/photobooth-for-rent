@@ -26,11 +26,20 @@ Object.assign(process.env, {
   TOKEN_SECRET: 't'.repeat(40), UPLOAD_SECRET: 'u'.repeat(40), ADMIN_PASSWORD: 'test-admin-pw', URL: 'http://127.0.0.1:' + PORT, PB_LICENSE_KEY: key
 });
 const drive = fakeDrive(process.env.UPLOAD_SECRET), core = await import(url('netlify/lib/core.mjs'));
+const driveFile = (f, range) => {
+  if (!f) return new Response('', { status: 404 });
+  const m = /^bytes=(\d*)-(\d*)$/.exec(range || ''), n = f.bytes.length; if (!m || process.env.PB_DRIVE_NO_RANGE) return new Response(f.bytes, { headers: { 'content-type': f.mime, 'content-length': String(n) } });
+  const a = m[1] === '' ? Math.max(0, n - Number(m[2])) : Number(m[1]), b = m[1] === '' || m[2] === '' ? n - 1 : Math.min(n - 1, Number(m[2]));
+  return a >= n ? new Response('', { status: 416, headers: { 'content-range': 'bytes */' + n } }) : new Response(f.bytes.subarray(a, b + 1), { status: 206, headers: { 'content-type': f.mime, 'content-range': `bytes ${a}-${b}/${n}`, 'content-length': String(b - a + 1) } });
+};
+// Netlify's limits: 6 MB for a normal reply, 20 MB for a streamed one
+const PlainResponse = globalThis.Response;
+globalThis.Response = class extends PlainResponse { constructor(b, i) { super(b, i); this.streamed = b instanceof ReadableStream; } };
 const realFetch = globalThis.fetch;        // the server's own calls to Google go to the pretend Drive
 globalThis.fetch = async (u, o) => {
   const s = String(u && u.url || u);
   if (s.startsWith(core.DRIVE_SCRIPT_URL)) return new Response(JSON.stringify(drive.list(new URL(s).searchParams.get('folder'))), { headers: { 'content-type': 'application/json' } });
-  if (s.startsWith('https://drive.google.com/uc')) { const f = drive.nodes.get(new URL(s).searchParams.get('id')); return f ? new Response(f.bytes, { headers: { 'content-type': f.mime } }) : new Response('', { status: 404 }); }
+  if (s.startsWith('https://drive.google.com/uc')) { return driveFile(drive.nodes.get(new URL(s).searchParams.get('id')), new Headers(o && o.headers).get('range')); }
   return realFetch(u, o);
 };
 const fns = {};
@@ -38,7 +47,7 @@ for (const n of ['license', 'ticket', 'guestview', 'gallery', 'events', 'station
 const CODE = 'PBAAAABBBBCCCC';
 await core.licenses().setJSON(CODE, { key: CODE, code: core.displayCode(CODE), label: 'Rehearsal Booth', status: 'active', lifetime: true, expiresAt: core.LIFETIME_EXP, days: 1, createdAt: Date.now(), devices: [], extras: { spin360: true } });
 
-let net = 'up', seq = 0; const answers = new Map(), log = { uploads: [], refused: 0, links: 0 }, pages = [];
+let net = 'up', seq = 0; const answers = new Map(), log = { uploads: [], refused: 0, refusedAt: [], links: 0 }, pages = [];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const J = (r, o, s = 200) => { r.writeHead(s, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
 http.createServer(async (q, r) => {
@@ -58,7 +67,7 @@ http.createServer(async (q, r) => {
       const small = Number(q.headers['content-length'] || 0) < 3000; let got = 0; const t0 = Date.now();
       for await (const d of q) { parts.push(d); got += d.length; const wait = small ? 0 : got / 1500 - (Date.now() - t0); if (wait > 5) await new Promise((k) => setTimeout(k, wait)); }
       await new Promise((k) => setTimeout(k, small ? 300 : 1000));
-      if (net === 'google' && !small) { log.refused++; r.writeHead(500, { 'content-type': 'text/html' }); return r.end('<html>Sorry, unable to open the file at this time.</html>'); }
+      if (net === 'google' && !small) { log.refused++; log.refusedAt.push(Math.round(Date.now() / 1000)); r.writeHead(500, { 'content-type': 'text/html' }); return r.end('<html>Sorry, unable to open the file at this time.</html>'); }
       const a = drive.relay(Buffer.concat(parts).toString()), at = '/echo/' + (++seq); answers.set(at, a);
       if (!small) log.uploads.push({ ok: a.ok, fileId: a.fileId, error: a.error, bytes: got, seconds: (Date.now() - t0) / 1000, sha: a.fileId ? createHash('sha256').update(drive.nodes.get(a.fileId).bytes).digest('hex') : '' });
       r.writeHead(302, { location: 'http://' + q.headers.host + at }); return r.end();
@@ -69,8 +78,10 @@ http.createServer(async (q, r) => {
       const body = Buffer.concat(parts), h = Object.fromEntries(Object.entries(q.headers).filter(([k]) => !/^(host|connection|content-length|transfer-encoding)$/.test(k)));
       const x = await fn(new Request('http://127.0.0.1:' + PORT + q.url, { method: q.method, headers: h, ...(q.method === 'POST' ? { body } : {}) }), { ip: '127.0.0.1' });
       if (p === '/api/guestview' && q.method === 'POST') { const b = JSON.parse(body.toString()); if (b.action === 'link') { log.links++; if (x.status === 200 && !pages.includes(b.code)) pages.push(b.code); } }
+      const out = Buffer.from(await x.arrayBuffer());
+      if (out.length > (x.streamed ? 20 : 6) * 1024 * 1024) { log.tooBig = (log.tooBig || 0) + 1; console.log('TOO BIG for Netlify', p, out.length); return J(r, { error: 'Function response too large' }, 502); }
       if (/ticket|guestview|license/.test(p)) console.log(new Date().toISOString().slice(11, 19), q.method, p, x.status);
-      r.writeHead(x.status, Object.fromEntries(x.headers)); return r.end(Buffer.from(await x.arrayBuffer()));
+      r.writeHead(x.status, Object.fromEntries(x.headers)); return r.end(out);
     }
     let f = /^\/(p|g)\//.test(p) ? join(repo, 'public/gallery/index.html') : join(repo, 'public', decodeURIComponent(p));
     if (!f.startsWith(join(repo, 'public'))) return J(r, {}, 404);

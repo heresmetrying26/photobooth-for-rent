@@ -1,8 +1,10 @@
 appId: com.photobooth4u.spinarm
 ---
+- runFlow:            # a QR screen that is still open from the spin before
+    when: { visible: "Scan to Save 360 Video" }
+    commands:
+      - scrollUntilVisible: { element: "✓ Done — Next Spin", direction: DOWN, timeout: 30000 }
+      - tapOn: "✓ Done — Next Spin"
 - extendedWaitUntil: { visible: "● Record", timeout: 60000 }
-- tapOn: "● Record"
-- extendedWaitUntil: { visible: "■ Stop", timeout: 20000 }
-- waitForAnimationToEnd: { timeout: 6000 }
-- tapOn: "■ Stop"
-- extendedWaitUntil: { visible: "Scan to Save 360 Video", timeout: 300000 }
+- tapOn: "● Record"   # it stops by itself after the video length
+- extendedWaitUntil: { visible: "Scan to Save 360 Video", timeout: 400000 }

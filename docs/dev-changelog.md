@@ -4,6 +4,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-24 - Releases: 360 Arm Cam iOS 1.0.18 and Android 1.0.20, iPad & iPhone 1.1.128, Android 1.2.125
+
+- Owner asked to release everything: Online mode of the 360 camera in all four apps (entry below), with prefilled release forms.
+- **Android 1.2.124 was released from a commit that never reached main** (`6dd4efdb`: only version number and note; the webcam fix itself, PR #45, is in main). 1.2.125 carries that fix and its note. `/api/updates` had kept offering 1.2.123.
+- **`/api/updates` now looks up the newest Android release that has its APK** (`liveAndroid`, like the iPad app). Before, it used the version in `build.gradle`, which the website build copies: merging offered tablets a file that was not built yet, and a release from another branch (1.2.124) was never offered. Test: `scripts/test-updates-android.mjs`.
+- The two booth apps were built, but only 360 Arm Cam was run on simulated devices.
+- Not tried on a real device.
+
+---
+
 ## 2026-12-24 - Online mode of the 360 camera, in every 360 app, and Admin > 360 mode
 
 - **Report:** a client's guest QR opened on his iPhone (same Wi-Fi) but "can't be reached" on an Android; with the iPhone on mobile data only, the QR box was white. Owner then asked for an Online / Offline switch in all 360 apps by default, set in Admin.
@@ -21,7 +31,6 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **From start to end (`tests/360-online-phone`, GitHub Actions > Test 360 Online mode):** the real 360 Arm Cam apps on a simulated Android phone and iPhone against the real server functions and the real relay code on a pretend Drive: activate, switch on, record (iPhone: a clip put in its waiting folder, the simulator has no camera), read the QR off the screen, open it as a guest, download; then no internet, no Wi-Fi either and the app closed, Google refusing, and both Admin settings. Run it before a 360 Arm Cam release.
 - **Unknown:** not run on a real iPhone, iPad or Android device; upload time to the real relay and playing from the real Drive not measured.
 - **Guide:** `/how-to-360-app/` has a new Step 5, Guest QR: Online or Offline (compare table, four steps each, drawn sample screens). Links that open the right tab: `#qr-online`, `#qr-offline`. Drawings sit between `<!--sample-->` and `<!--/sample-->`, which `build-support-kb.mjs` skips. When the wording in the app changes, change the drawings too.
-- **Not released yet:** iPad / iPhone booth app and Android booth app share this code.
 
 ## 2026-12-24 - Release 360 Arm Cam Android 1.0.19 (`spinarm-android-v1.0.19`) and iOS 1.0.17 (`spinarm-ios-v1.0.17`): the video is as long as the time button, GoPro start recovery (NOT tested on a tablet, iPhone or GoPro)
 

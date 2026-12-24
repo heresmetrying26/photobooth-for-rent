@@ -1,6 +1,6 @@
 import { safe, json, licenses, normCode, throttle, recordFail, clearFail, devicesOf, maxDevicesOf, getSettings } from '../lib/core.mjs';
 import { isTrialCode } from '../lib/license.mjs';
-import { HELPER, ANDROID, NOTES, appDownloads, windowsAppDownloads, liveApp, liveWindowsApp, liveRush, liveIos, liveSpinArmAndroid, liveSpinArmIos } from '../lib/updates.mjs';
+import { HELPER, NOTES, appDownloads, windowsAppDownloads, liveApp, liveWindowsApp, liveRush, liveIos, liveAndroid, liveSpinArmAndroid, liveSpinArmIos } from '../lib/updates.mjs';
 
 const DESKTOP_NOTES = 25;   // newest laptop-app notes sent to the laptop app (What's new shows 8 at a time)
 
@@ -8,8 +8,8 @@ const DESKTOP_NOTES = 25;   // newest laptop-app notes sent to the laptop app (W
 // POST /api/updates { code }   -> the laptop app downloads for that code (if it includes the app)
 export default safe(async (req, context) => {
   if (req.method === 'GET') {
-    const [app, windowsApp, rush, ios, spinarmAndroid, spinarmIos] = await Promise.all([
-      liveApp(), liveWindowsApp(), liveRush(), liveIos(), liveSpinArmAndroid(), liveSpinArmIos()
+    const [app, windowsApp, rush, ios, android, spinarmAndroid, spinarmIos] = await Promise.all([
+      liveApp(), liveWindowsApp(), liveRush(), liveIos(), liveAndroid(), liveSpinArmAndroid(), liveSpinArmIos()
     ]);
     // Existing Windows installers only know the legacy `app` field and desktop-v<version> URL.
     // Route Electron on Windows to its Windows build while Mac and web clients keep the shared release.
@@ -24,7 +24,7 @@ export default safe(async (req, context) => {
     // bundle ID), and reads `ios`: it offered 1.1.124 of the main app. iOS sends the app's own name ("360%20Arm%20Cam/12
     // CFNetwork/..."), so that app gets its own version in `ios` too.
     const spinArmIphone = /^(360(%20| )Arm(%20| )Cam|SpinArm360)\/.*CFNetwork\//i.test(ua);
-    return json({ ok: true, app: windowsDesktop ? windowsApp : app, windowsApp, helper: HELPER, android: ANDROID, rush, ios: spinArmIphone ? spinarmIos : ios, spinarmAndroid, spinarmIos, notes });
+    return json({ ok: true, app: windowsDesktop ? windowsApp : app, windowsApp, helper: HELPER, android, rush, ios: spinArmIphone ? spinarmIos : ios, spinarmAndroid, spinarmIos, notes });
   }
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const b = await req.json().catch(() => null);

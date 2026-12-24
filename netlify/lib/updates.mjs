@@ -348,6 +348,36 @@ export async function liveRush() {
   return liveR.v;
 }
 
+// What tablets are offered: the newest android-v<version> release whose APK is really on GitHub. ANDROID above comes from
+// android/app/build.gradle, which reaches the website before the APK is built, and offered a file that did not exist yet (and never
+// offered 1.2.124, which was released from another branch).
+export const ANDROID_FALLBACK = { version: '1.2.124', url: 'https://github.com/' + REPO + '/releases/download/android-v1.2.124/photobooth4u-kiosk-android.apk' };
+let liveA = { at: 0, ttl: 0, v: null };
+export async function liveAndroid() {
+  if (liveA.v && Date.now() - liveA.at < liveA.ttl) return liveA.v;
+  let best = null;
+  try {
+    const r = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=60', { headers: { accept: 'application/vnd.github+json', 'user-agent': 'photobooth4u-site' }, signal: AbortSignal.timeout(5000) });
+    if (r.ok) {
+      for (const rel of await r.json()) {
+        const m = /^android-v(\d+(?:\.\d+)*)$/.exec(rel.tag_name || ''); if (!m || rel.draft) continue;
+        const a = (rel.assets || []).find((x) => x.name === 'photobooth4u-kiosk-android.apk'); if (!a || !/^https:\/\//.test(a.browser_download_url || '')) continue;
+        if (!best || verNewer(m[1], best.version)) best = { version: m[1], url: a.browser_download_url };
+      }
+    }
+  } catch { /* offline / rate limited */ }
+  // Without GitHub's list (rate limited): ask for the newest APK itself.
+  if (!best || verNewer(ANDROID.version, best.version)) {
+    try {
+      const hr = await fetch(ANDROID.url, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(4000) });
+      if (hr.status === 200 || (hr.status >= 300 && hr.status < 400)) best = { version: ANDROID.version, url: ANDROID.url };
+    } catch { /* ignore */ }
+  }
+  if (best && !(liveA.v && verNewer(liveA.v.version, best.version))) { liveA = { at: Date.now(), ttl: 10 * 60000, v: best }; return best; }
+  liveA = { at: Date.now(), ttl: 2 * 60000, v: liveA.v || ANDROID_FALLBACK };
+  return liveA.v;
+}
+
 // The newest iPad offline app (tag ios-v<version> on GitHub, asset photobooth4u-kiosk-ipad.ipa).
 export const IOS_FALLBACK = { version: '1.1.57', url: 'https://github.com/' + REPO + '/releases/download/ios-v1.1.57/photobooth4u-kiosk-ipad.ipa' };
 let liveI = { at: 0, ttl: 0, v: null };
@@ -517,6 +547,39 @@ export const NOTES = [
       '📱 It uses the internet of the device that records: about 10 MB for a 20-second video. Videos stay online for 7 days.',
       '⬜ When there is no QR to show yet, the white box now tells you what to do instead of staying empty.',
       '🧪 Online mode is new. Please record a test video and scan it with a phone on its own mobile data before an event.'
+    ]
+  },
+  {
+    date: '2026-12-24', title: 'Android 1.2.125: Online mode for the 360 Arm Camera, and USB webcams that start slowly', for: ['android'], android: '1.2.125',
+    items: [
+      '☁️ New for the 360 Arm Camera: Online mode, in 360 Settings. When it is on, guests open their QR with their own mobile data on any phone, with no Wi-Fi to join. It is off until you turn it on.',
+      '⚡ The QR shows right away, before the video has finished sending. Guests can scan and go: their video opens on the same page by itself when it arrives.',
+      '📶 Lost signal? Videos wait on the device and are sent by themselves when the internet is back. A 20-second video uses about 10 MB.',
+      '⬜ When there is no 360 QR to show yet, the white box now tells you what to do instead of staying empty.',
+      '⏱️ 360 videos are now as long as the time button you tap. New buttons: 20s, 25s, 30s and 45s. If you want 20-second videos, tap 20s once after updating.',
+      '📷 Fixed: some USB webcams, such as EMEET, need more time to start on a tablet. The booth now waits for the webcam instead of switching to the tablet camera. If it cannot start, the booth tells you why.',
+      '🎥 If the GoPro refuses to start recording, the 360 camera now tries again and reconnects to it by itself.',
+      '🧪 This was checked on a simulated device, not on a real one yet. Please do a few test spins, and scan one with a phone on its own mobile data, before an event.'
+    ]
+  },
+  {
+    date: '2026-12-24', title: 'iPad & iPhone 1.1.128: Online mode for the 360 Arm Camera', for: ['ipad'], ipad: '1.1.128',
+    items: [
+      '☁️ New for the 360 Arm Camera: Online mode, in 360 Settings. When it is on, guests open their QR with their own mobile data on any phone, with no Wi-Fi to join. It is off until you turn it on.',
+      '⚡ The QR shows right away, before the video has finished sending. Guests can scan and go: their video opens on the same page by itself when it arrives.',
+      '📶 Lost signal? Videos wait on the device and are sent by themselves when the internet is back. A 20-second video uses about 10 MB.',
+      '⬜ When there is no 360 QR to show yet, the white box now tells you what to do instead of staying empty.',
+      '⏱️ 360 videos are now as long as the time button you tap. New buttons: 20s, 25s, 30s and 45s. If you want 20-second videos, tap 20s once after updating.',
+      '🎥 GoPro: the seconds now count from the moment the GoPro really records, and the app tries again if the GoPro is busy.',
+      '🧪 This was checked on a simulated device, not on a real one yet. Please do a few test spins, and scan one with a phone on its own mobile data, before an event.'
+    ]
+  },
+  {
+    date: '2026-12-24', title: 'Website: 360 videos play and save better on the guest\u2019s phone', for: ['website'],
+    items: [
+      '🎞️ A guest\u2019s own page now plays the 360 video right away. Download shows how far it is. On iPhone, choose Save Video and it goes to Photos. On Android it is in Downloads.',
+      '🔒 A guest who scans the QR of one 360 video sees only that video.',
+      '📖 The 360 app guide has new steps with pictures for the guest QR: Online mode or Offline mode.'
     ]
   },
   {

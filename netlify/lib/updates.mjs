@@ -312,6 +312,7 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
+  { version: '1.1.204', date: '2026-12-24', tag: 'desktop-v1.1.204' },
   { version: '1.1.203', date: '2026-12-23', tag: 'desktop-v1.1.203' },
   { version: '1.1.133', date: '2026-11-30', tag: 'desktop-v1.1.133' }
 ];
@@ -524,6 +525,16 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-24', title: 'Windows laptop app 1.1.204: print to a Canon SELPHY by USB cable, even when Windows 11 cannot add it', for: ['app'], app: '1.1.204', os: 'win',
+    items: [
+      '🖨️ Fixed: a Canon SELPHY on a USB cable was in the printer list, but every print failed with Could not open Canon SELPHY over USB. This happened when Windows 11 could not add the printer. The app now prints without that.',
+      '✅ No Canon driver and no extra program needed. In Setup, Printer, pick Canon SELPHY CP1500 (USB direct) and the paper that is in the printer, usually Selphy postcard.',
+      '💬 Clearer messages when the ink or paper is empty, the cable comes loose or the printer does not answer.',
+      '🧪 This has not been tried on a real SELPHY with Windows 11 yet, so please do a test print before an event. If it does not print, put the printer and the laptop on the same Wi-Fi and use Find Wi-Fi / network printers.',
+      '🍎 The Mac app stays on 1.1.203. This change is for Windows only.'
+    ]
+  },
   {
     date: '2026-12-24', title: '360 Arm Cam 1.0.18 for iPhone and iPad: Online mode, so guests can open their QR with their own data', for: ['ipad'],
     items: [

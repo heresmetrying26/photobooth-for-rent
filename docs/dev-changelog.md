@@ -4,6 +4,20 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-24 - Release Windows 1.1.204 (`desktop-v1.1.204`, Windows only): Canon SELPHY over USB without a Windows print driver (NOT tested on a real SELPHY)
+
+- **Report (client `Test_JMJ`, Desktop 1.1.203, Windows 11, SELPHY CP1500):** "Canon SELPHY CP1500 (USB direct)" is in the list, every print fails: `Could not open Canon SELPHY over USB (LIBUSB_ERROR_NOT_FOUND)`. Windows 11 cannot add the CP1500 as a printer over USB, so the advice in the message (choose the system printer) could not be followed.
+- **Cause:** the SELPHY job went out over libusb only, which on Windows opens WinUSB devices only. The CP1500 is a composite device (interface 0: 7/1/2 and 7/1/4, interface 1: vendor and 7/1/4); `NOT_FOUND` is what libusb's `composite_open` returns when no part has WinUSB.
+- **Fix:** Windows loads `usbprint.sys` for every class 7 interface, print driver or not. `usbSelphyPrint` now opens that port first (`winSelphyPrint` in `usbipp.mjs`, `usbprint-raw` steps `open` / `read` / `write` / `close` in `winprint-worker.mjs`). libusb stays as the fallback on Windows (WinUSB set with Zadig) and the only way on a Mac.
+- **Mode switch, needed:** Microsoft: an interface that also knows IPP over USB is started in that mode. Raw SELPHY data is not understood there. The open step reads `IOCTL_USBPRINT_GET_PROTOCOL` and sets protocol 2 with `IOCTL_USBPRINT_SET_PROTOCOL`; the close step puts the old one back.
+- **Short steps on purpose:** a SELPHY print takes most of a minute. One long worker call (as for DNP) would hold up `/status` and other printers' jobs that long.
+- **Windows only:** nothing is sent to a printer that does not answer (15 s), and a printer that stays idle for 45 s after the photo gives an error instead of "printed".
+- **In the log:** `SELPHY USB: Windows printer port open (vid_04a9&pid_3302&mi_00, mode 4 -> 2)`. `USBPRINT_NOT_FOUND` = Windows has no port for it; `Win32 error 5` = another program has it.
+- **Port busy (Win32 error 5 / 32 / 170):** five tries, 1.5 s apart. A gap of more than 8 s between status questions (another printer's job in the same worker) switches the "did not start" check off, so a finished print is not reported as failed.
+- **Checked:** `desktop/test/test-selphy-windows-usb.mjs`. Also the real helper, worker script and C# (compiled as C# 5, like Windows PowerShell 5.1) against a stand-in for `kernel32` / `setupapi` with a pretend CP1500 that starts in IPP mode: postcard and card pages arrive byte for byte, `/status` keeps answering during a print, 11 fault cases; 1.1.203 in the same setup gives the client's error; 20 prints in a row leave no port open.
+- **Release:** on the owner's request, before a test on a real printer. Windows only: listed in `WINDOWS_ONLY_APP_RELEASES`, built by `desktop-windows.yml`, which now runs the printer tests and `smoke-test.ps1` before it attaches the installer. Mac stays on 1.1.203. `/selphy-check/` gives a client's USB details if it still fails.
+- **Unknown:** whether `usbprint.sys` accepts the switch on a real CP1500, and how the printer behaves after it.
+
 ## 2026-12-24 - Releases: 360 Arm Cam iOS 1.0.18 and Android 1.0.20, iPad & iPhone 1.1.128, Android 1.2.125
 
 - Owner asked to release everything: Online mode of the 360 camera in all four apps (entry below), with prefilled release forms.

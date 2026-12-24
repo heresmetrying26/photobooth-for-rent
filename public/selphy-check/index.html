@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Selphy USB Check · photobooth4u</title>
+<style>
+  :root{
+    color-scheme:light;
+    --paper:#ffffff; --desk:#e9edf2; --ink:#16202b; --soft:#54616f; --line:#ccd4dd;
+    --y:#f2c200; --m:#d3216f; --c:#0084b4;
+    --ok:#12704a; --okbg:#e4f4ec; --bad:#a3271b; --badbg:#fbe9e6; --mid:#7a5200; --midbg:#fdf3d8;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  body{margin:0;background:var(--desk);color:var(--ink);
+    font:17px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+  main{max-width:660px;margin:0 auto;padding:36px 18px 64px}
+  h1{font-size:clamp(28px,6vw,38px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px;font-weight:700}
+  .lead{margin:0 0 24px;color:var(--soft);max-width:52ch}
+  .step{background:var(--paper);border-radius:6px;padding:20px 22px 22px 28px;margin:0 0 14px;position:relative;
+    box-shadow:0 1px 2px rgba(22,32,43,.10)}
+  .step::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;border-radius:6px 0 0 6px;background:var(--stripe)}
+  .y{--stripe:var(--y)} .m{--stripe:var(--m)} .c{--stripe:var(--c)}
+  h2{font-size:20px;margin:0 0 8px;line-height:1.25}
+  p{margin:0 0 10px} ul,ol{margin:0;padding-left:22px} li{margin:4px 0}
+  button{font:inherit;font-weight:600;min-height:50px;padding:11px 20px;border-radius:6px;border:2px solid var(--ink);
+    background:var(--paper);color:var(--ink);cursor:pointer}
+  button.main{background:var(--ink);color:#fff;width:100%;font-size:19px;min-height:58px}
+  #check{margin-top:6px}
+  button:hover{filter:brightness(1.12)} button:disabled{opacity:.55;cursor:default}
+  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+  .box{border-radius:6px;padding:14px 16px;margin:0 0 16px}
+  .box strong{display:block;font-size:19px;line-height:1.3;margin-bottom:4px}
+  .box p:last-child,.box ul:last-child{margin-bottom:0}
+  .ok{background:var(--okbg);color:var(--ok)} .bad{background:var(--badbg);color:var(--bad)} .mid{background:var(--midbg);color:var(--mid)}
+  .box p,.box li{color:var(--ink)}
+  label{display:block;font-weight:600;margin:14px 0 5px}
+  input,select,textarea{font:inherit;width:100%;border:1.5px solid #8593a1;border-radius:6px;padding:10px 12px;background:#fff;color:var(--ink)}
+  textarea{font:14px/1.5 Consolas,ui-monospace,Menlo,monospace;height:250px;resize:vertical;margin-top:4px}
+  .said{min-height:24px;margin:10px 0 0;color:var(--ok);font-weight:600}
+  .small{font-size:15px;color:var(--soft)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Selphy USB Check</h1>
+  <p class="lead">This checks whether your laptop can see the Canon Selphy CP1500 through the USB cable. It doesn't install, print or change anything.</p>
+
+  <div class="box bad" id="blocked" role="alert" hidden></div>
+
+  <section class="step y">
+    <h2>1. Plug it in</h2>
+    <ul>
+      <li>Connect the Selphy to its own power adapter and turn it on.</li>
+      <li>Leave it on its Home screen.</li>
+      <li>Plug the USB cable from the Selphy straight into the laptop, not through a hub.</li>
+    </ul>
+  </section>
+
+  <section class="step m">
+    <h2>2. Check it</h2>
+    <p>Press the button. In the small window that opens, click <b>SELPHY CP1500</b>, then <b>Connect</b>.</p>
+    <p class="small">If the list is empty, click <b>Cancel</b>. That result is useful too.</p>
+    <button class="main" id="check" type="button">Check my Selphy</button>
+  </section>
+
+  <section class="step c" id="result" hidden>
+    <h2 id="resultTitle" tabindex="-1">3. Send the result</h2>
+    <div class="box" id="verdict" role="status"></div>
+    <button id="all" type="button" hidden>Show every USB device</button>
+
+    <label for="fw">Selphy firmware version, if you know it</label>
+    <input id="fw" autocomplete="off" placeholder="For example 1.0.7.0">
+    <label for="win">Does Windows show the Selphy in Printers &amp; scanners?</label>
+    <select id="win">
+      <option value="not answered">Choose one</option>
+      <option>No, it isn't there</option>
+      <option>Yes, but with a driver error</option>
+      <option>Yes, but it won't print</option>
+      <option>Yes, and it prints</option>
+      <option>I'm not sure</option>
+    </select>
+    <label for="report">Report to send</label>
+    <textarea id="report" readonly spellcheck="false"></textarea>
+    <div class="row">
+      <button id="copy" class="main" type="button">Copy report</button>
+      <button id="save" type="button">Save as a file</button>
+    </div>
+    <p class="said" id="said" role="status"></p>
+    <p class="small">Press <b>Copy report</b>, then paste it into your chat with photobooth4u. It lists the printer's USB details and your Windows and browser versions. The serial number is left out, and this page sends nothing by itself.</p>
+  </section>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var CANON = 0x04a9, CP1500 = 0x3302;
+  var $ = function(id){ return document.getElementById(id); };
+  var state = null, system = "not known";
+
+  function hex(n, w){ return ("0000" + n.toString(16)).slice(-(w || 4)); }
+
+  // ---- what laptop is this ----
+  function readSystem(){
+    var ua = navigator.userAgent, d = navigator.userAgentData;
+    system = ua;
+    if (!d || !d.getHighEntropyValues) return Promise.resolve();
+    return d.getHighEntropyValues(["platformVersion","architecture","bitness","fullVersionList"]).then(function(v){
+      var os = v.platform || d.platform || "";
+      if (os === "Windows"){
+        var major = parseInt(v.platformVersion, 10);
+        os = major >= 13 ? "Windows 11" : major > 0 ? "Windows 10" : "Windows (older)";
+      }
+      var list = (v.fullVersionList || []).filter(function(b){ return !/not.?a.?brand/i.test(b.brand); })
+        .map(function(b){ return b.brand + " " + b.version; }).join(", ");
+      system = os + " (" + v.platformVersion + "), " + v.architecture + " " + v.bitness + "-bit\nBrowser: " + list;
+    }).catch(function(){});
+  }
+
+  // ---- read the plugged-in device ----
+  function readDevice(dev){
+    var info = {
+      vid: dev.vendorId, pid: dev.productId,
+      maker: dev.manufacturerName || "", name: dev.productName || "",
+      usb: [dev.usbVersionMajor, dev.usbVersionMinor, dev.usbVersionSubminor].join("."),
+      ver: [dev.deviceVersionMajor, dev.deviceVersionMinor, dev.deviceVersionSubminor].join("."),
+      lines: [], printer: false, ipp: false, open: ""
+    };
+    (dev.configurations || []).forEach(function(c){
+      c.interfaces.forEach(function(i){
+        i.alternates.forEach(function(a){
+          var kind = "other";
+          if (a.interfaceClass === 7){
+            if (a.interfaceProtocol === 4){ kind = "printer, IPP over USB"; info.ipp = true; }
+            else { kind = a.interfaceProtocol === 2 ? "printer, two-way" : "printer"; info.printer = true; }
+          } else if (a.interfaceClass === 8) kind = "storage";
+          else if (a.interfaceClass === 255) kind = "maker's own";
+          var eps = a.endpoints.map(function(e){ return e.direction + e.endpointNumber + " " + e.type + " " + e.packetSize; }).join(", ");
+          info.lines.push("  config " + c.configurationValue + ", interface " + i.interfaceNumber + ", alt " + a.alternateSetting +
+            ": class " + a.interfaceClass + "/" + a.interfaceSubclass + "/" + a.interfaceProtocol + " (" + kind + ")" +
+            (eps ? "\n    endpoints: " + eps : ""));
+        });
+      });
+    });
+    // Opening and closing the connection sends nothing to print.
+    return dev.open().then(function(){
+      info.open = "allowed";
+      return dev.close().catch(function(){});
+    }, function(e){
+      info.open = "blocked (" + e.name + ": " + e.message + ")";
+    }).then(function(){ return info; });
+  }
+
+  // ---- result in plain words ----
+  function verdict(){
+    var s = state, b = $("verdict");
+    $("all").hidden = true;
+    if (s.kind === "none"){
+      b.className = "box bad";
+      b.innerHTML = "<strong>No Selphy was selected</strong><p>If the list was empty, the laptop isn't seeing the printer through this cable. Try these, then check again:</p>" +
+        "<ul><li>Use another USB cable. Some cables only charge and can't carry data.</li><li>Use another USB port on the laptop.</li><li>Turn the Selphy off and on, and wait 10 seconds.</li></ul>";
+      $("all").hidden = false;
+      return "NO SELPHY SELECTED (list empty or cancelled)";
+    }
+    if (s.kind === "error"){
+      b.className = "box bad";
+      b.innerHTML = "<strong>The check couldn't run</strong><p>Send the report below. It says what went wrong.</p>";
+      return "CHECK FAILED";
+    }
+    var i = s.info;
+    if (!(i.vid === CANON && (i.pid === CP1500 || /selphy/i.test(i.name)))){
+      b.className = "box mid";
+      b.innerHTML = "<strong>That was a different device</strong><p>Press <b>Check my Selphy</b> again and choose the SELPHY CP1500. If it isn't listed, try another cable.</p>";
+      $("all").hidden = false;
+      return "A DIFFERENT DEVICE WAS CHOSEN";
+    }
+    if (i.printer || i.ipp){
+      b.className = "box ok";
+      b.innerHTML = "<strong>The laptop can see the Selphy</strong><p>The cable and port are working. If Windows still won't print, the problem is on the Windows side. Send the report below.</p>";
+      return "SELPHY FOUND, cable and port OK";
+    }
+    b.className = "box mid";
+    b.innerHTML = "<strong>The Selphy is connected, but not as a printer</strong><p>Turn it off and on, leave it on the Home screen, then check again. Send the report below too.</p>";
+    return "SELPHY FOUND, but no printer connection offered";
+  }
+
+  function build(){
+    if (!state) return;
+    var out = ["SELPHY USB CHECK", "Result: " + state.headline, "Time: " + state.time, "Laptop: " + system, ""];
+    if (state.info){
+      var i = state.info;
+      out.push("Device: " + (i.maker + " " + i.name).trim() + " (" + hex(i.vid) + ":" + hex(i.pid) + ")",
+        "Device version: " + i.ver + ", USB " + i.usb,
+        "Two-way or basic printer: " + (i.printer ? "yes" : "no") + ", IPP over USB: " + (i.ipp ? "yes" : "no"),
+        "Direct access from browser: " + i.open, "Connections:");
+      out = out.concat(i.lines.length ? i.lines : ["  none reported"]);
+    }
+    if (state.error) out.push("Error: " + state.error);
+    out.push("", "Firmware (typed in): " + ($("fw").value.trim() || "not answered"), "In Printers & scanners: " + $("win").value);
+    $("report").value = out.join("\n");
+  }
+
+  function show(s){
+    state = s;
+    s.time = new Date().toLocaleString("en-GB");
+    s.headline = verdict();
+    $("result").hidden = false;
+    $("said").textContent = "";
+    build();
+    $("resultTitle").focus({preventScroll:true});
+    $("result").scrollIntoView({block:"start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+  }
+
+  function check(filters){
+    $("check").disabled = true;
+    // The chooser must open straight from the click, so ask for it first.
+    navigator.usb.requestDevice({filters: filters}).then(readDevice).then(function(info){
+      show({kind:"device", info:info});
+    }).catch(function(e){
+      if (e.name === "NotFoundError") show({kind:"none"});
+      else show({kind:"error", error: e.name + ": " + e.message});
+    }).then(function(){ $("check").disabled = false; });
+  }
+
+  $("check").onclick = function(){ check([{vendorId: CANON}]); };
+  $("all").onclick = function(){ check([]); };
+  $("fw").oninput = build;
+  $("win").onchange = build;
+
+  $("copy").onclick = function(){
+    var t = $("report"), done = function(){ $("said").textContent = "Copied. Now paste it into your chat with photobooth4u."; };
+    var manual = function(){
+      t.focus(); t.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch(e){}
+      if (ok) done(); else $("said").textContent = "Press Ctrl + C to copy the selected text.";
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(done, manual); else manual();
+  };
+  $("save").onclick = function(){
+    var a = document.createElement("a"), u = URL.createObjectURL(new Blob([$("report").value.replace(/\n/g, "\r\n")], {type:"text/plain"}));
+    a.href = u; a.download = "selphy-report.txt"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(u); }, 2000);
+    $("said").textContent = "Saved as selphy-report.txt in Downloads.";
+  };
+
+  // ---- can this browser do it at all ----
+  var why = "";
+  if (!navigator.usb){
+    why = window.isSecureContext === false
+      ? "<strong>This page needs a secure link</strong><p>Open it from an https:// address, or open the saved file directly.</p>"
+      : "<strong>Open this page in Microsoft Edge or Google Chrome</strong><p>This browser can't check USB devices. Use Edge or Chrome on the laptop the Selphy is plugged into.</p>";
+  }
+  if (why){ $("blocked").innerHTML = why; $("blocked").hidden = false; $("check").disabled = true; }
+  readSystem().then(build);
+})();
+</script>
+</body>
+</html>

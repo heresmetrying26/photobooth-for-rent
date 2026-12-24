@@ -278,6 +278,18 @@
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-cache"
 
+# Canon SELPHY USB check page (reads USB details in Edge / Chrome; prints and sends nothing)
+[[redirects]]
+  from = "/selphy-check"
+  to = "/selphy-check/"
+  status = 301
+
+[[headers]]
+  for = "/selphy-check/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-cache"
+
 # Batch Date Stamp Remover utility (100% client-side in-browser, zero upload)
 [[redirects]]
   from = "/remove-date"

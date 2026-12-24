@@ -131,6 +131,10 @@ object SpinRenderer {
     private const val MAX_IDLE_SPINS = 400
     /** Slowest speed the normal and fast parts are eased to when a video has to get longer. Still looks like normal speed. */
     private const val NORMAL_FLOOR = 0.75
+    /** Part of the finished video that is slow motion: enough to be seen, and shorter than the normal or fast part before and after it. */
+    private const val SLOW_SHARE = 0.30
+    /** The same for Fast → Slow, where only one fast part has to be longer. */
+    private const val SLOW_SHARE_END = 0.40
     /** Boomerang plays at most this much of the recording. */
     private const val BOOMERANG_SRC_SEC = 10.0
     /** Original speed cannot be eased by a few percent when a camera starts late, so it records this much more. */
@@ -352,8 +356,10 @@ object SpinRenderer {
         var (outW, outH) = aspect.dimensions(effectiveQuality)
 
         val plan = buildMotionPlan(studioLook, motion, usableDur)
-        SpinDiag.log(String.format(java.util.Locale.US, "Video: %.1f s from a %.1f s recording, chosen length %s, style %s, %dp%s",
-            plan.totalOutSec, totalDurSec, if (targetSec > 0.0) "${targetSec.toInt()} s" else "Auto", studioLook.preset, effectiveQuality,
+        val slowest = plan.segments.minByOrNull { (it.srcEndSec - it.srcStartSec) / it.outDurSec }
+        SpinDiag.log(String.format(java.util.Locale.US, "Video: %.1f s from a %.1f s recording, chosen length %s, style %s, slowest part %.1f s at %.2fx, %dp%s",
+            plan.totalOutSec, totalDurSec, if (targetSec > 0.0) "${targetSec.toInt()} s" else "Auto", studioLook.preset,
+            slowest?.outDurSec ?: 0.0, slowest?.let { (it.srcEndSec - it.srcStartSec) / it.outDurSec } ?: 1.0, effectiveQuality,
             if (options.introFile != null || options.outroFile != null) ", intro / outro come on top" else ""))
         val videoTemp = File(ctx.cacheDir, "pb4u-spin-v-${UUID.randomUUID()}.mp4")
         val finalOut = File(ctx.cacheDir, "pb4u-spin-${UUID.randomUUID()}.mp4")
@@ -498,6 +504,8 @@ object SpinRenderer {
         val segs = mutableListOf<OutSegment>()
         val isCustomPreset = look.preset.equals("custom", ignoreCase = true)
         val includeReverse = motion == MotionPreset.BOOMERANG || motion == MotionPreset.SLOW_MO_ROLLER || (isCustomPreset && look.reverse)
+        // A chosen length is the length of the video, without intro and outro. 0 = Auto.
+        val targetSec = if (look.targetDuration > 0) look.targetDuration.coerceIn(1, 60).toDouble() else 0.0
 
         if (isCustomPreset && look.rates.isNotEmpty()) {
             val clean = look.rates.filter { it in 0.20..4.0 }
@@ -512,40 +520,43 @@ object SpinRenderer {
                 }
             }
         } else {
-            // Slow only a short highlight in the middle of the recording (45% lead-in, 10% slow, 45% tail), so that
-            // every normal or fast part is longer than the slow part. Very short clips are slowed whole.
-            fun highlight(edgeRate: Double, slowRate: Double) {
+            // One slow highlight, [share] of the finished video, always at its real [slowRate]. A chosen length is reached with the
+            // normal and fast parts only: until 1.0.19 the slow part was sped up with them, so an 8 s Slow-Mo had 1.5 s at 0.56x
+            // and a long recording in a shorter video had none left. Very short clips are slowed whole.
+            fun highlight(edgeRate: Double, slowRate: Double, share: Double = SLOW_SHARE, withTail: Boolean = true) {
                 if (usableDur < 1.4) {
                     segs.add(OutSegment(usableDur / 0.50, 0.0, usableDur, 0.5, true))
                     return
                 }
-                val t1 = usableDur * 0.45
-                val t2 = usableDur * 0.55
-                segs.add(OutSegment(t1 / edgeRate, 0.0, t1, edgeRate, false))
-                segs.add(OutSegment((t2 - t1) / slowRate, t1, t2, slowRate, true))
-                segs.add(OutSegment((usableDur - t2) / edgeRate, t2, usableDur, edgeRate, false))
+                // Length of the video when its normal or fast parts play at [rate]
+                fun lengthAt(rate: Double) = usableDur / (rate * (1.0 - share) + slowRate * share)
+                val outSec = if (targetSec > 0.0) min(targetSec, lengthAt(NORMAL_FLOOR)) else lengthAt(edgeRate)
+                val slowOut = outSec * share
+                val slowSrc = slowOut * slowRate
+                val edgeSrc = usableDur - slowSrc
+                val edgeOut = outSec - slowOut
+                val rate = edgeSrc / edgeOut
+                val t1 = if (withTail) edgeSrc / 2.0 else edgeSrc
+                val t2 = if (withTail) t1 + slowSrc else usableDur
+                segs.add(OutSegment(if (withTail) edgeOut / 2.0 else edgeOut, 0.0, t1, rate, false))
+                segs.add(OutSegment(slowOut, t1, t2, slowRate, true))
+                if (withTail) segs.add(OutSegment(edgeOut / 2.0, t2, usableDur, rate, false))
             }
             when (motion) {
                 MotionPreset.ORIGINAL -> segs.add(OutSegment(usableDur, 0.0, usableDur, 1.0, false))
                 MotionPreset.SLOW_MO -> highlight(1.0, 0.5)
                 MotionPreset.SUPER_SLOW -> highlight(1.0, 0.25)
                 MotionPreset.SPEED_RAMP, MotionPreset.FAST_SLOW_FAST -> highlight(2.0, 0.5)
-                MotionPreset.FAST_THEN_SLOW -> {
-                    if (usableDur < 1.4) {
-                        segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5, true))
-                    } else {
-                        val t1 = usableDur * 0.90
-                        segs.add(OutSegment(t1 / 2.0, 0.0, t1, 2.0, false))
-                        segs.add(OutSegment((usableDur - t1) / 0.50, t1, usableDur, 0.50, true))
-                    }
-                }
+                MotionPreset.FAST_THEN_SLOW -> highlight(2.0, 0.5, SLOW_SHARE_END, withTail = false)
                 MotionPreset.SLOW_MO_ROLLER -> {
                     // Uses 100% of the full raw clip forward + crisp reverse finale of the last <=4.5s
+                    // (each slow part at most 10% of a chosen length, so a long recording leaves room for the rest)
+                    val slow = if (targetSec > 0.0) min(0.05, targetSec * 0.05 / usableDur) else 0.05
                     val specs = listOf(
-                        Triple(0.45, 1.25, false),
-                        Triple(0.05, 0.50, true),
-                        Triple(0.45, 2.0, false),
-                        Triple(0.05, 0.50, true)
+                        Triple(0.5 - slow, 1.25, false),
+                        Triple(slow, 0.50, true),
+                        Triple(0.5 - slow, 2.0, false),
+                        Triple(slow, 0.50, true)
                     )
                     var off = 0.0
                     specs.forEachIndexed { idx, (frac, r, hero) ->
@@ -568,8 +579,6 @@ object SpinRenderer {
         val revSrcOffset = if (includeReverse) max(0.0, usableDur - revSrcDur) else 0.0
         var revPassOut = if (includeReverse) revSrcDur * 1.15 else 0.0
 
-        // A chosen length is the length of the video, without intro and outro.
-        val targetSec = if (look.targetDuration > 0) look.targetDuration.coerceIn(1, 60).toDouble() else 0.0
         var cycles = 1
         if (targetSec > 0.0 && motion == MotionPreset.BOOMERANG) {
             // Forward and back once for 15-25 s, twice for 30-45 s; three times at most, so a recording stopped at once is not repeated over and over.
@@ -579,9 +588,11 @@ object SpinRenderer {
         } else if (targetSec > 0.0 && (motion != MotionPreset.ORIGINAL || isCustomPreset)) {
             val cur = segs.sumOf { it.outDurSec } + revPassOut
             if (cur > targetSec) {
-                // Compress proportionally so 100% of the full raw clip fits inside targetSec (never crops!)
-                val scale = targetSec / cur
-                for (seg in segs) seg.outDurSec *= scale
+                // Shorter, with 100% of the raw clip kept (never crops!). The Roller's slow parts keep their real speed and the rest makes
+                // up for it; custom speeds (and a clip too short for parts) are all shortened alike.
+                val slowOut = if (motion == MotionPreset.SLOW_MO_ROLLER && !isCustomPreset) segs.filter { it.isHeroSlow }.sumOf { it.outDurSec } else 0.0
+                val scale = (targetSec - slowOut) / (cur - slowOut)
+                for (seg in segs) if (slowOut <= 0.0 || !seg.isHeroSlow) seg.outDurSec *= scale
                 revPassOut *= scale
             } else {
                 // Longer: only the normal and fast parts are eased towards normal speed, so the slow part stays as short as it was.

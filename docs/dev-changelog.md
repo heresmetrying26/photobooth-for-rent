@@ -4,6 +4,20 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-24 - Release 360 Arm Cam Android 1.0.21 (`spinarm-android-v1.0.21`): slow motion can be seen again (NOT tested on a tablet or a GoPro)
+
+- **Report (client, HERO12 on a Lenovo TB376FC, 1.0.19, Diagnostics 2026-12-24 10:39):** slow motion is set, the video looks like normal speed. Seen on 20 s videos in fsf, ramp, fastslow and classic. The clips are good (1080p, 59.9 fps, 20.0 s) and all 5 renders finished. 1.0.20 does not have this fix.
+- **Cause, not the GoPro:** its clip goes through the same `SpinRenderer.buildMotionPlan` as the tablet's camera. Since 1.0.18 only 10% of the recording is slowed, and 1.0.19 made the video as long as the time button by speeding up everything in proportion, the slow part too. Slow-Mo with the 8s button: 1.5 s at 0.56x, the rest at 1.12x. Super Slow played at 0.33x. A 28 s Follow recording in a 20 s video: "slow" part at 0.76x.
+- **Now:** Slow-Mo, Super Slow, Speed Ramp and Fast-Slow-Fast have a slow part of 30% of the finished video, Fast > Slow 40%, always at the real 0.5x / 0.25x. The chosen length is reached with the normal and fast parts only (never below 0.75x). Slow-Mo with the 8s button: 2.8 s at 1.24x, 2.4 s at 0.50x, 2.8 s at 1.24x.
+- **Owner's rules kept:** the video is exactly the chosen length, every normal or fast part is longer than the slow part, all of the recording is used.
+- **Roller:** its slow parts stay at 0.5x too. Boomerang, Original and custom speeds are unchanged. Auto lengths: Slow-Mo 9.6 s instead of 9.0 s and Fast > Slow 5.8 s instead of 5.3 s from an 8.4 s recording; the others the same within 0.1 s.
+- **Diagnostics:** the "Video:" line also says how long the slowest part is and at what speed.
+- **The client's own spins replayed** (real plan + the encoder's frame picking on 59.94 fps pictures): classic 3.6 s at 0.55x with the rest at 1.09x -> 6.0 s at 0.50x with 1.20x; fsf / ramp 3.9 s at 0.50x -> 6.0 s; fastslow 4.0 s -> 8.0 s. At 0.5x at most 1 of 180 pictures is shown twice, so 60 fps is enough; Super Slow at 60 fps shows half of them twice.
+- **Checked:** the real planning code compiled with Kotlin 1.9.22 and run for 72,774 mixes of style, recording and video length. Whole file: same compiler messages as before without the Android library. NOT checked: a build, a tablet, a GoPro.
+- **Release:** on the owner's request, only the standalone Android app. The 360 camera in the main photobooth4u Android app shares this code and gets it with its next release.
+- **Not changed:** iPhone / iPad (`planMotion`) and the laptop (`STYLE_PARTS`) still have the 10% rule.
+- **Smoothness:** 0.5x needs a 60 fps clip, 0.25x needs 120 fps; the renderer repeats pictures, it does not make new ones.
+
 ## 2026-12-24 - Releases: 360 Arm Cam iOS 1.0.18 and Android 1.0.20, iPad & iPhone 1.1.128, Android 1.2.125
 
 - Owner asked to release everything: Online mode of the 360 camera in all four apps (entry below), with prefilled release forms.

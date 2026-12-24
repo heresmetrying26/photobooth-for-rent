@@ -525,6 +525,16 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-24', title: '360 Arm Cam 1.0.21 for Android: slow motion you can really see', for: ['android'],
+    items: [
+      '🐢 Fixed: a video set to Slow-Mo could look like normal speed. The slow part is now longer and always plays at its full slow speed, with a GoPro and with the tablet\u2019s own camera.',
+      '⏱️ A 20-second Slow-Mo, Speed Ramp or Fast-Slow-Fast video now has about 6 seconds of slow motion in the middle. Fast → Slow has about 8 seconds at the end. The video is still as long as the time button you tap.',
+      '⏩ The parts before and after the slow motion play a little faster than real life, so the whole spin fits in the time you chose.',
+      '🎬 Want a stronger effect? Choose Super Slow in the 360 Studio. With a GoPro, set the camera to 1080p at 120 frames per second so Super Slow looks smooth, and try one spin first.',
+      '🧪 This has not been tried on a real tablet yet. Please do a few test spins before an event.'
+    ]
+  },
+  {
     date: '2026-12-24', title: '360 Arm Cam 1.0.18 for iPhone and iPad: Online mode, so guests can open their QR with their own data', for: ['ipad'],
     items: [
       '☁️ New: Online mode, in 360 Settings. When it is on, guests open their QR with their own mobile data on any phone, iPhone or Android, with no Wi-Fi to join. Turn it off any time to go back to the booth Wi-Fi.',

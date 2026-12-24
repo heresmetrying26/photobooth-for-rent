@@ -194,7 +194,11 @@ export function initHelper({ workerPath, logger, shrinkPage: shrink, toJpeg: jpe
     setWinUsbPrintBridge({
       usbPrintList: () => getWinPrintWorker().usbPrintList(),
       usbPrintDnpStatus: (o) => getWinPrintWorker().usbPrintDnpStatus(o),
-      usbPrintDnpPrint: (o) => getWinPrintWorker().usbPrintDnpPrint(o)
+      usbPrintDnpPrint: (o) => getWinPrintWorker().usbPrintDnpPrint(o),
+      usbRawOpen: (o) => getWinPrintWorker().usbRawOpen(o),
+      usbRawRead: (id, o) => getWinPrintWorker().usbRawRead(id, o),
+      usbRawWrite: (id, file, o) => getWinPrintWorker().usbRawWrite(id, file, o),
+      usbRawClose: (id) => getWinPrintWorker().usbRawClose(id)
     });
   }
   if (directPrintersFile) { directFile = directPrintersFile; loadDirect(); }
@@ -2744,7 +2748,7 @@ export async function handleHelper(req, path, search) {
             if (!buildSelphyJob) throw new Error('Could not prepare the photo for the Canon SELPHY printer.');
             const wMm = Number(body.widthMm) || 100, hMm = Number(body.heightMm) || 148;
             const built = buffers.map((it) => buildSelphyJob(it.buf, wMm, hMm, opts.paperName));
-            await usbSelphyPrint(dp.entry, built.map((b) => b.data), selphyPrintOpts);
+            await usbSelphyPrint(dp.entry, built.map((b) => b.data), { log, ...selphyPrintOpts });
             printCompleted = true;
             log('Direct USB SELPHY print on ' + name + ': ' + built[0].spec.name + ' (' + built.length + ' page' + (built.length === 1 ? '' : 's') + ')');
           })

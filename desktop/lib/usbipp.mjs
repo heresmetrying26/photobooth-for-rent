@@ -290,8 +290,11 @@ async function mergeWinUsbPrintDevices(results, platform) {
   for (const wd of winDevs) {
     if (!wd || !wd.path) continue;
     const vid = Number(wd.vid) || 0, pid = Number(wd.pid) || 0;
+    const mi = winInterfaceNumber(wd.path);
     const existing = out.find((r) => r.vid === vid && r.pid === pid && !r.winUsbPrintPath);
     if (existing) {
+      // A CP1500 has two USB parts (mi_00, mi_01): only the one with the normal printer channel takes a SELPHY job.
+      if (existing.isSelphy && mi >= 0 && existing.selphyIface && existing.selphyIface.num !== mi) continue;
       existing.winUsbPrintPath = String(wd.path);
       if (existing.isDnp && !existing.dnpUnsupportedReason && !existing.hasDnpUsb) {
         existing.hasDnpUsb = true;
@@ -309,9 +312,24 @@ async function mergeWinUsbPrintDevices(results, platform) {
       });
       entry.winUsbPrintPath = String(wd.path);
       out.push(entry);
+    } else if (vid && pid && mi <= 0 && isSelphyUsb(vid, pid, '') && !out.some((r) => r.vid === vid && r.pid === pid)) {
+      const entry = buildPrinterProbeEntry({
+        vid, pid, bus: 0, address: 0,
+        interfaces: [{ num: 0, alt: 0, cls: 7, sub: 1, proto: 2, hasBulkPair: true }],
+        product: '', manufacturer: '', deviceId: '',
+        platform
+      });
+      entry.winUsbPrintPath = String(wd.path);
+      out.push(entry);
     }
   }
   return out;
+}
+
+/** USB interface number in a Windows device path ("...&mi_00#..."), or -1 when the printer has one part only. */
+function winInterfaceNumber(path) {
+  const m = /&mi_([0-9a-f]{2})/i.exec(String(path || ''));
+  return m ? parseInt(m[1], 16) : -1;
 }
 
 /**
@@ -497,13 +515,150 @@ async function readSelphyStatus(inEp, timeoutMs) {
 }
 
 /**
- * Sends one or more Canon SELPHY Neo USB jobs (32-byte header + YUV444 planes) directly over libusb bulk pipes.
- * Mirrors NetPrintBridge.kt printSelphy: initial status check, wait for Idle (0x01), bulk write, wait for print cycle completion.
+ * One Canon SELPHY Neo print run over any two-way channel: readStatus(timeoutMs) gives the 12-byte status or null, writeJob(buf) sends
+ * a whole job. Mirrors NetPrintBridge.kt printSelphy: initial status check, wait for Idle (0x01), write, wait for print cycle completion.
+ * `strict` (Windows channel): never send a photo to a printer that does not answer, and say so when no print starts after one.
  */
-export function usbSelphyPrint(entry, jobBuffers, { pollMs = 500, idleTimeoutMs = 45000, printTimeoutMs = 120000, writeTimeoutMs = 60000 } = {}) {
+async function runSelphyJobs({ readStatus, writeJob }, jobs, { pollMs, idleTimeoutMs, printTimeoutMs, strict = false, answerTimeoutMs = 15000, startTimeoutMs = 45000, maxGapMs = 8000 }) {
+  const isStatus = (rd) => !!(rd && rd.length >= 12);
+  // Initial status query to clear any stale error flag (matches NetPrintBridge.kt)
+  const init = await readStatus(3000);
+  if (init && init.length >= 3 && init[2] !== 0) await readStatus(1000);
+  let answered = isStatus(init);
+
+  const ACTIVE_STATES = new Set([0x02, 0x04, 0x08, 0x10, 0x20]);
+  for (const jobData of jobs) {
+    // 1. Wait for printer to be Idle (status 0x01)
+    const waitStart = Date.now();
+    let idle = false;
+    while (Date.now() - waitStart < Math.max(1000, idleTimeoutMs)) {
+      const rd = await readStatus(2000);
+      if (isStatus(rd)) {
+        answered = true;
+        const status = rd[0] & 0xff;
+        const err = rd[2] & 0xff;
+        if (err !== 0) throw new Error('Canon SELPHY error: ' + selphyErrorDescription(err));
+        if (status === 0x01) { idle = true; break; }
+      }
+      if (strict && !answered && Date.now() - waitStart > answerTimeoutMs) break;
+      if (pollMs > 0) await sleep(pollMs);
+    }
+    if (strict && !answered) throw new Error('The Canon SELPHY is connected by USB but does not answer. Turn the printer off and on, plug the cable straight into the laptop (no hub), then print again.');
+    if (strict && !idle) throw new Error('The Canon SELPHY stayed busy. Wait until its screen is back to normal, then print again.');
+
+    // 2. Write Neo YUV444 job over bulk OUT
+    await writeJob(Buffer.isBuffer(jobData) ? jobData : Buffer.from(jobData));
+
+    // 3. Wait for print cycle to run and return to Idle (0x01)
+    const printStart = Date.now();
+    let printingSeen = false, onlyIdle = true, askedAt = printStart;
+    while (Date.now() - printStart < Math.max(2000, printTimeoutMs)) {
+      const rd = await readStatus(3000);
+      // Another printer's job held up the questions: this photo may have been printed meanwhile, so "idle" no longer means "not started".
+      if (Date.now() - askedAt > maxGapMs) onlyIdle = false;
+      askedAt = Date.now();
+      if (isStatus(rd)) {
+        const status = rd[0] & 0xff;
+        const err = rd[2] & 0xff;
+        if (err !== 0) throw new Error('Canon SELPHY error during print: ' + selphyErrorDescription(err));
+        if (ACTIVE_STATES.has(status)) printingSeen = true;
+        if (status !== 0x01) onlyIdle = false;
+        if (printingSeen && status === 0x01) break;
+      } else {
+        onlyIdle = false;
+      }
+      if (strict && onlyIdle && Date.now() - printStart > startTimeoutMs) {
+        throw new Error('The Canon SELPHY did not start printing. Check the paper and ink cassettes, turn the printer off and on, then print again.');
+      }
+      if (pollMs > 0) await sleep(pollMs);
+    }
+  }
+}
+
+/**
+ * Windows: prints through usbprint.sys, the USB printer driver Windows loads for every USB printer even when it has no print driver
+ * for the model ("Driver is unavailable" on Windows 11). libusb cannot open such a printer (LIBUSB_ERROR_NOT_FOUND on a CP1500).
+ * Returns null when Windows has no such port for it, so the caller can try libusb (a printer switched to WinUSB with Zadig).
+ */
+async function winSelphyPrint(bridge, entry, jobs, opts, log) {
+  let ses = null;
+  const openPort = async () => {
+    // Windows itself or another program can hold the port for a moment (just plugged in, still searching for a driver): try again for a while.
+    for (let left = 5; ; left--) {
+      try {
+        return await bridge.usbRawOpen({
+          devicePath: entry.winUsbPrintPath || '',
+          vid: entry.vid,
+          pid: entry.pid,
+          mi: entry.selphyIface ? entry.selphyIface.num : 0,
+          protocol: 2
+        });
+      } catch (e) {
+        if (left <= 1 || !/Win32 error (?:5|32|170)\b/.test(String((e && e.message) || e))) throw e;
+        await sleep(opts.openRetryMs === undefined ? 1500 : opts.openRetryMs);
+      }
+    }
+  };
+  try {
+    ses = await openPort();
+  } catch (e) {
+    const msg = String((e && e.message) || e || '');
+    log('SELPHY USB: Windows printer port not opened: ' + msg);
+    if ((e && e.workerTransport) || /USBPRINT_NOT_FOUND|USBPRINT_UNAVAILABLE/i.test(msg)) return null;
+    if (/USBPRINT_PROTOCOL/i.test(msg)) throw new Error('Windows is keeping the Canon SELPHY in another USB mode. Unplug the printer cable, wait 5 seconds, plug it in again and print.');
+    throw new Error('Windows could not open the Canon SELPHY on its USB port. Close other photo or printer programs, unplug the cable and plug it in again, then print.');
+  }
+  if (ses.devicePath) entry.winUsbPrintPath = ses.devicePath;
+  log('SELPHY USB: Windows printer port open (' + String(ses.devicePath || '').split('#')[1] + ', mode ' + ses.protocolBefore + (ses.protocol !== ses.protocolBefore ? ' -> ' + ses.protocol : '') + ')');
+  let dir = '', badReads = 0;
+  try {
+    dir = await mkdtemp(join(tmpdir(), 'pb4u-selphy-'));
+    const file = join(dir, 'job.bin');
+    await runSelphyJobs({
+      // One failed status question is no reason to give up on a print that is running; three in a row means the cable or power is gone.
+      readStatus: async (timeoutMs) => {
+        try {
+          const rd = await bridge.usbRawRead(ses.session, { maxBytes: 512, timeoutMs });
+          badReads = 0;
+          return rd;
+        } catch (e) {
+          if ((e && e.workerTransport) || !/USBPRINT_READ_FAILED/.test(String((e && e.message) || e)) || ++badReads >= 3) throw e;
+          await sleep(300);
+          return null;
+        }
+      },
+      writeJob: async (buf) => {
+        await writeFile(file, buf);
+        const sent = await bridge.usbRawWrite(ses.session, file, { timeoutMs: opts.writeTimeoutMs });
+        if (sent !== buf.length) throw new Error('The photo was not sent completely to the Canon SELPHY. Check the USB cable, then print again.');
+      }
+    }, jobs, { ...opts, strict: true });
+    return { ok: true, pages: jobs.length };
+  } catch (e) {
+    const msg = String((e && e.message) || e || '');
+    if (!(e && e.workerTransport) && !/USBPRINT_READ_FAILED|USBPRINT_SESSION_GONE|USB write|USB printer stopped/i.test(msg)) throw e;
+    log('SELPHY USB: connection lost: ' + msg);
+    throw new Error('The USB connection to the Canon SELPHY stopped. Check its cable and power. Look at the printer before you print again: the photo may still come out.');
+  } finally {
+    try { await bridge.usbRawClose(ses.session); } catch { /* the worker closes it when it ends */ }
+    if (dir) rm(dir, { recursive: true, force: true }).catch(() => { });
+  }
+}
+
+/**
+ * Sends one or more Canon SELPHY Neo USB jobs (32-byte header + YUV444 planes): on Windows through usbprint.sys, else (and as the
+ * fallback on Windows) directly over libusb bulk pipes.
+ */
+export function usbSelphyPrint(entry, jobBuffers, { pollMs = 500, idleTimeoutMs = 45000, printTimeoutMs = 120000, writeTimeoutMs = 60000, log = () => { }, ...more } = {}) {
   const jobs = Array.isArray(jobBuffers) ? jobBuffers.filter((b) => b && b.length) : [];
   if (!jobs.length) return Promise.reject(new Error('No pages to print.'));
+  const opts = { ...more, pollMs, idleTimeoutMs, printTimeoutMs, writeTimeoutMs };
   return enqueueUsb(entry.key || `${entry.vid}:${entry.pid}`, async () => {
+    const bridge = activeWinUsbPrintBridge();
+    if (bridge && typeof bridge.usbRawOpen === 'function') {
+      const done = await winSelphyPrint(bridge, entry, jobs, opts, log);
+      if (done) return done;
+    }
     const dev = findLiveDevice(entry);
     if (!dev) throw new Error('The Canon SELPHY USB printer is not connected. Check its USB cable and power.');
     const ifaces = inspectDeviceInterfaces(dev);
@@ -515,7 +670,9 @@ export function usbSelphyPrint(entry, jobBuffers, { pollMs = 500, idleTimeoutMs 
         dev.open();
         opened = true;
       } catch (e) {
-        throw new Error('Could not open Canon SELPHY over USB (' + String((e && e.message) || e) + '). If macOS/Windows already added it as a system printer, choose that printer name instead, or connect it over Wi-Fi.');
+        throw new Error('Could not open Canon SELPHY over USB (' + String((e && e.message) || e) + '). ' + (bridge
+          ? 'Windows has not set up the printer on this USB port. Unplug the cable, plug it into another USB port on the laptop, wait 10 seconds and print again. Or put the printer and this laptop on the same Wi-Fi and use Find Wi-Fi / network printers.'
+          : 'If macOS/Windows already added it as a system printer, choose that printer name instead, or connect it over Wi-Fi.'));
       }
       const iface = dev.interface(want.num);
       try { if (iface.isKernelDriverActive && iface.isKernelDriverActive()) iface.detachKernelDriver(); } catch { /* macOS / Windows */ }
@@ -538,46 +695,10 @@ export function usbSelphyPrint(entry, jobBuffers, { pollMs = 500, idleTimeoutMs 
       if (!outEp) throw new Error('Canon SELPHY has no USB data output endpoint.');
       if (!inEp) throw new Error('Canon SELPHY has no USB status reply endpoint.');
       outEp.timeout = Math.max(10000, Number(writeTimeoutMs) || 60000);
-
-      // Initial status query to clear any stale error flag (matches NetPrintBridge.kt)
-      const init = await readSelphyStatus(inEp, 3000);
-      if (init && init.length >= 3 && init[2] !== 0) {
-        await readSelphyStatus(inEp, 1000);
-      }
-
-      const ACTIVE_STATES = new Set([0x02, 0x04, 0x08, 0x10, 0x20]);
-      for (const jobData of jobs) {
-        // 1. Wait for printer to be Idle (status 0x01)
-        const waitEnd = Date.now() + Math.max(1000, idleTimeoutMs);
-        while (Date.now() < waitEnd) {
-          const rd = await readSelphyStatus(inEp, 2000);
-          if (rd && rd.length >= 12) {
-            const status = rd[0] & 0xff;
-            const err = rd[2] & 0xff;
-            if (err !== 0) throw new Error('Canon SELPHY error: ' + selphyErrorDescription(err));
-            if (status === 0x01) break;
-          }
-          if (pollMs > 0) await sleep(pollMs);
-        }
-
-        // 2. Write Neo YUV444 job over bulk OUT
-        await writeBulk(outEp, Buffer.isBuffer(jobData) ? jobData : Buffer.from(jobData));
-
-        // 3. Wait for print cycle to run and return to Idle (0x01)
-        const printEnd = Date.now() + Math.max(2000, printTimeoutMs);
-        let printingSeen = false;
-        while (Date.now() < printEnd) {
-          const rd = await readSelphyStatus(inEp, 3000);
-          if (rd && rd.length >= 12) {
-            const status = rd[0] & 0xff;
-            const err = rd[2] & 0xff;
-            if (err !== 0) throw new Error('Canon SELPHY error during print: ' + selphyErrorDescription(err));
-            if (ACTIVE_STATES.has(status)) printingSeen = true;
-            if (printingSeen && status === 0x01) break;
-          }
-          if (pollMs > 0) await sleep(pollMs);
-        }
-      }
+      await runSelphyJobs({
+        readStatus: (timeoutMs) => readSelphyStatus(inEp, timeoutMs),
+        writeJob: (buf) => writeBulk(outEp, buf)
+      }, jobs, opts);
       return { ok: true, pages: jobs.length };
     } finally {
       if (claimed) { try { await call((cb) => claimed.release(true, cb)); } catch { /* ignore */ } }

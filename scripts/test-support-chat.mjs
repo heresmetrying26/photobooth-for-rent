@@ -420,7 +420,9 @@ await test('rolling 30-day release knowledge, button map, and print edges/scalin
 
   const vers = getLatestVersions();
   assert.ok(vers.desktop, 'should report latest desktop version');
-  assert.equal(vers.windows, vers.desktop, 'Windows latest version must not be stuck on an older Windows-only release');
+  // Same as the shared version, or ahead of it after a Windows-only release (1.1.204), never behind it.
+  const newer = (x, y) => x.split('.').map(Number).reduce((d, n, i) => d || n - (Number(y.split('.')[i]) || 0), 0);
+  assert.ok(newer(vers.windows, vers.desktop) >= 0, `Windows latest version must not be stuck on an older Windows-only release (${vers.windows} < ${vers.desktop})`);
   assert.ok(vers.android, 'should report latest android version');
 
   const kbPrompt = buildSystemInstruction({

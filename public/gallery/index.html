@@ -658,7 +658,11 @@
         clearTimeout(vidT); vidT = setTimeout(function(){ if(vidEl.readyState < 1) spare(); }, 20000);
         vidEl.classList.remove('hidden');
         vidEl.src = f.vsrc;
-        try{ var p = vidEl.play(); if(p && p.catch) p.catch(function(){}); }catch(e){}
+        // Phones do not start a video with sound by themselves: a 360 video then starts without it (the player has the sound button).
+        try{ var p = vidEl.play(); if(p && p.catch) p.catch(function(err){
+          if(!is360(f) || curFile !== f || vidEl.muted || !err || err.name !== 'NotAllowedError') return;
+          vidEl.muted = true; var q = vidEl.play(); if(q && q.catch) q.catch(function(){});
+        }); }catch(e){}
       } else {
         stopViewerVideo();
         // Larger 360 videos play in Drive's own player (it streams and skips properly on every phone); Download gets the file.

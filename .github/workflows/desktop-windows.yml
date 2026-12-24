@@ -1,9 +1,10 @@
-# Windows-only 1.1.133 release. It uses the standard asset tag for older Windows updaters.
+# Windows-only releases (1.1.133, 1.1.204). They use the standard asset tag for older Windows updaters.
+# A new one: add its tag here, leave it out in desktop.yml, and list it in WINDOWS_ONLY_APP_RELEASES (netlify/lib/updates.mjs).
 name: Windows desktop app
 
 on:
   push:
-    tags: ['desktop-v1.1.133']
+    tags: ['desktop-v1.1.133', 'desktop-v1.1.204']
 
 permissions:
   contents: write
@@ -39,6 +40,18 @@ jobs:
           node scripts/prepare.mjs
           ./build/ffmpeg/ffmpeg.exe -version | awk 'NR==1{print}'
           npx electron-builder --win --publish never
+      # The release SOP in CLAUDE.md, on this Windows computer: nothing is attached to the release unless these pass.
+      - name: Printer and camera worker checks
+        shell: bash
+        working-directory: .
+        run: |
+          set -euo pipefail
+          node desktop/test/test-selphy-windows-usb.mjs
+          node desktop/test/test-dnp-upgrades.mjs
+          node scripts/test-camera-worker-start.mjs
+      - name: Start-up check
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts\smoke-test.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: photobooth4u-windows

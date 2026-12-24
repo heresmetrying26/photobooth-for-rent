@@ -82,6 +82,8 @@ namespace PB4U {
     private const uint FILE_FLAG_OVERLAPPED = 0x40000000;
     private const int ERROR_IO_PENDING = 997;
     private const uint WAIT_OBJECT_0 = 0;
+    private const uint IOCTL_USBPRINT_GET_PROTOCOL = 0x00220044;
+    private const uint IOCTL_USBPRINT_SET_PROTOCOL = 0x00220048;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct SP_DEVICE_INTERFACE_DATA {
@@ -125,6 +127,8 @@ namespace PB4U {
     private static extern bool GetOverlappedResult(IntPtr hFile, ref OVERLAPPED lpOverlapped, out uint lpNumberOfBytesTransferred, bool bWait);
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CancelIoEx(IntPtr hFile, ref OVERLAPPED lpOverlapped);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool DeviceIoControl(IntPtr hDevice, uint dwIoControlCode, IntPtr lpInBuffer, uint nInBufferSize, IntPtr lpOutBuffer, uint nOutBufferSize, out uint lpBytesReturned, ref OVERLAPPED lpOverlapped);
 
     public static UsbPrintDevice[] ListDevices() {
       var list = new List<UsbPrintDevice>();
@@ -231,6 +235,117 @@ namespace PB4U {
         pin.Free();
         CloseHandle(hEv);
       }
+    }
+
+    // ---- Raw sessions (Canon SELPHY): open once, then short read / write steps, so other printers' jobs can run in between ----
+    private class RawSession {
+      public IntPtr Handle;
+      public string Path;
+      public int RestoreProtocol;
+    }
+    private static readonly Dictionary<int, RawSession> RawSessions = new Dictionary<int, RawSession>();
+    private static int rawSeq = 0;
+
+    // Reads (set = false) or sets (set = true) the protocol usbprint.sys uses on this interface: 2 = normal two-way, 4 = IPP over USB.
+    // Returns the protocol, or -1 when this Windows cannot tell.
+    private static int PrinterProtocol(IntPtr hDev, bool set, int value) {
+      IntPtr hEv = CreateEventW(IntPtr.Zero, true, false, null);
+      if (hEv == IntPtr.Zero) return -1;
+      IntPtr mem = Marshal.AllocHGlobal(4);
+      bool pending = false;
+      try {
+        Marshal.WriteInt32(mem, value);
+        var ov = new OVERLAPPED { hEvent = hEv };
+        uint got = 0;
+        bool ok = set
+          ? DeviceIoControl(hDev, IOCTL_USBPRINT_SET_PROTOCOL, mem, 4, IntPtr.Zero, 0, out got, ref ov)
+          : DeviceIoControl(hDev, IOCTL_USBPRINT_GET_PROTOCOL, IntPtr.Zero, 0, mem, 4, out got, ref ov);
+        if (!ok) {
+          if (Marshal.GetLastWin32Error() != ERROR_IO_PENDING) return -1;
+          if (WaitForSingleObject(hEv, 5000) != WAIT_OBJECT_0) {
+            CancelIoEx(hDev, ref ov);
+            pending = WaitForSingleObject(hEv, 2000) != WAIT_OBJECT_0;
+            return -1;
+          }
+          if (!GetOverlappedResult(hDev, ref ov, out got, false)) return -1;
+        }
+        if (set) return value;
+        return got >= 1 ? (Marshal.ReadInt32(mem) & 0xff) : -1;
+      } finally {
+        if (!pending) { Marshal.FreeHGlobal(mem); CloseHandle(hEv); }
+      }
+    }
+
+    // The connected port for this printer: the path found earlier while it is still there, else the wanted interface (mi_NN) of the
+    // same model. Looked up again for every print, because the path changes when the cable moves to another USB port.
+    private static string FindRawPath(string devicePath, int vid, int pid, int mi) {
+      string found = "";
+      foreach (var d in ListDevices()) {
+        if (d.Vid != vid || d.Pid != pid || string.IsNullOrEmpty(d.Path)) continue;
+        if (!string.IsNullOrEmpty(devicePath) && string.Equals(devicePath, d.Path, StringComparison.OrdinalIgnoreCase)) return d.Path;
+        var m = Regex.Match(d.Path, @"&mi_([0-9a-f]{2})", RegexOptions.IgnoreCase);
+        if (m.Success && Convert.ToInt32(m.Groups[1].Value, 16) != mi) continue;
+        if (found.Length == 0) found = d.Path;
+      }
+      return found;
+    }
+
+    // Windows starts a printer that also knows IPP over USB in IPP mode, where raw print data is not understood. A raw job needs
+    // protocol 2 first; RawClose puts back what Windows had.
+    public static string[] RawOpen(string devicePath, int vid, int pid, int mi, int protocol) {
+      string path = FindRawPath(devicePath, vid, pid, mi);
+      if (string.IsNullOrEmpty(path)) throw new FileNotFoundException("USBPRINT_NOT_FOUND");
+      IntPtr h = OpenDevice(path);
+      bool keep = false;
+      try {
+        int before = PrinterProtocol(h, false, 0);
+        int now = before;
+        if (protocol > 0 && before > 0 && before != protocol) {
+          PrinterProtocol(h, true, protocol);
+          Thread.Sleep(200);
+          now = PrinterProtocol(h, false, 0);
+          if (now != protocol) throw new IOException("USBPRINT_PROTOCOL:" + before + ">" + now);
+        }
+        int id = ++rawSeq;
+        RawSessions[id] = new RawSession { Handle = h, Path = path, RestoreProtocol = now != before ? before : 0 };
+        keep = true;
+        return new string[] { id.ToString(), path, before.ToString(), now.ToString() };
+      } finally { if (!keep) CloseHandle(h); }
+    }
+
+    private static RawSession RawGet(int id) {
+      RawSession s;
+      if (!RawSessions.TryGetValue(id, out s)) throw new IOException("USBPRINT_SESSION_GONE");
+      return s;
+    }
+
+    // One reply as base64; "" when the printer sent nothing in time.
+    public static string RawRead(int id, int maxBytes, int timeoutMs) {
+      var buf = new byte[Math.Max(64, Math.Min(65536, maxBytes))];
+      int n = ReadOverlapped(RawGet(id).Handle, buf, timeoutMs);
+      if (n < 0) throw new IOException("USBPRINT_READ_FAILED");
+      return n == 0 ? "" : Convert.ToBase64String(buf, 0, n);
+    }
+
+    public static int RawWrite(int id, string file, int timeoutMs) {
+      IntPtr h = RawGet(id).Handle;
+      byte[] data = File.ReadAllBytes(file);
+      const int CHUNK = 32768;
+      int off = 0;
+      while (off < data.Length) {
+        int w = WriteOverlapped(h, data, off, Math.Min(CHUNK, data.Length - off), Math.Max(10000, timeoutMs));
+        if (w <= 0) throw new IOException("USB printer stopped accepting data.");
+        off += w;
+      }
+      return off;
+    }
+
+    public static void RawClose(int id) {
+      RawSession s;
+      if (!RawSessions.TryGetValue(id, out s)) return;
+      RawSessions.Remove(id);
+      try { if (s.RestoreProtocol > 0) PrinterProtocol(s.Handle, true, s.RestoreProtocol); }
+      finally { CloseHandle(s.Handle); }
     }
 
     private static byte[] DnpHeader(string group, string name) {
@@ -1004,6 +1119,21 @@ function Handle-UsbPrintDnpPrint($req) {
   return @{ id = $req.id; ok = $true; devicePath = $r.DevicePath; pages = $r.Pages; mqtyRaw = $r.MqtyRaw; lastStatus = $r.LastStatus }
 }
 
+function Handle-UsbRaw($req) {
+  if (-not ('PB4U.UsbPrint' -as [type])) { throw 'USBPRINT_UNAVAILABLE' }
+  $op = [string]$req.op
+  if ($op -eq 'open') {
+    $dp = if ($req.devicePath) { [string]$req.devicePath } else { '' }
+    $r = [PB4U.UsbPrint]::RawOpen($dp, [int]$req.vid, [int]$req.pid, [int]$req.mi, [int]$req.protocol)
+    return @{ id = $req.id; ok = $true; session = [int]$r[0]; devicePath = $r[1]; protocolBefore = [int]$r[2]; protocol = [int]$r[3] }
+  }
+  $ses = [int]$req.session
+  if ($op -eq 'read') { return @{ id = $req.id; ok = $true; data = [PB4U.UsbPrint]::RawRead($ses, [int]$req.maxBytes, [int]$req.timeoutMs) } }
+  if ($op -eq 'write') { return @{ id = $req.id; ok = $true; bytes = [PB4U.UsbPrint]::RawWrite($ses, [string]$req.file, [int]$req.timeoutMs) } }
+  if ($op -eq 'close') { [PB4U.UsbPrint]::RawClose($ses); return @{ id = $req.id; ok = $true } }
+  throw ('Unknown usbprint-raw step: ' + $op)
+}
+
 Send-Frame @{ ready = $true }
 
 while ($true) {
@@ -1024,6 +1154,7 @@ while ($true) {
     elseif ($cmd -eq 'usbprint-list') { Send-Frame (Handle-UsbPrintList $req) }
     elseif ($cmd -eq 'usbprint-dnp-status') { Send-Frame (Handle-UsbPrintDnpStatus $req) }
     elseif ($cmd -eq 'usbprint-dnp-print') { Send-Frame (Handle-UsbPrintDnpPrint $req) }
+    elseif ($cmd -eq 'usbprint-raw') { Send-Frame (Handle-UsbRaw $req) }
     else { Send-Frame @{ id = $req.id; ok = $false; error = ('Unknown command: ' + $cmd) } }
   } catch {
     $rid = if ($req -and $null -ne $req.id) { $req.id } else { 0 }
@@ -1237,6 +1368,26 @@ export function createWinPrintWorker({ logger = () => { }, bootTimeoutMs = 25000
       const r = await callWorker({ cmd: 'usbprint-dnp-print', devicePath, vid, pid, files, pollMs, busyTimeoutMs, printTimeoutMs, writeTimeoutMs, settleAfterMs, queryTimeoutMs }, Math.max(timeoutMs, (busyTimeoutMs || 90000) + (printTimeoutMs || 120000) + 30000));
       if (!r || !r.ok) throw new Error((r && r.error) || 'USB DNP print failed');
       return { devicePath: r.devicePath || '', pages: Number(r.pages) || files.length, mqtyRaw: r.mqtyRaw || '', lastStatus: Number(r.lastStatus) };
+    },
+    // Raw two-way session with a USB printer through Windows' own usbprint.sys (Canon SELPHY). Every step is its own short worker call.
+    async usbRawOpen({ devicePath = '', vid = 0, pid = 0, mi = 0, protocol = 2 } = {}, timeoutMs = 25000) {
+      const r = await callWorker({ cmd: 'usbprint-raw', op: 'open', devicePath, vid, pid, mi, protocol }, timeoutMs);
+      if (!r || !r.ok) throw new Error((r && r.error) || 'USB printer open failed');
+      return { session: Number(r.session), devicePath: r.devicePath || '', protocolBefore: Number(r.protocolBefore), protocol: Number(r.protocol) };
+    },
+    async usbRawRead(session, { maxBytes = 512, timeoutMs = 2000 } = {}) {
+      const r = await callWorker({ cmd: 'usbprint-raw', op: 'read', session, maxBytes, timeoutMs }, timeoutMs + 10000);
+      if (!r || !r.ok) throw new Error((r && r.error) || 'USB printer read failed');
+      return r.data ? Buffer.from(String(r.data), 'base64') : null;
+    },
+    async usbRawWrite(session, file, { timeoutMs = 60000 } = {}) {
+      const r = await callWorker({ cmd: 'usbprint-raw', op: 'write', session, file, timeoutMs }, timeoutMs + 120000);
+      if (!r || !r.ok) throw new Error((r && r.error) || 'USB printer write failed');
+      return Number(r.bytes) || 0;
+    },
+    async usbRawClose(session) {
+      const r = await callWorker({ cmd: 'usbprint-raw', op: 'close', session }, 15000);
+      return !!(r && r.ok);
     },
     stop() {
       stopped = true;

@@ -499,6 +499,7 @@ export const NOTES = [
     items: [
       '☁️ New: Online mode, in 360 Settings. When it is on, guests open their QR with their own mobile data on any phone, iPhone or Android, with no Wi-Fi to join. Turn it off any time to go back to the booth Wi-Fi.',
       '⚡ The QR shows right away, before the video has finished sending. Guests can scan and go: their video opens on the same page by itself when it arrives.',
+      '🎞️ The video plays on the guest\u2019s page right away. Download saves it: on iPhone choose Save Video and it goes to Photos, on Android it is in Downloads. Each guest sees only their own video.',
       '📶 Lost signal? Videos wait on the device and are sent by themselves when the internet is back. Keep the app open until the cloud on the camera screen shows no number.',
       '📱 It uses the internet of the device that records: about 10 MB for a 20-second video. Videos stay online for 7 days.',
       '⬜ When there is no QR to show yet, the white box now tells you what to do instead of staying empty.',
@@ -511,6 +512,7 @@ export const NOTES = [
     items: [
       '☁️ New: Online mode, in 360 Settings. When it is on, guests open their QR with their own mobile data on any phone, iPhone or Android, with no Wi-Fi to join. Turn it off any time to go back to the booth Wi-Fi.',
       '⚡ The QR shows right away, before the video has finished sending. Guests can scan and go: their video opens on the same page by itself when it arrives.',
+      '🎞️ The video plays on the guest\u2019s page right away. Download saves it: on iPhone choose Save Video and it goes to Photos, on Android it is in Downloads. Each guest sees only their own video.',
       '📶 Lost signal? Videos wait on the device and are sent by themselves when the internet is back. Keep the app open until the cloud on the camera screen shows no number.',
       '📱 It uses the internet of the device that records: about 10 MB for a 20-second video. Videos stay online for 7 days.',
       '⬜ When there is no QR to show yet, the white box now tells you what to do instead of staying empty.',

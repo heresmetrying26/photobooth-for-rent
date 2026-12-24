@@ -38,5 +38,5 @@ if flow 1-activate && flow 2-turn-on; then
 fi
 check "every video is filed in the event's album" 's.folders.length>0 && s.folders.every(f=>/Rehearsal Booth · Santos Wedding [A-Z][a-z]{2} \d+ \d{4} > 360 Videos > /.test(f))'
 curl -s "$S/state?test=1" | node -pe 'JSON.stringify(JSON.parse(require("fs").readFileSync(0)),null,1)'
-node "$T/pictures-to-log.mjs"; rm -f node_modules; kill $SRV
+find "$HOME/.maestro/tests" -name "[ai][0-9]-*.png" -exec cp {} . \; 2>/dev/null; node "$T/pictures-to-log.mjs"; rm -f node_modules; kill $SRV
 [ $bad = 0 ] && echo "OK: Online mode works from start to end on the simulated iPhone"; exit $bad

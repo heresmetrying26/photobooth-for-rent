@@ -71,7 +71,7 @@ jobs:
   iphone:
     if: ${{ !contains(github.event.head_commit.message || '', '[android only]') }}
     runs-on: macos-15-intel
-    timeout-minutes: 90
+    timeout-minutes: 170      # the Intel Macs of GitHub are slow at this: the whole story takes about 90 minutes
     steps:
       - uses: actions/checkout@v4
       - name: Upload engine (iPhone)
@@ -92,7 +92,7 @@ jobs:
           export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
           SIM=$(xcrun simctl list devices available -j | node -pe 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const a=Object.entries(d).filter(([k])=>/iOS/.test(k)).flatMap(([k,v])=>v.map(x=>({k,...x})));(a.find(x=>/^iPhone 16$/.test(x.name))||a.find(x=>/^iPhone 1[5-7]/.test(x.name))||a.find(x=>/iPhone/.test(x.name))).udid')
           echo "simulated phone $SIM"; xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" -b | tail -1
-          export SIM; bash tests/360-online-phone/run-ios.sh "$(find build -name SpinArm360.app -type d | head -1)"
+          export SIM QUICK=${{ contains(github.event.head_commit.message || '', '[iphone quick]') && '1' || '' }}; bash tests/360-online-phone/run-ios.sh "$(find build -name SpinArm360.app -type d | head -1)"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: iphone-pictures, path: shots }

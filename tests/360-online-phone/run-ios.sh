@@ -16,6 +16,7 @@ clip() { xcrun simctl terminate "$SIM" $ID; local d; d="$(xcrun simctl get_app_c
 if flow 1-activate && flow 2-turn-on; then
   echo "##### 1. normal: mobile internet works"
   clip; if flow 3-qr; then shot i3-qr-online; guest i3-qr-online.png i3 online; flow 4-sent -e NAME=i3-sent; fi
+  if [ -z "$QUICK" ]; then      # QUICK=1: only the normal story
   echo "##### 2. the internet is gone, the booth Wi-Fi is still there"
   clip; curl -s "$S/ctl?net=down" > /dev/null
   if flow 3-qr; then sleep 4; shot i4-qr-no-internet; guest i4-qr-no-internet.png i4 wifi
@@ -35,6 +36,7 @@ if flow 1-activate && flow 2-turn-on; then
   curl -s "$S/ctl?mode=offline" > /dev/null; flow 5-settings -e NAME=i7-admin-offline -e "NOTE=Not switched on for this code.*"
   clip; if flow 3-qr; then sleep 3; shot i7-qr-offline; guest i7-qr-offline.png i7 wifi; fi
   curl -s "$S/ctl?mode=online" > /dev/null; flow 5-settings -e NAME=i8-admin-online -e "NOTE=Always on for this code.*"
+  fi
 fi
 check "every video is filed in the event's album" 's.folders.length>0 && s.folders.every(f=>/Rehearsal Booth · Santos Wedding [A-Z][a-z]{2} \d+ \d{4} > 360 Videos > /.test(f))'
 curl -s "$S/state?test=1" | node -pe 'JSON.stringify(JSON.parse(require("fs").readFileSync(0)),null,1)'

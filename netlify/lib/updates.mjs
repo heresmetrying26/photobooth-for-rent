@@ -559,7 +559,7 @@ export const NOTES = [
       '⏱️ 360 videos are now as long as the time button you tap. New buttons: 20s, 25s, 30s and 45s. If you want 20-second videos, tap 20s once after updating.',
       '📷 Fixed: some USB webcams, such as EMEET, need more time to start on a tablet. The booth now waits for the webcam instead of switching to the tablet camera. If it cannot start, the booth tells you why.',
       '🎥 If the GoPro refuses to start recording, the 360 camera now tries again and reconnects to it by itself.',
-      '🧪 This was checked on a simulated device, not on a real one yet. Please do a few test spins, and scan one with a phone on its own mobile data, before an event.'
+      '🧪 This has not been tried on a real device yet. Please do a few test spins, and scan one with a phone on its own mobile data, before an event.'
     ]
   },
   {
@@ -571,7 +571,7 @@ export const NOTES = [
       '⬜ When there is no 360 QR to show yet, the white box now tells you what to do instead of staying empty.',
       '⏱️ 360 videos are now as long as the time button you tap. New buttons: 20s, 25s, 30s and 45s. If you want 20-second videos, tap 20s once after updating.',
       '🎥 GoPro: the seconds now count from the moment the GoPro really records, and the app tries again if the GoPro is busy.',
-      '🧪 This was checked on a simulated device, not on a real one yet. Please do a few test spins, and scan one with a phone on its own mobile data, before an event.'
+      '🧪 This has not been tried on a real device yet. Please do a few test spins, and scan one with a phone on its own mobile data, before an event.'
     ]
   },
   {

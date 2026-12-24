@@ -5,6 +5,8 @@ mkdir -p shots; bad=0
 node "$T/server.mjs" > shots/server.log 2>&1 & SRV=$!
 adb install -r -g "$1"; adb logcat -G 16M; adb logcat -c; (adb logcat -v time > shots/logcat.txt) & LOG=$!
 adb shell settings put secure show_ime_with_hard_keyboard 0
+# The simulated phone is slow after starting: no "isn't responding" pop-ups of its own home screen over the app, and time to settle.
+adb shell settings put global hide_error_dialogs 1; adb shell settings put secure anr_show_background 0; sleep 45; adb shell am force-stop com.google.android.apps.nexuslauncher
 cd shots; ln -sfn "$R/node_modules" node_modules
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=180000
 flow() { local f=$1; shift; echo "=== $f $*"; if "$HOME/.maestro/bin/maestro" test "$@" "$T/android/$f.yaml" > "log-$f-$RANDOM.txt" 2>&1; then echo "PASS: flow $f $*"; else echo "FAIL: flow $f $*"; tail -25 $(ls -t log-$f-*.txt | head -1); adb exec-out screencap -p > "fail-$f-$RANDOM.png"; bad=1; return 1; fi; }

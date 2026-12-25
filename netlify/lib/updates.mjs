@@ -533,7 +533,9 @@ export const NOTES = [
       '💾 Saved profiles are kept in the new code with all their pictures, also when the internet dropped while they were being saved.',
       '✅ To let guests choose them, tick your frames in Setup, Layout, Customised frames. To get your whole old setup back, open Saved profiles and choose Use everything.',
       '🗑️ A template you delete in the new code stays deleted there. Your old code keeps its own list.',
-      '🤝 Lending or selling your tablet to another operator? Remove your templates first, or they will see them too.'
+      '🤝 Lending or selling your tablet to another operator? Remove your templates first, or they will see them too.',
+      '🐢 Also in this version: slow motion in 360 videos is really slow again. The video keeps the length you chose.',
+      '🧪 This has not been tried on a real tablet yet. Before you enter a new code, please save your setup as a profile first, so you have a copy.'
     ]
   },
   {
@@ -544,7 +546,8 @@ export const NOTES = [
       '💾 Saved profiles are kept in the new code with all their pictures, also when the internet dropped while they were being saved.',
       '✅ To let guests choose them, tick your frames in Setup, Layout, Customised frames. To get your whole old setup back, open Saved profiles and choose Use everything.',
       '🗑️ A template you delete in the new code stays deleted there. Your old code keeps its own list.',
-      '🤝 Lending or selling your tablet to another operator? Remove your templates first, or they will see them too.'
+      '🤝 Lending or selling your tablet to another operator? Remove your templates first, or they will see them too.',
+      '🧪 This has not been tried on a real tablet yet. Before you enter a new code, please save your setup as a profile first, so you have a copy.'
     ]
   },
   {

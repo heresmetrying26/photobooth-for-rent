@@ -19747,10 +19747,141 @@
       box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
     }
 
+    .tpl-card [hidden] {
+      display: none !important;
+    }
+
+    /* While editing, the picture and the boxes need the room. */
+    .tpl-card.editing .tpl-name,
+    .tpl-card.editing .tpl-cats,
+    .tpl-card.editing .tpl-lay {
+      display: none;
+    }
+
+    .tpl-view {
+      flex: none;
+    }
+
+    .tpl-card.editing .tpl-view {
+      position: sticky;
+      top: -16px;
+      z-index: 2;
+      height: min(36vh, 300px);
+      overflow: auto;
+      margin: -16px -16px 0;
+      padding: 12px 16px;
+      background: var(--panel-2, #f3efe8);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .tpl-card.editing .tpl-view canvas {
+      max-width: none;
+      max-height: none;
+    }
+
+    .tpl-cap {
+      margin: 0;
+      font: 600 12px 'Manrope', sans-serif;
+      color: var(--ink-dim);
+      text-align: center;
+    }
+
+    .opt-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 8px 0 0;
+      padding: 11px 13px;
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel);
+      cursor: pointer;
+    }
+
+    .opt-card input {
+      width: 20px;
+      height: 20px;
+      margin: 1px 0 0;
+      flex: none;
+    }
+
+    .opt-card b {
+      display: block;
+      font-size: 13.5px;
+    }
+
+    .opt-card small {
+      display: block;
+      margin-top: 2px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--ink-dim);
+    }
+
+    .tpl-card .opt-card {
+      margin: 0;
+    }
+
+    .tpl-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tpl-form label > span {
+      display: block;
+      margin: 0 0 4px;
+      font: 700 12px 'Manrope', sans-serif;
+      color: var(--ink-dim);
+    }
+
+    .tpl-form .label-input {
+      margin: 0;
+      font-family: 'Manrope', sans-serif;
+      font-size: 16px;
+    }
+
+    #tplWords {
+      display: grid;
+      gap: 8px;
+      margin: 8px 0;
+    }
+
+    .tpl-card.editing .tpl-btns {
+      position: sticky;
+      bottom: -16px;
+      z-index: 2;
+      margin: 0 -16px -16px;
+      padding: 10px 16px 14px;
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+    }
+
+    /* The keyboard is open: leave the room to the box being typed in. */
+    .tpl-form:focus-within ~ .tpl-btns {
+      position: static;
+    }
+
+    .theme-edit {
+      display: none;
+      margin-top: 4px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: var(--brand, #C93D27);
+      color: #fff;
+      font: 800 11.5px 'Manrope', sans-serif;
+      text-align: center;
+    }
+
+    .theme-card.active .theme-edit,
+    .theme-card.in-lineup .theme-edit {
+      display: block;
+    }
+
     .tpl-card canvas {
       display: block;
       max-width: 100%;
-      max-height: calc(var(--vh) - 230px);
+      max-height: max(240px, calc(var(--vh) - 400px));
       width: auto;
       height: auto;
       margin: 0 auto;
@@ -32744,12 +32875,6 @@
             <select class="label-input" id="receiptStyleSelect" style="font-family:'Manrope',sans-serif; font-size:14px;" aria-label="Receipt template style"></select>
             <p class="panel-hint" style="margin:2px 0 0;">Choose a thermal receipt layout (music player, zine, card, gazette, minimalist…).</p>
           </div>
-          <div id="colourDigitalRow" style="display:none; margin-top:12px;">
-            <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer;">
-              <input type="checkbox" id="colourDigitalToggle" style="width:18px; height:18px; margin:2px 0 0; flex:none;">
-              <span><b>Colour digital copy</b><br><span class="panel-hint" style="margin:0;">The receipt still prints in black &amp; white, but the photo guests get from the QR code (and the saved copy) keeps its colours.</span></span>
-            </label>
-          </div>
           <div id="receiptNoteRow" style="margin-top:12px;">
             <p class="sub-label">Receipt note &amp; social handle (optional)</p>
             <input type="text" class="label-input" id="receiptNoteInput" maxlength="45"
@@ -32758,6 +32883,21 @@
             <p class="panel-hint" style="margin:2px 0 0;">Prints on thermal receipts (e.g. Instagram handle, hashtag, or
               promo code).</p>
           </div>
+          <!-- The words of a receipt or newspaper design (EXTRA EDITION, THANK YOU! ...): filled by ui/design-words.js -->
+          <details class="more" id="receiptWords" style="display:none;">
+            <summary><span id="rtTitle">Edit the words on this receipt</span><small id="rtCount"></small></summary>
+            <p class="panel-hint" id="rtHelp" style="margin:0 0 8px;"></p>
+            <div id="rtList" style="display:grid; gap:8px;"></div>
+            <button type="button" class="link-btn" id="rtReset" style="margin-top:8px;" hidden>Bring back the original words</button>
+            <div id="rtNoBox">
+            <p class="sub-label" style="margin-top:14px;">Photo number</p>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <span class="panel-hint" style="margin:0;">Next print: <b id="rtNextNo">#0001</b></span>
+              <button type="button" class="action-btn" id="rtNoRestart" style="width:auto; margin:0; padding:8px 12px; font-size:13px;">Start again at #0001</button>
+            </div>
+            <p class="panel-hint" style="margin:6px 0 0;">Only the number on the print starts again. Saved photos keep their own count, so none are replaced. A new folder name (6 Share) also starts at #0001.</p>
+            </div>
+          </details>
 
           <p class="sub-label" style="margin-top:16px;">Title style</p>
           <div class="style-tiles" id="titleStyleTiles"></div>
@@ -33094,6 +33234,10 @@
               <button type="button" class="action-btn mini" id="layoutColourBtn" style="display:none;">&#127912; Make
                 colour version</button>
             </div>
+            <label class="opt-card" id="colourDigitalRow" style="display:none;">
+              <input type="checkbox" id="colourDigitalToggle">
+              <span><b>&#127912; Colour photo for the guest&rsquo;s QR copy</b><small>The receipt still prints in black &amp; white. The photo guests get from the QR code, and the saved copy, keep their colours.</small></span>
+            </label>
             <div class="kc-count-row" id="keychainCountRow" style="display:none;margin-top:8px;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span style="font-size:12px;font-weight:700;color:var(--ink-soft,#6b5f52);">Keychains per print (2.5&times;7.5 cm)</span>
@@ -62848,7 +62992,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // Footer: card number, event, date | rarity
         const fyy = H - 96;
         ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,0.95)';
-        const left = ['#' + String(sessionNumber || 1).padStart(3, '0'), cfg.stats ? evt : '', dateTxt].filter(Boolean).join('  ·  ');
+        const left = ['#' + String(printedNo(sessionNumber)).padStart(3, '0'), cfg.stats ? evt : '', dateTxt].filter(Boolean).join('  ·  ');
         ctx.textAlign = 'left'; btFit(ctx, left, btSans(700), 32, cfg.stats ? 640 : W - 168, 20); ctx.fillText(left, 84, fyy);
         if (cfg.stats) {
           ctx.textAlign = 'right'; ctx.font = btSans(800)(34);
@@ -62926,7 +63070,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         // Footer
         ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.textAlign = 'left';
-        const left = ['#' + String(sessionNumber || 1).padStart(3, '0'), evt, currentDateLabel()].filter(Boolean).join('  ·  ');
+        const left = ['#' + String(printedNo(sessionNumber)).padStart(3, '0'), evt, currentDateLabel()].filter(Boolean).join('  ·  ');
         btFit(ctx, left, btSans(700), 32, 900, 20); ctx.fillText(left, 84, H - 96);
         ctx.textAlign = 'right'; ctx.font = btSans(800)(34);
         if (cfg.stats) ctx.fillText('★'.repeat(rar.stars), W - 84, H - 96);
@@ -63666,6 +63810,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       /*@include ui/blackletter-font.js*/
       /*@include ui/newspaper.js*/
       /*@include ui/receipt-occasions.js*/
+      /*@include ui/design-words.js*/
       /*@include ui/occasion-art.js*/
       var BLOCK_FONT = "'Fredoka', 'Poppins', sans-serif";
       function styleBandFactor() { return { classic: 1, wedding: 1.6, turns: 1.4, blocks: 1.65, monogram: 2, bignum: 1.6, minimal: 1.35, editorial: 1.45, filmframe: 1.4, scriptstack: 1.75, retroscript: 1.65, arched: 1.95, goldnum: 1.95 }[titleStyle] || 1; }
@@ -64496,7 +64641,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         ctx.beginPath(); ctx.arc(W - m - u * 0.08, m, dotR, 0, Math.PI * 2); ctx.fill();
         ctx.font = '700 ' + Math.max(9, Math.round(u * 0.018)) + "px 'Courier New', monospace";
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        ctx.fillText('REC', W - m - u * 0.062, m);
+        ctx.fillText(rtWord('photo', 'REC').slice(0, 12), W - m - u * 0.062, m);
         ctx.restore();
       }
       function drawMinimalRibbon(ctx, cx, cy, r) {
@@ -65762,9 +65907,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const pad2 = v => String(v).padStart(2, '0');
         const dateTxt = currentDateLabel() || (pad2(when.getMonth() + 1) + '/' + pad2(when.getDate()) + '/' + when.getFullYear());
         const timeTxt = when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toUpperCase();
-        const order = '#' + String(sessionNumber || 1).padStart(4, '0');
+        const onSetup = !!rtLog || (typeof setupPreviewCanvas !== 'undefined' && targetCanvas === setupPreviewCanvas);
+        const order = '#' + String(onSetup ? rtNextNo() : printedNo(sessionNumber)).padStart(4, '0');   // Setup shows the number of the next print
         const rNote = (typeof receiptCustomNote !== 'undefined' && receiptCustomNote ? receiptCustomNote.trim() : '');
         const rNoteU = rNote ? rNote.toUpperCase() : '';
+        rtStart(style, { no: order, num: order.slice(1), date: dateTxt, datenum: dateTxt.replace(/\D/g, ''), time: timeTxt, line: kick, note: rNoteU, name });   // ui/design-words.js: the words the renter changed
         const paperBg = (color && !receiptPrintGrey && typeof backdropColor === 'string' && backdropColor && typeof lumOf === 'function' && lumOf(backdropColor) > 0.72) ? backdropColor : '#ffffff';
         const ink = (color && !receiptPrintGrey && typeof textColor === 'string' && textColor && typeof lumOf === 'function' && lumOf(textColor) < 0.35) ? textColor : '#000000';
 
@@ -65792,12 +65939,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
         // Helper builders used after targetCanvas dimensions are set
         const makeHelpers = (ctx) => {
-          const drawTxt = (t, fontTpl, sz, align, x, y, col) => {
+          // drawRaw: the event name, small line, note and texts already looked up. drawTxt: the design's own words, which the renter can change.
+          // maxW: the room for a text that shares its line or sits in a box (used only when the renter changed it).
+          const drawRaw = (t, fontTpl, sz, align, x, y, col, maxW) => {
+            if (rtLog) return;
+            const fs = rtFitSize(ctx, t, fontTpl, Math.round(sz), align || 'center', x, W, maxW);
             ctx.fillStyle = col || ink;
-            ctx.font = fontTpl.replace('{S}', Math.round(sz));
+            ctx.font = fontTpl.replace('{S}', fs);
             ctx.textAlign = align || 'center';
             ctx.fillText(t, x, y);
+            rtMark(t, y * sc / targetCanvas.height);
           };
+          const drawTxt = (t, fontTpl, sz, align, x, y, col, maxW) => drawRaw(rtText(t), fontTpl, sz, align, x, y, col, maxW);
           const drawBarcode = (x, y, w, h, seedSalt) => {
             let seed = Math.imul((sessionNumber || 1) + (seedSalt || 0), 2654435761) >>> 0, bx = x;
             const bend = x + w;
@@ -65810,6 +65963,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }
           };
           const drawPhoto = (img, x, y, w, h, opts) => {
+            if (rtLog) return;
             x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
             const o = opts || {};
             if (o.offsetShadow) {
@@ -65881,7 +66035,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }
             ctx.restore();
           };
-          return { drawTxt, drawBarcode, drawPhoto, drawDash, drawRule, drawHeart, drawStarburst, drawHalftone };
+          return { drawTxt, drawRaw, drawBarcode, drawPhoto, drawDash, drawRule, drawHeart, drawStarburst, drawHalftone };
         };
 
         const initCanvas = (H) => {
@@ -65895,6 +66049,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         };
         const finishCanvas = (ctx) => {
           ctx.restore();
+          if (rtLog) return targetCanvas;
           const ov = overlay; overlay = null;
           const rMono = receiptPrintGrey ? 'grey' : (photoColor ? '' : 'f:bw');
           if (typeof pbCaptureDecorBase === 'function') pbCaptureDecorBase(targetCanvas, layoutKey, shots, rMono, true);
@@ -65921,8 +66076,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           // Top status bar: eq bars + NOW PLAYING + HI-FI · #0001
           ctx.fillStyle = ink;
           [10, 17, 13].forEach((bh, idx) => ctx.fillRect(M + idx * 6, y + 20 - bh, 4, bh));
-          h.drawTxt('NOW PLAYING', '800 {S}px ' + sans, 17, 'left', M + 24, y + 20);
-          h.drawTxt('HI-FI · ' + order, '700 {S}px ' + mono, 16, 'right', W - M, y + 20);
+          h.drawTxt('NOW PLAYING', '800 {S}px ' + sans, 17, 'left', M + 24, y + 20, null, inner * 0.46);
+          h.drawTxt('HI-FI · ' + order, '700 {S}px ' + mono, 16, 'right', W - M, y + 20, null, inner * 0.46);
           y += 34;
           h.drawRule(M, W - M, y, 1.5);
           y += 22;
@@ -65933,7 +66088,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (n > 1) {
               ctx.fillStyle = paperBg; ctx.fillRect(M + 10, py + 10, 34, 24);
               ctx.strokeStyle = ink; ctx.lineWidth = 1.5; ctx.strokeRect(M + 10, py + 10, 34, 24);
-              h.drawTxt(pad2(i + 1), '700 {S}px ' + mono, 15, 'center', M + 27, py + 27);
+              h.drawRaw(pad2(i + 1), '700 {S}px ' + mono, 15, 'center', M + 27, py + 27);
             }
           }
           y += n * ph + (n - 1) * gap + 32;
@@ -65941,12 +66096,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const heartY = y + fitTitle.fs * 0.38;
           h.drawHeart(W - M - 18, heartY, 15, true);
           fitTitle.lines.forEach((ln, li) => {
-            h.drawTxt(ln, '800 {S}px ' + sans, fitTitle.fs, 'left', M, y + fitTitle.fs * 0.8 + li * fitTitle.fs * 1.15);
+            h.drawRaw(ln, '800 {S}px ' + sans, fitTitle.fs, 'left', M, y + fitTitle.fs * 0.8 + li * fitTitle.fs * 1.15);
           });
           y += fitTitle.lines.length * fitTitle.fs * 1.15 + 8;
-          const subStr = (kick || 'LIVE MEMORY SESSION') + '  ·  ' + dateTxt;
+          const subStr = rtText((kick ? '{line}' : 'LIVE MEMORY SESSION') + '  ·  ' + dateTxt);
           const subFit = fitText(subStr, '600 {S}px ' + sans, inner - 56, 17, 13, false);
-          h.drawTxt(subFit.lines[0], '600 {S}px ' + sans, subFit.fs, 'left', M, y + 14);
+          h.drawRaw(subFit.lines[0], '600 {S}px ' + sans, subFit.fs, 'left', M, y + 14);
           y += 38;
           // Scrubber progress bar
           const pct = 0.34 + ((sessionNumber || 1) % 5) * 0.08;
@@ -65958,8 +66113,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           ctx.beginPath(); ctx.arc(kx, y + 3, 9, 0, Math.PI * 2); ctx.fill();
           const playedSec = Math.round(204 * pct), totalSec = 204;
           const fmtSec = s => pad2(Math.floor(s / 60)) + ':' + pad2(s % 60);
-          h.drawTxt(fmtSec(playedSec), '700 {S}px ' + mono, 15, 'left', M, y + 28);
-          h.drawTxt(fmtSec(totalSec), '700 {S}px ' + mono, 15, 'right', W - M, y + 28);
+          h.drawRaw(fmtSec(playedSec), '700 {S}px ' + mono, 15, 'left', M, y + 28);
+          h.drawRaw(fmtSec(totalSec), '700 {S}px ' + mono, 15, 'right', W - M, y + 28);
           y += 56;
           // Playback controls: Shuffle | Prev | Play/Pause Circle | Next | Repeat
           const cx = W / 2, cy = y + 18;
@@ -66002,7 +66157,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             ctx.fillRect(wx0 + b * (bw + bgap), y + (28 - bh) / 2, bw, bh);
           }
           y += 46;
-          if (rNoteU) { h.drawTxt(rNoteU, '700 {S}px ' + mono, 17, 'center', W / 2, y); y += rNoteH; }
+          if (rNoteU) { h.drawRaw(rNoteU, '700 {S}px ' + mono, 17, 'center', W / 2, y); y += rNoteH; }
           h.drawBarcode((W - 320) / 2, y, 320, 40, 11);
           y += 62;
           h.drawTxt('ON REPEAT  ·  ' + order.replace('#', '') + '  ·  ' + timeTxt, '700 {S}px ' + mono, 15, 'center', W / 2, y);
@@ -66042,8 +66197,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           y += ch + 32;
           h.drawTxt('SIDE A  //  MIXTAPE RECEIPT', '700 {S}px ' + mono, 17, 'center', W / 2, y);
           y += 10;
-          fitTitle.lines.forEach(ln => { y += fitTitle.fs; h.drawTxt(ln, '700 {S}px ' + mono, fitTitle.fs, 'center', W / 2, y); y += fitTitle.fs * 0.12; });
-          if (kick) { y += 30; h.drawTxt(kick, '700 {S}px ' + mono, 19, 'center', W / 2, y); }
+          fitTitle.lines.forEach(ln => { y += fitTitle.fs; h.drawRaw(ln, '700 {S}px ' + mono, fitTitle.fs, 'center', W / 2, y); y += fitTitle.fs * 0.12; });
+          if (kick) { y += 30; h.drawRaw(kick, '700 {S}px ' + mono, 19, 'center', W / 2, y); }
           y += 32;
           h.drawTxt(dateTxt + '  ·  ' + timeTxt, '400 {S}px ' + mono, 18, 'center', W / 2, y);
           y += 24; h.drawDash(M, inner, y); y += 22;
@@ -66051,23 +66206,23 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             const py = y + i * (ph + gap);
             h.drawPhoto(shots[i], M, py, inner, ph, { border: 2 });
             ctx.fillStyle = ink; ctx.fillRect(M, py, 44, 24);
-            h.drawTxt('A' + (i + 1), '700 {S}px ' + mono, 15, 'center', M + 22, py + 17, paperBg);
+            h.drawRaw('A' + (i + 1), '700 {S}px ' + mono, 15, 'center', M + 22, py + 17, paperBg);
           }
           y += n * ph + (n - 1) * gap + 26;
           h.drawDash(M, inner, y); y += 32;
-          h.drawTxt('NO.  TRACK', '700 {S}px ' + mono, 18, 'left', M, y);
-          h.drawTxt('TIME', '700 {S}px ' + mono, 18, 'right', W - M, y);
+          h.drawTxt('NO.  TRACK', '700 {S}px ' + mono, 18, 'left', M, y, null, inner * 0.66);
+          h.drawTxt('TIME', '700 {S}px ' + mono, 18, 'right', W - M, y, null, inner * 0.3);
           y += 18; h.drawRule(M, W - M, y, 1.5);
           [['01   GOOD ENERGY', '02:18'], ['02   GOLDEN HOUR SNAP', '03:04'], ['03   CORE MEMORY (LIVE)', '02:41']].forEach(r => {
-            y += 34; h.drawTxt(r[0], '400 {S}px ' + mono, 20, 'left', M, y); h.drawTxt(r[1], '400 {S}px ' + mono, 20, 'right', W - M, y);
+            y += 34; h.drawTxt(r[0], '400 {S}px ' + mono, 20, 'left', M, y, null, inner * 0.66); h.drawTxt(r[1], '400 {S}px ' + mono, 20, 'right', W - M, y, null, inner * 0.3);
           });
           y += 24; h.drawDash(M, inner, y);
-          y += 38; h.drawTxt('RUNTIME', '700 {S}px ' + mono, 26, 'left', M, y); h.drawTxt('08:03  (INF)', '700 {S}px ' + mono, 26, 'right', W - M, y);
+          y += 38; h.drawTxt('RUNTIME', '700 {S}px ' + mono, 26, 'left', M, y, null, inner * 0.52); h.drawTxt('08:03  (INF)', '700 {S}px ' + mono, 26, 'right', W - M, y, null, inner * 0.44);
           y += 22; h.drawDash(M, inner, y);
           y += 18;
           h.drawBarcode(M + 40, y, inner - 80, 52, 23);
           y += 52 + 26;
-          if (rNoteU) { h.drawTxt(rNoteU, '700 {S}px ' + mono, 18, 'center', W / 2, y); y += rNoteH; }
+          if (rNoteU) { h.drawRaw(rNoteU, '700 {S}px ' + mono, 18, 'center', W / 2, y); y += rNoteH; }
           h.drawTxt('TAPE ' + order + '  ·  KEEP ON REPLAY', '700 {S}px ' + mono, 17, 'center', W / 2, y);
           return finishCanvas(ctx);
         }
@@ -66089,12 +66244,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           let y = 38;
           // Top Card Banner + PWR Badge
           ctx.fillStyle = ink; ctx.fillRect(cM, y, cW - 118, 56);
-          h.drawTxt(titleFit.lines[0], '700 {S}px ' + display, titleFit.fs, 'center', cM + (cW - 118) / 2, y + 40, paperBg);
+          h.drawRaw(titleFit.lines[0], '700 {S}px ' + display, titleFit.fs, 'center', cM + (cW - 118) / 2, y + 40, paperBg);
           ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.strokeRect(W - cM - 108, y, 108, 56);
-          h.drawTxt('PWR', '700 {S}px ' + mono, 13, 'center', W - cM - 54, y + 16);
-          h.drawTxt('100', '800 {S}px ' + display, 28, 'center', W - cM - 54, y + 47);
+          h.drawTxt('PWR', '700 {S}px ' + mono, 13, 'center', W - cM - 54, y + 16, null, 92);
+          h.drawTxt('100', '800 {S}px ' + display, 28, 'center', W - cM - 54, y + 47, null, 92);
           y += 74;
-          h.drawTxt('★ ' + (kick || 'COLLECTOR EDITION') + '  ·  ' + order, '700 {S}px ' + mono, 15, 'center', W / 2, y);
+          h.drawTxt('★ ' + (kick ? '{line}' : 'COLLECTOR EDITION') + '  ·  ' + order, '700 {S}px ' + mono, 15, 'center', W / 2, y);
           y += 16;
           for (let i = 0; i < n; i++) {
             const py = y + i * (ph + gap);
@@ -66110,9 +66265,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           skills.forEach((sk, si) => {
             const ry = y + 36;
             h.drawStarburst(cM + 18, ry - 4, 14, sk[3], 0, null, ink, 2);
-            h.drawTxt(sk[0], '800 {S}px ' + sans, 19, 'left', cM + 42, ry - 4);
-            h.drawTxt(sk[1], '500 {S}px ' + sans, 14, 'left', cM + 42, ry + 16);
-            h.drawTxt(sk[2], '800 {S}px ' + display, 36, 'right', W - cM, ry + 10);
+            h.drawTxt(sk[0], '800 {S}px ' + sans, 19, 'left', cM + 42, ry - 4, null, cW - 130);
+            h.drawTxt(sk[1], '500 {S}px ' + sans, 14, 'left', cM + 42, ry + 16, null, cW - 130);
+            h.drawTxt(sk[2], '800 {S}px ' + display, 36, 'right', W - cM, ry + 10, null, 76);
             y += 66;
             if (si === 0) h.drawDash(cM, cW, y + 4);
           });
@@ -66123,13 +66278,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             const bx = cM + idx * (bw + 8);
             ctx.strokeStyle = ink; ctx.lineWidth = 2;
             roundRect(ctx, bx, y, bw, 62, 8); ctx.stroke();
-            h.drawTxt(st[0], '700 {S}px ' + mono, 13, 'center', bx + bw / 2, y + 20);
-            h.drawTxt(st[1], '800 {S}px ' + display, 32, 'center', bx + bw / 2, y + 52);
+            h.drawTxt(st[0], '700 {S}px ' + mono, 13, 'center', bx + bw / 2, y + 20, null, bw - 14);
+            h.drawTxt(st[1], '800 {S}px ' + display, 32, 'center', bx + bw / 2, y + 52, null, bw - 14);
           });
           y += 82;
           // Bottom serial + cute original pixel camera buddy
-          h.drawTxt('SERIES ' + dateTxt, '700 {S}px ' + mono, 14, 'left', cM, y + 14);
-          if (rNoteU) { h.drawTxt(rNoteU, '700 {S}px ' + mono, 15, 'left', cM, y + 36); }
+          h.drawTxt('SERIES ' + dateTxt, '700 {S}px ' + mono, 14, 'left', cM, y + 14, null, cW - 90);
+          if (rNoteU) { h.drawRaw(rNoteU, '700 {S}px ' + mono, 15, 'left', cM, y + 36); }
           h.drawBarcode(cM, y + (rNoteU ? 46 : 26), 270, 36, 37);
           // Original pixel-inspired camera mascot on right
           const mx0 = W - cM - 66, my0 = y + 6;
@@ -66162,10 +66317,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           // Corner Issue stamps
           ctx.fillStyle = paperBg; ctx.fillRect(M + 10, y, 108, 46); ctx.fillRect(W - M - 118, y, 108, 46);
           ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.strokeRect(M + 10, y, 108, 46); ctx.strokeRect(W - M - 118, y, 108, 46);
-          h.drawTxt('ISSUE', '700 {S}px ' + mono, 13, 'center', M + 64, y + 16);
-          h.drawTxt(order.replace('#', ''), '800 {S}px ' + display, 24, 'center', M + 64, y + 40);
-          h.drawTxt('SPECIAL', '700 {S}px ' + mono, 13, 'center', W - M - 64, y + 16);
-          h.drawTxt('EDITION', '700 {S}px ' + display, 22, 'center', W - M - 64, y + 40);
+          h.drawTxt('ISSUE', '700 {S}px ' + mono, 13, 'center', M + 64, y + 16, null, 96);
+          h.drawTxt(order.replace('#', ''), '800 {S}px ' + display, 24, 'center', M + 64, y + 40, null, 96);
+          h.drawTxt('SPECIAL', '700 {S}px ' + mono, 13, 'center', W - M - 64, y + 16, null, 96);
+          h.drawTxt('EDITION', '700 {S}px ' + display, 22, 'center', W - M - 64, y + 40, null, 96);
           y += 126;
           // Bold tilted outlined masthead
           ctx.save(); ctx.translate(W / 2, y - 6); ctx.rotate(-0.045);
@@ -66179,8 +66334,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           y += 28;
           // Sub-banner
           ctx.fillStyle = ink; ctx.fillRect(M + 20, y, inner - 40, 34);
-          const subK = fitText(kick || 'EVERY MOMENT IS ICONIC', '700 {S}px ' + mono, inner - 60, 18, 12, false);
-          h.drawTxt(subK.lines[0], '700 {S}px ' + mono, subK.fs, 'center', W / 2, y + 23, paperBg);
+          const subK = fitText(kick || rtText('EVERY MOMENT IS ICONIC'), '700 {S}px ' + mono, inner - 60, 18, 12, false);
+          h.drawRaw(subK.lines[0], '700 {S}px ' + mono, subK.fs, 'center', W / 2, y + 23, paperBg);
           y += 50;
           // Action burst lines around photo box
           const blockH = n * ph + (n - 1) * gap;
@@ -66202,14 +66357,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           // Comic starburst badge AFTER ditherRegion so it stays crisp
           const sx = W - pM - 28, sy = y + ph - 26;
           h.drawStarburst(sx, sy, 48, 12, 0.15, paperBg, ink, 3);
-          h.drawTxt('SNAP!', '700 {S}px ' + display, 24, 'center', sx, sy + 8);
+          h.drawTxt('SNAP!', '700 {S}px ' + display, 24, 'center', sx, sy + 8, null, 62);
           y += blockH + 26;
           // Bottom headline banner + barcode
           ctx.fillStyle = ink; ctx.fillRect(M + 14, y, inner - 28, 36);
-          h.drawTxt('STARRING: ' + (rNoteU || 'YOU & CREW'), '700 {S}px ' + display, 26, 'center', W / 2, y + 28, paperBg);
+          h.drawTxt('STARRING: ' + (rNoteU ? '{note}' : 'YOU & CREW'), '700 {S}px ' + display, 26, 'center', W / 2, y + 28, paperBg, inner - 48);
           y += 50;
           ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.strokeRect(M + 14, y, 250, 44);
-          h.drawTxt('DATE: ' + dateTxt, '700 {S}px ' + mono, 15, 'center', M + 139, y + 27);
+          h.drawTxt('DATE: ' + dateTxt, '700 {S}px ' + mono, 15, 'center', M + 139, y + 27, null, 236);
           h.drawBarcode(W - M - 230, y, 212, 44, 41);
           return finishCanvas(ctx);
         }
@@ -66219,7 +66374,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const M = 24, inner = W - 2 * M;
           const ph = n === 1 ? soloPh(inner, Math.round(inner * 1.02)) : n === 2 ? Math.round(inner * 0.78) : n === 3 ? Math.round(inner * 0.66) : Math.round(inner * 0.54);
           const gap = n === 1 ? 0 : 12;
-          const mast = kick || 'THE DAILY CHRONICLE';
+          const mast = kick || rtText('THE DAILY CHRONICLE');
           const mastFit = fitText(mast, '700 {S}px ' + serif, inner, 32, 18, false);
           const headFit = fitText(name, '700 {S}px ' + display, inner, 58, 28, true);
           const headH = 32 + 48 + 34 + headFit.lines.length * headFit.fs * 1.02 + 24;
@@ -66228,16 +66383,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const ctx = initCanvas(H), h = makeHelpers(ctx);
           ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.strokeRect(M - 8, M - 8, inner + 16, H - 2 * (M - 8));
           let y = 34;
-          h.drawTxt(mastFit.lines[0], '700 {S}px ' + serif, mastFit.fs, 'center', W / 2, y + 28);
+          h.drawRaw(mastFit.lines[0], '700 {S}px ' + serif, mastFit.fs, 'center', W / 2, y + 28);
           y += 40;
           h.drawRule(M, W - M, y, 2.5);
           y += 22;
-          h.drawTxt('VOL. 01 · ' + order, '700 {S}px ' + mono, 13, 'left', M, y);
-          h.drawTxt(dateTxt, '700 {S}px ' + mono, 13, 'center', W / 2, y);
-          h.drawTxt('EXTRA EDITION', '700 {S}px ' + mono, 13, 'right', W - M, y);
+          h.drawTxt('VOL. 01 · ' + order, '700 {S}px ' + mono, 13, 'left', M, y, null, inner / 2 - 52);
+          h.drawTxt(dateTxt, '700 {S}px ' + mono, 13, 'center', W / 2, y, null, 96);
+          h.drawTxt('EXTRA EDITION', '700 {S}px ' + mono, 13, 'right', W - M, y, null, inner / 2 - 52);
           y += 10; h.drawRule(M, W - M, y, 1.5);
           y += 10;
-          headFit.lines.forEach(ln => { y += headFit.fs * 0.96; h.drawTxt(ln, '700 {S}px ' + display, headFit.fs, 'center', W / 2, y); });
+          headFit.lines.forEach(ln => { y += headFit.fs * 0.96; h.drawRaw(ln, '700 {S}px ' + display, headFit.fs, 'center', W / 2, y); });
           y += 22;
           for (let i = 0; i < n; i++) {
             const py = y + i * (ph + gap);
@@ -66252,12 +66407,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           ctx.save(); ctx.strokeStyle = ink; ctx.lineWidth = 1.5;
           ctx.beginPath(); ctx.moveTo(W / 2, y - 14); ctx.lineTo(W / 2, H - M - 8); ctx.stroke();
           ctx.restore();
-          h.drawTxt('MEMORIES FOR KEEPS', '700 {S}px ' + serif, 17, 'left', M, y + 8);
-          h.drawTxt('Captured on location', '400 {S}px ' + sans, 14, 'left', M, y + 32);
-          h.drawTxt('and printed live.', '400 {S}px ' + sans, 14, 'left', M, y + 52);
-          if (rNoteU) h.drawTxt(rNoteU.slice(0, 22), '700 {S}px ' + mono, 14, 'left', M, y + 78);
+          h.drawTxt('MEMORIES FOR KEEPS', '700 {S}px ' + serif, 17, 'left', M, y + 8, null, colW);
+          h.drawTxt('Captured on location', '400 {S}px ' + sans, 14, 'left', M, y + 32, null, colW);
+          h.drawTxt('and printed live.', '400 {S}px ' + sans, 14, 'left', M, y + 52, null, colW);
+          if (rNoteU) h.drawRaw(rNoteU.slice(0, 22), '700 {S}px ' + mono, 14, 'left', M, y + 78);
           h.drawBarcode(W / 2 + 14, y, colW - 8, 52, 53);
-          h.drawTxt('PAGE 01 · PRICELESS', '700 {S}px ' + mono, 13, 'center', W / 2 + 14 + (colW - 8) / 2, y + 74);
+          h.drawTxt('PAGE 01 · PRICELESS', '700 {S}px ' + mono, 13, 'center', W / 2 + 14 + (colW - 8) / 2, y + 74, null, colW - 8);
           return finishCanvas(ctx);
         }
 
@@ -66271,24 +66426,24 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const H = Math.round(34 + mastFit.fs + 38 + n * ph + (n - 1) * gap + 124 + rNoteH);
           const ctx = initCanvas(H), h = makeHelpers(ctx);
           let y = 32 + mastFit.fs * 0.85;
-          h.drawTxt(mastFit.lines[0], '700 {S}px ' + serif, mastFit.fs, 'center', W / 2, y);
+          h.drawRaw(mastFit.lines[0], '700 {S}px ' + serif, mastFit.fs, 'center', W / 2, y);
           y += 14; h.drawRule(M, W - M, y, 2);
           y += 20;
-          h.drawTxt('THE PORTRAIT ISSUE', '700 {S}px ' + sans, 13, 'left', M, y);
-          h.drawTxt('NO. ' + order.replace('#', ''), '700 {S}px ' + mono, 13, 'center', W / 2, y);
-          h.drawTxt(dateTxt, '700 {S}px ' + mono, 13, 'right', W - M, y);
+          h.drawTxt('THE PORTRAIT ISSUE', '700 {S}px ' + sans, 13, 'left', M, y, null, 180);
+          h.drawTxt('NO. ' + order.replace('#', ''), '700 {S}px ' + mono, 13, 'center', W / 2, y, null, 140);
+          h.drawTxt(dateTxt, '700 {S}px ' + mono, 13, 'right', W - M, y, null, 180);
           y += 14;
           for (let i = 0; i < n; i++) {
             const py = y + i * (ph + gap);
             h.drawPhoto(shots[i], M, py, inner, ph, { border: 1.5 });
           }
           y += n * ph + (n - 1) * gap + 28;
-          h.drawTxt(kick || 'SPECIAL FEATURE', '700 {S}px ' + sans, 13, 'left', M, y);
-          h.drawTxt('THE ICONIC', '700 {S}px ' + serif, 30, 'left', M, y + 32);
-          h.drawTxt('MOMENT', '700 {S}px ' + display, 36, 'left', M, y + 66);
-          if (rNoteU) h.drawTxt(rNoteU.slice(0, 26), '600 {S}px ' + mono, 14, 'left', M, y + 90);
+          h.drawRaw(kick || rtText('SPECIAL FEATURE'), '700 {S}px ' + sans, 13, 'left', M, y);
+          h.drawTxt('THE ICONIC', '700 {S}px ' + serif, 30, 'left', M, y + 32, null, inner - 204);
+          h.drawTxt('MOMENT', '700 {S}px ' + display, 36, 'left', M, y + 66, null, inner - 204);
+          if (rNoteU) h.drawRaw(rNoteU.slice(0, 26), '600 {S}px ' + mono, 14, 'left', M, y + 90);
           h.drawBarcode(W - M - 188, y + 12, 188, 52, 67);
-          h.drawTxt('EDITION ' + order, '700 {S}px ' + mono, 13, 'center', W - M - 94, y + 82);
+          h.drawTxt('EDITION ' + order, '700 {S}px ' + mono, 13, 'center', W - M - 94, y + 82, null, 188);
           return finishCanvas(ctx);
         }
 
@@ -66304,7 +66459,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           ctx.strokeStyle = ink; ctx.lineWidth = 4; ctx.strokeRect(M, M, inner, H - 2 * M);
           ctx.lineWidth = 1.5; ctx.strokeRect(M + 8, M + 8, inner - 16, H - 2 * (M + 8));
           let y = 52;
-          h.drawTxt('★  ' + (kick || 'KEEPSAKE ARCHIVE BUREAU') + '  ★', '700 {S}px ' + mono, 15, 'center', W / 2, y);
+          h.drawTxt('★  ' + (kick ? '{line}' : 'KEEPSAKE ARCHIVE BUREAU') + '  ★', '700 {S}px ' + mono, 15, 'center', W / 2, y);
           y += 66;
           h.drawTxt('WANTED', '700 {S}px ' + serif, 68, 'center', W / 2, y);
           y += 30;
@@ -66315,10 +66470,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             h.drawPhoto(shots[i], pM, py, pW, ph, { border: 3, doubleInset: 5 });
           }
           y += n * ph + (n - 1) * gap + 36;
-          h.drawTxt(nameFit.lines[0], '700 {S}px ' + serif, nameFit.fs, 'center', W / 2, y);
+          h.drawRaw(nameFit.lines[0], '700 {S}px ' + serif, nameFit.fs, 'center', W / 2, y);
           y += 28;
           h.drawTxt('★  REWARD: UNFORGETTABLE MEMORIES  ★', '700 {S}px ' + mono, 15, 'center', W / 2, y);
-          if (rNoteU) { y += 26; h.drawTxt(rNoteU, '700 {S}px ' + mono, 16, 'center', W / 2, y); }
+          if (rNoteU) { y += 26; h.drawRaw(rNoteU, '700 {S}px ' + mono, 16, 'center', W / 2, y); }
           y += 18;
           h.drawBarcode((W - 280) / 2, y, 280, 40, 79);
           y += 58;
@@ -66349,12 +66504,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           ctx.fillRect(0, 0, M - 1, H); ctx.fillRect(W - M + 1, 0, M, H);
           ctx.fillRect(0, 0, W, M - 1); ctx.fillRect(0, H - M + 1, W, M);
           h.drawDash(M + 14, inner - 28, stubY + 6);
-          h.drawTxt('ADMIT ONE', '700 {S}px ' + display, 36, 'left', pM, 72);
-          h.drawTxt('ROW A · SEAT ' + order.replace('#', ''), '700 {S}px ' + mono, 17, 'right', W - pM, 62);
-          h.drawTxt(timeTxt, '700 {S}px ' + mono, 15, 'right', W - pM, 82);
+          h.drawTxt('ADMIT ONE', '700 {S}px ' + display, 36, 'left', pM, 72, null, pW * 0.46);
+          h.drawTxt('ROW A · SEAT ' + order.replace('#', ''), '700 {S}px ' + mono, 17, 'right', W - pM, 62, null, pW * 0.5);
+          h.drawTxt(timeTxt, '700 {S}px ' + mono, 15, 'right', W - pM, 82, null, pW * 0.5);
           let y = stubY + 34;
-          h.drawTxt(kick || 'VIP SCREENING · SPECIAL FEATURE', '700 {S}px ' + mono, 15, 'center', W / 2, y);
-          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.02; h.drawTxt(ln, '700 {S}px ' + display, nameFit.fs, 'center', W / 2, y); });
+          h.drawRaw(kick || rtText('VIP SCREENING · SPECIAL FEATURE'), '700 {S}px ' + mono, 15, 'center', W / 2, y);
+          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.02; h.drawRaw(ln, '700 {S}px ' + display, nameFit.fs, 'center', W / 2, y); });
           y += 22;
           for (let i = 0; i < n; i++) {
             const py = y + i * (ph + gap);
@@ -66364,7 +66519,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           h.drawTxt('★  ★  ★  ★  ★', '700 {S}px ' + mono, 20, 'center', W / 2, y);
           y += 28;
           h.drawTxt(dateTxt + '  ·  KEEP STUB FOR MEMORIES', '700 {S}px ' + mono, 15, 'center', W / 2, y);
-          if (rNoteU) { y += 28; h.drawTxt(rNoteU, '700 {S}px ' + mono, 16, 'center', W / 2, y); }
+          if (rNoteU) { y += 28; h.drawRaw(rNoteU, '700 {S}px ' + mono, 16, 'center', W / 2, y); }
           y += 18;
           h.drawBarcode(pM + 20, y, pW - 40, 46, 89);
           return finishCanvas(ctx);
@@ -66385,8 +66540,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           let y = 56;
           h.drawHeart(W / 2 - 8, y, 10, false); h.drawHeart(W / 2 + 8, y, 10, true);
           y += 32;
-          h.drawTxt(kick || 'THE WEDDING OF', '700 {S}px ' + mono, 16, 'center', W / 2, y);
-          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.08; h.drawTxt(ln, '700 {S}px ' + serif, nameFit.fs, 'center', W / 2, y); });
+          h.drawRaw(kick || rtText('THE WEDDING OF'), '700 {S}px ' + mono, 16, 'center', W / 2, y);
+          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.08; h.drawRaw(ln, '700 {S}px ' + serif, nameFit.fs, 'center', W / 2, y); });
           y += 28;
           h.drawTxt(dateTxt + '  ·  ' + order, '400 {S}px ' + serif, 19, 'center', W / 2, y);
           y += 22;
@@ -66397,14 +66552,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           y += n * ph + (n - 1) * gap + 24;
           h.drawDash(pM, pW, y);
           [['1x FOREVER', 'PROMISED'], ['1x ALWAYS', 'KEPT'], ['1x LOVE', 'INFINITE']].forEach(r => {
-            y += 32; h.drawTxt(r[0], '400 {S}px ' + mono, 20, 'left', pM, y); h.drawTxt(r[1], '400 {S}px ' + mono, 20, 'right', W - pM, y);
+            y += 32; h.drawTxt(r[0], '400 {S}px ' + mono, 20, 'left', pM, y, null, pW * 0.6); h.drawTxt(r[1], '400 {S}px ' + mono, 20, 'right', W - pM, y, null, pW * 0.36);
           });
           y += 20; h.drawRule(pM, W - pM, y, 1.5);
-          y += 36; h.drawTxt('TOTAL', '700 {S}px ' + serif, 26, 'left', pM, y); h.drawTxt('A LIFETIME', '700 {S}px ' + serif, 26, 'right', W - pM, y);
+          y += 36; h.drawTxt('TOTAL', '700 {S}px ' + serif, 26, 'left', pM, y, null, pW * 0.5); h.drawTxt('A LIFETIME', '700 {S}px ' + serif, 26, 'right', W - pM, y, null, pW * 0.46);
           y += 18;
           h.drawBarcode((W - 280) / 2, y, 280, 42, 97);
           y += 60;
-          if (rNoteU) { h.drawTxt(rNoteU, '700 {S}px ' + mono, 16, 'center', W / 2, y); y += rNoteH; }
+          if (rNoteU) { h.drawRaw(rNoteU, '700 {S}px ' + mono, 16, 'center', W / 2, y); y += rNoteH; }
           h.drawTxt('WITH LOVE & GRATITUDE', '700 {S}px ' + mono, 15, 'center', W / 2, y);
           return finishCanvas(ctx);
         }
@@ -66427,20 +66582,20 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             ctx.stroke();
           });
           let y = 50;
-          h.drawTxt('ARCHIVE // ' + order.replace('#', ''), '700 {S}px ' + mono, 16, 'left', M, y);
-          h.drawTxt(dateTxt, '600 {S}px ' + mono, 16, 'right', W - M, y);
+          h.drawTxt('ARCHIVE // ' + order.replace('#', ''), '700 {S}px ' + mono, 16, 'left', M, y, null, inner * 0.72);
+          h.drawTxt(dateTxt, '600 {S}px ' + mono, 16, 'right', W - M, y, null, inner * 0.26);
           y += 14; h.drawRule(M, W - M, y, 1.5);
           y += 24;
           for (let i = 0; i < n; i++) {
             const py = y + i * (ph + gap);
             h.drawPhoto(shots[i], M, py, inner, ph, { border: 1 });
-            h.drawTxt(pad2(i + 1), '700 {S}px ' + mono, 12, 'right', W - M, py + ph + 14);
+            h.drawRaw(pad2(i + 1), '700 {S}px ' + mono, 12, 'right', W - M, py + ph + 14);
           }
           y += n * ph + (n - 1) * gap + 28;
           h.drawRule(M, W - M, y, 1.5);
-          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.12; h.drawTxt(ln, '800 {S}px ' + sans, nameFit.fs, 'center', W / 2, y); });
-          if (kick) { y += 26; h.drawTxt(kick, '600 {S}px ' + mono, 15, 'center', W / 2, y); }
-          if (rNoteU) { y += 26; h.drawTxt(rNoteU, '600 {S}px ' + mono, 15, 'center', W / 2, y); }
+          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.12; h.drawRaw(ln, '800 {S}px ' + sans, nameFit.fs, 'center', W / 2, y); });
+          if (kick) { y += 26; h.drawRaw(kick, '600 {S}px ' + mono, 15, 'center', W / 2, y); }
+          if (rNoteU) { y += 26; h.drawRaw(rNoteU, '600 {S}px ' + mono, 15, 'center', W / 2, y); }
           y += 18;
           h.drawBarcode((W - 240) / 2, y, 240, 38, 103);
           y += 56;
@@ -66460,10 +66615,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const ctx = initCanvas(H), h = makeHelpers(ctx);
           ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.strokeRect(M, M, inner, H - 2 * M);
           ctx.fillStyle = ink; ctx.fillRect(M, M, inner, 46);
-          h.drawTxt('BOARDING PASS', '700 {S}px ' + display, 28, 'left', pM, M + 33, paperBg);
-          h.drawTxt('FLT ' + order.replace('#', ''), '700 {S}px ' + mono, 16, 'right', W - pM, M + 30, paperBg);
+          h.drawTxt('BOARDING PASS', '700 {S}px ' + display, 28, 'left', pM, M + 33, paperBg, pW * 0.6);
+          h.drawTxt('FLT ' + order.replace('#', ''), '700 {S}px ' + mono, 16, 'right', W - pM, M + 30, paperBg, pW * 0.36);
           let y = M + 84;
-          h.drawTxt('HERE', '800 {S}px ' + display, 42, 'left', pM, y);
+          h.drawTxt('HERE', '800 {S}px ' + display, 42, 'left', pM, y, null, pW / 2 - 30);
           // Cute vector airplane in center
           const ax = W / 2, ay = y - 14;
           ctx.fillStyle = ink;
@@ -66472,14 +66627,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           ctx.lineTo(ax + 2, ay - 4); ctx.lineTo(ax + 18, ay);
           ctx.lineTo(ax + 2, ay + 4); ctx.lineTo(ax - 8, ay + 16); ctx.lineTo(ax - 16, ay + 16); ctx.lineTo(ax - 10, ay + 6);
           ctx.closePath(); ctx.fill();
-          h.drawTxt('FOREVER', '800 {S}px ' + display, 42, 'right', W - pM, y);
+          h.drawTxt('FOREVER', '800 {S}px ' + display, 42, 'right', W - pM, y, null, pW / 2 - 30);
           y += 22;
-          h.drawTxt('GATE 01', '700 {S}px ' + mono, 14, 'left', pM, y);
-          h.drawTxt(dateTxt, '700 {S}px ' + mono, 14, 'center', W / 2, y);
-          h.drawTxt('SEAT VIP', '700 {S}px ' + mono, 14, 'right', W - pM, y);
+          h.drawTxt('GATE 01', '700 {S}px ' + mono, 14, 'left', pM, y, null, pW / 2 - 56);
+          h.drawTxt(dateTxt, '700 {S}px ' + mono, 14, 'center', W / 2, y, null, 100);
+          h.drawTxt('SEAT VIP', '700 {S}px ' + mono, 14, 'right', W - pM, y, null, pW / 2 - 56);
           y += 18; h.drawDash(M + 10, inner - 20, y); y += 22;
-          h.drawTxt(kick || 'FIRST CLASS MEMORIES', '700 {S}px ' + mono, 15, 'center', W / 2, y);
-          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.02; h.drawTxt(ln, '700 {S}px ' + display, nameFit.fs, 'center', W / 2, y); });
+          h.drawRaw(kick || rtText('FIRST CLASS MEMORIES'), '700 {S}px ' + mono, 15, 'center', W / 2, y);
+          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.02; h.drawRaw(ln, '700 {S}px ' + display, nameFit.fs, 'center', W / 2, y); });
           y += 18;
           for (let i = 0; i < n; i++) {
             const py = y + i * (ph + gap);
@@ -66488,7 +66643,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           y += n * ph + (n - 1) * gap + 26;
           h.drawDash(M + 10, inner - 20, y); y += 24;
           h.drawTxt('BOARDING: ' + timeTxt + '  ·  PRIORITY KEEP', '700 {S}px ' + mono, 15, 'center', W / 2, y);
-          if (rNoteU) { y += 26; h.drawTxt(rNoteU, '700 {S}px ' + mono, 16, 'center', W / 2, y); }
+          if (rNoteU) { y += 26; h.drawRaw(rNoteU, '700 {S}px ' + mono, 16, 'center', W / 2, y); }
           y += 18;
           h.drawBarcode(pM + 16, y, pW - 32, 46, 117);
           y += 66;
@@ -66519,8 +66674,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           ctx.beginPath(); ctx.arc(kx, ky + 4, 4, 0.2, Math.PI - 0.2); ctx.stroke();
           let y = 108;
           h.drawTxt('♡  SWEET SNAP CAFE  ♡', '700 {S}px ' + mono, 16, 'center', W / 2, y);
-          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.08; h.drawTxt(ln, '700 {S}px ' + roundF, nameFit.fs, 'center', W / 2, y); });
-          if (kick) { y += 26; h.drawTxt(kick, '700 {S}px ' + mono, 16, 'center', W / 2, y); }
+          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.08; h.drawRaw(ln, '700 {S}px ' + roundF, nameFit.fs, 'center', W / 2, y); });
+          if (kick) { y += 26; h.drawRaw(kick, '700 {S}px ' + mono, 16, 'center', W / 2, y); }
           y += 22; h.drawDash(pM, pW, y); y += 16;
           for (let i = 0; i < n; i++) {
             const py = y + i * (ph + gap);
@@ -66529,10 +66684,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           y += n * ph + (n - 1) * gap + 26;
           h.drawDash(pM, pW, y);
           [['[♥] CUTE VIBES', '100%'], ['[♥] BESTIE ENERGY', 'EXTRA'], ['[♥] SWEET MEMORY', 'FREE']].forEach(r => {
-            y += 30; h.drawTxt(r[0], '700 {S}px ' + mono, 18, 'left', pM, y); h.drawTxt(r[1], '700 {S}px ' + mono, 18, 'right', W - pM, y);
+            y += 30; h.drawTxt(r[0], '700 {S}px ' + mono, 18, 'left', pM, y, null, pW * 0.66); h.drawTxt(r[1], '700 {S}px ' + mono, 18, 'right', W - pM, y, null, pW * 0.3);
           });
           y += 20; h.drawDash(pM, pW, y);
-          if (rNoteU) { y += 28; h.drawTxt(rNoteU, '700 {S}px ' + mono, 16, 'center', W / 2, y); }
+          if (rNoteU) { y += 28; h.drawRaw(rNoteU, '700 {S}px ' + mono, 16, 'center', W / 2, y); }
           y += 18; h.drawBarcode((W - 260) / 2, y, 260, 42, 131);
           y += 60; h.drawTxt('MADE WITH LOVE  ·  ' + dateTxt + '  ·  ' + order, '700 {S}px ' + mono, 14, 'center', W / 2, y);
           return finishCanvas(ctx);
@@ -66551,7 +66706,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           // REC dot + DCIM filename + Battery icon
           ctx.fillStyle = ink;
           ctx.beginPath(); ctx.arc(M + 8, y - 5, 7, 0, Math.PI * 2); ctx.fill();
-          h.drawTxt('REC  DCIM_' + order.replace('#', '') + '.JPG', '700 {S}px ' + mono, 16, 'left', M + 22, y);
+          h.drawTxt('REC  DCIM_' + order.replace('#', '') + '.JPG', '700 {S}px ' + mono, 16, 'left', M + 22, y, null, inner - 80);
           // Battery icon on right
           const bx = W - M - 40, by = y - 14;
           ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.strokeRect(bx, by, 34, 16);
@@ -66571,9 +66726,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           y += n * ph + (n - 1) * gap + 24;
           h.drawTxt('ISO 400   F/2.8   1/125s   AUTO', '700 {S}px ' + mono, 15, 'center', W / 2, y);
           y += 14; h.drawRule(M, W - M, y, 1.5);
-          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.1; h.drawTxt(ln, '700 {S}px ' + mono, nameFit.fs, 'center', W / 2, y); });
-          if (kick) { y += 24; h.drawTxt(kick, '700 {S}px ' + mono, 15, 'center', W / 2, y); }
-          if (rNoteU) { y += 26; h.drawTxt(rNoteU, '700 {S}px ' + mono, 15, 'center', W / 2, y); }
+          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.1; h.drawRaw(ln, '700 {S}px ' + mono, nameFit.fs, 'center', W / 2, y); });
+          if (kick) { y += 24; h.drawRaw(kick, '700 {S}px ' + mono, 15, 'center', W / 2, y); }
+          if (rNoteU) { y += 26; h.drawRaw(rNoteU, '700 {S}px ' + mono, 15, 'center', W / 2, y); }
           y += 16; h.drawBarcode((W - 260) / 2, y, 260, 38, 149);
           y += 56; h.drawTxt(dateTxt + '  ' + timeTxt + '  //  FLASH ON', '700 {S}px ' + mono, 14, 'center', W / 2, y);
           return finishCanvas(ctx);
@@ -66601,8 +66756,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           });
           ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(rx, ry + 1, 4.5, 0, Math.PI * 2); ctx.fill();
           let y = 102;
-          if (kick) { h.drawTxt(kick, '700 {S}px ' + mono, 15, 'center', W / 2, y); y += 10; }
-          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.06; h.drawTxt(ln, '700 {S}px ' + serif, nameFit.fs, 'center', W / 2, y); });
+          if (kick) { h.drawRaw(kick, '700 {S}px ' + mono, 15, 'center', W / 2, y); y += 10; }
+          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.06; h.drawRaw(ln, '700 {S}px ' + serif, nameFit.fs, 'center', W / 2, y); });
           y += 22;
           for (let i = 0; i < n; i++) {
             const py = y + i * (ph + gap);
@@ -66614,7 +66769,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           h.drawHeart(W / 2 + 22, y - 6, 7, true);
           y += 24;
           h.drawTxt('SEALED WITH A KISS  ·  ' + dateTxt, '700 {S}px ' + mono, 14, 'center', W / 2, y);
-          if (rNoteU) { y += 26; h.drawTxt(rNoteU, '700 {S}px ' + mono, 15, 'center', W / 2, y); }
+          if (rNoteU) { y += 26; h.drawRaw(rNoteU, '700 {S}px ' + mono, 15, 'center', W / 2, y); }
           y += 16; h.drawBarcode((W - 240) / 2, y, 240, 38, 163);
           y += 56; h.drawTxt('XOXO  ·  ' + order, '700 {S}px ' + mono, 14, 'center', W / 2, y);
           return finishCanvas(ctx);
@@ -66631,12 +66786,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const H = Math.round(headH + n * ph + (n - 1) * gap + 216 + rNoteH + 28);
           const ctx = initCanvas(H), h = makeHelpers(ctx);
           let y = 44;
-          h.drawTxt('ORDER NO. ' + order.replace('#', ''), '700 {S}px ' + mono, 15, 'left', M, y);
-          h.drawTxt(timeTxt, '700 {S}px ' + mono, 15, 'right', W - M, y);
+          h.drawTxt('ORDER NO. ' + order.replace('#', ''), '700 {S}px ' + mono, 15, 'left', M, y, null, inner * 0.7);
+          h.drawTxt(timeTxt, '700 {S}px ' + mono, 15, 'right', W - M, y, null, inner * 0.28);
           y += 14; h.drawRule(M, W - M, y, 2);
-          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.05; h.drawTxt(ln, '700 {S}px ' + serif, nameFit.fs, 'center', W / 2, y); });
+          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.05; h.drawRaw(ln, '700 {S}px ' + serif, nameFit.fs, 'center', W / 2, y); });
           y += 24;
-          h.drawTxt((kick || 'ARTISAN PHOTO BAR') + '  ·  ' + dateTxt, '700 {S}px ' + mono, 14, 'center', W / 2, y);
+          h.drawTxt((kick ? '{line}' : 'ARTISAN PHOTO BAR') + '  ·  ' + dateTxt, '700 {S}px ' + mono, 14, 'center', W / 2, y);
           y += 18;
           for (let i = 0; i < n; i++) {
             const py = y + i * (ph + gap);
@@ -66645,10 +66800,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           y += n * ph + (n - 1) * gap + 26;
           h.drawRule(M, W - M, y, 1.5);
           [['[✓] GOOD MOOD', 'ICED'], ['[✓] SWEETNESS', '100%'], ['[✓] EXTRA SNAP', 'KEEP']].forEach(r => {
-            y += 30; h.drawTxt(r[0], '700 {S}px ' + mono, 18, 'left', M, y); h.drawTxt(r[1], '700 {S}px ' + mono, 18, 'right', W - M, y);
+            y += 30; h.drawTxt(r[0], '700 {S}px ' + mono, 18, 'left', M, y, null, inner * 0.66); h.drawTxt(r[1], '700 {S}px ' + mono, 18, 'right', W - M, y, null, inner * 0.3);
           });
           y += 18; h.drawRule(M, W - M, y, 1.5);
-          if (rNoteU) { y += 26; h.drawTxt(rNoteU, '700 {S}px ' + mono, 15, 'center', W / 2, y); }
+          if (rNoteU) { y += 26; h.drawRaw(rNoteU, '700 {S}px ' + mono, 15, 'center', W / 2, y); }
           y += 18; h.drawBarcode((W - 260) / 2, y, 260, 42, 179);
           y += 60; h.drawTxt('FRESHLY PRINTED  ·  ENJOY', '700 {S}px ' + mono, 14, 'center', W / 2, y);
           return finishCanvas(ctx);
@@ -66667,12 +66822,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const H = Math.round(headH + 30 + 40 + 30 + n * ph + (n - 1) * gap + 30 + 3 * 36 + 30 + 50 + 30 + 76 + 34 + 30 + 46 + rNoteH + 32 + 44);
         const ctx = initCanvas(H), h = makeHelpers(ctx);
         let y = 40;
-        const text = (t, size, weight, align, yy, x2) => { ctx.fillStyle = ink; ctx.font = (weight || 400) + ' ' + size + 'px ' + mono; ctx.textAlign = align || 'center'; ctx.fillText(t, align === 'left' ? M : align === 'right' ? W - M : (x2 || W / 2), yy); };
-        const lr = (l, r, size, weight, yy) => { text(l, size, weight, 'left', yy); text(r, size, weight, 'right', yy); };
+        const text = (t, size, weight, align, yy, x2, maxW) => h.drawRaw(t, (weight || 400) + ' {S}px ' + mono, size, align, align === 'left' ? M : align === 'right' ? W - M : (x2 || W / 2), yy, null, maxW);
+        const lr = (l, r, size, weight, yy) => { text(rtText(l), size, weight, 'left', yy, 0, inner * 0.58); text(rtText(r), size, weight, 'right', yy, 0, inner * 0.4); };
         lines.forEach(l => { y += fs; text(l, fs, 700, 'center', y); y += fs * 0.1; });
         if (kick) { y += 34; text(kick, 22, 700, 'center', y); }
-        y += 40; text('* * *  PHOTO BOOTH  * * *', 22, 700, 'center', y);
-        y += 34; text(dateTxt, 22, 400, 'center', y);
+        y += 40; text(rtText('* * *  PHOTO BOOTH  * * *'), 22, 700, 'center', y);
+        y += 34; text(rtText(dateTxt), 22, 400, 'center', y);
         y += 30; h.drawDash(M, inner, y);
         y += 40; lr('ORDER ' + order, timeTxt, 24, 700, y);
         y += 30; h.drawDash(M, inner, y);
@@ -66689,10 +66844,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         y += 30; h.drawDash(M, inner, y);
         y += 18;
         h.drawBarcode(M + 40, y, inner - 80, 76, 0);
-        y += 76 + 34; text(order.replace('#', '') + ' ' + dateTxt.replace(/\D/g, ''), 20, 400, 'center', y);
-        y += 46; text('THANK YOU!', 34, 700, 'center', y);
+        y += 76 + 34; text(rtText('{num} {datenum}'), 20, 400, 'center', y);
+        y += 46; text(rtText('THANK YOU!'), 34, 700, 'center', y);
         if (rNoteU) { y += 34; text(rNoteU, 20, 700, 'center', y); }
-        y += 32; text('PLEASE COME AGAIN', 20, 400, 'center', y);
+        y += 32; text(rtText('PLEASE COME AGAIN'), 20, 400, 'center', y);
         return finishCanvas(ctx);
       }
 
@@ -66709,6 +66864,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
         receiptStyleSelect.addEventListener('change', function () {
           receiptStyle = RECEIPT_STYLES.some(function (x) { return x[0] === receiptStyleSelect.value; }) ? receiptStyleSelect.value : 'classic';
+          rtRefreshUI();
           _decorBaseEpoch++;
           redrawAll();
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
@@ -66730,6 +66886,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
       }
       TITLE_STYLES.forEach(function (s) { var o = document.createElement('option'); o.value = s[0]; o.textContent = s[1]; titleStyleSelect.appendChild(o); });
+      // Does this look print the small line? kind: 'receipt' | 'news' | anything else (then the title style decides)
+      function titleNeedsLine(kind) {
+        return kind === 'receipt' || kind === 'news' || ['wedding', 'turns', 'blocks', 'bignum', 'minimal', 'editorial', 'filmframe', 'retroscript', 'goldnum'].indexOf(titleStyle) >= 0;
+      }
       function refreshTitleUI() {
         titleStyleSelect.value = titleStyle;
         kickerInput.value = kickerText;
@@ -66737,12 +66897,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (receiptStyleRow) receiptStyleRow.style.display = isRcLay ? '' : 'none';
         if (receiptStyleSelect) receiptStyleSelect.value = receiptStyle;
         var cdRow = document.getElementById('colourDigitalRow'), cdTg = document.getElementById('colourDigitalToggle');
-        if (cdRow) cdRow.style.display = (isRcLay && !layoutDef().color) ? '' : 'none';
+        if (cdRow) cdRow.style.display = (isRcLay && !layoutDef().color) ? 'flex' : 'none';
         try { if (cdTg) cdTg.checked = !!(printPrefs && printPrefs.colourDigital); } catch (e) { }   // printPrefs is a let further down
         var isNpLay = typeof layoutDef === 'function' && layoutDef() && layoutDef().kind === 'news';
-        var needsKick = isNpLay || isRcLay || titleStyle === 'wedding' || titleStyle === 'turns' || titleStyle === 'blocks' || titleStyle === 'bignum' || titleStyle === 'minimal' || titleStyle === 'editorial' || titleStyle === 'filmframe' || titleStyle === 'retroscript' || titleStyle === 'goldnum';
+        var needsKick = titleNeedsLine(isNpLay ? 'news' : isRcLay ? 'receipt' : '');
         document.getElementById('kickerRow').style.display = needsKick ? '' : 'none';
         refreshNewsFields(isNpLay);
+        rtRefreshUI();
         kickerInput.placeholder = isNpLay ? 'Headline, e.g. THE PARTY OF THE YEAR' : isRcLay ? 'e.g. LIVE SESSION · STEREO' : ({ wedding: 'e.g. THE WEDDING OF', turns: 'e.g. TURNS ONE', blocks: 'e.g. TURNS ONE', bignum: 'e.g. 18', minimal: 'e.g. STUDIO 4-CUT', editorial: 'e.g. THE ARCHIVE', filmframe: 'e.g. ISO 400 · ROLL 01', retroscript: 'e.g. We just got married!', goldnum: 'e.g. 30 BIRTHDAY' }[titleStyle] || '');
         markStyleTiles();
       }
@@ -66763,6 +66924,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       titleStyleSelect.addEventListener('change', function () { titleStyle = titleStyleSelect.value; refreshTitleUI(); redrawAll(); });
       kickerInput.addEventListener('input', function () { kickerText = kickerInput.value.slice(0, 40); scheduleTextPreviewRedraw(); });
+      kickerInput.addEventListener('change', function () { rtRefreshUI(); });       // a small line replaces one of the receipt's own words
+      rtInit();
       function validArt(a) { return Array.isArray(a) ? a.filter(function (k) { return ART_KEYS.indexOf(k) >= 0; }).slice(0, 6) : []; }
       function validArtPal(p) {
         var out = {};
@@ -108558,7 +108721,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // ---- Guests choose the layout & multi-design guest lineup ----
       var GUEST_SLOT_KEYS = ['themeId', 'backdropPreset', 'backdropColor', 'elementsChoice', 'accent', 'frameColorChoice', 'photoPlacement', 'cropFocus',
         'textColor', 'font', 'dateFont', 'titleSize', 'titleBg', 'titleBgColor', 'outline', 'outlineColor', 'shadow',
-        'filter', 'softSkin', 'dateStamp', 'overlay', 'logo', 'decor', 'myProps', 'titleStyle', 'receiptStyle', 'receiptNote', 'kicker', 'upper', 'art', 'artPal', 'label', 'dateOn', 'date'];
+        'filter', 'softSkin', 'dateStamp', 'overlay', 'logo', 'decor', 'myProps', 'titleStyle', 'receiptStyle', 'receiptNote', 'receiptTexts', 'kicker', 'upper', 'art', 'artPal', 'label', 'dateOn', 'date'];
       var MAX_GUEST_DESIGNS = 24;
       var guestDesigns = [];
       var activeDesignIdx = 0;
@@ -116305,7 +116468,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           myProps: myProps.slice(),
           frames: framesSnapshot().frames, activeFrame: activeFrameId, sheet: framesSnapshot().sheet, sheetPresets: framesSnapshot().sheetPresets, activeSheetPresetId: activeSheetPresetId, sfDone: startFrameDone, slDone: startLogoDone,
           frameMode: frameMode, chooseIds: chooseList(), sheetSize: sheetSize,
-          titleStyle: titleStyle, receiptStyle: receiptStyle, kicker: kickerText, receiptNote: receiptCustomNote, upper: titleUpper, art: themeArt.slice(), artPal: Object.assign({}, artPal),
+          titleStyle: titleStyle, receiptStyle: receiptStyle, kicker: kickerText, receiptNote: receiptCustomNote, receiptTexts: rtClean(receiptTexts), upper: titleUpper, art: themeArt.slice(), artPal: Object.assign({}, artPal),
           printPrefs: Object.assign({}, printPrefs),
           guestbook: cleanGbPrefs(gbPrefs),
           printerProfiles: (window._pfExport ? window._pfExport() : null),
@@ -117065,6 +117228,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           kickerText = typeof s.kicker === 'string' ? s.kicker.slice(0, 40) : '';
           receiptCustomNote = typeof s.receiptNote === 'string' ? s.receiptNote.slice(0, 45) : '';
           if (receiptNoteInput) receiptNoteInput.value = receiptCustomNote;
+          receiptTexts = rtClean(s.receiptTexts);
           titleUpper = !!s.upper; themeArt = validArt(s.art); artPal = validArtPal(s.artPal);
           refreshTitleUI();
           if (!(skipHeavyUi && opts && opts.skipDesignSync)) {
@@ -118543,9 +118707,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function withThemeState(t, fn) {
         var saved = [backdropPreset, backdropColor, elementsChoice, frameColorChoice, textColor, currentFont, currentDateFont,
           titleBgEnabled, titleBgColor, useOutline, outlineColor, useShadow, labelInput.value, accent, overlay, logo, decor,
-          titleStyle, kickerText, titleUpper, themeArt, artPal, receiptStyle];
+          titleStyle, kickerText, titleUpper, themeArt, artPal, receiptStyle, receiptTexts];
         titleStyle = t.titleStyle || 'classic'; kickerText = t.kicker || ''; titleUpper = !!t.upper; themeArt = t.art || []; artPal = t.artPal || {};
-        receiptStyle = t.receiptStyle || 'classic';
+        receiptStyle = t.receiptStyle || 'classic'; receiptTexts = {};
         backdropPreset = t.preset; backdropColor = t.color || null; elementsChoice = t.elements || 'auto';
         accent = t.accent || 'gold'; overlay = null; logo = null; decor = [];
         frameColorChoice = t.frame || 'auto'; textColor = t.text; currentFont = t.font; currentDateFont = t.dateFont || t.font;
@@ -118558,7 +118722,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           textColor = saved[4]; currentFont = saved[5]; currentDateFont = saved[6]; titleBgEnabled = saved[7];
           titleBgColor = saved[8]; useOutline = saved[9]; outlineColor = saved[10]; useShadow = saved[11]; labelInput.value = saved[12];
           accent = saved[13]; overlay = saved[14]; logo = saved[15]; decor = saved[16];
-          titleStyle = saved[17]; kickerText = saved[18]; titleUpper = saved[19]; themeArt = saved[20]; artPal = saved[21]; receiptStyle = saved[22];
+          titleStyle = saved[17]; kickerText = saved[18]; titleUpper = saved[19]; themeArt = saved[20]; artPal = saved[21]; receiptStyle = saved[22]; receiptTexts = saved[23];
         }
       }
       function drawThemeThumb(canvas, t) {
@@ -118787,11 +118951,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           pk.addEventListener('click', function (e) { e.stopPropagation(); toggleThemeInLineup(t); });
           var n = document.createElement('span'); n.className = 'tn'; n.textContent = t.name;
           var c = document.createElement('span'); c.className = 'tc'; c.textContent = t.cats[0];
+          var pen = document.createElement('span'); pen.className = 'theme-edit'; pen.setAttribute('role', 'button');
+          pen.setAttribute('aria-label', 'Edit the text of ' + t.name); pen.textContent = '\u270f\ufe0f Edit text';
+          pen.addEventListener('click', function (e) { e.stopPropagation(); openDesignText(t); });
           if (t.mine) {
             var im = document.createElement('img'); im.alt = ''; im.src = t.thumb || '';
             var del = document.createElement('span'); del.className = 'theme-del'; del.textContent = '\u00d7'; del.title = 'Delete this theme';
             del.addEventListener('click', function (e) { e.stopPropagation(); deleteMyTheme(t); });
-            b.append(im, pk, n, c, del);
+            b.append(im, pk, n, c, pen, del);
             b.addEventListener('click', function () {
               if (themeMultiMode || guestDesigns.length >= 2) { toggleThemeInLineup(t); return; }
               applyMyTheme(t);
@@ -118799,7 +118966,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           } else {
             // Keep backing store 0x0 until IntersectionObserver scrolls this card into view (CSS aspect-ratio:2/3 reserves the box).
             var cv = document.createElement('canvas'); cv.width = 0; cv.height = 0;
-            b.append(cv, pk, n, c);
+            b.append(cv, pk, n, c, pen);
             b.addEventListener('click', function () {
               if (themeMultiMode || guestDesigns.length >= 2) { toggleThemeInLineup(t); return; }
               openTemplatePreview(t);
@@ -120912,7 +121079,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // ---- My themes (save the current design and reuse it) ----
       var DESIGN_KEYS = ['backdropPreset', 'backdropColor', 'elementsChoice', 'accent', 'frameColorChoice', 'photoPlacement', 'cropFocus',
         'textColor', 'font', 'dateFont', 'titleSize', 'titleBg', 'titleBgColor', 'outline', 'outlineColor', 'shadow',
-        'filter', 'softSkin', 'dateStamp', 'overlay', 'logo', 'decor', 'myProps', 'titleStyle', 'receiptStyle', 'kicker', 'upper', 'art', 'artPal'];
+        'filter', 'softSkin', 'dateStamp', 'overlay', 'logo', 'decor', 'myProps', 'titleStyle', 'receiptStyle', 'receiptTexts', 'kicker', 'upper', 'art', 'artPal'];
       var themeTomb = {};
       function myThemesKey() { return 'pb_mythemes:device'; }
       function myThemesDelKey() { return 'pb_mythemes_del:device'; }
@@ -129325,8 +129492,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var tplModal = document.createElement('div');
       tplModal.className = 'tpl-modal'; tplModal.hidden = true;
       tplModal.setAttribute('role', 'dialog'); tplModal.setAttribute('aria-modal', 'true'); tplModal.setAttribute('aria-label', 'Design preview');
-      tplModal.innerHTML = '<div class="tpl-card"><canvas id="tplCanvas"></canvas><p class="tpl-name" id="tplName"></p><p class="tpl-cats" id="tplCats"></p>' +
+      tplModal.innerHTML = '<div class="tpl-card"><div class="tpl-view" id="tplView"><canvas id="tplCanvas"></canvas></div>' +
+        '<p class="tpl-cap" id="tplCap" hidden>This is the guest\u2019s QR copy. The print stays black &amp; white.</p>' +
+        '<p class="tpl-name" id="tplName"></p><p class="tpl-cats" id="tplCats"></p>' +
         '<div class="tpl-lay" id="tplLay" hidden><p id="tplLayText"></p><div class="chip-row" id="tplLayChips"></div></div>' +
+        '<label class="opt-card" id="tplColourRow" hidden><input type="checkbox" id="tplColour"><span><b>\ud83c\udfa8 Colour photo for the guest\u2019s QR copy</b><small>The receipt still prints in black &amp; white.</small></span></label>' +
+        '<button type="button" class="action-btn" id="tplEditBtn">\u270f\ufe0f Edit text</button>' +
+        '<div class="tpl-form" id="tplForm" hidden>' +
+        '<label id="tplFNameRow"><span>Name on the photo</span><input type="text" class="label-input" id="tplFName" maxlength="60"></label>' +
+        '<label id="tplFLineRow"><span>Small line</span><input type="text" class="label-input" id="tplFLine" maxlength="40"></label>' +
+        '<label id="tplFNoteRow"><span>Note or @handle</span><input type="text" class="label-input" id="tplFNote" maxlength="45" placeholder="e.g. @yourbooth"></label>' +
+        '<label id="tplFDateRow"><span>Date</span><input type="date" class="label-input" id="tplFDate"></label>' +
+        '<div id="tplWordsBox"><p class="sub-label">Words in this design</p><p class="panel-hint" id="tplWordsHelp"></p><div id="tplWords"></div>' +
+        '<button type="button" class="link-btn" id="tplWordsReset" hidden>Bring back the original words</button></div></div>' +
         '<div class="tpl-btns"><button type="button" class="action-btn" id="tplCancel">Cancel</button><button type="button" class="action-btn" id="tplAdd">+ Add for guests</button><button type="button" class="action-btn primary" id="tplUse">Use this design</button></div></div>';
       document.body.appendChild(tplModal);
       var tplPending = null, tplLayKey = null;
@@ -129345,38 +129523,25 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             : ('Your layout is ' + layoutName(setupLayout) + ', which keeps its own look, so ready designs don\u2019t change it. Pick a design and it offers to switch to a built-in layout.');
         }
       }
-      function drawTemplatePreview(t) {
-        var lk = tplLayKey || currentLayout;
-        var big = document.createElement('canvas');
-        try {
-          withThemeState(t, function () { composeCanvas(lk, big, buildPlaceholderShots(360, shotsNeeded(lk))); });
-          var cv = document.getElementById('tplCanvas'), sc = Math.min(1, 900 / Math.max(big.width, big.height));
-          cv.width = Math.round(big.width * sc); cv.height = Math.round(big.height * sc);
-          var x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(big, 0, 0, cv.width, cv.height);
-        } finally {
-          if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(big);
-          else { big.width = 0; big.height = 0; }
-        }
-      }
-      function openTemplatePreview(t) {
+      /*@include ui/design-preview-text.js*/
+      function openTemplatePreview(t, mode) {
+        mode = mode || 'pick';
         tplPending = t;
+        tplEd = tplEdNew(t, mode);
         var mine = setupLayout, design = t.layout && LAYOUT_DEFS[t.layout] ? t.layout : null;
         var isRcTheme = !!(t.receiptStyle || (design && LAYOUT_DEFS[design] && LAYOUT_DEFS[design].kind === 'receipt'));
         var mineIsRc = !!(LAYOUT_DEFS[mine] && LAYOUT_DEFS[mine].kind === 'receipt');
         var row = document.getElementById('tplLay'), chips = document.getElementById('tplLayChips'), txt = document.getElementById('tplLayText');
         var opts = null;
-        if (isRcTheme) {
-          if (mineIsRc && design && design !== mine) {
-            txt.textContent = 'This receipt design uses ' + layoutName(design) + ', and also works with ' + layoutName(mine) + '.';
-            opts = [[design, 'Use ' + layoutName(design)], [mine, 'Keep my ' + layoutName(mine)]];
-            tplLayKey = design;
-          } else if (!mineIsRc) {
-            var rcTarget = design || 'receipt1';
-            txt.textContent = 'This is a receipt design. Switch to ' + layoutName(rcTarget) + ' to use it.';
-            opts = [[rcTarget, 'Switch to ' + layoutName(rcTarget)]];
-            tplLayKey = rcTarget;
-          } else {
-            tplLayKey = null;
+        if (mode === 'edit') {
+          tplLayKey = null;                                   // the design in use, on the layout in use
+        } else if (isRcTheme) {
+          // A receipt design always brings its own layout; another one can be picked in step 2, Layout.
+          tplLayKey = (design && design !== mine) || !mineIsRc ? (design || 'receipt1') : null;
+          if (tplLayKey) {
+            var bw = Object.keys(LAYOUT_DEFS).filter(function (k) { return LAYOUT_DEFS[k].twin === tplLayKey; })[0];
+            opts = [];
+            txt.textContent = 'Uses the ' + layoutName(tplLayKey) + ' layout.' + (bw ? ' It prints in colour. For a black & white thermal print, pick ' + layoutName(bw) + ' in step 2, Layout.' : '');
           }
         } else if (design && LAYOUT_DEFS[design].kind === 'news') {
           if (LAYOUT_DEFS[mine] && LAYOUT_DEFS[mine].kind === 'news' && design !== mine) {
@@ -129404,14 +129569,21 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (o[0] === tplLayKey ? ' active' : ''); b.dataset.k = o[0]; b.textContent = o[1];
           chips.appendChild(b);
         });
+        chips.hidden = !(opts && opts.length);
+        document.getElementById('tplColourRow').hidden = !tplIsBwReceipt();
+        document.getElementById('tplColour').checked = tplEd.colour;
+        document.getElementById('tplAdd').hidden = mode === 'edit';
+        document.getElementById('tplUse').textContent = mode === 'edit' ? 'Save' : 'Use this design';
+        tplForm(false);
         drawTemplatePreview(t);
+        document.getElementById('tplView').scrollTop = 0; tplModal.firstChild.scrollTop = 0;
         document.getElementById('tplName').textContent = t.name;
         document.getElementById('tplCats').textContent = (t.cats || []).join(' · ');
         tplModal.hidden = false;
-        document.getElementById('tplUse').focus();
+        document.getElementById('tplUse').focus({ preventScroll: true });
       }
       function closeTemplatePreview() {
-        tplModal.hidden = true; tplPending = null;
+        tplModal.hidden = true; tplPending = null; tplEd = null; clearTimeout(tplDrawTimer);
         var cv = document.getElementById('tplCanvas');
         if (cv && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(cv);
       }
@@ -129419,20 +129591,32 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var b = e.target.closest('[data-k]'); if (!b || !tplPending) return;
         tplLayKey = b.dataset.k;
         [].forEach.call(this.children, function (c) { c.classList.toggle('active', c === b); });
-        drawTemplatePreview(tplPending);
+        if (!document.getElementById('tplForm').hidden) tplForm(true); else drawTemplatePreview(tplPending);
       });
       document.getElementById('tplCancel').addEventListener('click', closeTemplatePreview);
-      tplModal.addEventListener('click', function (e) { if (e.target === tplModal) closeTemplatePreview(); });
+      tplModal.addEventListener('click', function (e) { if (e.target === tplModal && !(tplEd && tplEd.dirty)) closeTemplatePreview(); });       // a stray tap never loses typed text
+      tplBind();
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !tplModal.hidden) closeTemplatePreview(); });
       document.getElementById('tplAdd').addEventListener('click', function () {
-        var t = tplPending; closeTemplatePreview();
+        var t = tplPending, ed = tplEd; closeTemplatePreview();
         if (!t) return;
-        toggleThemeInLineup(t, true);
+        toggleThemeInLineup(t, true).then(function () {
+          if (!ed || !ed.dirty || themeId !== t.id) return;
+          tplCommit(ed); syncActiveDesignSlot(); scheduleSetupSave();
+        });
       });
       document.getElementById('tplUse').addEventListener('click', function () {
-        var t = tplPending, lay = tplLayKey; closeTemplatePreview();
+        var t = tplPending, lay = tplLayKey, ed = tplEd; closeTemplatePreview();
         if (!t) return;
+        if (ed && ed.mode === 'edit') {                        // the pencil: only the texts change, the look stays
+          tplCommit(ed);
+          if (Array.isArray(guestDesigns) && guestDesigns[activeDesignIdx]) syncActiveDesignSlot();
+          scheduleSetupSave();
+          showToast('Text saved.', 1800);
+          return;
+        }
         applyTheme(t, { quiet: true, layout: lay || null });
+        if (ed && ed.dirty) tplCommit(ed);
         if (typeof ensureGuestDesigns === 'function') ensureGuestDesigns();
         if (Array.isArray(guestDesigns) && guestDesigns[activeDesignIdx]) {
           if (!guestDesigns[activeDesignIdx].customNamed && t.name) guestDesigns[activeDesignIdx].name = t.name;

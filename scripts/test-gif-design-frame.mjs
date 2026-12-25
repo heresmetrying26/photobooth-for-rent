@@ -82,7 +82,7 @@ function makeEnv(over) {
     backdropPreset: 'christmas', backdropColor: '#aa0000', elementsChoice: 'auto', frameColorChoice: '#222222', textColor: '#ffffff',
     currentFont: 'Cinzel', currentDateFont: 'Cinzel', titleBgEnabled: false, titleBgColor: '#ffffff', useOutline: true, outlineColor: '#000000',
     useShadow: true, labelInput: { value: 'CZ Click Event' }, accent: 'gold', logo: { id: 'logo1' }, decor: [{ id: 'd1' }],
-    titleStyle: 'filmframe', kickerText: 'CHRISTMAS', titleUpper: true, themeArt: ['holly'], artPal: { line: '#fff' }, receiptStyle: 'classic',
+    titleStyle: 'filmframe', kickerText: 'CHRISTMAS', titleUpper: true, themeArt: ['holly'], artPal: { line: '#fff' }, receiptStyle: 'classic', receiptTexts: {},
     guestDesigns: [], guestPickOn: false,
     LAYOUT_DEFS: {
       solo: { name: 'Solo', shots: 1, kind: 'sheet' },
@@ -335,7 +335,7 @@ async function soloRun(env, src) {
     };
     sb.window = sb;
     const c = vm.createContext(sb);
-    vm.runInContext('const RECEIPT_W = 576, RECEIPT_DPI = 203;\n' + styleList + '\n' + receiptFn, c);
+    vm.runInContext('const RECEIPT_W = 576, RECEIPT_DPI = 203;\n' + styleList + '\n' + readFileSync(new URL('../protected/src/ui/design-words.js', import.meta.url), 'utf8') + '\n' + receiptFn, c);
     return { c, sb };
   }
   function photoSize(style, key, shape) {

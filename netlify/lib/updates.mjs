@@ -551,6 +551,18 @@ export const NOTES = [
     ]
   },
   {
+    date: '2026-12-25', title: 'Edit text on every design, and an easier way to give guests a colour copy', for: ['website', 'android', 'ipad'],
+    items: [
+      '✏️ New: Edit text. In Setup, Design, tap a design, then Edit text. Change the name, small line and date, and watch the picture change while you type.',
+      '🧾 On receipt designs you can change every word, like EXTRA EDITION, MEMORIES FOR KEEPS or THANK YOU!. Clear a box to leave that text off the print.',
+      '📰 On newspaper designs you can change every word too: the headline, the small stories, the column titles and the picture caption. Write your own story about the celebrant.',
+      '🖊️ The design you are using now has an Edit text button on its card, so you can fix a word in seconds. Bring back the original words undoes everything.',
+      '🎨 Colour photo for the guest’s QR copy moved. It is now in the design preview and in step 2, Layout. Your receipt still prints in black and white, and guests get a colour photo.',
+      '👆 Simpler: a receipt design now uses its own layout. You no longer have to choose between Use and Keep. To use another layout, pick it in step 2, Layout.',
+      '🔢 New: Start again at #0001, in Setup, Design, Aa Text. The number on the print starts over. Your saved photos keep their own count, so nothing is replaced.'
+    ]
+  },
+  {
     date: '2026-12-24', title: '360 Arm Cam 1.0.21 for Android: slow motion you can really see', for: ['android'],
     items: [
       '🐢 Fixed: a video set to Slow-Mo could look like normal speed. The slow part is now longer and always plays at its full slow speed, with a GoPro and with the tablet\u2019s own camera.',

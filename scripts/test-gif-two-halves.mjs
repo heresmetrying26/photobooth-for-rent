@@ -93,7 +93,7 @@ function makeEnv(over, stripY) {
     backdropPreset: 'none', backdropColor: '#ffffff', elementsChoice: 'auto', frameColorChoice: '#ffffff', textColor: '#000000',
     currentFont: 'Inter', currentDateFont: 'Inter', titleBgEnabled: false, titleBgColor: '#ffffff', useOutline: false, outlineColor: '#000000',
     useShadow: false, labelInput: { value: 'Event' }, accent: 'gold', logo: null, decor: [],
-    titleStyle: 'classic', kickerText: '', titleUpper: false, themeArt: [], artPal: {}, receiptStyle: 'classic',
+    titleStyle: 'classic', kickerText: '', titleUpper: false, themeArt: [], artPal: {}, receiptStyle: 'classic', receiptTexts: {},
     guestDesigns: [], guestPickOn: false,
     LAYOUT_DEFS: {
       solo: { name: 'Solo', shots: 1, kind: 'sheet' },

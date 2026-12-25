@@ -17,6 +17,19 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Also ships:** Android gets the 360 slow-motion plan of 360 Arm Cam 1.0.21 (`SpinRenderer.kt`). iPad 1.1.128 has no `ios-v1.1.128` tag, so 1.1.129 is the first iPad release with the 360 Online mode.
 - **Website first:** `asset-have` must be live before the apps are released (an app that gets "Unknown action" falls back to sending everything after a code change).
 
+## 2026-12-25 - Edit text on every design, colour QR copy easier to find, printed number can start again (Website; Android / iPad pages rebuilt, no app release; the Laptop app gets it with its next release)
+
+- **Ask (client, Messenger, Daily Gazette receipt):** how to reset `#0007`, and can `EXTRA EDITION` and the `MEMORIES FOR KEEPS` footer be changed. **Owner:** every text of the receipt and coloured designs, from the design itself; remove "Keep my Receipt Solo"; the colour digital copy was hard to find in Aa Text.
+- **How:** `protected/src/ui/design-words.js`. Receipts: `makeHelpers.drawTxt` in `composeReceipt` looks every text up with `rtText()`; `drawRaw` is for the event name, small line, note and photo labels. Newspapers: `npText`, `npFitLine`, `npHead`, `npSpaced` and `npColumn` do the same through `npSay()`; `npOwn` holds what the renter typed in the normal fields. A text is turned into a template (`VOL. 01 · {no}`), which is also its key. A word used twice gets `~2`, `~3`. Stories are `story1` ..; `{story}` is the ready-made one, which changes with the photo number.
+- **Edit boxes:** `rtFields()` runs the design once with `rtLog` set (nothing is painted) and lists what it asked for, so a new design gets its boxes by itself. Give `maxW` when a text shares its line or sits in a box.
+- **Photo designs (strips, 4R, 6x4):** all 252 were drawn and logged. Their only words are the name, small line and date; the exceptions are artwork: `REC` in the viewfinder designs (editable) and the film frame numbers (not editable).
+- **Design preview:** `protected/src/ui/design-preview-text.js`. `tplEd` holds what was typed until Use / Add / Save. `rtMark()` records where each text landed, so the picture scrolls to the box being edited. The pencil on a card (`openDesignText`) edits the design in use, or its slot in the guest line-up, and leaves colours alone.
+- **Receipt designs** always bring their own layout now; the Use / Keep pair stays for newspapers and photo designs. `colourDigitalRow` moved from Aa Text to step 2, Layout, and is also in the preview (`tplColour`).
+- **Saved as** `receiptTexts` = `{ design words id: { template: text } }` in the setup, guest design slots and My themes; cleaned by `rtClean`. Built-in design pictures always show the original words.
+- **Too long:** only an edited text is drawn smaller to fit.
+- **Printed number:** `printedNo()` = session number minus `photoBoothDrive:<folder>:printNoFrom` (this device only). Used by receipts, newspapers, frame `{no}` fields and the numbered cards. File names, QR codes and barcodes still use `sessionNumber`. The Setup preview of a receipt or newspaper now shows the number of the next print.
+- **Checked** in Chrome, before and after with no edits: 1,344 receipt and 780 newspaper pictures, every pixel the same. Long text in every box of all 26 receipt and 51 newspaper designs: no overlap. The preview, pencil, guest line-up and layout step on a phone-size screen. `scripts/test-design-words.mjs`. NOT checked: a real printer, a tablet, an iPad.
+
 ## 2026-12-25 - Layout choices size, with a live preview (unreleased; tested in Chrome only, NOT on a real tablet, iPad or guest monitor)
 
 - **Asked for:** a button to make the cards on "Choose your layout" / "Choose your design" bigger, with the result in sight. Until now only "Session screens size" did it (title and buttons too), and at 150% and more on a landscape screen it cut off the names under the pictures.

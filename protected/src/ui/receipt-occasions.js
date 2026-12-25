@@ -71,37 +71,47 @@
       function composeOccasionReceipt(style, E) {
         var W = E.W, n = E.n, D = roOccasion(), ink = E.ink, mono = E.mono, sans = E.sans, display = E.display, serif = E.serif;
         var M = 30, inner = W - 2 * M, cx = W / 2;
-        var kick = E.kick || D.tag;
+        // The renter can change any of these words (ui/design-words.js). Texts are looked up here, while the blocks are listed, so the
+        // paper is cut to fit the new words. tag stands for the small line inside a longer text; raw = already looked up, or the renter's own.
+        var tag = E.kick ? '{line}' : D.tag;
         var blocks = [];
         // Every block knows its height, so the paper is cut to the right length before drawing.
-        var add = function (h, draw) { blocks.push({ h: h, draw: draw || function () { } }); };
+        var add = function (h, draw) { blocks.push({ h: h, draw: draw || function () { }, keys: rtPending }); rtPending = []; };        // keys: the texts looked up for this block
         var gap = function (h) { add(h); };
         var text = function (str, font, size, opts) {
           var o = opts || {};
-          add(Math.round(size * 1.38), function (ctx, H, y) { H.drawTxt(str, font, size, o.align || 'center', o.x === undefined ? cx : o.x, y + size, o.color); });
+          if (!o.raw) str = rtText(str);
+          if (!str) return;
+          add(Math.round(size * 1.38), function (ctx, H, y) { H.drawRaw(str, font, size, o.align || 'center', o.x === undefined ? cx : o.x, y + size, o.color); });
         };
-        var fitted = function (str, font, start, min, maxW) {
-          var f = E.fitText(str, font, maxW || inner, start, min, true);
-          f.lines.forEach(function (ln) { text(ln, font, f.fs); });
+        var fitted = function (str, font, start, min, raw) {
+          if (!raw) str = rtText(str);
+          if (!str) return;
+          var maxW = 0, f = E.fitText(str, font, maxW || inner, start, min, true);
+          f.lines.forEach(function (ln) { text(ln, font, f.fs, { raw: true }); });
         };
         var wrapped = function (str, font, size, maxW) {
-          var words = String(str).split(' '), line = '', per = Math.max(10, Math.floor((maxW || inner) / (size * 0.6)));
-          words.forEach(function (wd) { if (line && (line + ' ' + wd).length > per) { text(line, font, size); line = wd; } else line = line ? line + ' ' + wd : wd; });
-          if (line) text(line, font, size);
+          var words = rtText(str).split(' '), line = '', per = Math.max(10, Math.floor((maxW || inner) / (size * 0.6)));
+          words.forEach(function (wd) { if (line && (line + ' ' + wd).length > per) { text(line, font, size, { raw: true }); line = wd; } else line = line ? line + ' ' + wd : wd; });
+          if (line) text(line, font, size, { raw: true });
         };
         var dash = function () { add(28, function (ctx, H, y) { H.drawDash(M, inner, y + 18); }); };
         var rule = function (lw, x1, x2) { add(lw + 12, function (ctx, H, y) { H.drawRule(x1 === undefined ? M : x1, x2 === undefined ? W - M : x2, y + 6 + lw / 2, lw); }); };
-        var row = function (left, right, size, font) {
+        var kickLine = function (size) { text(E.kick || rtText(D.tag), '700 {S}px ' + mono, size, { raw: true }); };
+        var row = function (left, right, size, font, rightRaw) {
+          left = rtText(left); if (!rightRaw) right = rtText(right);
+          if (!left && !right) return;
           add(Math.round(size * 1.5), function (ctx, H, y) {
             var fl = font || '700 {S}px ' + mono;
-            H.drawTxt(left, fl, size, 'left', M, y + size);
-            H.drawTxt(right, fl, size, 'right', W - M, y + size);
+            H.drawRaw(left, fl, size, 'left', M, y + size, null, right ? inner * 0.6 : inner);
+            H.drawRaw(right, fl, size, 'right', W - M, y + size, null, left ? inner * 0.38 : inner);
           });
         };
         var bar = function (str, size) {
+          str = rtText(str);
           add(size + 26, function (ctx, H, y) {
             ctx.fillStyle = ink; ctx.fillRect(M, y + 4, inner, size + 16);
-            H.drawTxt(str, '400 {S}px ' + display, size, 'center', cx, y + size + 7, '#ffffff');
+            H.drawRaw(str, '400 {S}px ' + display, size, 'center', cx, y + size + 7, '#ffffff');
           });
         };
         var orn = function () {
@@ -122,10 +132,12 @@
           if (label) text(label, '700 {S}px ' + mono, 15);
         };
         var checkRow = function (label, done) {
+          label = rtText(label);
+          if (!label) return;
           add(40, function (ctx, H, y) {
             ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.strokeRect(M + 8, y + 7, 24, 24);
             if (done) { ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(M + 12, y + 19); ctx.lineTo(M + 19, y + 27); ctx.lineTo(M + 36, y + 4); ctx.stroke(); }
-            H.drawTxt(label, '700 {S}px ' + mono, 22, 'left', M + 50, y + 27);
+            H.drawRaw(label, '700 {S}px ' + mono, 22, 'left', M + 50, y + 27);
           });
         };
         var sign = function (who) {
@@ -133,16 +145,16 @@
           rule(2, cx - 140, cx + 140);
           text(who, '700 {S}px ' + mono, 15);
         };
-        var note = function () { if (E.rNoteU) { gap(6); text(E.rNoteU, '700 {S}px ' + mono, 16); } };
+        var note = function () { if (E.rNoteU) { gap(6); text(E.rNoteU, '700 {S}px ' + mono, 16, { raw: true }); } };
 
         gap(30);
         if (style === 'occbill') {
           orn();
           fitted(D.shop, '400 {S}px ' + display, 54, 30);
-          text(kick, '700 {S}px ' + mono, 18);
+          kickLine(18);
           text(E.dateTxt + '  ' + E.timeTxt + '  ·  ORDER ' + E.order, '700 {S}px ' + mono, 15);
           dash(); photos(); gap(14);
-          fitted(E.name, '700 {S}px ' + sans, 36, 20);
+          fitted(E.name, '700 {S}px ' + sans, 36, 20, true);
           dash();
           row('ITEM', 'QTY', 18);
           D.bill.forEach(function (r) { row(r[0], r[1], 20); });
@@ -152,17 +164,18 @@
           text(D.thanks, '700 {S}px ' + mono, 17);
           note(); barcode(11, E.order);
         } else if (style === 'occrx') {
+          var rx = [rtText('Rx'), rtText('PRESCRIPTION'), E.kick || rtText(D.tag)];
           add(86, function (ctx, H, y) {
-            H.drawTxt('Rx', '700 {S}px ' + serif, 76, 'left', M, y + 66);
-            H.drawTxt('PRESCRIPTION', '400 {S}px ' + display, 40, 'right', W - M, y + 34);
-            H.drawTxt(kick, '700 {S}px ' + mono, 16, 'right', W - M, y + 64);
+            H.drawRaw(rx[0], '700 {S}px ' + serif, 76, 'left', M, y + 66, null, 150);
+            H.drawRaw(rx[1], '400 {S}px ' + display, 40, 'right', W - M, y + 34, null, inner - 170);
+            H.drawRaw(rx[2], '700 {S}px ' + mono, 16, 'right', W - M, y + 64, null, inner - 170);
           });
           rule(5);
           row('PATIENT', D.rx.patient.toUpperCase(), 17);
           row('DATE', E.dateTxt, 17);
           rule(2);
           gap(6); photos(); gap(14);
-          fitted(E.name, '700 {S}px ' + sans, 34, 20);
+          fitted(E.name, '700 {S}px ' + sans, 34, 20, true);
           gap(6);
           D.rx.meds.forEach(function (m, i) { row((i + 1) + '. ' + m, '', 20); });
           gap(8);
@@ -173,9 +186,9 @@
         } else if (style === 'occlibrary') {
           bar('DUE DATE CARD', 40);
           text(D.library.title, '700 {S}px ' + mono, 18);
-          text(kick + '  ·  ' + E.order, '700 {S}px ' + mono, 15);
+          text(tag + '  ·  ' + E.order, '700 {S}px ' + mono, 15);
           gap(8); photos(); gap(14);
-          fitted(E.name, '700 {S}px ' + serif, 40, 22);
+          fitted(E.name, '700 {S}px ' + serif, 40, 22, true);
           gap(8); rule(3);
           row('MOMENT', 'DATE STAMPED', 17);
           rule(2);
@@ -186,18 +199,18 @@
         } else if (style === 'occlotto') {
           add(8, function (ctx) { ctx.fillStyle = ink; ctx.fillRect(M, 30, inner, 6); });
           fitted(D.lotto.title, '400 {S}px ' + display, 56, 28);
-          text(kick, '700 {S}px ' + mono, 18);
+          kickLine(18);
           add(78, function (ctx, H, y) {
             var seed = (sessionNumber || 1) * 7919 + 13, step = inner / 6;
             for (var i = 0; i < 6; i++) {
               seed = (seed * 48271) % 2147483647;
               var bx = M + step * (i + 0.5);
               ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(bx, y + 40, 30, 0, Math.PI * 2); ctx.fill();
-              H.drawTxt(String(1 + seed % 49).padStart(2, '0'), '700 {S}px ' + mono, 26, 'center', bx, y + 49, '#ffffff');
+              H.drawRaw(String(1 + seed % 49).padStart(2, '0'), '700 {S}px ' + mono, 26, 'center', bx, y + 49, '#ffffff');
             }
           });
           dash(); photos({ pad: 8, photo: { border: 3, radius: 18 } }); gap(16);
-          fitted(E.name, '700 {S}px ' + sans, 36, 20);
+          fitted(E.name, '700 {S}px ' + sans, 36, 20, true);
           dash();
           fitted(D.lotto.prize, '400 {S}px ' + display, 40, 24);
           text('DRAW DATE ' + E.dateTxt + '  ·  ' + E.timeTxt, '700 {S}px ' + mono, 15);
@@ -207,10 +220,10 @@
           orn();
           fitted(D.award.title, '700 {S}px ' + serif, 40, 24);
           gap(6); text('IS PROUDLY GIVEN TO', '700 {S}px ' + mono, 16);
-          fitted(E.name, '400 {S}px ' + display, 58, 26);
+          fitted(E.name, '400 {S}px ' + display, 58, 26, true);
           gap(10); photos({ pad: 14, photo: { border: 4, doubleInset: 8 } }); gap(16);
           wrapped(D.award.why.toUpperCase(), '700 {S}px ' + mono, 19);
-          gap(4); text(kick, '700 {S}px ' + mono, 16);
+          gap(4); kickLine(16);
           add(116, function (ctx, H, y) {
             ctx.strokeStyle = ink; ctx.lineWidth = 4;
             ctx.beginPath(); ctx.arc(cx, y + 62, 46, 0, Math.PI * 2); ctx.stroke();
@@ -222,14 +235,15 @@
           note();
         } else if (style === 'occforecast') {
           bar(D.forecast.title, 38);
-          text(E.dateTxt + '  ·  ' + kick, '700 {S}px ' + mono, 16);
+          text(E.dateTxt + '  ·  ' + tag, '700 {S}px ' + mono, 16);
+          var now = rtText(D.forecast.now);
           add(96, function (ctx, H, y) {
             npOrn(ctx, D.orn, M + 44, y + 48, 40, ink);
-            var f = E.fitText(D.forecast.now, '400 {S}px ' + display, inner - 100, 40, 20, true);
-            f.lines.forEach(function (ln, i) { H.drawTxt(ln, '400 {S}px ' + display, f.fs, 'left', M + 100, y + (f.lines.length > 1 ? 42 + i * 36 : 62)); });
+            var f = E.fitText(now, '400 {S}px ' + display, inner - 100, 40, 20, true);
+            f.lines.forEach(function (ln, i) { H.drawRaw(ln, '400 {S}px ' + display, f.fs, 'left', M + 100, y + (f.lines.length > 1 ? 42 + i * 36 : 62)); });
           });
           dash(); photos(); gap(14);
-          fitted(E.name, '700 {S}px ' + sans, 34, 20);
+          fitted(E.name, '700 {S}px ' + sans, 34, 20, true);
           rule(3);
           D.forecast.rows.forEach(function (r) { row(r[0], r[1], 21); rule(1); });
           gap(6);
@@ -237,26 +251,27 @@
           note(); barcode(53, E.order);
         } else if (style === 'occfacts') {
           rule(3);
+          var facts = rtText(D.facts.title);
           add(72, function (ctx, H, y) {
-            var f = E.fitText(D.facts.title, '800 {S}px ' + sans, inner, 56, 30, false);
-            H.drawTxt(D.facts.title, '800 {S}px ' + sans, f.fs, 'left', M, y + 54);
+            var f = E.fitText(facts, '800 {S}px ' + sans, inner, 56, 30, false);
+            H.drawRaw(facts, '800 {S}px ' + sans, f.fs, 'left', M, y + 54);
           });
           row(D.facts.per, E.dateTxt, 17, '700 {S}px ' + sans);
           rule(14);
           gap(6); photos({ gap: 10 }); gap(12);
-          fitted(E.name, '800 {S}px ' + sans, 34, 20);
+          fitted(E.name, '800 {S}px ' + sans, 34, 20, true);
           rule(8);
           row('Amount per celebration', '% Daily', 17, '800 {S}px ' + sans);
           rule(3);
           D.facts.rows.forEach(function (r) { row(r[0], r[1], 26, '800 {S}px ' + sans); rule(2); });
           rule(10);
-          wrapped(kick + '. Values are based on one very happy day.', '600 {S}px ' + sans, 17);
+          wrapped(tag + '. Values are based on one very happy day.', '600 {S}px ' + sans, 17);
           orn(); note(); barcode(67, E.order);
         } else if (style === 'occreport') {
-          text(kick, '700 {S}px ' + mono, 18);
+          kickLine(18);
           fitted(D.report.title, '400 {S}px ' + display, 52, 28);
           rule(4);
-          row('STUDENT', E.name.length > 24 ? E.name.slice(0, 23) + '…' : E.name, 18);
+          row('STUDENT', E.name.length > 24 ? E.name.slice(0, 23) + '…' : E.name, 18, null, true);
           row('TERM', E.dateTxt, 18);
           rule(2); gap(6); photos(); gap(14);
           rule(3); row('SUBJECT', 'GRADE', 18); rule(2);
@@ -266,30 +281,32 @@
           sign('CLASS ADVISER OF FUN');
           orn(); note(); barcode(71, E.order);
         } else if (style === 'occparcel') {
+          var parcel = [rtText('PRIORITY DELIVERY'), E.kick || rtText(D.tag)];
           add(92, function (ctx, H, y) {
             ctx.strokeStyle = ink; ctx.lineWidth = 4; ctx.strokeRect(M, y + 4, inner, 80);
-            H.drawTxt('PRIORITY DELIVERY', '400 {S}px ' + display, 42, 'left', M + 16, y + 46);
-            H.drawTxt(kick, '700 {S}px ' + mono, 16, 'left', M + 16, y + 72);
+            H.drawRaw(parcel[0], '400 {S}px ' + display, 42, 'left', M + 16, y + 46, null, inner - 110);
+            H.drawRaw(parcel[1], '700 {S}px ' + mono, 16, 'left', M + 16, y + 72, null, inner - 110);
             npOrn(ctx, D.orn, W - M - 48, y + 44, 30, ink);
           });
           gap(6);
           row('FROM', D.parcel.from, 17);
-          fitted('TO: ' + E.name, '800 {S}px ' + sans, 38, 20);
+          fitted('TO: {name}', '800 {S}px ' + sans, 38, 20);
           row('CONTENTS', D.parcel.what, 17);
           rule(5); gap(6); photos(); gap(14);
+          var stamp = rtText(D.parcel.stamp);
           add(76, function (ctx, H, y) {
             ctx.strokeStyle = ink; ctx.lineWidth = 6; ctx.strokeRect(M + 20, y + 6, inner - 40, 60);
-            var f = E.fitText(D.parcel.stamp, '400 {S}px ' + display, inner - 70, 40, 22, false);
-            H.drawTxt(D.parcel.stamp, '400 {S}px ' + display, f.fs, 'center', cx, y + 36 + f.fs * 0.35);
+            var f = E.fitText(stamp, '400 {S}px ' + display, inner - 70, 40, 22, false);
+            H.drawRaw(stamp, '400 {S}px ' + display, f.fs, 'center', cx, y + 36 + f.fs * 0.35, null, inner - 70);
           });
           row('SHIPPED ' + E.dateTxt, E.order, 17);
-          note(); barcode(83, 'TRACKING ' + E.order + '-' + E.dateTxt.replace(/\D/g, ''));
+          note(); barcode(83, 'TRACKING ' + E.order + '-{datenum}');
         } else { // occlist
           orn();
           fitted(D.list.title, '400 {S}px ' + display, 52, 28);
-          text(kick + '  ·  ' + E.dateTxt, '700 {S}px ' + mono, 16);
+          text(tag + '  ·  ' + E.dateTxt, '700 {S}px ' + mono, 16);
           dash(); photos({ pad: 10, photo: { border: 3, offsetShadow: 8 } }); gap(20);
-          fitted(E.name, '700 {S}px ' + serif, 40, 22);
+          fitted(E.name, '700 {S}px ' + serif, 40, 22, true);
           dash();
           D.list.items.forEach(function (it, i) { checkRow(it, i < D.list.done); });
           dash();
@@ -300,7 +317,7 @@
 
         var H = blocks.reduce(function (a, b) { return a + b.h; }, 0);
         var ctx = E.initCanvas(Math.round(H)), helpers = E.makeHelpers(ctx), y = 0;
-        blocks.forEach(function (b) { b.draw(ctx, helpers, y); y += b.h; });
+        blocks.forEach(function (b) { rtPending = b.keys; b.draw(ctx, helpers, y); rtMark('', (y + b.h / 2) / H); y += b.h; });
         return E.finishCanvas(ctx);
       }
       Object.keys(RO_DATA).forEach(function (k) { if (RO_DATA[k] && ART_KEYS.indexOf('occ-' + k) < 0) ART_KEYS.push('occ-' + k); });

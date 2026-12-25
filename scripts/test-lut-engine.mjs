@@ -223,7 +223,7 @@ function ok(msg) { console.log('PASS:', msg); passed++; }
     frameColorChoice: 'auto', photoPlacement: 'band', cropFocus: 'center', elementsChoice: 'auto',
     backdropColor: null, pendingCustom: false, backdropPreset: 'none', bgImageDataUrl: null,
     accent: 'gold', overlay: null, logo: null, decor: [], guestStickersOn: false, stickerPacksOn: [],
-    guestStickerSec: 35, myProps: [], selDecor: -1, titleStyle: 'classic', kickerText: '', receiptCustomNote: '',
+    guestStickerSec: 35, myProps: [], selDecor: -1, titleStyle: 'classic', kickerText: '', receiptCustomNote: '', receiptTexts: {}, rtClean: (o) => o || {},
     titleUpper: false, themeArt: '', artPal: '', saveSoloPhotos: true, brand: {}, setupLayout: 'strip',
     guestPickOn: false, frameMode: 'choose', dateOn: false, guestDesigns: [], activeDesignIdx: 0,
     guestLayoutSet: [], chooseIds: [], activeFrameId: null, includeFramesInDesignPick: true,

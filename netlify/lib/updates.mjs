@@ -526,6 +526,31 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-25', title: 'Android 1.2.126: your templates stay when you enter a new code', for: ['android'], android: '1.2.126',
+    items: [
+      '🖼️ New code on the same tablet? Your uploaded frames and your card and certificate templates stay. They are added to the new code by themselves the first time you open the app with it.',
+      '☁️ They are saved to the new code too, so your other devices on that code get them. The first time, please connect to Wi-Fi: every picture is sent once.',
+      '💾 Saved profiles are kept in the new code with all their pictures, also when the internet dropped while they were being saved.',
+      '✅ To let guests choose them, tick your frames in Setup, Layout, Customised frames. To get your whole old setup back, open Saved profiles and choose Use everything.',
+      '🗑️ A template you delete in the new code stays deleted there. Your old code keeps its own list.',
+      '🤝 Lending or selling your tablet to another operator? Remove your templates first, or they will see them too.',
+      '🐢 Also in this version: slow motion in 360 videos is really slow again. The video keeps the length you chose.',
+      '🧪 This has not been tried on a real tablet yet. Before you enter a new code, please save your setup as a profile first, so you have a copy.'
+    ]
+  },
+  {
+    date: '2026-12-25', title: 'iPad & iPhone 1.1.129: your templates stay when you enter a new code', for: ['ipad'], ipad: '1.1.129',
+    items: [
+      '🖼️ New code on the same tablet? Your uploaded frames and your card and certificate templates stay. They are added to the new code by themselves the first time you open the app with it.',
+      '☁️ They are saved to the new code too, so your other devices on that code get them. The first time, please connect to Wi-Fi: every picture is sent once.',
+      '💾 Saved profiles are kept in the new code with all their pictures, also when the internet dropped while they were being saved.',
+      '✅ To let guests choose them, tick your frames in Setup, Layout, Customised frames. To get your whole old setup back, open Saved profiles and choose Use everything.',
+      '🗑️ A template you delete in the new code stays deleted there. Your old code keeps its own list.',
+      '🤝 Lending or selling your tablet to another operator? Remove your templates first, or they will see them too.',
+      '🧪 This has not been tried on a real tablet yet. Before you enter a new code, please save your setup as a profile first, so you have a copy.'
+    ]
+  },
+  {
     date: '2026-12-24', title: '360 Arm Cam 1.0.21 for Android: slow motion you can really see', for: ['android'],
     items: [
       '🐢 Fixed: a video set to Slow-Mo could look like normal speed. The slow part is now longer and always plays at its full slow speed, with a GoPro and with the tablet\u2019s own camera.',

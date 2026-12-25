@@ -4,6 +4,19 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-25 - iPad & iPhone 1.1.129, Android 1.2.126: templates stay on the tablet when a new code is entered (NOT tested on a real tablet)
+
+- **Ask (owner):** on iPad and Android, templates should stay after a new code as long as it is the same device, and what is saved in a profile should be saved in the code.
+- **Cause:** `pb_frames:<base>` and the setup (`tpls`: card / certificate templates) are keyed by the code's folder name (`framesAccountBase()`), so a new code started empty. Profiles and My themes are keyed `:device` and were kept. The laptop app has one library for the whole laptop (`LOCAL`).
+- **Now (`protected/src/ui/keep-templates.js`, tablet apps only: `TABLET_LOCAL`):** `startAccountFrames()` adds the frames other codes left on this tablet to the code's library before `loadAccountFrames()`; `keepCardTemplates()` does the same for `tpls` after the setup is loaded. The usual sync then saves them and their pictures to the code. It only adds, skips templates whose picture is not on the tablet, and brings each id to a code once (`pb_tpl_kept:<base>`), so deleting one is final. The other code's list and its deletions are never touched or carried.
+- **Not in a browser:** Admin preview and support open many clients' codes in one browser; their templates would be mixed. The same is true for a tablet used to try clients' codes: use a test tablet.
+- **Not carried:** the rest of the setup (layout, timers, printers, text), backgrounds, props, arranged sheets. A saved profile brings those back.
+- **Profiles really in the code:** (1) `pb_assets_synced:<base>` is also keyed by folder name, so a new code with the SAME folder name uploaded no pictures. `checkCodePictures()` compares the end of the code in the licence (`pb_assets_code:<base>`) and asks the new `/api/setup` action `asset-have` which pictures the code has. The first start after this update asks once too. (2) A profile was saved even when its pictures failed to upload and they were never sent again: `sendMissingPictures()` tries them once per start.
+- **`syncPendingAssets` (all apps):** frames-save and profiles-save run side by side and sent every shared picture twice; one upload per picture now. Pictures are read from the device store one at a time instead of all at once.
+- **Checked:** `scripts/test-new-code-templates.mjs` (25 checks). The real page in Chrome as an Android tablet and as an iPad with real test licences and the real `/api/setup` on a local store: upload, save a profile, new code, second tablet on the new code, delete, back to the old code, same folder name, no internet, Lifetime codes, 80 frames. The page from before this change fails the same run.
+- **Also ships:** Android gets the 360 slow-motion plan of 360 Arm Cam 1.0.21 (`SpinRenderer.kt`). iPad 1.1.128 has no `ios-v1.1.128` tag, so 1.1.129 is the first iPad release with the 360 Online mode.
+- **Website first:** `asset-have` must be live before the apps are released (an app that gets "Unknown action" falls back to sending everything after a code change).
+
 ## 2026-12-25 - Layout choices size, with a live preview (unreleased; tested in Chrome only, NOT on a real tablet, iPad or guest monitor)
 
 - **Asked for:** a button to make the cards on "Choose your layout" / "Choose your design" bigger, with the result in sight. Until now only "Session screens size" did it (title and buttons too), and at 150% and more on a landscape screen it cut off the names under the pictures.

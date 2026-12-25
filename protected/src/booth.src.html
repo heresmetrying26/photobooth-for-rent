@@ -117334,6 +117334,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       // Loads the saved setup for the current scope (booking, or lifetime event).
       // carryOver: a new lifetime event with nothing saved keeps the current design.
+      var setupServerSeen = false;   // the server answered about this code's setup at least once since the start
       async function loadSetup(carryOver) {
         var key = localSetupKey();
         setupLoadedKey = key;
@@ -117355,6 +117356,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (canSyncServer()) {
           try {
             var j = await fetchServerSetup();
+            setupServerSeen = true;
             if (setupLoadedKey !== key) return;
             if (j.latestEvent && !driveFolderKeyInput.value.trim() && window.__PB && window.__PB.folderPrefix) {
               driveFolderKeyInput.value = j.latestEvent;
@@ -119054,8 +119056,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       // Pushes any locally cached assets in `ids` that haven't been synced to the server yet (e.g. uploaded while offline).
       // Uploads up to 2 assets concurrently and keeps going past single bad/oversized items; only stops early if offline.
+      var _assetPushing = {};   // id -> the upload running now
       async function syncPendingAssets(ids) {
         if (!canSyncServer() || !Array.isArray(ids) || !ids.length) return { allOk: true, offline: false };
+        await checkCodePictures();
         var m = syncedAssetsMap();
         var seen = {};
         var pending = [];
@@ -119063,17 +119067,25 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (id && /^a[A-Za-z0-9]{8,32}$/.test(id) && !m[id] && !seen[id]) { seen[id] = 1; pending.push(id); }
         });
         if (!pending.length) return { allOk: true, offline: false };
-        var fromIdb = await idbAssetGet(pending);
         var cursor = 0, offline = false, allOk = true;
         async function worker() {
           while (!offline) {
             var idx = cursor++;
             if (idx >= pending.length) return;
             var id = pending[idx];
-            var url = (ASSETS[id] && ASSETS[id].url) || fromIdb[id] || null;
-            if (!url) { try { url = localStorage.getItem('pb_asset:' + id); } catch (e) { } }
-            if (!url) continue;
-            var res = await pushAsset(id, url, true);
+            if (syncedAssetsMap()[id]) continue;           // sent by another save meanwhile
+            // Frames and profiles are saved side by side and share pictures: the second one waits for the upload already running.
+            var going = _assetPushing[id];
+            if (!going) {
+              // One picture at a time from the device store, never all of them in memory at once.
+              var url = (ASSETS[id] && ASSETS[id].url) || (await idbAssetGet([id]))[id] || null;
+              if (!url) { try { url = localStorage.getItem('pb_asset:' + id); } catch (e) { } }
+              if (!url) continue;
+              going = _assetPushing[id];                   // it may have started while this one was read
+              if (!going) going = _assetPushing[id] = pushAsset(id, url, true);
+            }
+            var res = await going;
+            delete _assetPushing[id];
             if (!res.ok) {
               allOk = false;
               if (res.offline) { offline = true; return; }
@@ -121262,6 +121274,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           // Custom frame order and desk "My presets" changed on another device show here too, not only after a restart.
           try { if (typeof loadFrameOrder === 'function') await loadFrameOrder(); } catch (e) { }
           try { if (typeof loadMyEditPresets === 'function') await loadMyEditPresets(); } catch (e) { }
+          sendMissingPictures();   // not awaited: the uploads must not hold up the next sync
           if (manual) {
             if (syncErr && !pulled && !didPush) {
               setSaveNote((DESKTOP ? 'Offline — saved on this laptop.' : 'Offline — saved on this device.'), 'warn');
@@ -128917,9 +128930,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       refreshGuestLayoutChoices();
       markFilterChips();
       scheduleWelcomeRender();
-      var framesLoadPromise = loadAccountFrames();
+      /*@include ui/keep-templates.js*/
+      var framesLoadPromise = startAccountFrames();
       try { framesLoadPromise.then(function () { loadFrameOrder(); }, function () { loadFrameOrder(); }); } catch (e) { }
       var setupLoadPromise = loadSetup(false);
+      setupLoadPromise.then(keepCardTemplates, keepCardTemplates);
 
       // =====================================================================
       // "Sync with other devices" (Setup > Share). Off unless the renter ticks devices: each device keeps its own

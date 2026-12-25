@@ -59,3 +59,51 @@ export function makeShrinkPage(nativeImage) {
     return nativeImage.createFromBitmap(out, { width, height }).toPNG();
   };
 }
+
+// How a camera was held, from a JPEG's EXIF block (1 = upright, 3 / 6 / 8 = turned). 1 when it isn't recorded.
+export function jpegOrientation(buf) {
+  try {
+    if (buf[0] !== 0xff || buf[1] !== 0xd8) return 1;
+    for (let p = 2; p + 4 < buf.length && buf[p] === 0xff;) {
+      const mark = buf[p + 1], len = buf.readUInt16BE(p + 2);
+      if (mark === 0xda || len < 2) return 1;                    // picture data starts here
+      if (mark === 0xe1 && buf.toString('latin1', p + 4, p + 10) === 'Exif\0\0') {
+        const t = p + 10, le = buf.toString('latin1', t, t + 2) === 'II';
+        const u16 = (o) => (le ? buf.readUInt16LE(o) : buf.readUInt16BE(o)), u32 = (o) => (le ? buf.readUInt32LE(o) : buf.readUInt32BE(o));
+        const ifd = t + u32(t + 4), n = u16(ifd);
+        for (let i = 0; i < n; i++) {
+          const e = ifd + 2 + i * 12;
+          if (u16(e) === 0x0112) { const v = u16(e + 8); return v >= 1 && v <= 8 ? v : 1; }
+        }
+        return 1;
+      }
+      p += 2 + len;
+    }
+  } catch { /* a damaged block counts as upright */ }
+  return 1;
+}
+// The same mark put into a JPEG that has none (Electron's JPEGs drop it, so a turned camera photo would show sideways).
+export function withJpegOrientation(jpeg, orientation) {
+  if (!(orientation > 1)) return jpeg;
+  const app1 = Buffer.from('ffe100224578696600004d4d002a00000008000101120003000000010001000000000000', 'hex');
+  app1.writeUInt16BE(orientation, 28);
+  return Buffer.concat([jpeg.subarray(0, 2), app1, jpeg.subarray(2)]);
+}
+
+// The copy of a photo that a guest's phone shows: at most 1200 x 1800 (4x6 at 300 dpi), never made bigger. null when there
+// should be none, so the page shows the full file: unreadable, see-through (a JPEG would turn it black), or not really smaller.
+export function makePhoneView(nativeImage, quality = 82) {
+  return (file) => {   // file = Buffer of the photo
+    let im = nativeImage.createFromBuffer(file);
+    if (im.isEmpty()) return null;
+    const { width, height } = im.getSize();
+    const k = Math.min(1, 1800 / Math.max(width, height), 1200 / Math.min(width, height));
+    if (k < 1) im = im.resize({ width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)), quality: 'best' });
+    if (file[0] === 0x89) {   // PNG
+      const px = im.toBitmap();
+      for (let i = 3; i < px.length; i += 4) if (px[i] < 250) return null;
+    }
+    const out = withJpegOrientation(im.toJPEG(quality), jpegOrientation(file));
+    return out.length < file.length * 0.7 ? out : null;
+  };
+}

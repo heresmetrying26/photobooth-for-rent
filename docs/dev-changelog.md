@@ -4,6 +4,20 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-25 - Windows laptop app: Epson L8050 reprints at 600 dpi, sharpening made for a 600 dpi page (unreleased; NOT tested on a real L8050)
+
+- **Report (client, latest laptop app, L8050 Windows driver):** the print from the app is still a bit blurry next to a direct print from the computer. The picture is from the 20 December event, the 1.1.197 fix is from the 21st, so it was probably a reprint (not confirmed).
+- **Cause 1:** Gallery reprints, reprints from the phone page and Photoman's Print again build their page in `buildPlainPrint`, which 1.1.197 did not change: 300 dpi, JPEG, no sharpen (Photoman 0.35). At 5 line pairs per mm it kept 40% of the detail; a direct print about 100%, a live print 105%.
+- **Cause 2:** `pbSharpenPage` looks one pixel around each pixel. On a 600 dpi page that is half the size it was tuned for, so "0.3" gave only 2-5% at the detail the eye sees on paper.
+- **Change:** `buildPlainPrint` asks `winL8050DpiFor(paper, scopedPrinterName)` (4x6, L8050 driver queue, Windows app only) and sets `_pbWinL8050`, so the page is 2400 x 3600, sent as PNG and sharpened. New `pbSharpenPage600` (5 x 5, brightness only, amount 0.45, grain under 1.5 levels left alone, at most 28 levels) replaces the old sharpen on `_pbWinL8050` pages, in `pbPrintOutputSharpen` and `camQPrintSharpen`.
+- **Measured (the real functions in Chrome, then a model of the driver's enlargement at 720 dpi):** contrast at 3 / 4 / 5 line pairs per mm: direct 101 / 102 / 101%, 1.1.204 live 105 / 105 / 103%, new 129 / 133 / 130%. Sharpening one page: 247 ms before, 110 ms now on the same computer.
+- **Tried and dropped:** `alpha: false` on the page canvas; Chrome still writes the PNG with an alpha channel.
+- **Not changed:** other printers, other paper sizes, Mac, tablets, the iPad's own 600 dpi L8050 page.
+- **Colour note:** the preset "Epson L8050: match the screen" keeps only about 65% of the contrast in white and pastel tones, which can look soft. Compare sharpness with "Natural, no correction".
+- **To do at release:** a `NOTES` entry, version, `dist:win`, `smoke-test.ps1`, and one sheet each (live, reprint, direct) on a real L8050.
+
+---
+
 ## 2026-12-24 - Release 360 Arm Cam Android 1.0.21 (`spinarm-android-v1.0.21`): slow motion can be seen again (NOT tested on a tablet or a GoPro)
 
 - **Report (client, HERO12 on a Lenovo TB376FC, 1.0.19, Diagnostics 2026-12-24 10:39):** slow motion is set, the video looks like normal speed. Seen on 20 s videos in fsf, ramp, fastslow and classic. The clips are good (1080p, 59.9 fps, 20.0 s) and all 5 renders finished. 1.0.20 does not have this fix.

@@ -78445,11 +78445,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!isPm && !isSelphy && !isDyeSub && !isWinL8050) return;
         // Dye-sub alone: 0.25, light, because its page now prints pixel for pixel (measured on a 1239 x 1845 DNP sheet: finest detail
         // 0.91 unsharpened, 1.10 at 0.25, 1.18 at 0.35). Photoman and SELPHY keep their amounts.
-        // Epson L8050 on the Windows laptop app (600 dpi page): 0.3, a touch more than dye-sub because ink spreads on glossy paper.
+        // Epson L8050 at 600 dpi: 0.3 on the iPad; the Windows laptop app uses pbSharpenPage600 below (made for a 600 dpi page).
         var amount = (isPm && isSelphy) ? 0.45 : (isSelphy ? 0.38 : (isPm ? 0.35 : (isDyeSub ? 0.25 : 0.3)));
         c._pbSharp = true;
         var ctx = c.getContext('2d'), id = ctx.getImageData(0, 0, c.width, c.height);
-        pbSharpenPage(id.data, c.width, c.height, amount);
+        if (c._pbWinL8050 && typeof pbSharpenPage600 === 'function') pbSharpenPage600(id.data, c.width, c.height, PRINT600_AMT);   // Windows L8050, 600 dpi page: see photo-quality.js
+        else pbSharpenPage(id.data, c.width, c.height, amount);
         ctx.putImageData(id, 0, 0);
       }
 
@@ -90739,10 +90740,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var rx2 = rotTmp.getContext('2d'); rx2.translate(rotTmp.width, 0); rx2.rotate(Math.PI / 2); rx2.drawImage(src, 0, 0);
           src = rotTmp;
         }
-        var dpi = canonDpiFor(paper) || l8050DpiFor(paper) || l3210DpiFor(paper) || PRINT_DPI;
+        // Epson L8050 through its Windows driver: a Gallery reprint gets the same 600 dpi page, PNG and light sharpen as a live print.
+        // Only when this print goes to that driver queue (withPrinterContext sets the name), never to a direct USB / Wi-Fi printer.
+        var winDpi = (typeof scopedPrinterName !== 'undefined' && scopedPrinterName && typeof winL8050DpiFor === 'function') ? winL8050DpiFor(paper, scopedPrinterName) : 0;
+        var dpi = winDpi || canonDpiFor(paper) || l8050DpiFor(paper) || l3210DpiFor(paper) || PRINT_DPI;
         var c = document.createElement('canvas');
         c.width = Math.round(paper.w / 25.4 * dpi); c.height = Math.round(paper.h / 25.4 * dpi);
         c._pbDpi = dpi;
+        c._pbWinL8050 = !!winDpi;
         var ctx = c.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height); ctx.imageSmoothingQuality = 'high';
         var single = (opt && typeof opt.singleStrip === 'boolean') ? opt.singleStrip : !!(printPrefs && printPrefs.singleStrip);
         if (!single && src.width / src.height < 0.45 && paper.w / paper.h >= 0.5) {        // a photo strip: two side by side on the sheet, cut down the middle (like the booth's own prints)

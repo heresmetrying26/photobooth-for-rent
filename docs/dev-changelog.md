@@ -4,6 +4,20 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-25 - Layout choices size, with a live preview (unreleased; tested in Chrome only, NOT on a real tablet, iPad or guest monitor)
+
+- **Asked for:** a button to make the cards on "Choose your layout" / "Choose your design" bigger, with the result in sight. Until now only "Session screens size" did it (title and buttons too), and at 150% and more on a landscape screen it cut off the names under the pictures.
+- **Where:** Setup > Session > Display: "Layout choices size" (- / +, Standard 100%, Large 140%, Extra large 180%) and "See the layout choices live". Setup > Layout has a link to the same view. The live Resize tool has two views now: Photo session (as before) and Layout choices. The "Large / TV" monitor preset sets 130%.
+- **How:** `protected/src/ui/pick-size.js`. Saved per device in `pb_ui_pick_scale` (0.7 to 3, default 1), like the other monitor sizes, so it is not in profiles or device sync. `fitPickCards()` sets `--pick-k`, a `zoom` on `#pickGrid`, to the chosen size or the biggest at which one whole card still fits. It multiplies with `--live-ui-k` (Session screens size).
+- **Live preview:** the real first choice screen (`pickTierChoice` / `pickTopOptions` / `pickLayout`) with `pickPreviewOn` set. `finishPick` ignores taps, keys and guest screens, the cash box gets no `template_selection`, and a guest who starts closes the tool first. One layout only: four sample cards. Refused while a guest is busy.
+- **Guest monitor and guest tablet** use the same size and fit it to their own screen (`fitGuestPickCards`, `fitChoices` in `desktop/lib/guest-bridge.mjs`; the tablet gets it as `ui.pick`). The guest tablet part ships with the laptop app.
+- **Cut-off names fixed:** in the side by side row the picture shrinks before the name and the number of shots, also with Session screens size at 150-200% and on a phone held sideways.
+- **Sample pictures** are 420 px as before, 640 px over 120% and 840 px over 170% or in the preview, so slow laptops at the normal size do no extra work.
+- **Checked (the real page in Chrome):** at 100% the screens are the same as before on 1366x768, 1280x800, 800x1280, 1080x1920 and 390x844. 7 screens x 3 arrangements x 3 session sizes x 5 choice sizes: no card cut off or taller than its area. A guest's tap, Cancel, Enter and Escape, and a guest who starts during the preview. `scripts/test-layout-choice-size.mjs`.
+- **To do at release:** a `NOTES` entry, versions, and one look on a real tablet, iPad and guest monitor.
+
+---
+
 ## 2026-12-25 - Windows laptop app: Epson L8050 reprints at 600 dpi, sharpening made for a 600 dpi page (unreleased; NOT tested on a real L8050)
 
 - **Report (client, latest laptop app, L8050 Windows driver):** the print from the app is still a bit blurry next to a direct print from the computer. The picture is from the 20 December event, the 1.1.197 fix is from the 21st, so it was probably a reprint (not confirmed).

@@ -188,6 +188,7 @@ function tabletUiVars() {
     o[k + 'Op'] = op > 0 ? op : (k === 'cd' ? 0.6 : 1);   // the countdown starts at 60%
   });
   o.filter = typeof getUiFilterScale === 'function' ? getUiFilterScale() : 1;
+  o.pick = typeof getUiPickScale === 'function' ? getUiPickScale() : 1;
   o.filmPos = typeof getUiFilmPos === 'function' ? getUiFilmPos() : 'bottom';
   o.cdPos = typeof getUiCdPos === 'function' ? getUiCdPos() : 'center';
   return o;
@@ -619,7 +620,7 @@ async function buildAndPushTabletState() {
   const psMode = guestWelcomeStyle !== 'panel';
   const ready = readyOverlay.classList.contains('ready-active');
   // Setup > Resize on the guest screen: the guest screen shows a sample countdown, sample photos and the buttons instead.
-  const ed = typeof layoutEditorActive !== 'undefined' && !!layoutEditorActive;
+  const ed = typeof layoutEditorActive !== 'undefined' && !!layoutEditorActive && !lebChoices;   // its Layout choices view shows the real choice screen
   const result = !ed && state === 'result' && shotCanvases.every(Boolean);
   const reviewing = !ed && !!(sess && (sess.reviewing || sess.decorating));
   if (tabletBridge.reviewSrc && (!sess || result || ed)) tabletBridge.reviewSrc = '';

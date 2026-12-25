@@ -345,6 +345,10 @@ function makeEnv({ initialPos = '', initialOp = '', bodyClasses = ['stage-full',
     applyStageAspect: () => {},
     positionLayoutEditOverlays: () => {},
     requestAnimationFrame: (fn) => fn(),
+    lebChoices: false,   // ui/pick-size.js: the tool's second view (tested in test-layout-choice-size.mjs)
+    lebSetView: () => {},
+    closePickPreview: () => {},
+    syncPickSizeUi: () => {},
     showToast: (m) => toasts.push(m)
   };
   vm.createContext(navCtx);

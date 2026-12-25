@@ -1454,6 +1454,27 @@ body.is-result.pb-reveal-wait #frame img.res{opacity:0 !important;}
     shrink();
     if (!fits()) { el.classList.remove('lk-wrap'); shrink(); }   // too many looks to stack: one line that scrolls sideways
   }
+  // The chosen size of the layout choices (Setup > Session > Display), drawn only as big as still shows one whole card.
+  function fitChoices(st){
+    var g = els.pkg, want = parseFloat(st.ui && st.ui.pick) || 1;
+    if (!st.pickOpen || !g.children.length) return;
+    var top = g.scrollTop;
+    g.style.zoom = '';
+    if (want === 1) return;
+    var h = 0, w = 0, cs = getComputedStyle(g), px = function(k){ return parseFloat(cs[k]) || 0; };
+    [].forEach.call(g.children, function(b){
+      var im = b.querySelector('img'), ih = im ? im.offsetHeight : 0, full = ih;
+      if (im && !(im.complete && im.naturalHeight)) full = Math.max(ih, parseFloat(getComputedStyle(im).maxHeight) || 0);
+      h = Math.max(h, b.offsetHeight - ih + full); w = Math.max(w, b.offsetWidth);
+    });
+    var k = want;
+    if (h > 0 && g.clientHeight > 0) {
+      var max = 0.995 * Math.min(g.clientHeight / (h + px('paddingTop') + px('paddingBottom')), g.clientWidth / (w + px('paddingLeft') + px('paddingRight')));
+      k = Math.max(Math.min(want, 1), Math.min(want, max));
+    }
+    g.style.zoom = String(Math.round(k * 1000) / 1000);
+    g.scrollTop = top;
+  }
   function applyState(st){
     st = st || {};
     curState = st;
@@ -1780,6 +1801,7 @@ body.is-result.pb-reveal-wait #frame img.res{opacity:0 !important;}
           }
         }
         [].forEach.call(els.pkg.children, function(b, idx){ b.classList.toggle('sel', idx === st.pickIdx); });
+        fitChoices(st);
       }
     });
 
@@ -2293,6 +2315,7 @@ body.is-result.pb-reveal-wait #frame img.res{opacity:0 !important;}
   }
   window.addEventListener('resize', function(){
     lastRectSig = ''; lastFitSig = ''; fitFrame(); rbKeepOnScreen(); syncNativePreview();
+    if (curState && curState.pickOpen) fitChoices(curState);
     clearTimeout(vpTimer); vpTimer = setTimeout(reportViewport, 90);
   });
   if (typeof ResizeObserver === 'function') {

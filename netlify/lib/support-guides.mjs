@@ -2156,11 +2156,13 @@ export const LIVE_UI_SECTIONS = [
       "Print quality",
       "Too dark or too light?",
       "Lines across the picture?",
+      "Print sharpness",
       "Photo size on paper",
       "Cut line between the 2 strips",
       "Large / XL sheet resolution",
       "Print alignment",
       "Edges (margins)",
+      "Print colours",
       "Printer profile"
     ],
     "drawers": [
@@ -2224,6 +2226,8 @@ export const LIVE_UI_SECTIONS = [
       "3 · Smooth",
       "4 · Smooth + slow",
       "Matte paper · Best quality",
+      "Soft",
+      "Extra",
       "Off",
       "Faint",
       "Clear",
@@ -2232,16 +2236,14 @@ export const LIVE_UI_SECTIONS = [
       "Print edge test",
       "▸ Lightness & Colour Correction No adjustments",
       "Reset",
+      "Print all looks on one sheet",
       "Print colour test",
       "Save as new preset",
       "Delete",
       "Configure strip printer",
       "Test whole 4×6 page",
       "Test 2×6 strips (cut)",
-      "+ Add Printer 2 (optional)",
-      "Connect Bluetooth Printer",
-      "Pair in Android Bluetooth settings",
-      "Test print"
+      "+ Add Printer 2 (optional)"
     ]
   },
   {

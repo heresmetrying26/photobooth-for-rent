@@ -955,8 +955,10 @@
         if (mode === 'off') return;
         c._pbSharp = true;
         const ctx = c.getContext('2d'), id = ctx.getImageData(0, 0, c.width, c.height);
-        if (c._pbWinL8050) pbSharpenPage600(id.data, c.width, c.height, PRINT600_AMT);
-        else pbSharpenPage(id.data, c.width, c.height, p.tune.page[mode === 'strong' ? 1 : 0]);
+        const base = c._pbWinL8050 ? PRINT600_AMT : p.tune.page[mode === 'strong' ? 1 : 0];
+        const amt = typeof printSharpAmount === 'function' ? printSharpAmount(base) : base;      // Print sharpness: Soft / Normal / Extra
+        if (c._pbWinL8050) pbSharpenPage600(id.data, c.width, c.height, amt);
+        else pbSharpenPage(id.data, c.width, c.height, amt);
         ctx.putImageData(id, 0, 0);
       }
 

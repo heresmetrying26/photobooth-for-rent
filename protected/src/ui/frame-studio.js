@@ -135,7 +135,7 @@ function fsFieldResolve(el, opts) {
   if (!fsFieldHasToken(raw)) return raw;
   var isPrev = !!opts.isPreview;
   var liveSess = (typeof sessionNumber === 'number' && sessionNumber > 0) ? sessionNumber : 0;
-  var sessNo = opts.sessionNo != null ? opts.sessionNo : (liveSess || 1);
+  var sessNo = opts.sessionNo != null ? opts.sessionNo : (typeof printedNo === 'function' ? printedNo(liveSess) : (liveSess || 1));
   var now = (opts.now instanceof Date && !isNaN(opts.now.getTime()))
     ? opts.now
     : ((!isPrev && liveSess && typeof receiptTime === 'function') ? receiptTime(liveSess) : new Date());

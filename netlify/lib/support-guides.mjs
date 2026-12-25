@@ -1595,7 +1595,7 @@ export const GUIDE_SECTIONS = [
     "pageUrl": "/how-to-setup/",
     "guide": "Complete Step-by-Step App Guide & Feature Manual",
     "heading": "Step 1 · Design (Themes, Colours, Backgrounds, Text & Specialty Booths)",
-    "text": "Setup → Step 1 Hover over a step to preview how it looks\nStep 1 · Design (Themes, Colours, Backgrounds, Text & Specialty Booths)\nCustomize the look of built-in layouts, receipt photobooth strips, trading card booths, and certificate booths. Split into three sub-tabs: Ready designs · Colours & background · Aa Text .\nPick a starting theme: Open Setup → 1 Design → Ready designs and tap any style (Editorial, Minimalist 4-Cut, Floral Wedding, Kawaii/Cafe Receipt, Vintage Newspaper, Holiday, etc.). Want guests to choose between several looks? Tap Pick multiple (or + Tick all ) to enable multiple designs.\nCustomize colours or background: Switch to Colours & background to pick a solid frame colour, upload your own photo/pattern background, and tune Placement & Crop .\nEdit event title & fonts: Open Aa Text to type Name on the photo (e.g. Anna & Mark ), Small line (date or hashtag), and pick Title style , Font , Text colour , and Text size .\nSave to reuse later: Tap Save my design to save your styled theme into My themes so you can reload it on future events.\n| Tab / Button / Control | Where to Find It & What It Does\n| Ready designs | Setup → 1 Design → Ready designs — Browse built-in themes. Includes Pick multiple , + Tick all , Save my design , Rename , Remove , and preview toggles ( Sample couple , Blank , A face (pick a photo) , Show the preview while I pick ).\n| Colours & background | Setup → 1 Design → Colours & background — Solid colour swatches (Plain, Gold Glitter, Pastel Sky, Black & Gold, Cream, Maroon & Gold, etc.) or upload Your photo as backdrop with Placement & Crop .\n| Aa Text | Setup → 1 Design → Aa Text — Controls Name on the photo , Small line , Title style , Font , Text colour , Text size . For receipt booths, also sets Receipt template style and Receipt note & social handle .\n| Card & Certificate Booth fields | When Booth Type is set to Trading Card or Certificate: unlocks Card style , Preview the back , Questions for the back of the card , Certificate title , Line above the name , Message under the name , Signed by , and Their role ."
+    "text": "Setup → Step 1 Hover over a step to preview how it looks\nStep 1 · Design (Themes, Colours, Backgrounds, Text & Specialty Booths)\nCustomize the look of built-in layouts, receipt photobooth strips, trading card booths, and certificate booths. Split into three sub-tabs: Ready designs · Colours & background · Aa Text .\nPick a starting theme: Open Setup → 1 Design → Ready designs and tap any style (Editorial, Minimalist 4-Cut, Floral Wedding, Kawaii/Cafe Receipt, Vintage Newspaper, Holiday, etc.). Want guests to choose between several looks? Tap Pick multiple (or + Tick all ) to enable multiple designs.\nCustomize colours or background: Switch to Colours & background to pick a solid frame colour, upload your own photo/pattern background, and tune Placement & Crop .\nEdit event title & fonts: Open Aa Text to type Name on the photo (e.g. Anna & Mark ), Small line (date or hashtag), and pick Title style , Font , Text colour , and Text size .\nSave to reuse later: Tap Save my design to save your styled theme into My themes so you can reload it on future events.\n| Tab / Button / Control | Where to Find It & What It Does\n| Ready designs | Setup → 1 Design → Ready designs — Browse built-in themes. Includes Pick multiple , + Tick all , Save my design , Rename , Remove , and preview toggles ( Sample couple , Blank , A face (pick a photo) , Show the preview while I pick ).\n| Colours & background | Setup → 1 Design → Colours & background — Solid colour swatches (Plain, Gold Glitter, Pastel Sky, Black & Gold, Cream, Maroon & Gold, etc.) or upload Your photo as backdrop with Placement & Crop .\n| Aa Text | Setup → 1 Design → Aa Text — Controls Name on the photo , Small line , Title style , Font , Text colour , Text size . For receipt booths, also sets Receipt template style and Receipt note & social handle . For receipt and newspaper designs, Edit the words changes or removes the design's own words (EXTRA EDITION, THANK YOU!, the small stories and so on), and Start again at #0001 resets the photo number on the print. The same boxes open faster from Ready designs : tap a design, then Edit text .\n| Card & Certificate Booth fields | When Booth Type is set to Trading Card or Certificate: unlocks Card style , Preview the back , Questions for the back of the card , Certificate title , Line above the name , Message under the name , Signed by , and Their role ."
   },
   {
     "url": "/how-to-setup/#step2-layout",
@@ -1909,12 +1909,14 @@ export const LIVE_UI_SECTIONS = [
       "Small line",
       "Receipt template style",
       "Receipt note & social handle (optional)",
+      "Photo number",
       "Title style",
       "Font",
       "Text colour",
       "Text size"
     ],
     "drawers": [
+      "Edit the words on this receipt",
       "More options"
     ],
     "switches": [],
@@ -1950,6 +1952,8 @@ export const LIVE_UI_SECTIONS = [
       "Remove photo",
       "Date",
       "✕ Remove",
+      "Bring back the original words",
+      "Start again at #0001",
       "Name font",
       "Small line & date font"
     ]

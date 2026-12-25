@@ -3,7 +3,7 @@
       // news1..news4 are portrait, A4 shaped (also fit 4R); newsw2 is 6 x 4, sideways.
       // A design is one entry of NP_STYLES; the ready design carries its id in `art` (np-...), so it is saved,
       // synced and restored like any other design. The renter can change the headline ("Small line" field),
-      // the newspaper name or a footer @handle ("Receipt note" field), the event name and the date.
+      // the newspaper name or a footer @handle ("Receipt note" field), the event name, the date and every other word (Edit text).
       // All newspaper names and stories here are made up.
       // =====================================================================
       var NP_BODY = "Georgia, 'Times New Roman', 'Noto Serif', serif";
@@ -178,15 +178,33 @@
 
       // ---- Drawing helpers ----
       function npFont(sizePx, fam, weight, italic) { return (italic ? 'italic ' : '') + (weight || '400') + ' ' + Math.round(sizePx) + 'px ' + fam; }
-      function npText(ctx, text, x, y, font, color, align) {
+      // The page's own words go through npSay, so the renter can change them (ui/design-words.js). npOwn: texts the renter typed in the
+      // name, headline and note fields; those are printed as they are. npRaw paints a text that was already looked up.
+      var npOwn = Object.create(null), npW = 1240, npH = 1754;
+      function npSay(t) { t = t || ''; return !t || npOwn[t] ? t : rtText(t); }
+      function npMine(t) { if (t) npOwn[t] = npOwn[t.toUpperCase()] = true; return t; }
+      function npRaw(ctx, text, x, y, font, color, align) {
         ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align || 'center'; ctx.fillText(text, x, y);
+        rtMark(text, y / npH, x / npW);
+      }
+      // maxW: the room of a text that shares its line (used only when the renter changed it).
+      function npText(ctx, text, x, y, font, color, align, maxW) {
+        text = npSay(text);
+        if (rtEdited[text]) {
+          var room = maxW || (align === 'left' || align === 'right' ? npW * 0.44 : 2 * Math.min(x, npW - x) - 100);
+          ctx.font = font;
+          var w = ctx.measureText(text).width;
+          if (w > room) font = font.replace(/([\d.]+)px/, function (m, px) { return Math.max(1, Math.floor(px * room / w * 10) / 10) + 'px'; });
+        }
+        npRaw(ctx, text, x, y, font, color, align);
       }
       var NP_SCRIPT = /Great Vibes|Alex Brush|Allura|Sacramento|Parisienne|Italianno|Tangerine/;
       // One line shrunk until it fits maxW. Returns the size used.
       function npFitLine(ctx, text, x, y, fam, weight, max, maxW, color, align, italic) {
+        text = npSay(text);
         var s = NP_SCRIPT.test(fam) ? Math.round(max * 1.22) : max;
-        for (; s > 10; s -= 2) { ctx.font = npFont(s, fam, weight, italic); if (ctx.measureText(text).width <= maxW) break; }
-        npText(ctx, text, x, y, npFont(s, fam, weight, italic), color, align);
+        for (; s > (rtEdited[text] ? 4 : 10); s -= 2) { ctx.font = npFont(s, fam, weight, italic); if (ctx.measureText(text).width <= maxW) break; }
+        npRaw(ctx, text, x, y, npFont(s, fam, weight, italic), color, align);
         return s;
       }
       function npWrap(ctx, text, maxW) {
@@ -200,13 +218,15 @@
       }
       // Headline: the biggest size that fits maxLines. top is the top of the first line. Returns the bottom.
       function npHead(ctx, text, x, top, maxW, fam, weight, max, min, maxLines, color, align, italic) {
+        text = npSay(text);
         if (!text) return top;
+        if (rtEdited[text]) min = Math.min(min, 12);           // the renter's own words are made smaller, never cut off
         if (NP_SCRIPT.test(fam)) max = Math.round(max * 1.22);
         var s = max, lines;
         if (maxLines > 1) {
           for (var one = max; one >= Math.max(min, max * 0.76); one -= 3) {
             ctx.font = npFont(one, fam, weight, italic);
-            if (ctx.measureText(text).width <= maxW) { npText(ctx, text, x, top + one * 0.86, npFont(one, fam, weight, italic), color, align); return top + one * 1.08; }
+            if (ctx.measureText(text).width <= maxW) { npRaw(ctx, text, x, top + one * 0.86, npFont(one, fam, weight, italic), color, align); return top + one * 1.08; }
           }
         }
         for (; s >= min; s -= 3) {
@@ -216,13 +236,20 @@
         }
         if (s < min) { s = min; ctx.font = npFont(s, fam, weight, italic); lines = npWrap(ctx, text, maxW).slice(0, maxLines); }
         var lh = s * 1.08;
-        lines.forEach(function (l, i) { npText(ctx, l, x, top + s * 0.86 + i * lh, npFont(s, fam, weight, italic), color, align); });
+        lines.forEach(function (l, i) { npRaw(ctx, l, x, top + s * 0.86 + i * lh, npFont(s, fam, weight, italic), color, align); });
         return top + lines.length * lh;
       }
       function npRule(ctx, x, y, w, t, color) { ctx.fillStyle = color; ctx.fillRect(x, y, w, t); }
       function npSpaced(ctx, text, cx, y, font, color, sp) {
-        ctx.font = font; ctx.fillStyle = color; ctx.textAlign = 'center';
-        drawSpaced(ctx, text, cx, y, sp || 0);
+        text = npSay(text); sp = sp || 0;
+        ctx.font = font;
+        if (rtEdited[text]) {
+          var w = ctx.measureText(text).width + sp * text.length, room = 2 * Math.min(cx, npW - cx) - 60;
+          if (w > room) { ctx.font = font.replace(/([\d.]+)px/, function (m, px) { return Math.max(1, Math.floor(px * room / w * 10) / 10) + 'px'; }); sp = sp * room / w; }
+        }
+        ctx.fillStyle = color; ctx.textAlign = 'center';
+        drawSpaced(ctx, text, cx, y, sp);
+        rtMark(text, y / npH);
       }
       // A newspaper column: a small title, then justified text filling the height.
       function npColumn(ctx, x, y, w, h, title, text, C, size) {
@@ -230,9 +257,12 @@
         var yy = y;
         if (title) {
           npFitLine(ctx, title.toUpperCase(), x, yy + 22, NP_FONT.serif, '700', 23, w, lumOf(C.acc) > 0.5 ? C.ink : C.acc, 'left');
+          if (rtLog && rtLog.length) rtLog[rtLog.length - 1].head = true;      // Edit text lists a column's title before its story
           yy += 34;
         }
         ctx.font = npFont(size, NP_BODY);
+        rtMark('', (yy + size) / npH, (x + w / 2) / npW);
+        while (rtEdited[text] && size > 9 && npWrap(ctx, text, w).length > Math.floor((y + h - yy) / (size * 1.36))) { size -= 1; ctx.font = npFont(size, NP_BODY); }
         var lines = npWrap(ctx, text, w), lh = size * 1.36, room = Math.max(1, Math.floor((y + h - yy) / lh));
         var cut = lines.length > room;
         lines = lines.slice(0, room);
@@ -253,10 +283,12 @@
           words.forEach(function (wd) { ctx.fillText(wd, xx, by); xx += ctx.measureText(wd).width + gap; });
         });
       }
-      function npStory(C, offset) {
-        var pool = NP_COPY[C.st.o] || NP_COPY.party, out = [], seed = C.seed + offset * 3;
-        for (var i = 0; i < 8; i++) out.push(pool[(seed + i) % pool.length]);
-        return out.join(' ');
+      // short: only the first sentence. more: a second story joined to it, for a tall column.
+      function npStory(C, offset, short, more) {
+        var pool = NP_COPY[C.st.o] || NP_COPY.party;
+        var one = function (n) { for (var out = [], i = 0; i < 8; i++) out.push(pool[(C.seed + n * 3 + i) % pool.length]); return out.join(' '); };
+        var auto = one(offset) + (more ? ' ' + one(more) : '');
+        return npMine(rtStory(offset, short ? auto.split('. ')[0] + '.' : auto));
       }
 
       // ---- Little drawings ----
@@ -423,9 +455,9 @@
       var NP_PAGES = {
         broadsheet: function (C) {
           var x = C.ctx, W = 1240, M = 54, cx = W / 2, iw = W - 2 * M;
-          npText(x, 'VOL. 1 · ' + C.issue, M, 48, npFont(19, NP_FONT.sans, '600'), C.ink, 'left');
+          npText(x, 'VOL. 1 · ' + C.issue, M, 48, npFont(19, NP_FONT.sans, '600'), C.ink, 'left', 270);
           npFitLine(x, C.st.mt || 'All the moments that are fit to print', cx, 48, NP_BODY, '400', 21, 560, C.ink, 'center', true);
-          npText(x, 'PRICE: ONE BIG SMILE', W - M, 48, npFont(19, NP_FONT.sans, '600'), C.ink, 'right');
+          npText(x, 'PRICE: ONE BIG SMILE', W - M, 48, npFont(19, NP_FONT.sans, '600'), C.ink, 'right', 270);
           npRule(x, M, 62, iw, 2, C.ink);
           npFitLine(x, C.mast, cx, 180, C.mfam, C.mweight, 134, iw - (C.st.orn ? 220 : 0), C.ink);
           if (C.st.orn) { npOrn(x, C.st.orn, M + 48, 134, 46, C.acc); npOrn(x, C.st.orn, W - M - 48, 134, 46, C.acc); }
@@ -447,7 +479,7 @@
             if (i) npRule(x, px - 17, 1440, 1, 250, C.ink);
           });
           npRule(x, M, 1700, iw, 2, C.ink);
-          npText(x, C.handle || 'Keep this page. You were there.', M, 1732, npFont(21, NP_BODY, '400', true), C.ink, 'left');
+          npText(x, C.handle || 'Keep this page. You were there.', M, 1732, npFont(21, NP_BODY, '400', true), C.ink, 'left', iw - 220);
           npBarcode(x, W - M - 190, 1708, 190, 32, C.ink, C.seed);
         },
         portrait: function (C) {
@@ -456,9 +488,9 @@
           npRule(x, M, 72, iw, 1.5, C.ink);
           npFitLine(x, C.mast.toUpperCase(), cx, 162, C.mfam, C.mweight, 92, iw, C.ink);
           npRule(x, M, 188, iw, 4, C.ink); npRule(x, M, 196, iw, 1, C.ink);
-          npText(x, C.issue, M, 228, npFont(19, NP_FONT.sans, '600'), C.ink, 'left');
-          npText(x, C.dateLong, cx, 228, npFont(21, NP_BODY, '400', true), C.ink);
-          npText(x, 'ONE OF A KIND', W - M, 228, npFont(19, NP_FONT.sans, '600'), C.ink, 'right');
+          npText(x, C.issue, M, 228, npFont(19, NP_FONT.sans, '600'), C.ink, 'left', 320);
+          npText(x, C.dateLong, cx, 228, npFont(21, NP_BODY, '400', true), C.ink, 'center', 400);
+          npText(x, 'ONE OF A KIND', W - M, 228, npFont(19, NP_FONT.sans, '600'), C.ink, 'right', 320);
           npRule(x, M, 244, iw, 1.5, C.ink);
           npPhotos(C, M, 264, iw, 1030, 'hero', 16);
           npFitLine(x, C.names, cx, 1394, C.nameFont, C.nameWeight, 92, iw - 60, C.ink);
@@ -470,7 +502,7 @@
           npColumn(x, M, 1500, cw, 200, C.st.hd[0], npStory(C, 0), C, 19);
           npColumn(x, W - M - cw, 1500, cw, 200, C.st.hd[1], npStory(C, 1), C, 19);
           npBarcode(x, cx - 90, 1570, 180, 74, C.ink, C.seed);
-          npText(x, C.issue, cx, 1672, npFont(17, NP_FONT.sans, '600'), C.ink);
+          npText(x, C.issue, cx, 1672, npFont(17, NP_FONT.sans, '600'), C.ink, 'center', 250);
           npRule(x, M, 1710, iw, 1.5, C.ink);
           npText(x, C.handle || 'Made with love at the photo booth', cx, 1737, npFont(19, NP_BODY, '400', true), C.ink);
         },
@@ -479,9 +511,9 @@
           x.fillStyle = C.acc; x.fillRect(0, 0, W, 236);
           npFitLine(x, C.mast.toUpperCase(), M, 196, C.mfam, C.mweight, 210, iw - 240, '#ffffff', 'left');
           x.fillStyle = C.paper; x.beginPath(); x.arc(W - M - 90, 118, 88, 0, Math.PI * 2); x.fill();
-          npText(x, 'ONLY', W - M - 90, 88, npFont(28, NP_FONT.cond), C.ink);
-          npText(x, '1 SMILE', W - M - 90, 140, npFont(56, NP_FONT.cond), C.acc);
-          npText(x, 'DAILY FUN', W - M - 90, 174, npFont(24, NP_FONT.cond), C.ink);
+          npText(x, 'ONLY', W - M - 90, 88, npFont(28, NP_FONT.cond), C.ink, 'center', 126);
+          npText(x, '1 SMILE', W - M - 90, 140, npFont(56, NP_FONT.cond), C.acc, 'center', 160);
+          npText(x, 'DAILY FUN', W - M - 90, 174, npFont(24, NP_FONT.cond), C.ink, 'center', 126);
           x.fillStyle = '#111111'; x.fillRect(0, 236, W, 50);
           npText(x, C.dateLong.toUpperCase(), M, 270, npFont(28, NP_FONT.cond), '#ffffff', 'left');
           npText(x, C.issue, W - M, 270, npFont(28, NP_FONT.cond), '#ffffff', 'right');
@@ -541,7 +573,7 @@
             npHead(x, a[1], px + aw / 2, 1564, aw - 30, NP_BODY, '400', 25, 18, 3, C.ink);
           });
           npRule(x, M, 1696, iw, 2, C.ink);
-          npText(x, C.handle || 'Classified: tonight was a good night.', M, 1730, npFont(20, NP_BODY, '400', true), C.ink, 'left');
+          npText(x, C.handle || 'Classified: tonight was a good night.', M, 1730, npFont(20, NP_BODY, '400', true), C.ink, 'left', iw - 220);
           npBarcode(x, W - M - 190, 1704, 190, 32, C.ink, C.seed);
         },
         extra: function (C) {
@@ -574,8 +606,8 @@
           var x = C.ctx, W = 1240, M = 64, iw = W - 2 * M;
           npSpaced(x, 'THE WEEKEND EDITION', M + 140, 70, npFont(18, NP_FONT.sans, '700'), C.acc, 4);
           npFitLine(x, C.mast, M, 196, C.mfam, C.mweight, 140, iw - 300, C.ink, 'left', C.st.mf === 'serif');
-          npText(x, C.issue, W - M, 140, npFont(22, NP_FONT.sans, '700'), C.ink, 'right');
-          npText(x, C.dateShort, W - M, 172, npFont(22, NP_FONT.sans, '400'), C.ink, 'right');
+          npText(x, C.issue, W - M, 140, npFont(22, NP_FONT.sans, '700'), C.ink, 'right', 280);
+          npText(x, C.dateShort, W - M, 172, npFont(22, NP_FONT.sans, '400'), C.ink, 'right', 280);
           if (C.st.orn) npOrn(x, C.st.orn, W - M - 40, 80, 36, C.acc);
           npRule(x, M, 224, iw, 1.5, C.ink);
           var y = npHead(x, C.headline, M, 248, iw, NP_FONT.serif, '600', 66, 36, 2, C.ink, 'left', true);
@@ -636,15 +668,15 @@
           var rows = C.st.idx || [], rh = 64;
           rows.forEach(function (r, i) {
             var ry = top + 48 + i * rh;
-            npText(x, r[0], sx + 4, ry + 42, npFont(25, NP_BODY), C.ink, 'left');
-            npText(x, (r[1].charAt(0) === '-' ? '▼ ' : '▲ ') + r[1].slice(1), sx + sw - 4, ry + 42, npFont(24, NP_FONT.sans, '800'), r[1].charAt(0) === '-' ? '#a8323a' : C.acc, 'right');
+            npText(x, r[0], sx + 4, ry + 42, npFont(25, NP_BODY), C.ink, 'left', sw * 0.62);
+            npText(x, (r[1].charAt(0) === '-' ? '▼ ' : '▲ ') + r[1].slice(1), sx + sw - 4, ry + 42, npFont(24, NP_FONT.sans, '800'), r[1].charAt(0) === '-' ? '#a8323a' : C.acc, 'right', sw * 0.32);
             npRule(x, sx, ry + rh - 2, sw, 1, C.ink);
           });
           var cy = top + 48 + rows.length * rh + 20;
           npColumn(x, sx, cy, sw, bottom - cy, C.st.hd[0], npStory(C, 0), C, 19);
           var gy = 1256, gh = 196;
           x.strokeStyle = C.ink; x.lineWidth = 2; x.strokeRect(M, gy, iw, gh);
-          npText(x, (C.st.chart || 'HAPPINESS INDEX'), M + 16, gy + 34, npFont(22, NP_FONT.sans, '800'), C.ink, 'left');
+          npText(x, (C.st.chart || 'HAPPINESS INDEX'), M + 16, gy + 34, npFont(22, NP_FONT.sans, '800'), C.ink, 'left', iw - 160);
           for (var gl = 1; gl < 4; gl++) npRule(x, M + 16, gy + 44 + gl * 36, iw - 32, 1, 'rgba(0,0,0,0.18)');
           var pts = [0.06, 0.16, 0.12, 0.3, 0.26, 0.45, 0.4, 0.58, 0.55, 0.74, 0.7, 0.96];
           x.strokeStyle = C.acc; x.lineWidth = 7; x.lineJoin = 'round'; x.beginPath();
@@ -660,7 +692,7 @@
           npColumn(x, M, 1562, cw, 130, '', npStory(C, 1), C, 19);
           npColumn(x, M + cw + 36, 1562, cw, 130, '', npStory(C, 2), C, 19);
           npRule(x, M, 1702, iw, 1.5, C.ink);
-          npText(x, C.handle || 'Past happiness is a guide to future happiness.', M, 1732, npFont(19, NP_BODY, '400', true), C.ink, 'left');
+          npText(x, C.handle || 'Past happiness is a guide to future happiness.', M, 1732, npFont(19, NP_BODY, '400', true), C.ink, 'left', iw - 210);
           npBarcode(x, W - M - 180, 1710, 180, 28, C.ink, C.seed);
         },
         banner: function (C) {
@@ -713,7 +745,7 @@
             x.save(); x.shadowColor = 'rgba(0,0,0,0.16)'; x.shadowBlur = 12; x.shadowOffsetY = 4;
             x.fillStyle = i ? '#fff7c9' : '#ffffff'; x.fillRect(px, 1522, nw, 178); x.restore();
             npFitLine(x, C.st.hd[i] || 'Today', px + nw / 2, 1570, NP_FONT.hand, '700', 46, nw - 40, C.acc);
-            npHead(x, npStory(C, i).split('. ')[0] + '.', px + nw / 2, 1586, nw - 44, NP_FONT.hand, '700', 34, 24, 3, C.ink);
+            npHead(x, npStory(C, i, true), px + nw / 2, 1586, nw - 44, NP_FONT.hand, '700', 34, 24, 3, C.ink);
           });
           npFitLine(x, C.handle || 'cut out and keep', cx, 1736, NP_FONT.hand, '700', 32, iw, C.ink);
         }
@@ -750,7 +782,7 @@
           npRule(x, M, y + 70, cw, 1.5, C.ink);
           if (C.st.orn) npOrn(x, C.st.orn, mid, y + 122, 34, C.acc);
           var top = y + (C.st.orn ? 172 : 92);
-          if (968 - top > 70) npColumn(x, M, top, cw, 968 - top, C.st.hd[0], npStory(C, 0) + ' ' + npStory(C, 2), C, 21);
+          if (968 - top > 70) npColumn(x, M, top, cw, 968 - top, C.st.hd[0], npStory(C, 0, false, 2), C, 21);
           npRule(x, M, 990, cw, 3, C.ink);
           npHead(x, C.names, mid, 1006, cw, C.nameFont, C.nameWeight, 58, 30, 2, C.ink);
           npFitLine(x, C.handle || 'Keep this page. You were there.', mid, H - 28, NP_BODY, '400', 19, cw, C.ink, 'center', true);
@@ -765,8 +797,8 @@
           var x = C.ctx, W = 1800, H = 1200, M = 40, cx = W / 2, iw = W - 2 * M;
           x.fillStyle = C.acc; x.fillRect(0, 0, W, 186);
           npFitLine(x, C.mast.toUpperCase(), M, 158, C.mfam, C.mweight, 172, 1180, '#ffffff', 'left');
-          npText(x, C.dateLong.toUpperCase(), W - M, 90, npFont(34, NP_FONT.cond), '#ffffff', 'right');
-          npText(x, C.issue + '  ·  ONE SMILE', W - M, 140, npFont(34, NP_FONT.cond), '#ffffff', 'right');
+          npText(x, C.dateLong.toUpperCase(), W - M, 90, npFont(34, NP_FONT.cond), '#ffffff', 'right', 500);
+          npText(x, C.issue + '  ·  ONE SMILE', W - M, 140, npFont(34, NP_FONT.cond), '#ffffff', 'right', 500);
           npPhotos(C, M, 208, iw, 740, 'row', 14);
           if (C.st.orn) { npOrn(x, C.st.orn, M + 56, 262, 48, '#ffffff'); npOrn(x, C.st.orn, W - M - 56, 262, 48, '#ffffff'); }
           x.fillStyle = '#111111'; x.fillRect(cx - 460, 896, 920, 100);
@@ -796,7 +828,7 @@
         var themed = !!npStyleId();
         var sc = offlineOutputScale(targetCanvas, 'news');
         var W = wide ? 1800 : 1240, H = wide ? 1200 : 1754;
-        targetCanvas.width = Math.round(W * sc); targetCanvas.height = Math.round(H * sc);
+        targetCanvas.width = rtLog ? 1 : Math.round(W * sc); targetCanvas.height = rtLog ? 1 : Math.round(H * sc);
         var ctx = targetCanvas.getContext('2d');
         ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
         // Paper and ink: the design's own, unless the renter picked others that are still readable.
@@ -809,7 +841,7 @@
         var note = (typeof receiptCustomNote === 'string' ? receiptCustomNote : '').trim();
         var isHandle = /^[@#]/.test(note);
         var typed = (labelInput.value || '').trim();
-        var num = sessionNumber || 1;
+        var num = sessionNumber || 1;       // the seed; the printed number can start again (printedNo)
         var C = {
           ctx: ctx, shots: shots || [], n: Math.max(1, def.shots), st: st,
           paper: paper, ink: ink, acc: st.acc === st.ink ? ink : st.acc,
@@ -818,8 +850,13 @@
           headline: (kickerText || '').trim() || st.h, sub: st.s || '', cap: st.cap || '',
           names: typed || st.nm, nameFont: currentFont && themed ? currentFont : NP_FONT.serif,
           dateLong: dates.long, dateShort: dates.short,
-          issue: 'No. ' + String(num).padStart(4, '0'), seed: num + (st.n.length % 7)
+          issue: 'No. ' + String(rtLog || (typeof setupPreviewCanvas !== 'undefined' && targetCanvas === setupPreviewCanvas) ? rtNextNo() : printedNo(num)).padStart(4, '0'), seed: num + (st.n.length % 7)
         };
+        // Texts the renter typed are printed as typed; everything else on the page is looked up (and can be changed).
+        npOwn = Object.create(null); npW = W; npH = H;
+        [typed, note, C.names, (kickerText || '').trim()].forEach(npMine);
+        var no4 = C.issue.slice(4);
+        rtStart(npStyleId() || 'np-plain', { no: '#' + no4, num: no4, date: dates.long, dateshort: dates.short, time: receiptTime(sessionNumber || 0).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toUpperCase(), line: (kickerText || '').trim(), note: note, name: C.names });
         C.nameWeight = /Great Vibes|Alex Brush|Parisienne|Sacramento|Allura|Pacifico|Satisfy|Bebas|Abril/.test(C.nameFont) ? '400' : '700';
         ctx.save();
         if (sc !== 1) ctx.scale(sc, sc);
@@ -839,6 +876,7 @@
           : (NP_PAGES[st.c] || NP_PAGES[NP_ALT[st.c] || 'broadsheet']);
         page(C);
         ctx.restore();
+        if (rtLog) return targetCanvas;
         if (!targetCanvas._skipDecor) {
           if (typeof pbCaptureDecorBase === 'function') pbCaptureDecorBase(targetCanvas, layoutKey, shots, '', false);
           if (typeof drawDecorLayer === 'function') drawDecorLayer(ctx, targetCanvas.width, targetCanvas.height);

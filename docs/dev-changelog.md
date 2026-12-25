@@ -4,6 +4,28 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-25 - Releases: Desktop 1.1.205, iPad & iPhone 1.1.129, Android 1.2.126 & Website
+
+- **Ask (owner):** release all committed changes as new versions; everything must work and nothing may lag.
+- **What this ships:** Epson L8050 reprints and sharpening, Print sharpness, Print colours, Layout choices size, Edit text on every design, and (tablets) templates that stay with a new code. The entries below have the details. Desktop also carries the L8050 page worker (next point).
+- **L8050 page worker (`protected/src/printer/page-worker.js`):** on a processor slowed down 3x, sharpening and the PNG of the 600 dpi page held the screen's thread for 1.4 s at every L8050 print, and since the reprint change at every reprint too. A real print now only draws the page (`pbPagesForHelper`, `pbLeaveForLater` in `printAdjust`); `printViaHelper` gets the finished PNG from a worker (`pbPageUrl`). If the worker is missing, fails or takes over 20 s, the page is finished on the spot as before. Preview, other printers, Mac, tablets and the old colour formula never use it.
+- **Measured (the real page in Chrome, 2 cores, no GPU, slowed down 3x, posing as the laptop app, a full 4R session with a detailed 720p camera picture):** longest freeze after the result 2.2 s in 1.1.204, 0.4 s now; reprint 0.2-0.7 s before (300 dpi), 0.4 s now (600 dpi). Start-up, idle and the session itself are the same. Vivid + Extra: 0.35 s.
+- **Same picture:** worker, on the spot and failed worker give the same pixels for Normal, Extra + Vivid with own correction, and Soft with the old formula. `scripts/test-l8050-page-worker.mjs`.
+- **NOT tested:** a real L8050, Surface, tablet or iPad.
+
+## 2026-12-25 - iPad & iPhone 1.1.129, Android 1.2.126: templates stay on the tablet when a new code is entered (NOT tested on a real tablet)
+
+- **Ask (owner):** on iPad and Android, templates should stay after a new code as long as it is the same device, and what is saved in a profile should be saved in the code.
+- **Cause:** `pb_frames:<base>` and the setup (`tpls`: card / certificate templates) are keyed by the code's folder name (`framesAccountBase()`), so a new code started empty. Profiles and My themes are keyed `:device` and were kept. The laptop app has one library for the whole laptop (`LOCAL`).
+- **Now (`protected/src/ui/keep-templates.js`, tablet apps only: `TABLET_LOCAL`):** `startAccountFrames()` adds the frames other codes left on this tablet to the code's library before `loadAccountFrames()`; `keepCardTemplates()` does the same for `tpls` after the setup is loaded. The usual sync then saves them and their pictures to the code. It only adds, skips templates whose picture is not on the tablet, and brings each id to a code once (`pb_tpl_kept:<base>`), so deleting one is final. The other code's list and its deletions are never touched or carried.
+- **Not in a browser:** Admin preview and support open many clients' codes in one browser; their templates would be mixed. The same is true for a tablet used to try clients' codes: use a test tablet.
+- **Not carried:** the rest of the setup (layout, timers, printers, text), backgrounds, props, arranged sheets. A saved profile brings those back.
+- **Profiles really in the code:** (1) `pb_assets_synced:<base>` is also keyed by folder name, so a new code with the SAME folder name uploaded no pictures. `checkCodePictures()` compares the end of the code in the licence (`pb_assets_code:<base>`) and asks the new `/api/setup` action `asset-have` which pictures the code has. The first start after this update asks once too. (2) A profile was saved even when its pictures failed to upload and they were never sent again: `sendMissingPictures()` tries them once per start.
+- **`syncPendingAssets` (all apps):** frames-save and profiles-save run side by side and sent every shared picture twice; one upload per picture now. Pictures are read from the device store one at a time instead of all at once.
+- **Checked:** `scripts/test-new-code-templates.mjs` (25 checks). The real page in Chrome as an Android tablet and as an iPad with real test licences and the real `/api/setup` on a local store: upload, save a profile, new code, second tablet on the new code, delete, back to the old code, same folder name, no internet, Lifetime codes, 80 frames. The page from before this change fails the same run.
+- **Also ships:** Android gets the 360 slow-motion plan of 360 Arm Cam 1.0.21 (`SpinRenderer.kt`). iPad 1.1.128 has no `ios-v1.1.128` tag, so 1.1.129 is the first iPad release with the 360 Online mode.
+- **Website first:** `asset-have` must be live before the apps are released (an app that gets "Unknown action" falls back to sending everything after a code change).
+
 ## 2026-12-25 - Edit text on every design, colour QR copy easier to find, printed number can start again (Website; Android / iPad pages rebuilt, no app release; the Laptop app gets it with its next release)
 
 - **Ask (client, Messenger, Daily Gazette receipt):** how to reset `#0007`, and can `EXTRA EDITION` and the `MEMORIES FOR KEEPS` footer be changed. **Owner:** every text of the receipt and coloured designs, from the design itself; remove "Keep my Receipt Solo"; the colour digital copy was hard to find in Aa Text.

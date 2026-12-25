@@ -498,6 +498,15 @@ export default safe(async (req) => {
       return json({ ok: true, assets, ...(truncated ? { truncated: true } : {}) });
     }
 
+    // Which of these pictures the code has (a tablet asks this when a new code came in under the same folder name).
+    case 'asset-have': {
+      const ids = (Array.isArray(b.ids) ? b.ids : []).map(String).filter((x) => ASSET_ID_RE.test(x)).slice(0, 2000);
+      const prefix = ownerId + '_a_';
+      const listing = ids.length ? await store.list({ prefix }) : null;
+      const has = new Set(((listing && listing.blobs) || []).map((x) => x.key.slice(prefix.length)));
+      return json({ ok: true, have: ids.filter((x) => has.has(x)) });
+    }
+
     // ---- Account-level uploaded frames library (persists across all events, devices & updates) ----
     case 'frames-get': {
       const doc = await loadAccountFramesDoc();

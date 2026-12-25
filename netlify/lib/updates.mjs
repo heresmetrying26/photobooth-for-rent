@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.205', date: '2026-12-25' },
   { version: '1.1.203', date: '2026-12-23' },
   { version: '1.1.201', date: '2026-12-23' },
   { version: '1.1.200', date: '2026-12-22' },
@@ -312,6 +313,7 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
+  { version: '1.1.205', date: '2026-12-25', tag: 'desktop-v1.1.205' },
   { version: '1.1.204', date: '2026-12-24', tag: 'desktop-v1.1.204' },
   { version: '1.1.203', date: '2026-12-23', tag: 'desktop-v1.1.203' },
   { version: '1.1.133', date: '2026-11-30', tag: 'desktop-v1.1.133' }
@@ -525,6 +527,61 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-25', title: 'Laptop app 1.1.205: sharper Epson L8050 prints, Vivid print colours, and edit text on every design', for: ['app'], app: '1.1.205',
+    items: [
+      '🖨️ Sharper Epson L8050 prints on Windows: 4x6 photos come out crisper. Photos you reprint from the Gallery or the Photographer desk are now as sharp as a new print. Before, reprints were softer.',
+      '⚡ Less waiting on thin laptops such as a Surface Pro: on Windows, sending a photo to an Epson L8050 holds up the screen for much less time, so the next guest’s countdown runs smoother.',
+      '🎨 New: Print colours. In Setup, Printer, open Fine-tune print and tap Natural, Vivid, Extra vivid, Pastel or Warm skin. Tap Print all looks on one sheet to compare them on paper. Guests’ digital photos do not change.',
+      '🔎 New: Print sharpness, in the same place. Pick Soft, Normal or Extra for each printer. Normal is the starting choice.',
+      '👆 New: Layout choices size. In Setup, Session, Display, make the cards guests tap bigger, and see the result live.',
+      '✏️ New: Edit text. In Setup, Design, tap a design, then Edit text. Change the name, small line and date, and every word on receipt and newspaper designs. The picture changes while you type.',
+      '🌈 Colour photo for the guest’s QR copy is easier to find. It is now in the design preview and in step 2, Layout. A receipt design now always uses its own layout.',
+      '🔢 New: Start again at #0001, in Setup, Design, Aa Text. The number on the print starts over. Your saved photos keep their own count, so nothing is replaced.',
+      '🧪 This has not been tried on a real Epson L8050 or Surface yet. Please print a new photo and a reprint before an event.'
+    ]
+  },
+  {
+    date: '2026-12-25', title: 'Website: Vivid and other print colours, print sharpness, and bigger choices for guests', for: ['website'],
+    items: [
+      '🎨 New: Print colours. In Setup, Printer, open Fine-tune print and tap Natural, Vivid, Extra vivid, Pastel or Warm skin. Tap Print all looks on one sheet to compare them on paper. Guests’ digital photos do not change.',
+      '🔎 New: Print sharpness, in the same place. Pick Soft, Normal or Extra for each printer. Normal is the starting choice.',
+      '👆 New: Layout choices size. In Setup, Session, Display, make the cards guests tap bigger, and see the result live.',
+      '🧪 Please print a test photo before an event.'
+    ]
+  },
+  {
+    date: '2026-12-25', title: 'Android 1.2.126: your templates stay when you enter a new code, and new print colours', for: ['android'], android: '1.2.126',
+    items: [
+      '🖼️ New code on the same tablet? Your uploaded frames and your card and certificate templates stay. They are added to the new code by themselves the first time you open the app with it.',
+      '☁️ They are saved to the new code too, so your other devices on that code get them. The first time, please connect to Wi-Fi: every picture is sent once.',
+      '💾 Saved profiles are kept in the new code with all their pictures, also when the internet dropped while they were being saved.',
+      '✅ To let guests choose them, tick your frames in Setup, Layout, Customised frames. To get your whole old setup back, open Saved profiles and choose Use everything.',
+      '🗑️ A template you delete in the new code stays deleted there. Your old code keeps its own list.',
+      '🤝 Lending or selling your tablet to another operator? Remove your templates first, or they will see them too.',
+      '🎨 New: Print colours. In Setup, Printer, open Fine-tune print and tap Natural, Vivid, Extra vivid, Pastel or Warm skin. Tap Print all looks on one sheet to compare them on paper. Guests’ digital photos do not change.',
+      '🔎 New: Print sharpness, in the same place. Pick Soft, Normal or Extra for each printer. Normal is the starting choice.',
+      '👆 New: Layout choices size. In Setup, Session, Display, make the cards guests tap bigger, and see the result live.',
+      '🐢 Also in this version: slow motion in 360 videos is really slow again. The video keeps the length you chose.',
+      '🧪 This has not been tried on a real tablet yet. Before you enter a new code, please save your setup as a profile first, so you have a copy.'
+    ]
+  },
+  {
+    date: '2026-12-25', title: 'iPad & iPhone 1.1.129: your templates stay when you enter a new code, and new print colours', for: ['ipad'], ipad: '1.1.129',
+    items: [
+      '🖼️ New code on the same tablet? Your uploaded frames and your card and certificate templates stay. They are added to the new code by themselves the first time you open the app with it.',
+      '☁️ They are saved to the new code too, so your other devices on that code get them. The first time, please connect to Wi-Fi: every picture is sent once.',
+      '💾 Saved profiles are kept in the new code with all their pictures, also when the internet dropped while they were being saved.',
+      '✅ To let guests choose them, tick your frames in Setup, Layout, Customised frames. To get your whole old setup back, open Saved profiles and choose Use everything.',
+      '🗑️ A template you delete in the new code stays deleted there. Your old code keeps its own list.',
+      '🤝 Lending or selling your tablet to another operator? Remove your templates first, or they will see them too.',
+      '🎨 New: Print colours. In Setup, Printer, open Fine-tune print and tap Natural, Vivid, Extra vivid, Pastel or Warm skin. Tap Print all looks on one sheet to compare them on paper. Guests’ digital photos do not change.',
+      '🔎 New: Print sharpness, in the same place. Pick Soft, Normal or Extra for each printer. Normal is the starting choice.',
+      '👆 New: Layout choices size. In Setup, Session, Display, make the cards guests tap bigger, and see the result live.',
+      '☁️ This version also has everything listed under 1.1.128 below, including Online mode for the 360 Arm Camera. Version 1.1.128 was not available to download, so go straight to this one.',
+      '🧪 This has not been tried on a real tablet yet. Before you enter a new code, please save your setup as a profile first, so you have a copy.'
+    ]
+  },
   {
     date: '2026-12-25', title: 'Edit text on every design, and an easier way to give guests a colour copy', for: ['website', 'android', 'ipad'],
     items: [

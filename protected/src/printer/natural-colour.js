@@ -8,8 +8,9 @@
       //  - Face brightness and Skin warmth change skin-coloured pixels only. Skin hue (the Magenta / Hue slider) also acts on skin only.
       //  - Contrast is a gentle S curve on brightness: midtones get more depth, black and paper white stay put, colours keep their hue.
       //  - Saturation is vibrance: + lifts dull colours more than strong ones and goes easy on skin; - calms strong colours most.
-      // Pure ES5 with `var` only (it is pasted into the booth script, and Node tests require() it).
-      (function (root) {
+      // Pure ES5 with `var` only (it is pasted into the booth script, and Node tests require() it). A named function, so the print page
+      // worker (printer/page-worker.js) can run a copy of it.
+      function pbNaturalFactory(root) {
         function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
         function num(v) { v = Number(v); return isFinite(v) ? clamp(Math.round(v), -100, 100) : 0; }
         function smooth(e0, e1, x) { var t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); }
@@ -154,4 +155,5 @@
         var api = { pbAdjEngine: pbAdjEngine, pbNaturalColour: pbNaturalColour, pbNatSkinWeight: pbNatSkinWeight, pbNatBalanceWeight: pbNatBalanceWeight };
         if (typeof module !== 'undefined' && module.exports) module.exports = api;
         if (root) Object.keys(api).forEach(function (k) { root[k] = api[k]; });
-      })(typeof window !== 'undefined' ? window : null);
+      }
+      pbNaturalFactory(typeof window !== 'undefined' ? window : null);

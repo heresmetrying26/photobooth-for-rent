@@ -67431,6 +67431,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       });
 
       /*@include printer/natural-colour.js*/
+      /*@include printer/page-worker.js*/
       /*@include printer/instax.js*/
       /*@include printer/epson-l8050.js*/
       /*@include printer/canon-selphy.js*/
@@ -70346,6 +70347,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       // An Instax Link printer is not a system printer: the booth sends the picture to it over Bluetooth itself.
       async function printViaInstax(pages, paper, name) {
+        pages.forEach(pbFinishPageNow);
         const shortName = name.slice(window._instax.VIRTUAL.length);
         let lastPct = -1;
         try {
@@ -70426,8 +70428,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           // "no longer rebuilt and recompressed on the way to the printer"). A Print Station over Wi-Fi keeps its lighter JPEG.
           const dyeSubLossless = !lanStationActive() && !paper.receipt && !isInstaxPrinter(name) && isDyeSubPrinter(name);
           let encodedHelperPages;
+          const seenPageUrls = new Map();
+          for (const c of helperPages) {
+            if (!c || !c._pbWinL8050 || seenPageUrls.has(c)) continue;
+            const pageUrl = await pbPageUrl(c);          // sharpened, coloured and made a PNG off the screen's thread (printer/page-worker.js)
+            if (pageUrl) seenPageUrls.set(c, pageUrl);
+          }
           try {
-            const seenPageUrls = new Map();
             encodedHelperPages = helperPages.map(c => {
               if (seenPageUrls.has(c)) return seenPageUrls.get(c);
               const u = (c && c._pbJpeg) ? c.toDataURL('image/jpeg', lanJpegQ) : ((c && c._pbWinL8050) ? c.toDataURL('image/png') : ((paper.receipt || selphyLossless || dyeSubLossless) ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', lanStationActive() ? lanJpegQ : 0.95)));
@@ -75789,7 +75796,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           } catch (e) { }
           let paper = paperFor(printSize);
           const _dgPg0 = performance.now();
-          pages = printAdjustAll(flipbookResult ? buildFlipbookPages(paper) : keychainMode(printSize) ? buildKeychainSheets(printSize) : stripPagesMode(printSize) ? buildStripPages(printSize) : [buildPrintCanvas(printSize)]);
+          pages = pbPagesForHelper(() => printAdjustAll(flipbookResult ? buildFlipbookPages(paper) : keychainMode(printSize) ? buildKeychainSheets(printSize) : stripPagesMode(printSize) ? buildStripPages(printSize) : [buildPrintCanvas(printSize)]));
           if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'print pages built (' + pages.length + 'p, ' + (pages[0] ? (pages[0].width + 'x' + pages[0].height) : '0x0') + ' in ' + Math.round(performance.now() - _dgPg0) + 'ms' + (paper.receipt && pages[0] ? ', about ' + (Math.round(pages[0].width / RECEIPT_DPI * 254) / 10) + 'x' + (Math.round(pages[0].height / RECEIPT_DPI * 254) / 10) + ' mm on ' + paper.name : ', paper ' + paper.name + ' ' + paper.w + 'x' + paper.h + ' mm') + ')', { state: 'start', pages: pages.length, w: pages[0] ? pages[0].width : 0, h: pages[0] ? pages[0].height : 0, ms: Math.round(performance.now() - _dgPg0), paper: paper.name, paperW: paper.w, paperH: paper.h, receipt: !!paper.receipt }, true);
           // Receipt rolls: the "page" is as long as the receipt.
           if (paper.receipt) paper = Object.assign({}, paper, { h: (pages[0] && pages[0]._pbKeepColor) ? Math.round(paper.w * pages[0].height / Math.max(1, pages[0].width) * 10) / 10 : Math.round(pages[0].height / RECEIPT_DPI * 254) / 10 });
@@ -78845,6 +78852,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // Every page is a fresh canvas, so it is changed in place. The camera, the screen and the digital copies are untouched.
       function printAdjust(c) {
         try { edgeAdjust(c); } catch (e) { }
+        try { if (typeof pbLeaveForLater === 'function' && pbLeaveForLater(c)) return c; } catch (e) { }      // Windows L8050 print: printViaHelper finishes it off the screen's thread
         try { camQPrintSharpen(c); } catch (e) { }
         try { pbPrintOutputSharpen(c); } catch (e) { }
         if (!c || c._pbToneDone || !hasColorAdj()) return c;
@@ -95091,8 +95099,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (opts.photoman && typeof window !== 'undefined') window._deskReprintSharpen = true;
           try {
             if (isHelperRoute && helperName) {
-              pages = withPrinterContext(helperName, sizeKey, function () {
-                return printAdjustAll([buildPlainPrint(sizeKey, cv, buildOpt)]);
+              pages = pbPagesForHelper(function () {
+                return withPrinterContext(helperName, sizeKey, function () {
+                  return printAdjustAll([buildPlainPrint(sizeKey, cv, buildOpt)]);
+                });
               });
             } else {
               pages = printAdjustAll([buildPlainPrint(sizeKey, cv, buildOpt)]);

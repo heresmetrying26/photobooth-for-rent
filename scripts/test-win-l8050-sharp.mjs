@@ -32,4 +32,36 @@ assert.ok(/winL8050Dpi \|\| canonDpiFor\(sheetPaper\) \|\| l8050DpiFor\(sheetPap
 assert.ok(/\(c && c\._pbWinL8050\) \? c\.toDataURL\('image\/png'\) : \(\(paper\.receipt \|\| selphyLossless \|\| dyeSubLossless\) \? c\.toDataURL\('image\/png'\)/.test(src), 'sent as PNG');
 assert.ok(/var isWinL8050 = !!c\._pbWinL8050 \|\| /.test(src) && /isDyeSub \? 0\.25 : 0\.3/.test(src), 'light sharpen: dye-sub stays 0.25, L8050 0.3');
 for (const k of ['winL8050DpiFor', '_pbWinL8050']) assert.ok(gen.includes(k), k + ' is in the generated protected/booth.html (run npm run build)');
-console.log('PASS: Windows L8050 page at 600 dpi, PNG, light sharpen; other printers and platforms unchanged');
+// Gallery / Photoman reprints (buildPlainPrint, 2026-12-25): same 600 dpi page as a live print, only for the L8050 driver queue.
+const grab = (text, name) => { const i = text.indexOf('function ' + name + '('), ind = text.slice(text.lastIndexOf('\n', i) + 1, i), e = text.indexOf('\n' + ind + '}', i); assert.ok(i > 0 && e > i, name); return text.slice(i, e + ind.length + 2); };
+const reprint = (scopedPrinterName, paper) => {
+  const canvas = () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) });
+  return vm.runInNewContext(m[0] + grab(src, 'buildPlainPrint') + '\nbuildPlainPrint("4x6", { width: 3000, height: 4500 })', {
+    DESKTOP: true, navigator: { userAgent: 'Windows NT 10.0' }, lanStationActive: () => false, scopedPrinterName, PRINT_DPI: 300, RECEIPT_W: 576, printPrefs: {}, plainResult: null,
+    isEpsonL8050: (p) => /L8050/.test(p.name), paperFor: () => paper || p4x6, canonDpiFor: () => 0, l8050DpiFor: () => 0, l3210DpiFor: () => 0, drawFitted: () => {}, pbReleaseCanvas: () => {},
+    document: { createElement: canvas }
+  });
+};
+let r = reprint('EPSON L8050 Series');
+assert.deepEqual([r.width, r.height, r._pbDpi, r._pbWinL8050], [2400, 3600, 600, true], 'L8050 reprint: 600 dpi');
+for (const [name, paper] of [['EPSON L3210 Series'], ['DNP DP-QW410'], [''], ['EPSON L8050 Series', { w: 127, h: 177.8 }]]) {
+  r = reprint(name, paper); assert.deepEqual([r._pbDpi, r._pbWinL8050], [300, false], 'unchanged: ' + (name || 'no queue') + (paper ? ' 5x7' : ''));
+}
+
+// pbSharpenPage600: stronger than the old sharpen on detail the eye sees, no wide outline, flat areas and faint grain untouched.
+const pq = readFileSync(new URL('../protected/src/camera/photo-quality.js', import.meta.url), 'utf8');
+const S = vm.runInNewContext(/const PRINT600_AMT[^\n]*/.exec(pq)[0] + '\n' + grab(pq, 'pbSharpenPage') + '\n' + grab(pq, 'pbSharpenPage600') + '\n({ a: pbSharpenPage, b: pbSharpenPage600, amt: PRINT600_AMT, max: PRINT600_MAX })', { Uint8ClampedArray, Uint8Array, Uint16Array });
+const W = 240, H = 24;
+const page = (f) => { const d = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = (y * W + x) * 4; d[o] = d[o + 1] = d[o + 2] = f(x, y); d[o + 3] = 255; } return d; };
+const row = (d) => Array.from({ length: W - 20 }, (_, x) => d[(12 * W + x + 10) * 4]);
+const swing = (d) => { const v = row(d); return Math.max(...v) - Math.min(...v); };
+const wave = () => page((x) => 128 + 50 * Math.sin(2 * Math.PI * x / 6));           // 4 line pairs per mm on a 600 dpi page
+const before = swing(wave()); const o1 = wave(); S.a(o1, W, H, 0.3); const n1 = wave(); S.b(n1, W, H, S.amt);
+assert.ok(swing(o1) / before < 1.17 && swing(n1) / before > 1.25 && swing(n1) / before < 1.6, 'fine detail: old ' + swing(o1) / before + ', new ' + swing(n1) / before);
+const edge = page((x) => x < 120 ? 60 : 200); S.b(edge, W, H, S.amt); const ev = row(edge);
+assert.ok(Math.max(...ev) <= 200 + S.max + 1 && Math.min(...ev) >= 60 - S.max - 1, 'edge outline is limited');
+assert.ok(ev.slice(0, 106).every((v) => v === 60) && ev.slice(114).every((v) => v === 200), 'an edge only changes 2 pixels each side');
+const faint = page((x, y) => 180 + ((x + y) % 2)); const f0 = Buffer.from(faint); S.b(faint, W, H, S.amt); assert.ok(f0.equals(Buffer.from(faint)), 'faint grain and flat areas untouched');
+assert.ok(/if \(c\._pbWinL8050\) pbSharpenPage600/.test(pq) && /if \(c\._pbWinL8050 && typeof pbSharpenPage600/.test(src), 'both print sharpens use it for the Windows L8050 page only');
+assert.ok(gen.includes('pbSharpenPage600'), 'generated page is up to date');
+console.log('PASS: Windows L8050 live prints and reprints at 600 dpi, PNG, 600 dpi sharpen; other printers and platforms unchanged');

@@ -787,6 +787,36 @@
         }
       }
 
+      // Print sharpening for a 600 dpi page (Epson L8050 through its Windows driver). pbSharpenPage looks one pixel around each pixel: on a
+      // 300 dpi page that is detail the eye sees on paper, on a 600 dpi page it is half that size and hardly shows. This one looks two pixels
+      // around, so a 600 dpi page gets the same crispness as a 300 dpi page did. Brightness only (no coloured edges), faint grain
+      // (under PRINT600_CORE levels) is left alone, and PRINT600_MAX keeps lettering from getting a bright or dark outline.
+      const PRINT600_AMT = 0.45, PRINT600_CORE = 1.5, PRINT600_MAX = 28;
+      function pbSharpenPage600(d, w, h, amt) {
+        if (w < 5 || h < 5) return;
+        const n = w * h, Y = new Uint8Array(n), H = new Uint16Array(n), col = new Uint16Array(w);
+        for (let i = 0, o = 0; i < n; i++, o += 4) Y[i] = (77 * d[o] + 150 * d[o + 1] + 29 * d[o + 2] + 128) >> 8;
+        for (let y = 0; y < h; y++) {                                  // five across
+          const r = y * w;
+          let s = Y[r] + Y[r + 1] + Y[r + 2] + Y[r + 3] + Y[r + 4];
+          H[r + 2] = s;
+          for (let x = 3; x < w - 2; x++) { s += Y[r + x + 2] - Y[r + x - 3]; H[r + x] = s; }
+        }
+        for (let y = 0; y < 5; y++) for (let x = 0; x < w; x++) col[x] += H[y * w + x];
+        for (let y = 2; y < h - 2; y++) {                              // five down, kept as a running sum per column
+          const r = y * w;
+          for (let x = 2; x < w - 2; x++) {
+            let k = Y[r + x] - col[x] / 25;
+            if (k > PRINT600_CORE) k -= PRINT600_CORE; else if (k < -PRINT600_CORE) k += PRINT600_CORE; else continue;
+            k *= amt;
+            if (k > PRINT600_MAX) k = PRINT600_MAX; else if (k < -PRINT600_MAX) k = -PRINT600_MAX;
+            const o = (r + x) * 4;
+            d[o] += k; d[o + 1] += k; d[o + 2] += k;                   // Uint8ClampedArray clamps + rounds
+          }
+          if (y + 3 < h) for (let x = 2, a = (y + 3) * w, b = (y - 2) * w; x < w - 2; x++) col[x] += H[a + x] - H[b + x];
+        }
+      }
+
       // How much grain removal a shot gets: 0 none, 1 full, in between light. The grain average blends a pixel with its neighbours
       // whenever they look alike, and real fine detail of low contrast (skin pores, eyelashes, hair) looks alike too: measured
       // on a +-8 level texture at print size, the average kept 7-48% of the detail, against 65-95% for a plain shrink. That is
@@ -925,7 +955,8 @@
         if (mode === 'off') return;
         c._pbSharp = true;
         const ctx = c.getContext('2d'), id = ctx.getImageData(0, 0, c.width, c.height);
-        pbSharpenPage(id.data, c.width, c.height, p.tune.page[mode === 'strong' ? 1 : 0]);
+        if (c._pbWinL8050) pbSharpenPage600(id.data, c.width, c.height, PRINT600_AMT);
+        else pbSharpenPage(id.data, c.width, c.height, p.tune.page[mode === 'strong' ? 1 : 0]);
         ctx.putImageData(id, 0, 0);
       }
 

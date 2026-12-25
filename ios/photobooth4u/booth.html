@@ -59579,6 +59579,36 @@ async function encodeMp4(framesObj, opts) {
         }
       }
 
+      // Print sharpening for a 600 dpi page (Epson L8050 through its Windows driver). pbSharpenPage looks one pixel around each pixel: on a
+      // 300 dpi page that is detail the eye sees on paper, on a 600 dpi page it is half that size and hardly shows. This one looks two pixels
+      // around, so a 600 dpi page gets the same crispness as a 300 dpi page did. Brightness only (no coloured edges), faint grain
+      // (under PRINT600_CORE levels) is left alone, and PRINT600_MAX keeps lettering from getting a bright or dark outline.
+      const PRINT600_AMT = 0.45, PRINT600_CORE = 1.5, PRINT600_MAX = 28;
+      function pbSharpenPage600(d, w, h, amt) {
+        if (w < 5 || h < 5) return;
+        const n = w * h, Y = new Uint8Array(n), H = new Uint16Array(n), col = new Uint16Array(w);
+        for (let i = 0, o = 0; i < n; i++, o += 4) Y[i] = (77 * d[o] + 150 * d[o + 1] + 29 * d[o + 2] + 128) >> 8;
+        for (let y = 0; y < h; y++) {                                  // five across
+          const r = y * w;
+          let s = Y[r] + Y[r + 1] + Y[r + 2] + Y[r + 3] + Y[r + 4];
+          H[r + 2] = s;
+          for (let x = 3; x < w - 2; x++) { s += Y[r + x + 2] - Y[r + x - 3]; H[r + x] = s; }
+        }
+        for (let y = 0; y < 5; y++) for (let x = 0; x < w; x++) col[x] += H[y * w + x];
+        for (let y = 2; y < h - 2; y++) {                              // five down, kept as a running sum per column
+          const r = y * w;
+          for (let x = 2; x < w - 2; x++) {
+            let k = Y[r + x] - col[x] / 25;
+            if (k > PRINT600_CORE) k -= PRINT600_CORE; else if (k < -PRINT600_CORE) k += PRINT600_CORE; else continue;
+            k *= amt;
+            if (k > PRINT600_MAX) k = PRINT600_MAX; else if (k < -PRINT600_MAX) k = -PRINT600_MAX;
+            const o = (r + x) * 4;
+            d[o] += k; d[o + 1] += k; d[o + 2] += k;                   // Uint8ClampedArray clamps + rounds
+          }
+          if (y + 3 < h) for (let x = 2, a = (y + 3) * w, b = (y - 2) * w; x < w - 2; x++) col[x] += H[a + x] - H[b + x];
+        }
+      }
+
       // How much grain removal a shot gets: 0 none, 1 full, in between light. The grain average blends a pixel with its neighbours
       // whenever they look alike, and real fine detail of low contrast (skin pores, eyelashes, hair) looks alike too: measured
       // on a +-8 level texture at print size, the average kept 7-48% of the detail, against 65-95% for a plain shrink. That is
@@ -59717,7 +59747,8 @@ async function encodeMp4(framesObj, opts) {
         if (mode === 'off') return;
         c._pbSharp = true;
         const ctx = c.getContext('2d'), id = ctx.getImageData(0, 0, c.width, c.height);
-        pbSharpenPage(id.data, c.width, c.height, p.tune.page[mode === 'strong' ? 1 : 0]);
+        if (c._pbWinL8050) pbSharpenPage600(id.data, c.width, c.height, PRINT600_AMT);
+        else pbSharpenPage(id.data, c.width, c.height, p.tune.page[mode === 'strong' ? 1 : 0]);
         ctx.putImageData(id, 0, 0);
       }
 
@@ -87214,11 +87245,12 @@ function renderTabletBridgeSetup(info) {
         if (!isPm && !isSelphy && !isDyeSub && !isWinL8050) return;
         // Dye-sub alone: 0.25, light, because its page now prints pixel for pixel (measured on a 1239 x 1845 DNP sheet: finest detail
         // 0.91 unsharpened, 1.10 at 0.25, 1.18 at 0.35). Photoman and SELPHY keep their amounts.
-        // Epson L8050 on the Windows laptop app (600 dpi page): 0.3, a touch more than dye-sub because ink spreads on glossy paper.
+        // Epson L8050 at 600 dpi: 0.3 on the iPad; the Windows laptop app uses pbSharpenPage600 below (made for a 600 dpi page).
         var amount = (isPm && isSelphy) ? 0.45 : (isSelphy ? 0.38 : (isPm ? 0.35 : (isDyeSub ? 0.25 : 0.3)));
         c._pbSharp = true;
         var ctx = c.getContext('2d'), id = ctx.getImageData(0, 0, c.width, c.height);
-        pbSharpenPage(id.data, c.width, c.height, amount);
+        if (c._pbWinL8050 && typeof pbSharpenPage600 === 'function') pbSharpenPage600(id.data, c.width, c.height, PRINT600_AMT);   // Windows L8050, 600 dpi page: see photo-quality.js
+        else pbSharpenPage(id.data, c.width, c.height, amount);
         ctx.putImageData(id, 0, 0);
       }
 
@@ -101600,10 +101632,14 @@ function renderTabletBridgeSetup(info) {
           var rx2 = rotTmp.getContext('2d'); rx2.translate(rotTmp.width, 0); rx2.rotate(Math.PI / 2); rx2.drawImage(src, 0, 0);
           src = rotTmp;
         }
-        var dpi = canonDpiFor(paper) || l8050DpiFor(paper) || l3210DpiFor(paper) || PRINT_DPI;
+        // Epson L8050 through its Windows driver: a Gallery reprint gets the same 600 dpi page, PNG and light sharpen as a live print.
+        // Only when this print goes to that driver queue (withPrinterContext sets the name), never to a direct USB / Wi-Fi printer.
+        var winDpi = (typeof scopedPrinterName !== 'undefined' && scopedPrinterName && typeof winL8050DpiFor === 'function') ? winL8050DpiFor(paper, scopedPrinterName) : 0;
+        var dpi = winDpi || canonDpiFor(paper) || l8050DpiFor(paper) || l3210DpiFor(paper) || PRINT_DPI;
         var c = document.createElement('canvas');
         c.width = Math.round(paper.w / 25.4 * dpi); c.height = Math.round(paper.h / 25.4 * dpi);
         c._pbDpi = dpi;
+        c._pbWinL8050 = !!winDpi;
         var ctx = c.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height); ctx.imageSmoothingQuality = 'high';
         var single = (opt && typeof opt.singleStrip === 'boolean') ? opt.singleStrip : !!(printPrefs && printPrefs.singleStrip);
         if (!single && src.width / src.height < 0.45 && paper.w / paper.h >= 0.5) {        // a photo strip: two side by side on the sheet, cut down the middle (like the booth's own prints)

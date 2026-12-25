@@ -16384,11 +16384,13 @@
       display: flex;
       justify-content: center;
       width: 100%;
-      max-width: 1040px;
+      max-width: calc(1040px * max(1, var(--pick-k, 1)));
       min-height: 0;
     }
 
+    /* --pick-k = Layout choices size (Setup > Session > Display, or the live Resize tool), as big as fits: see ui/pick-size.js */
     #pickGrid {
+      zoom: var(--pick-k, 1);
       position: relative;
       flex-wrap: nowrap;
       justify-content: flex-start;
@@ -16413,6 +16415,16 @@
 
     #pickGrid .pick-btn {
       flex: 0 0 clamp(150px, 22vw, 220px);
+    }
+
+    /* On a short screen the picture gives way, so the name and the number of shots are never cut off. */
+    #pickGrid .pick-btn img[src]:not([src=""]) {
+      flex-shrink: 1;
+      min-height: 0;
+    }
+
+    #pickGrid .pick-btn > span {
+      flex-shrink: 0;
     }
 
     #pickGrid.pg-many .pick-btn {
@@ -16462,7 +16474,7 @@
       flex: 1 1 0;
       flex-direction: column;
       align-items: center;
-      min-height: 320px;
+      min-height: calc(320px / max(1, var(--live-ui-k, 1)));   /* 320 px on the screen, also when Session screens size makes it all bigger */
       padding: 40px 0;   /* the up and down arrows sit here, clear of the cards */
     }
 
@@ -27222,6 +27234,111 @@
       line-height: 1.35;
     }
 
+    .leb-step {
+      flex: none;
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      font: 700 20px/1 'Manrope', sans-serif;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .leb-step:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .leb-choices-ctl {
+      display: none;
+    }
+
+    /* "Layout choices" view: the real choice screen, with a low bar at the bottom so the cards stay in sight */
+    body.leb-choices .layout-edit-bar:not(.is-minimized) {
+      top: auto !important;
+      bottom: max(10px, env(safe-area-inset-bottom)) !important;
+      left: 50% !important;
+      right: auto !important;
+      transform: translateX(-50%) !important;
+      width: max-content;
+      max-width: min(860px, calc(100vw - 20px));
+      animation: none;
+    }
+
+    body.leb-choices .layout-edit-bar.is-minimized {
+      top: auto !important;
+      bottom: max(10px, env(safe-area-inset-bottom)) !important;
+    }
+
+    body.leb-choices .layout-edit-bar .leb-drag-handle,
+    body.leb-choices .leb-session-only {
+      display: none !important;
+    }
+
+    body.leb-choices .leb-header {
+      cursor: default;
+    }
+
+    body.leb-choices .leb-body {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+    }
+
+    body.leb-choices .leb-choices-ctl {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    body.leb-choices .leb-choices-ctl .leb-op {
+      width: clamp(90px, 16vw, 170px);
+      height: 38px;
+    }
+
+    body.leb-choices .leb-choices-ctl .leb-val {
+      min-width: 44px;
+      font-size: 14px;
+    }
+
+    #lebViewTabs .leb-chip,
+    .leb-choices-ctl .leb-chip {
+      padding: 8px 13px;
+      font-size: 12px;
+    }
+
+    body.leb-choices #lebPickHint {
+      flex: 1 1 100%;
+    }
+
+    #lebPickHint {
+      display: none;
+    }
+
+    body.leb-choices #lebPickHint {
+      display: block;
+    }
+
+    body.stage-full.layout-editing.leb-choices .countdown-overlay.edit-preview,
+    body.layout-editing.leb-choices:not(.stage-full) .countdown-overlay.edit-preview,
+    body.stage-full.layout-editing.leb-choices:not(.film-pos-side) .ready-overlay.edit-preview,
+    body.layout-editing.leb-choices .app-shell .ready-overlay.edit-preview,
+    body.stage-full.layout-editing.leb-choices .app-shell .film-track,
+    body.stage-full.layout-editing.leb-choices .app-shell .film-track.edit-preview,
+    body.layout-editing.leb-choices:not(.stage-full) .app-shell .film-track,
+    body.layout-editing.leb-choices:not(.stage-full) .app-shell:not(.film-below) .film-track.edit-preview,
+    body.layout-editing.leb-choices:not(.stage-full) .app-shell.film-below .film-track.edit-preview,
+    body.layout-editing.leb-choices .app-shell .session-controls.edit-preview,
+    body.layout-editing.leb-choices .leb-filter-preview {
+      display: none !important;
+    }
+
     /* While layout-editing is active on body: show sample preview overlays */
     body:not(.stage-full) .layout-edit-bar {
       top: max(68px, env(safe-area-inset-top));
@@ -32733,6 +32850,7 @@
             <button type="button" data-pickdir="column" role="radio" aria-checked="false">Top to bottom</button>
             <button type="button" data-pickdir="grid" role="radio" aria-checked="false">Grid</button>
           </div>
+          <p class="panel-hint" style="margin:8px 0 10px;">Size of the choices: <b id="pickSizeLayoutVal">100%</b>. <button type="button" class="link-btn" id="pickSizeLayoutBtn">Make them bigger or smaller &rarr;</button></p>
           <!-- Two tabs: the built-in layouts (for Ready designs) and the renter's own frames. Shown/hidden by layout-tabs.js. -->
           <div class="seg-tabs lay-tabs" id="layTabs" role="tablist" aria-label="Which layouts">
             <button type="button" class="on" data-laytab="ready" role="tab" aria-selected="true">Ready design layouts<small id="layTabReadySum"></small></button>
@@ -33324,7 +33442,7 @@
             <span>Bigger</span>
             <b id="sessUiVal" style="min-width:7.5em;text-align:right;">Matches live view</b>
           </div>
-          <p class="panel-hint" style="margin-top:4px;">The Choose your design and Are you ready? screens. Match live view makes
+          <p class="panel-hint" style="margin-top:4px;">The whole Choose your design and Are you ready? screens, with the title and the buttons. Match live view makes
             them grow with the Live view size; move the slider to pick your own size (100% = normal).</p>
           <div id="liveBrightBox" style="margin-top:8px;">
             <p class="panel-label" style="margin-top:6px;">Live view brightness</p>
@@ -35995,6 +36113,23 @@
               <path d="m21 3-7 7" />
               <path d="m3 21 7-7" />
             </svg>Resize on the guest screen (live)</button>
+          <div id="pickSizeBlock" style="margin-top:16px;">
+            <div class="stepper" style="margin-top:0;">
+              <span class="lbl">Layout choices size</span>
+              <span class="ctl">
+                <button type="button" class="step-btn" data-pick-step="-1" aria-label="Smaller layout choices">&minus;</button>
+                <span class="step-val" id="pickSizeVal" aria-live="polite">100%</span>
+                <button type="button" class="step-btn" data-pick-step="1" aria-label="Bigger layout choices">+</button>
+              </span>
+            </div>
+            <div class="chip-row" style="grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top:8px;">
+              <button type="button" class="chip" data-pick-scale="1">Standard</button>
+              <button type="button" class="chip" data-pick-scale="1.4">Large</button>
+              <button type="button" class="chip" data-pick-scale="1.8">Extra large</button>
+            </div>
+            <button type="button" class="action-btn" id="pickSizeLiveBtn" style="margin-top:8px; width:100%;">See the layout choices live</button>
+            <p class="panel-hint" style="margin-top:6px;">How big the cards are on Choose your layout and Choose your design. A size that is too big is shown as big as fits the screen.</p>
+          </div>
         </div>
         <div class="panel-section d7-pane" data-d7="screen" id="orientationSection">
           <div id="pvOrientSection" style="margin-bottom:14px;">
@@ -38888,12 +39023,29 @@
       </div>
     </div>
     <div class="leb-body" id="lebBody">
-      <div class="leb-presets">
+      <div class="leb-presets" id="lebViewTabs" role="group" aria-label="What to resize">
+        <button type="button" class="leb-chip active" data-leb-view="session" aria-pressed="true">Photo session</button>
+        <button type="button" class="leb-chip" data-leb-view="choices" aria-pressed="false">Layout choices</button>
+      </div>
+      <div class="leb-choices-ctl">
+        <button type="button" class="leb-step" data-pick-step="-1" aria-label="Smaller layout choices">&minus;</button>
+        <input type="range" class="leb-op" id="lebPickRange" min="70" max="300" step="5" value="100"
+          aria-label="Layout choices size" aria-valuetext="100%">
+        <button type="button" class="leb-step" data-pick-step="1" aria-label="Bigger layout choices">+</button>
+        <span class="leb-val" id="lebPickVal">100%</span>
+        <div class="leb-presets">
+          <button type="button" class="leb-chip" data-pick-scale="1">Standard</button>
+          <button type="button" class="leb-chip" data-pick-scale="1.4">Large</button>
+          <button type="button" class="leb-chip" data-pick-scale="1.8">Extra large</button>
+        </div>
+      </div>
+      <p class="leb-hint" id="lebPickHint" aria-live="polite"></p>
+      <div class="leb-presets leb-session-only">
         <button type="button" class="leb-chip" data-scale="compact">11.5" Mini</button>
         <button type="button" class="leb-chip" data-scale="normal">Standard</button>
         <button type="button" class="leb-chip" data-scale="large">Large / TV</button>
       </div>
-      <div class="leb-controls">
+      <div class="leb-controls leb-session-only">
         <div class="leb-row leb-row-head" aria-hidden="true">
           <span class="leb-lbl"></span>
           <span class="leb-col-hdr leb-col-size">Size</span>
@@ -38940,7 +39092,7 @@
           </div>
         </div>
       </div>
-      <p class="leb-hint">👆 Drag a highlighted section on screen to resize it like a sticker. Sliders set opacity.</p>
+      <p class="leb-hint leb-session-only">👆 Drag a highlighted section on screen to resize it like a sticker. Sliders set opacity.</p>
     </div>
   </div>
 
@@ -57107,9 +57259,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
 
       var UI_SCALE_PRESETS = {
-        compact: { cd: 1.5, btn: 0.88, film: 0.95, filter: 1.0 },   // Tailored for 11.5" monitors: big countdown for guests, snug buttons, crisp shot bar
-        normal: { cd: 1.0, btn: 1.0, film: 1.0, filter: 1.0 },    // Standard 13"-16"
-        large: { cd: 1.3, btn: 1.2, film: 1.15, filter: 1.3 }    // Large displays / TV
+        compact: { cd: 1.5, btn: 0.88, film: 0.95, filter: 1.0, pick: 1.0 },   // Tailored for 11.5" monitors: big countdown for guests, snug buttons, crisp shot bar
+        normal: { cd: 1.0, btn: 1.0, film: 1.0, filter: 1.0, pick: 1.0 },    // Standard 13"-16"
+        large: { cd: 1.3, btn: 1.2, film: 1.15, filter: 1.3, pick: 1.3 }    // Large displays / TV
       };
 
       // ---- Filter box on "Are you ready?": its own size, and whether it stays open ----
@@ -57332,6 +57484,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
 
 
+      /*@include ui/pick-size.js*/
       // ---- On-Screen Live Layout & Resize Editor ----
       var layoutEditorActive = false;
       var _lebReturnTab = '';
@@ -57474,7 +57627,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '<svg viewBox="0 0 200 250" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;"><defs><linearGradient id="sg4" x1="0" y1="0" x2="200" y2="250" gradientUnits="userSpaceOnUse"><stop stop-color="#8A2387"/><stop offset="0.5" stop-color="#E94057"/><stop offset="1" stop-color="#F27121"/></linearGradient></defs><rect width="200" height="250" fill="url(#sg4)"/><polygon points="100,24 82,60 118,60" fill="#FBBF24"/><circle cx="100" cy="22" r="5" fill="#F43F5E"/><circle cx="100" cy="98" r="40" fill="#FCD5B5"/><path d="M68 96 C64 64 136 64 132 96 C136 68 120 58 100 58 C80 58 64 68 68 96 Z" fill="#18181B"/><circle cx="89" cy="98" r="4" fill="#18181B"/><circle cx="111" cy="98" r="4" fill="#18181B"/><path d="M90 116 Q100 128 110 116" stroke="#E11D48" stroke-width="3" stroke-linecap="round" fill="none"/><circle cx="82" cy="108" r="4" fill="#FB7185" opacity="0.6"/><circle cx="118" cy="108" r="4" fill="#FB7185" opacity="0.6"/><path d="M38 215 C45 160 70 148 100 148 C130 148 155 160 162 215 Z" fill="#10B981"/></svg>'
       ];
 
-      function openLayoutEditor() {
+      function openLayoutEditor(view) {
         if (!layoutEditorActive) {
           var setupEl = document.getElementById('tabSetup');
           var fromSetup = !!(setupEl && !setupEl.classList.contains('hidden'));
@@ -57587,9 +57740,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof showFilterPreview === 'function') showFilterPreview();
 
         updateLebLabels();
-        syncGuestEditorPreview(true);
-        if (typeof applyStageAspect === 'function') applyStageAspect();
-        requestAnimationFrame(positionLayoutEditOverlays);
+        lebSetView(view === 'choices' ? 'choices' : 'session');
       }
 
       function closeLayoutEditor(opts) {
@@ -57600,7 +57751,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         _lebReturnScrollY = 0;
         layoutEditorActive = false;
         try { if (typeof tabletBridgeSync === 'function') tabletBridgeSync(); } catch (e) { }
-        document.body.classList.remove('layout-editing');
+        document.body.classList.remove('layout-editing', 'leb-choices');
+        lebChoices = false;
+        closePickPreview();
+        syncPickSizeUi();
         var bar = document.getElementById('layoutEditBar');
         if (bar) bar.hidden = true;
 
@@ -57868,6 +58022,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         applyUiScale(cd, btn, film, savedPreset || 'normal');
         if (typeof applyUiFilterScale === 'function') applyUiFilterScale(getUiFilterScale());
+        initPickSizeUi();
         var filterSel = document.getElementById('uiFilterScaleSelect');
         if (filterSel) filterSel.addEventListener('change', function () { applyUiFilterScale(filterSel.value); });
 
@@ -57904,6 +58059,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (UI_SCALE_PRESETS[pr]) {
               applyUiScale(UI_SCALE_PRESETS[pr].cd, UI_SCALE_PRESETS[pr].btn, UI_SCALE_PRESETS[pr].film, pr);
               applyUiFilterScale(UI_SCALE_PRESETS[pr].filter);
+              applyUiPickScale(UI_SCALE_PRESETS[pr].pick);
             }
           });
         }
@@ -57971,6 +58127,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (UI_SCALE_PRESETS[pr]) {
               applyUiScale(UI_SCALE_PRESETS[pr].cd, UI_SCALE_PRESETS[pr].btn, UI_SCALE_PRESETS[pr].film, pr);
               applyUiFilterScale(UI_SCALE_PRESETS[pr].filter);
+              applyUiPickScale(UI_SCALE_PRESETS[pr].pick);
               updateLebLabels();
               columnFilterPreview();
             }
@@ -76487,7 +76644,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         guestCall('camera');
         guestPayRender();
         guestRender();
-        if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive) syncGuestEditorPreview(true);
+        if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive && !lebChoices) syncGuestEditorPreview(true);
         try { pvGuestShapeChanged(); } catch (e) { }
       }
 
@@ -76664,7 +76821,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!guestOpen()) return;
         if (typeof tabletBridgeSync === 'function') tabletBridgeSync();
         if (!localGuestOpen()) return;
-        if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive && !(Array.isArray(shotCanvases) && shotCanvases.some(Boolean))) {
+        if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive && !lebChoices && !(Array.isArray(shotCanvases) && shotCanvases.some(Boolean))) {
           syncGuestEditorPreview(true);
           return;
         }
@@ -76693,7 +76850,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!guestOpen()) return;
         if (typeof tabletBridgeSync === 'function') tabletBridgeSync();
         if (!localGuestOpen()) return;
-        if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive) {
+        if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive && !lebChoices) {
           syncGuestEditorPreview(true);
           return;
         }
@@ -76925,6 +77082,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             });
           }
           [...G.pkg.children].forEach((b, i) => b.classList.toggle('sel', i === pickIdx));
+          fitGuestPickCards();
         } catch (e) { }
       }
       function guestViewportWelcome(baseUrl, psMode) {
@@ -76982,7 +77140,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             gf.style.aspectRatio = '';
             gf.style.height = '';
           }
-          if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive) {
+          if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive && !lebChoices) {
             G.ev.textContent = (labelInput.value || '').trim();
             G.dt.textContent = currentDateLabel();
             guestBrand();
@@ -109323,11 +109481,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var pickThumbs = { sig: '', urls: {} };
       function currentPickThumbSig() {
         var liveDay = (typeof myFrames !== 'undefined' && Array.isArray(myFrames) && myFrames.some(function (fr) { return fr && Array.isArray(fr.fields) && fr.fields.some(function (fd) { return fd && /\{date\}/i.test(fd.t || ''); }); })) ? ('|' + todayISO()) : '';
-        return JSON.stringify(Object.assign({}, snapshotSetup({ skipDesignSync: true }), { activeFrame: null, guestDesigns: null })) + (backgroundImg ? backgroundImg.src.length : 0) + liveDay;
+        return JSON.stringify(Object.assign({}, snapshotSetup({ skipDesignSync: true }), { activeFrame: null, guestDesigns: null })) + (backgroundImg ? backgroundImg.src.length : 0) + liveDay + pickThumbSigH();
       }
       function renderThumbBitmap(key, opts) {
-        var big = document.createElement('canvas');
-        big._thumbPreview = 420;
+        var big = document.createElement('canvas'), outH = pickThumbH();   // 420 px, more when the choices are drawn bigger
+        big._thumbPreview = outH;
         var keepSample = previewSample; previewSample = null;      // drawn sample couple, not a camera frame
         var keepFrame = activeFrameId, lk = key;
         var keepSheetJson = null, keepSheetSize = null;
@@ -109353,8 +109511,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (keepSheetJson) { try { sheet = JSON.parse(keepSheetJson); } catch (e) { } }
           if (keepSheetSize !== null) sheetSize = keepSheetSize;
         }
-        var small = document.createElement('canvas'), sc = 420 / Math.max(1, big.height);
-        small.width = Math.max(1, Math.round(big.width * sc)); small.height = 420;
+        var small = document.createElement('canvas'), sc = outH / Math.max(1, big.height);
+        small.width = Math.max(1, Math.round(big.width * sc)); small.height = outH;
         var sctx = small.getContext('2d'); sctx.imageSmoothingQuality = 'high';
         var wantGray = !!(opts && opts.gray);
         if (wantGray && 'filter' in sctx) {
@@ -109416,7 +109574,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function getCachedDesignThumb(slot, overrideLay, gray) {
         if (!slot || !slot.settings) return '';
-        var sig = slot._thumbSigStr || (slot._thumbSigStr = JSON.stringify(slot.settings));
+        var sig = (slot._thumbSigStr || (slot._thumbSigStr = JSON.stringify(slot.settings))) + pickThumbSigH();
         if (slot._thumbSig !== sig || !slot._thumbs) {
           slot._thumbSig = sig;
           slot._thumbs = Object.create(null);
@@ -109426,7 +109584,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function setCachedDesignThumb(slot, overrideLay, gray, url) {
         if (!slot || !slot.settings || !url) return;
-        var sig = slot._thumbSigStr || (slot._thumbSigStr = JSON.stringify(slot.settings));
+        var sig = (slot._thumbSigStr || (slot._thumbSigStr = JSON.stringify(slot.settings))) + pickThumbSigH();
         if (slot._thumbSig !== sig || !slot._thumbs) {
           slot._thumbSig = sig;
           slot._thumbs = Object.create(null);
@@ -109796,7 +109954,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           pickDirSync();
           document.body.classList.add('shooting', 'picking');
           try { applyStageAspect(); } catch (e) { }   // Live view size also sizes the picker (mirror booths)
-          if (typeof cashSend === 'function') { try { cashSend('template_selection'); } catch (e) { } }
+          fitPickCards();
+          if (!pickPreviewOn && typeof cashSend === 'function') { try { cashSend('template_selection'); } catch (e) { } }
           try { refreshPrintFab(); } catch (e) { }
           refreshWelcome();
           guestRender();
@@ -109886,7 +110045,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           pickDirSync();
           document.body.classList.add('shooting', 'picking');
           try { applyStageAspect(); } catch (e) { }   // Live view size also sizes the picker (mirror booths)
-          if (typeof cashSend === 'function') { try { cashSend('template_selection'); } catch (e) { } }
+          fitPickCards();
+          if (!pickPreviewOn && typeof cashSend === 'function') { try { cashSend('template_selection'); } catch (e) { } }
           try { refreshPrintFab(); } catch (e) { }
           refreshWelcome();
           guestRender();
@@ -109968,7 +110128,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           pickDirSync();
           document.body.classList.add('shooting', 'picking');
           try { applyStageAspect(); } catch (e) { }   // Live view size also sizes the picker (mirror booths)
-          if (typeof cashSend === 'function') { try { cashSend('template_selection'); } catch (e) { } }
+          fitPickCards();
+          if (!pickPreviewOn && typeof cashSend === 'function') { try { cashSend('template_selection'); } catch (e) { } }
           try { refreshPrintFab(); } catch (e) { }
           refreshWelcome();
           guestRender();
@@ -110019,6 +110180,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         if (pickPrevBtn) pickPrevBtn.setAttribute('aria-label', vert ? 'More choices above' : 'More choices on the left');
         if (pickNextBtn) pickNextBtn.setAttribute('aria-label', vert ? 'More choices below' : 'More choices on the right');
+        fitPickCards();
         pickArrowsSync();
       }
       function pickDirPaint() {
@@ -110092,6 +110254,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function finishPick(k) {
         if (!pickOpen) return;
+        if (pickPreviewOn || lebChoices) return;   // the operator is only looking at the choices (closePickPreview closes them)
         ++_pickThumbGen;
         restorePickSavedSlotSync();
         var wasDesign = pickDesignMode;
@@ -110157,6 +110320,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var flowBusy = false;
       var flowStartedAt = 0;
       async function beginGuestFlow(skipReady) {
+        if (pickPreviewOn) closeLayoutEditor({ skipReturn: true, silent: true });   // a guest starts while the operator looks at the choices
         var waitingGuestUi = (typeof paySheet !== 'undefined' && paySheet && !paySheet.hidden) || (typeof pickOpen !== 'undefined' && pickOpen) || (typeof btdOpen !== 'undefined' && btdOpen);
         if (flowBusy && state === 'idle' && !waitingGuestUi && Date.now() - flowStartedAt > 20000) {
           // A start that never finished (e.g. cold camera wake stall) must never lock "Tap to start" for long.
@@ -110442,7 +110606,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           openCmds.push('cash_open');
           return openCmds;
         }
-        if (typeof pickOpen !== 'undefined' && pickOpen) return balCmd ? ['template_selection', balCmd] : 'template_selection';
+        if (typeof pickOpen !== 'undefined' && pickOpen && !pickPreviewOn) return balCmd ? ['template_selection', balCmd] : 'template_selection';
         if (typeof printing !== 'undefined' && printing) return balCmd ? ['start_print', balCmd] : 'start_print';
         if (typeof sess !== 'undefined' && sess && (sess.reviewing || (sess.decorating && !sess.decoFromResult))) return balCmd ? ['preview', balCmd] : 'preview';
         if (typeof state !== 'undefined' && state === 'capturing') return balCmd ? ['session_start', balCmd] : 'session_start';

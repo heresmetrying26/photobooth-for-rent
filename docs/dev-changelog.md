@@ -4,6 +4,21 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-25 - Print sharpness (Soft / Normal / Extra) and one-tap print colours (unreleased; NOT tested on a real printer)
+
+- **Ask (Rhox):** a sharpness choice for each printer, and vivid colours.
+- **Print sharpness:** `printSharp` in the per-printer print options (`printOptsMap`, `printPrefs`; default `normal`). `printSharpAmount(base)` scales the amount each printer already got: soft 0.35x, normal 1x, extra 1.7x. A printer with no print sharpening of its own (an Epson L3210 with a webcam photo) stays without it on Soft and Normal and gets 0.4 on Extra. Used by `pbPrintOutputSharpen` and `camQPrintSharpen`. Hidden for receipts and Instax.
+- **Contrast:** new value in the Natural colour engine (`natContrastDelta`): an S curve on brightness, fixed at black, middle grey and white, so colours keep their hue. Slider under Skin warmth. The old formula ignores it.
+- **Print colours (`colorLooks()`):** Natural, Vivid (saturation 35, contrast 30), Extra vivid (70 / 55), Pastel (-15 / -30), Warm skin (10 / 15, skin warmth 35). A look sets saturation, contrast and skin warmth only, so a printer's own Lightness / RGB / skin hue / face correction stays. On a printer still on the old formula it turns Natural colour on (the hint says so).
+- **Print all looks on one sheet:** `colorTestSheet` takes a list of steps; `LOOK_TEST_STEPS` is the setting in use plus the five looks.
+- **Where:** Printer 1 card, and the cards of Printer 2, 3 and the strip printer. Every platform shows them; saved with the printer's profile and the setup.
+- **Unchanged until somebody taps:** Normal + Natural prints the same as before.
+- **Checked:** `test-natural-colour`, `test-win-l8050-sharp`, and the real booth page in Chrome as the Windows laptop app with a pretend L8050: every choice reaches the page sent to `/print`, a look keeps Lightness +12 / Green -9, and choices are still there after a restart. No page errors.
+- **Seen on the way (older):** a setting changed in the last 1.2 s before the app closes is lost (`scheduleSetupSave` waits 1.2 s and the older saved setup wins at start).
+- **To do at release:** `NOTES` entry, version, and a look at each choice on real paper.
+
+---
+
 ## 2026-12-25 - Windows laptop app: Epson L8050 reprints at 600 dpi, sharpening made for a 600 dpi page (unreleased; NOT tested on a real L8050)
 
 - **Report (client, latest laptop app, L8050 Windows driver):** the print from the app is still a bit blurry next to a direct print from the computer. The picture is from the 20 December event, the 1.1.197 fix is from the 21st, so it was probably a reprint (not confirmed).

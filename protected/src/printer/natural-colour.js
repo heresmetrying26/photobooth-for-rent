@@ -6,6 +6,7 @@
       //  - Red / Green / Blue act fully on skin and on near-neutral tones (white shirts, greys), and only a little on strong
       //    colours that are not skin (a teal curtain, the frame's cartoon art), so the backdrop keeps its colour.
       //  - Face brightness and Skin warmth change skin-coloured pixels only. Skin hue (the Magenta / Hue slider) also acts on skin only.
+      //  - Contrast is a gentle S curve on brightness: midtones get more depth, black and paper white stay put, colours keep their hue.
       //  - Saturation is vibrance: + lifts dull colours more than strong ones and goes easy on skin; - calms strong colours most.
       // Pure ES5 with `var` only (it is pasted into the booth script, and Node tests require() it).
       (function (root) {
@@ -75,6 +76,13 @@
           for (k = 0; k < 256; k++) { v = k / 255; d[k] = mid * 4 * v * (1 - v) * 255; }
           return d;
         }
+        // Contrast: an S curve fixed at 0, middle grey and 255, as the change in levels for each brightness level. Full = 1.4x in the middle.
+        function natContrastDelta(c) {
+          if (!c) return null;
+          var d = new Float32Array(256), k, v;
+          for (k = 0; k < 256; k++) { v = k / 255; d[k] = c / 100 * 0.8 * v * (1 - v) * (2 * v - 1) * 255; }
+          return d;
+        }
         function natPlan(a) {
           var L = num(a.brightness), R = num(a.red), G = num(a.green), U = num(a.blue), H = num(a.hue), S = num(a.sat);
           var F = num(a.face), W = num(a.warm);
@@ -84,18 +92,19 @@
             face: natCurveDelta(F / 100 * 0.4),
             warm: natCurveDelta(W / 100 * 0.15),
             hueRad: -H * 0.15 * Math.PI / 180,          // up to 15 degrees, on skin only
-            sat: S / 100
+            sat: S / 100,
+            contrast: natContrastDelta(num(a.contrast))
           };
         }
         function natHasAny(a) {
-          return !!(a && (num(a.brightness) || num(a.red) || num(a.green) || num(a.blue) || num(a.hue) || num(a.sat) || num(a.face) || num(a.warm)));
+          return !!(a && (num(a.brightness) || num(a.red) || num(a.green) || num(a.blue) || num(a.hue) || num(a.sat) || num(a.face) || num(a.warm) || num(a.contrast)));
         }
 
         // Applies the natural engine to RGBA pixel data in place.
         function pbNaturalColour(d, a) {
           if (!d || !natHasAny(a)) return d;
           var P = natPlan(a), Wt = natWeights(), WS = Wt.S, WB = Wt.B;
-          var dR = P.red, dG = P.green, dB = P.blue, dL = P.light, dF = P.face, dW = P.warm, sat = P.sat;
+          var dR = P.red, dG = P.green, dB = P.blue, dL = P.light, dF = P.face, dW = P.warm, sat = P.sat, dC = P.contrast;
           var useBal = !!(dR || dG || dB), useHue = !!P.hueRad;
           var M = null;
           if (useHue) {
@@ -121,6 +130,10 @@
             }
             r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
             if (dL) { r += dL[r | 0]; g += dL[g | 0]; b += dL[b | 0]; }
+            if (dC) {
+              t = dC[(0.299 * r + 0.587 * g + 0.114 * b + 0.5) | 0]; r += t; g += t; b += t;
+              r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
+            }
             if (ws > 0) {
               if (dF) { t = ws; r += t * dF[r | 0]; g += t * dF[g | 0]; b += t * dF[b | 0]; }
               if (dW) { r += ws * dW[r | 0]; b -= ws * dW[b | 0]; g += ws * 0.35 * dW[g | 0]; }

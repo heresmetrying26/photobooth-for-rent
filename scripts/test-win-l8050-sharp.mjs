@@ -64,4 +64,23 @@ assert.ok(ev.slice(0, 106).every((v) => v === 60) && ev.slice(114).every((v) => 
 const faint = page((x, y) => 180 + ((x + y) % 2)); const f0 = Buffer.from(faint); S.b(faint, W, H, S.amt); assert.ok(f0.equals(Buffer.from(faint)), 'faint grain and flat areas untouched');
 assert.ok(/if \(c\._pbWinL8050\) pbSharpenPage600/.test(pq) && /if \(c\._pbWinL8050 && typeof pbSharpenPage600/.test(src), 'both print sharpens use it for the Windows L8050 page only');
 assert.ok(gen.includes('pbSharpenPage600'), 'generated page is up to date');
+
+// Print sharpness (Soft / Normal / Extra, per printer): Normal is what every printer got before the choice existed.
+const amt = (choice, base) => vm.runInNewContext(grab(src, 'cleanPrintSharp') + grab(src, 'printSharpAmount') + '\nprintSharpAmount(base)', { printPrefs: { printSharp: choice }, base });
+for (const base of [0, 0.25, 0.38, S.amt]) {
+  assert.equal(amt('normal', base), base); assert.equal(amt(undefined, base), base, 'a setup saved before the choice: unchanged');
+  assert.ok(amt('soft', base) <= base && amt('extra', base) > base, 'soft / extra around ' + base);
+}
+const sheet = (choice, printer, dpi) => {
+  const used = []; const c = { width: 2400, height: 3600, _pbDpi: dpi, _pbWinL8050: dpi === 600, getContext: () => ({ getImageData: () => ({ data: [] }), putImageData: () => {} }) };
+  vm.runInNewContext(grab(src, 'cleanPrintSharp') + grab(src, 'printSharpAmount') + grab(src, 'pbPrintOutputSharpen') + '\npbPrintOutputSharpen(c)', {
+    c, printPrefs: { printSharp: choice }, printSize: '4x6', isReceiptPaper: () => false, activePrintTargetName: () => printer, isSelphyName: () => false, isDyeSubPrinter: (n) => /DNP/.test(n), window: {},
+    PRINT600_AMT: S.amt, pbSharpenPage: (d, w, h, a) => used.push(['300', a]), pbSharpenPage600: (d, w, h, a) => used.push(['600', a])
+  });
+  return JSON.stringify(used);
+};
+assert.equal(sheet('normal', 'EPSON L8050 Series', 600), '[["600",0.45]]'); assert.equal(sheet('extra', 'EPSON L8050 Series', 600), JSON.stringify([['600', S.amt * 1.7]]));
+assert.equal(sheet('normal', 'DNP DP-QW410', 300), '[["300",0.25]]'); assert.equal(sheet('normal', 'EPSON L3210 Series', 300), '[]', 'a printer without print sharpening stays without it');
+assert.equal(sheet('soft', 'EPSON L3210 Series', 300), '[]'); assert.equal(sheet('extra', 'EPSON L3210 Series', 300), '[["300",0.4]]');
+for (const f of ['optsOfPrinter', 'cleanPrintPrefs', 'savePrintOptsForPrinter', 'loadPrintOptsForPrinter', 'printerDiffersFromP1']) assert.ok(grab(src, f).includes('printSharp'), f + ' keeps the choice');
 console.log('PASS: Windows L8050 live prints and reprints at 600 dpi, PNG, 600 dpi sharpen; other printers and platforms unchanged');

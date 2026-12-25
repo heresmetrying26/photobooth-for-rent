@@ -8,7 +8,7 @@
 // lifetime code, once every few weeks to renew the licence.
 import { app, BrowserWindow, protocol, session, ipcMain, shell, dialog, Menu, net, nativeImage, powerSaveBlocker, powerMonitor, screen, clipboard } from 'electron';
 import { readFileSync, existsSync, statSync, createReadStream, writeFileSync, mkdirSync, readdirSync, unlinkSync, appendFileSync } from 'node:fs';
-import { appendFile, stat, writeFile } from 'node:fs/promises';
+import { appendFile, stat, writeFile, readFile } from 'node:fs/promises';
 import { join, dirname, normalize, extname, sep, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDecipheriv, createHash } from 'node:crypto';
@@ -23,7 +23,7 @@ import { initBridge, getBridgeInfo, renewBridgeToken, pushBridgeState, sendBridg
 import { initLanStation, getLanStationInfo, rotateLanStationPin, setStationPrinterFilter, setStationTestSizes, setStationMode, getPendingStationJobPages, approvePendingStationJob, dismissPendingStationJob, printAllPendingStationJobs, dismissAllPendingStationJobs, buildStationTestJob, recordStationJob } from './lib/lan-print-station.mjs';
 import { initHelper, handleHelper, stopHelper } from './lib/helper.mjs';
 import { probeSensor, startSensor, stopSensor, latestSensor } from './lib/winsensor.mjs';
-import { makeShrinkPage, makePngToJpeg } from './lib/pageshrink.mjs';
+import { makeShrinkPage, makePngToJpeg, makePhoneView } from './lib/pageshrink.mjs';
 import { makeSelphyJobBuilder, makeSelphyBleedJpeg } from './lib/selphyusb.mjs';
 import { makeDnpJobBuilder } from './lib/dnpusb.mjs';
 import { makeEscprJobBuilder } from './lib/escprusb.mjs';
@@ -1321,7 +1321,8 @@ app.whenReady().then(async () => {
   try { setBoothHtml(decryptBooth()); } catch (e) { console.error('booth', e); dialog.showErrorBox('photobooth4u', 'This copy of the app is damaged. Please download it again.'); app.quit(); return; }
   initPhotos({
     root: settings.photos || join(app.getPath('pictures'), APP_TITLE), dataDir: dataDir(),
-    makeThumb: async (f) => { if (/\.(mp4|m4v|mov|webm)$/i.test(f)) return SPIN.videoPoster(f, 360); const im = nativeImage.createFromPath(f); if (im.isEmpty()) return null; const s = im.getSize(); return im.resize(s.width > s.height ? { height: 360, quality: 'good' } : { width: 360, quality: 'good' }).toJPEG(72); }
+    makeThumb: async (f) => { if (/\.(mp4|m4v|mov|webm)$/i.test(f)) return SPIN.videoPoster(f, 360); const im = nativeImage.createFromPath(f); if (im.isEmpty()) return null; const s = im.getSize(); return im.resize(s.width > s.height ? { height: 360, quality: 'good' } : { width: 360, quality: 'good' }).toJPEG(72); },
+    makeView: async (f) => makePhoneView(nativeImage)(await readFile(f))
   });
   setSpinDir(settings.spinDir || null);
   const userFxDir = join(dataDir(), 'spin-fx');

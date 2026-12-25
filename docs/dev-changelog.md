@@ -4,6 +4,20 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-25 - Laptop app: a guest's photo page opens fast on the booth Wi-Fi (unreleased; NOT tested on a real laptop hotspot or iPhone)
+
+- **Report (client, Happy Snap, iPhone, `192.168.137.1:47777`):** the photo takes very long to load; half a picture at 8:25, a broken picture at 8:27. The print file is 7.2 MB.
+- **Cause:** `/o/<code>`, `/e/<slug>/s/` and `/e/<slug>/p/` put the full print file in the `<img>`, and the GIF, solo shots and videos loaded at the same time on the same hotspot. The app also sets the hotspot to 2.4 GHz (`hotspot.mjs`, mode `start`), which is slow in a crowded hall. That is not changed here.
+- **Now (`desktop/lib/photos.mjs`):** new `/v/<file>` route = the phone copy, at most 1200 x 1800, JPEG 82, made once by `makePhoneView` (`pageshrink.mjs`) and kept as `.thumbs/view_<file>.jpg`. Files under 600 KB, GIFs, videos and see-through PNGs are sent as they are. Everything after the first item waits (`data-late`) until the first photo is in and the guest scrolls near it.
+- **Full file still used for:** Save photo (`/f/?dl=1`), Print photo on a phone (`pbPrintFull` fetches it first), booth prints, the file on disk. Pressing and holding the picture saves the phone copy; the page says so.
+- **Turned camera photos:** Electron drops the EXIF rotation when it writes a JPEG, so `withJpegOrientation` puts it back.
+- **Measured (Electron 37.10.3 and Chrome with a slowed connection, 7.0 MB 4x6 print + GIF + 3 solo shots):** first photo at 2 Mbps 98 s before, 1.7 s now; at 10 Mbps 19.7 s before, 0.4 s now. Phone copy 364 KB, about 130 ms to make, once per photo.
+- **Checked:** `desktop/test/test-guest-phone-view.mjs`.
+- **Not changed:** the Sharing Station's big view, and the Android and iPad guest pages, which also show the full file.
+- **To do at release:** a `NOTES` entry, the version, and one scan with a real iPhone on the hotspot.
+
+---
+
 ## 2026-12-25 - Releases: Desktop 1.1.205, iPad & iPhone 1.1.129, Android 1.2.126 & Website
 
 - **Ask (owner):** release all committed changes as new versions; everything must work and nothing may lag.

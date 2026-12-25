@@ -28,7 +28,7 @@ try {
   console.warn('[photos] Failed to read qr.js:', e.message);
 }
 
-let ROOT = null, INDEX_FILE = null, index = { folders: {} }, thumbFn = null, CODES_FILE = null;
+let ROOT = null, INDEX_FILE = null, index = { folders: {} }, thumbFn = null, viewFn = null, CODES_FILE = null;
 export const SHARE_PORTS = [47777, 47778, 47779, 47787, 47797];
 let sharePort = 0;
 
@@ -80,8 +80,8 @@ export function getStats(slug) {
   return stats;
 }
 
-export function initPhotos({ root, dataDir, makeThumb }) {
-  ROOT = root; INDEX_FILE = join(dataDir, 'folders.json'); thumbFn = makeThumb || null;
+export function initPhotos({ root, dataDir, makeThumb, makeView }) {
+  ROOT = root; INDEX_FILE = join(dataDir, 'folders.json'); thumbFn = makeThumb || null; viewFn = makeView || null;
   CODES_FILE = join(dataDir, 'guestcodes.json');
   STATS_FILE = join(dataDir, 'spin-stats.json');
   loadSpinToken(dataDir);
@@ -425,16 +425,17 @@ function runThumbSlot(fn) {
     else thumbQueue.push(start);
   });
 }
-async function ensureThumb(dir, file, full) {
+// A small JPEG of `full`, made once by `make` and kept as .thumbs/<name>. null when it can't be made.
+async function ensureSmall(dir, name, full, make) {
   const tdir = join(dir, '.thumbs');
-  const tf = join(tdir, file.replace(/\.[a-z0-9]+$/i, '') + '.jpg');
+  const tf = join(tdir, name);
   if (existsSync(tf)) {
     try { if (statSync(tf).mtimeMs >= statSync(full).mtimeMs) return tf; } catch { /* regenerate */ }
   }
   if (thumbInFlight.has(tf)) return thumbInFlight.get(tf);
   const p = (async () => {
     try {
-      const buf = await runThumbSlot(() => thumbFn(full));
+      const buf = await runThumbSlot(() => make(full));
       if (buf && buf.length) { mkdirSync(tdir, { recursive: true }); writeFileAtomic(tf, buf); return tf; }
     } catch { /* fallback to full */ }
     finally { thumbInFlight.delete(tf); }
@@ -442,6 +443,23 @@ async function ensureThumb(dir, file, full) {
   })();
   thumbInFlight.set(tf, p);
   return p;
+}
+const ensureThumb = (dir, file, full) => ensureSmall(dir, file.replace(/\.[a-z0-9]+$/i, '') + '.jpg', full, thumbFn);
+
+// The copy a guest's phone shows (/v/). A print file is 5 to 10 MB, and on the booth's hotspot the page sent all of it just to
+// show the picture: a minute or more on a weak link, then a broken image. The phone copy is about 4x6 at 300 dpi and a few
+// hundred KB. Save photo, printing and the file on disk always use the full file (/f/).
+const VIEW_MIN_BYTES = 600 * 1024;   // a file this small is shown as it is
+const viewNone = new Set();          // photos with no phone copy (see-through PNG, unreadable): not decoded again for every guest
+async function ensureView(dir, file, full) {
+  if (!viewFn || !/\.(jpe?g|png)$/i.test(file)) return null;
+  let st; try { st = statSync(full); } catch { return null; }
+  if (st.size <= VIEW_MIN_BYTES) return null;
+  const key = full + '|' + st.size + '|' + st.mtimeMs;
+  if (viewNone.has(key)) return null;
+  const vf = await ensureSmall(dir, 'view_' + file + '.jpg', full, viewFn);
+  if (!vf) { if (viewNone.size > 5000) viewNone.clear(); viewNone.add(key); }
+  return vf;
 }
 
 function fileExistsInEvent(f, cat, candidate) {
@@ -582,7 +600,7 @@ function send(res, status, type, body, extra) {
 }
 
 const HOLO = String.raw`<script>(function(){
-var imgs=[].filter.call(document.querySelectorAll('.one img'),function(i){return /_card(_|\.)/i.test(decodeURIComponent(i.getAttribute('src')||''));});
+var imgs=[].filter.call(document.querySelectorAll('.one img'),function(i){return /_card(_|\.)/i.test(decodeURIComponent(i.getAttribute('data-late')||i.getAttribute('src')||''));});
 if(!imgs.length)return;
 try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission){document.addEventListener('click',function f(){DeviceOrientationEvent.requestPermission().catch(function(){});document.removeEventListener('click',f);});}}catch(e){}
 var cards=imgs.map(function(im){
@@ -2451,7 +2469,7 @@ function handlePrintReq(req, res, pm, only) {
   return send(res, 200, 'application/json', JSON.stringify({ ok: true, waiting: true }));
 }
 
-function handleOwn(req, res, url, om) {
+async function handleOwn(req, res, url, om) {
   const code = om[1], c = codes[code];
   if (!c) {
     if (om[2]) return send(res, 404, om[2] === 'print' ? 'application/json' : 'text/plain', om[2] === 'print' ? JSON.stringify({ ok: false, error: 'photo' }) : 'Not found');
@@ -2461,10 +2479,12 @@ function handleOwn(req, res, url, om) {
   if (!eventDirExists(dir)) return send(res, 404, 'text/html; charset=utf-8', page('Not found', '<p class="empty">This event isn’t on this booth anymore.</p>'));
   if (om[2] === 'print') return handlePrintReq(req, res, [null, c.slug, om[3]], c.files);
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'text/plain', 'Method not allowed');
-  if (om[2] === 'f') {
+  if (om[2] === 'f' || om[2] === 'v') {
     let file; try { file = decodeURIComponent(om[3]); } catch { file = ''; }
     const target = findFileInDir(dir, file);
     if (!c.files.includes(file) || !target) return send(res, 404, 'text/plain', 'Not found');
+    const vf = om[2] === 'v' ? await ensureView(dir, file, target) : null;
+    if (vf && existsSync(vf)) return serveFile(req, res, vf, 'image/jpeg');
     const extra = {};
     if (url.searchParams.get('dl')) {
       recordStat(c.slug, 'downloads', file);
@@ -2494,16 +2514,45 @@ function handleOwn(req, res, url, om) {
     const badgeLabel = isGif ? 'GIF' : isVid ? (/_guestbook/i.test(file) ? 'Guestbook message' : '360 Video') : isSoloPhoto ? ('Solo Shot ' + (soloMatch ? soloMatch[1] : '')) : 'Template Print';
     const badgeStyle = 'display:inline-block;margin:0 auto 10px;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;background:' + (isSoloPhoto ? 'rgba(201,61,39,0.12);color:#C93D27' : isGif ? 'rgba(28,26,30,0.08);color:#1C1A1E' : 'rgba(46,125,50,0.12);color:#2E7D32') + ';';
     const src = '/o/' + code + '/f/' + encodeURIComponent(file);
-    const media = /^video\//.test(type) ? '<video src="' + src + '" controls playsinline autoplay muted loop></video>' : '<img src="' + src + '" alt="' + (isGif ? 'Your GIF' : isSoloPhoto ? 'Your solo photo' : 'Your photo') + '">';
+    const media = guestMediaHtml('/o/' + code, file, type, isGif ? 'Your GIF' : isSoloPhoto ? 'Your solo photo' : 'Your photo', i > 0);
     const dlText = isVid ? 'Save video' : isGif ? 'Save GIF' : isSoloPhoto ? 'Save solo photo' : 'Save photo';
     return '<div class="one" style="padding-bottom:12px"><div style="text-align:center"><span style="' + badgeStyle + '">' + badgeLabel + '</span></div>' + media + '<div><a class="btn" href="' + src + '?dl=1" download="' + esc(file) + '">' + dlText + '</a>' +
       (guestPrintOn && !isVid && !isGif ? reqButtonHtml(c.slug, file, '/o/' + code + '/print/' + encodeURIComponent(file), String(i)) : '') + '</div></div>';
   });
   const others = guestView !== 'only' ? '<div class="one" style="padding-top:0"><a class="btn alt" href="/e/' + c.slug + '/">Show photos with other guests</a></div>' : '';
   const body = '<div style="text-align:center;padding:0 16px"><h1>Your photos</h1><p class="sub">' + esc(evName) + '</p></div>' +
-    (items.length ? items.join('') + savingTipHtml(null, null, evName) : '<p class="empty">This photo isn’t here yet. Wait a moment and refresh.</p><script>setTimeout(function(){location.reload()},5000)</script>') + others;
+    (items.length ? items.join('') + (mine.some((n) => /\.(jpe?g|png)$/i.test(n)) ? FULL_TIP : '') + savingTipHtml(null, null, evName) + LATE_JS : '<p class="empty">This photo isn’t here yet. Wait a moment and refresh.</p><script>setTimeout(function(){location.reload()},5000)</script>') + others;
   return send(res, 200, 'text/html; charset=utf-8', page('Your photos', body + holoFor(mine)));
 }
+
+// The picture, GIF or video on a guest page. base = '/o/<code>' or '/e/<slug>'. A photo shows its phone copy (/v/) and knows its full
+// file (data-full). With `late` it waits (data-late) until the first photo is in and the guest scrolls near it, so the first
+// photo has the booth Wi-Fi to itself.
+function guestMediaHtml(base, file, type, alt, late) {
+  const enc = encodeURIComponent(file), src = base + '/f/' + enc;
+  const from = (u) => (late ? 'data-late="' + u + '" style="min-height:200px"' : 'src="' + u + '"');
+  if (/^video\//.test(type)) return '<video ' + from(src) + ' controls playsinline autoplay muted loop></video>';
+  if (/\.gif$/i.test(file)) return '<img ' + from(src) + ' alt="' + alt + '">';
+  return '<img ' + from(base + '/v/' + enc) + ' data-full="' + src + '" alt="' + alt + '">';
+}
+const FULL_TIP = '<div class="tip"><b>Save photo</b> gives you the full print-quality photo. Pressing and holding the picture saves a smaller copy.</div>';
+const LATE_JS = '<script>(function(){' +
+  'var els=[].slice.call(document.querySelectorAll("[data-late]"));if(!els.length)return;' +
+  'function load(el){if(el.getAttribute("src"))return;function shown(){el.style.minHeight=""}el.addEventListener("load",shown);el.addEventListener("loadeddata",shown);el.src=el.getAttribute("data-late");' +
+  'if(el.tagName==="VIDEO"){var p=el.play();if(p&&p.catch)p.catch(function(){})}}' +
+  'var armed=false;function arm(){if(armed)return;armed=true;if(!window.IntersectionObserver){els.forEach(load);return}' +
+  'var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){io.unobserve(e.target);load(e.target)}})},{rootMargin:"300px 0px"});els.forEach(function(el){io.observe(el)})}' +
+  'var first=document.querySelector(".one img[data-full][src]");' +
+  'if(!first||(first.complete&&first.naturalWidth)){arm();return}' +
+  'first.addEventListener("load",arm);setTimeout(arm,12000);' +
+  '})()</script>';
+// Print photo on a guest's phone: fetch the full file first, so paper never gets the phone copy.
+const PRINT_FULL_JS = '<script>function pbPrintFull(b){var im=document.querySelector(".one img[data-full]"),f=im&&im.getAttribute("data-full");' +
+  'if(!f||im.getAttribute("src")===f){window.print();return}' +
+  'var t=b.textContent,n=new Image();b.disabled=true;b.textContent="Getting the full photo\u2026";' +
+  'function done(){b.disabled=false;b.textContent=t;window.print()}' +
+  'n.onload=function(){im.src=f;if(im.decode)im.decode().then(done,done);else setTimeout(done,300)};' +
+  'n.onerror=function(){b.disabled=false;b.textContent="Could not get the photo. Try again";setTimeout(function(){b.textContent=t},3000)};n.src=f}</script>';
 
 // ---------- dual online / offline saving tips & share script ----------
 function savingTipHtml(slug, file, evName) {
@@ -2521,7 +2570,7 @@ function savingTipHtml(slug, file, evName) {
     'function showSaved(){if(sn)sn.style.display="block"}' +
     '[].forEach.call(document.querySelectorAll("a[download],#btnDl"),function(a){a.addEventListener("click",function(){setTimeout(showSaved,900)})});' +
     '[].forEach.call(document.querySelectorAll(".one img,.one video"),function(el){var lp=0;el.addEventListener("contextmenu",function(){setTimeout(showSaved,1200)});el.addEventListener("touchstart",function(){lp=setTimeout(showSaved,1400)},{passive:true});el.addEventListener("touchend",function(){clearTimeout(lp)},{passive:true});el.addEventListener("touchmove",function(){clearTimeout(lp)},{passive:true})});' +
-    '[].forEach.call(document.querySelectorAll(".one img"),function(im){var base=im.getAttribute("src")||"",tries=0;im.addEventListener("error",function(){if(tries<4){tries++;setTimeout(function(){im.src=base+(base.indexOf("?")<0?"?":"&")+"_r="+tries+"_"+Date.now()},900*tries);return}if(im.dataset.errShown)return;im.dataset.errShown="1";var b=document.createElement("div");b.className="tip";b.style.cssText="background:#fff4e6;border:1px solid #f0cfa0;border-radius:10px;padding:10px 12px;text-align:center";b.innerHTML="<b>Photo couldn’t load over Wi-Fi.</b><br>iPhone user? Turn <b>Mobile Data OFF</b> briefly, check you’re still on Booth Wi-Fi, then tap below.<br><button type=\\"button\\" class=\\"btn\\" style=\\"margin-top:10px\\" onclick=\\"location.reload()\\">Reload photo</button>";im.parentNode.insertBefore(b,im.nextSibling)})});' +
+    '[].forEach.call(document.querySelectorAll(".one img"),function(im){var base=im.getAttribute("data-late")||im.getAttribute("src")||"",tries=0;im.addEventListener("error",function(){if(tries<4){tries++;setTimeout(function(){im.src=base+(base.indexOf("?")<0?"?":"&")+"_r="+tries+"_"+Date.now()},900*tries);return}if(im.dataset.errShown)return;im.dataset.errShown="1";var b=document.createElement("div");b.className="tip";b.style.cssText="background:#fff4e6;border:1px solid #f0cfa0;border-radius:10px;padding:10px 12px;text-align:center";b.innerHTML="<b>Photo couldn’t load over Wi-Fi.</b><br>iPhone user? Turn <b>Mobile Data OFF</b> briefly, check you’re still on Booth Wi-Fi, then tap below.<br><button type=\\"button\\" class=\\"btn\\" style=\\"margin-top:10px\\" onclick=\\"location.reload()\\">Reload photo</button>";im.parentNode.insertBefore(b,im.nextSibling)})});' +
     '})()</script>';
 }
 
@@ -2529,7 +2578,7 @@ function guestButtonsHtml(slug, file, isVid, isGif, type, req) {
   const src = '/e/' + slug + '/f/' + encodeURIComponent(file);
   const isSoloPhoto = /_solo_\d+/i.test(file);
   const dlText = isVid ? 'Save video' : isGif ? 'Save GIF' : isSoloPhoto ? 'Save solo photo' : 'Save photo';
-  const printPart = (!/^video\//.test(type) && !isGif ? (isLocalReq(req) ? opPrintButtonHtml(slug, file) : '<button class="btn alt" type="button" onclick="window.print()">Print photo</button>') : '');
+  const printPart = (!/^video\//.test(type) && !isGif ? (isLocalReq(req) ? opPrintButtonHtml(slug, file) : '<button class="btn alt" type="button" onclick="pbPrintFull(this)">Print photo</button>' + PRINT_FULL_JS) : '');
   const reqPart = (guestPrintOn && !isVid && !isGif ? reqButtonHtml(slug, file) : '');
   const allPhotosPart = guestView !== 'only' ? '<a class="btn alt" href="/e/' + slug + '/">All photos</a>' : '';
   return '<div>' +
@@ -2539,7 +2588,7 @@ function guestButtonsHtml(slug, file, isVid, isGif, type, req) {
     printPart + reqPart +
     allPhotosPart +
     '</div>' +
-    savingTipHtml(slug, file) +
+    (!isVid && !isGif ? FULL_TIP : '') + savingTipHtml(slug, file) +
     '<script>(function(){' +
     'var slug=' + JSON.stringify(slug) + ',file=' + JSON.stringify(file) + ';' +
     'function track(act){try{if(navigator.sendBeacon)navigator.sendBeacon("/e/"+slug+"/track",JSON.stringify({action:act,file:file}));else fetch("/e/"+slug+"/track",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:act,file:file})}).catch(function(){})}catch(e){}}' +
@@ -3870,7 +3919,7 @@ async function handleShare(req, res) {
   if (url.pathname.startsWith('/pay/')) { await handlePayPhoneHttp(req, res, url, send); return; }
   const sm = /^\/send\/([A-Za-z0-9]+)(?:\/(upload|file|edited|proxy|photos|photo|rove-state|rove-cmd|rove-preview|hello|looks|look|manifest|icon|config|clips|choice|act|cmd|arm-state|arm-poll)(?:\/([^/]+))?)?\/?$/.exec(url.pathname);
   if (sm) return handleSend(req, res, url, sm);
-  const om = /^\/o\/([A-Za-z0-9_-]{16,40})(?:\/(f|print)\/([^/]+))?\/?$/.exec(url.pathname);
+  const om = /^\/o\/([A-Za-z0-9_-]{16,40})(?:\/(f|v|print)\/([^/]+))?\/?$/.exec(url.pathname);
   if (om) return handleOwn(req, res, url, om);
   const stm = /^\/(?:station|qr|share)(?:\/([A-Za-z0-9_-]{6,30}))?(?:\/(list|stats))?\/?$/.exec(url.pathname);
   if (stm) return handleStation(req, res, url, stm);
@@ -3901,7 +3950,7 @@ async function handleShare(req, res) {
     const nm = ev ? (ev.sub ? ev.name + ' · ' + ev.sub : ev.name) : 'Event photos';
     return send(res, 200, 'application/json; charset=utf-8', JSON.stringify({ ok: true, name: nm, files: photosIn(d).map(({ n, t }) => ({ n, t })), print: guestPrintOn }), { 'access-control-allow-origin': '*' });
   }
-  const m = /^\/e\/([A-Za-z0-9]{6,20})(?:\/(p|f|t|s)\/([^/]+))?\/?$/.exec(url.pathname);
+  const m = /^\/e\/([A-Za-z0-9]{6,20})(?:\/(p|f|t|s|v)\/([^/]+))?\/?$/.exec(url.pathname);
   if (!m) return send(res, 404, 'text/html; charset=utf-8', page('Not found', '<p class="empty">This link isn’t on this booth.</p>'));
   const dir = dirOf(m[1]);
   if (!eventDirExists(dir)) return send(res, 404, 'text/html; charset=utf-8', page('Not found', '<p class="empty">This event isn’t on this booth anymore.</p>'));
@@ -3985,14 +4034,14 @@ async function handleShare(req, res) {
       const badgeLabel = isGif ? 'GIF' : isVid ? (/_guestbook/i.test(f) ? 'Guestbook message' : '360 Video') : isSoloPhoto ? ('Solo Shot ' + (soloMatch ? soloMatch[1] : '')) : 'Template Print';
       const badgeStyle = 'display:inline-block;margin:0 auto 10px;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;background:' + (isSoloPhoto ? 'rgba(201,61,39,0.12);color:#C93D27' : isGif ? 'rgba(28,26,30,0.08);color:#1C1A1E' : 'rgba(46,125,50,0.12);color:#2E7D32') + ';';
       const src = '/e/' + m[1] + '/f/' + encodeURIComponent(f);
-      const media = /^video\//.test(type) ? '<video src="' + src + '" controls playsinline autoplay muted loop></video>' : '<img src="' + src + '" alt="' + (isGif ? 'Your GIF' : isSoloPhoto ? 'Your solo photo' : 'Your photo') + '">';
+      const media = guestMediaHtml('/e/' + m[1], f, type, isGif ? 'Your GIF' : isSoloPhoto ? 'Your solo photo' : 'Your photo', i > 0);
       const dlText = isVid ? 'Save video' : isGif ? 'Save GIF' : isSoloPhoto ? 'Save solo photo' : 'Save photo';
       return '<div class="one" style="padding-bottom:12px"><div style="text-align:center"><span style="' + badgeStyle + '">' + badgeLabel + '</span></div>' + media + '<div><a class="btn" href="' + src + '?dl=1" download="' + esc(f) + '">' + dlText + '</a>' +
         (guestPrintOn && !isVid && !isGif ? reqButtonHtml(m[1], f, '/e/' + m[1] + '/print/' + encodeURIComponent(f), String(i)) : '') + '</div></div>';
     });
     const others = guestView !== 'only' ? '<div class="one" style="padding-top:0"><a class="btn alt" href="/e/' + m[1] + '/">Show photos with other guests</a></div>' : '';
     const body = '<div style="text-align:center;padding:0 16px"><h1>Your photos</h1><p class="sub">' + esc(evName) + '</p></div>' +
-      (items.length ? items.join('') + savingTipHtml(null, null, evName) : '<p class="empty">This photo isn’t here yet. Wait a moment and refresh.</p><script>setTimeout(function(){location.reload()},5000)</script>') + others;
+      (items.length ? items.join('') + (mine.some((n) => /\.(jpe?g|png)$/i.test(n)) ? FULL_TIP : '') + savingTipHtml(null, null, evName) + LATE_JS : '<p class="empty">This photo isn’t here yet. Wait a moment and refresh.</p><script>setTimeout(function(){location.reload()},5000)</script>') + others;
     return send(res, 200, 'text/html; charset=utf-8', page('Your photos', body + holoFor(mine)));
   }
   let file;
@@ -4021,8 +4070,7 @@ async function handleShare(req, res) {
     const isGif = isGifFile(file);
     const isVid = VIDEO_RE.test(file);
     const isSoloPhoto = /_solo_\d+/i.test(file);
-    const src = '/e/' + m[1] + '/f/' + encodeURIComponent(file);
-    const media = /^video\//.test(type) ? '<video src="' + src + '" controls playsinline autoplay muted loop></video>' : '<img src="' + src + '" alt="' + (isGif ? 'Your GIF' : isSoloPhoto ? 'Solo photo' : 'Your photo') + '">';
+    const media = guestMediaHtml('/e/' + m[1], file, type, isGif ? 'Your GIF' : isSoloPhoto ? 'Solo photo' : 'Your photo', false);
     const itemTitle = isGif ? 'Your GIF' : isVid ? 'Your video' : isSoloPhoto ? 'Solo photo' : 'Your photo';
     const body = '<div class="one"><h1>' + itemTitle + '</h1><p class="sub">' + esc(evName) + '</p>' + media +
       guestButtonsHtml(m[1], file, isVid, isGif, type, req) + '</div>';
@@ -4038,6 +4086,10 @@ async function handleShare(req, res) {
     const tf = thumbFn ? await ensureThumb(dir, file, full) : null;
     if (tf && existsSync(tf)) return serveFile(req, res, tf, 'image/jpeg');
     return send(res, 404, 'text/plain', 'No preview');
+  }
+  if (m[2] === 'v') {
+    const vf = await ensureView(dir, file, full);
+    if (vf && existsSync(vf)) return serveFile(req, res, vf, 'image/jpeg');
   }
   const extra = {};
   if (url.searchParams.get('dl')) {

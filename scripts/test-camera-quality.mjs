@@ -448,7 +448,7 @@ await testAsync('dpi: pbCanvasBlob stamps the canvas\'s own nominal dpi unless o
   o = await bytesOf(await sb.pbCanvasBlob(cv, 'image/jpeg', 0.95, 300)); assert.equal((o[14] << 8) | o[15], 300);
 });
 test('dpi: every place a finished photo is saved or shared stamps its resolution', () => {
-  for (const needle of ["pbCanvasBlob(flat, 'image/jpeg', offlineJpegQuality('print'))", "pbCanvasBlob(flat, 'image/jpeg', offlineJpegQuality('solo'), 300)", "pbCanvasBlob(previewCanvas, 'image/png')", 'pbStampDpi(rawBlob, pbNominalDpi(previewCanvas))'])
+  for (const needle of ["pbCanvasBlob(flat, 'image/jpeg', offlineJpegQuality('print'))", "pbCanvasBlob(flat, 'image/jpeg', forUpload ? upJpegQuality() : offlineJpegQuality('solo'), 300)", "pbCanvasBlob(flat, 'image/jpeg', upHead ? upHead.q : upJpegQuality())", "pbCanvasBlob(previewCanvas, 'image/png')", 'pbStampDpi(rawBlob, pbNominalDpi(previewCanvas))'])
     assert(page.includes(needle), 'missing: ' + needle);
   assert(!/previewCanvas\.toBlob\(res, 'image\/png'\)/.test(page), 'a plain PNG save is left');
 });
@@ -899,7 +899,7 @@ test('solo shot: the original is only kept when no mirror, background swap or lo
     "var soloLookFree = (typeof filterKey === 'undefined' || filterKey === 'none') && !softSkin;",
     'clone._orig = (soloLookFree && c._orig) || null;',
     'applyFilterToCanvas(clone, { noDateStamp: true });',
-    'var blob = await soloOriginal(sc);',
+    'var blob = forUpload ? null : await soloOriginal(sc);',
     'var wantDate = !!(dateStamp && !(opts && opts.noDateStamp));',
     "if (filterKey === 'none' && !softSkin && !wantDate) return;",                           // applyFilterToCanvas: the same test for "no look"
     'var dateStamp = false;',

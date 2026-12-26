@@ -4,7 +4,26 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-26 - "Show filters" and "Show the Mirror button" on "Are you ready?" (unreleased; NOT tested on a real tablet, iPad or second screen)
+## 2026-12-26 - Releases: Desktop 1.1.205, Android 1.2.126, iPad & iPhone 1.1.129 & Website (NOT tested on a real laptop, tablet, iPad or with the real Google Drive)
+
+- **Ask (owner):** a prefilled release with everything committed on main and on other branches.
+- **Same numbers as on 2026-12-25:** those versions were prepared but never tagged (newest tags: `desktop-v1.1.204`, `android-v1.2.125`, `ios-v1.1.127`), so nobody has them and the numbers are used now.
+- **What this ships on top of 2026-12-25:** Online uploads on weak internet (next entry), the fast guest page on the booth Wi-Fi, and Show filters / Show the Mirror button.
+- **Other branches:** nothing left to merge. What is not in main is temporary (`ci/*`, one-off iPad builds, the 360 speed test) or was replaced long ago (`claude/relaxed-bhabha-797f07` and `cursor/cloud-agent-...` from October; `claude/release-android-1.2.124` is tagged and its work is in main).
+- **Not part of it:** Photoman (1.0.0), 360 Arm Cam, Rush ID, Print Helper: no changes of their own since their last tags. Photoman uses the booth page too and gets these changes at its next release.
+
+## 2026-12-26 - Online Mode on weak internet: the guest's print first, nothing cut off, nothing lost
+
+- **Ask (owner):** in Online Mode guests use their own data and never join the booth Wi-Fi, and still get their full photo on weak internet.
+- **Found by running the real functions on a slowed line (1 Mbps, DSLR, 4 solo shots, a 13 MB GIF):** one guest sent 76 MB and 72 MB of it was thrown away. (1) The laptop app stopped every upload at 65 s and started again from zero. (2) Solo shots went up as the camera's own file (`_orig`, 2 to 13 MB). (3) Print, solo shots and GIF shared the line. (4) `processQueue` stopped at the first file that failed, so one big GIF blocked everything behind it for good. (5) The print was only kept on the device after three failed tries: closing the app lost it online. (6) In Offline Mode the waiting list was "saved" to the laptop and emptied, so guests who had scanned never got their photo.
+- **Now (`protected/src/booth.src.html`, block "Online uploads"):** `uploadToDrive` waits for its turn (`upTurn`): the live print, waiting prints, solo shots, GIFs. From 5 Mbps (`UP_FAST`) solo shots and GIFs go side by side as before, but still after the live print. Uploaded JPEG 90 % (85 % under 1.5 Mbps) with the same pixels; the laptop copy and the backup folder keep 95 %. Solo shots under 8 Mbps (`UP_ORIGINALS`) go up at booth size; the camera file stays on the laptop. The print is kept on the device before it is sent. Waiting entries carry `route` (`online` / `device`); the other mode leaves them alone. Two failures in a row end a round, retries after 5, 10, 20, 30 s.
+- **Time limit:** 65 s plus 0.08 ms per byte in `cloudDriveForward`, 15 minutes at most; the web booth has the same kind of limit now (it had none).
+- **Switched off for now: sending in pieces** (`upSendPieces`, `/cloud/piece`, `upHeadStart`): straight to Google Drive with a resumable upload, going on where it stopped, starting during the final preview. Only used after the relay answers `pieces: true`. The live relay does not. The relay part needs a new Google permission (`UrlFetchApp`) and the Drive API service: it is on branch `relay-pieces`. Do NOT merge that branch before someone can open Apps Script and allow it: without the permission the relay could stop answering at all.
+- **Simulated, before -> now, 40 guests in 2 hours, DSLR, solo shots and GIF:** 1 Mbps: 9 of 40 prints ever arrived -> all, typically 27 s; 2 Mbps: 35 of 40, 59 s -> all, 11 s; 5 Mbps: 16 s -> 6 s; 25 Mbps: 3.6 s -> 3.3 s. Prints only, 0.5 Mbps: 46 s -> 27 s. Google's own speed (2 s per relay call) is a guess.
+- **Checked:** `scripts/test-online-slow-internet.mjs` (real page and laptop functions, real relay on a pretend Drive, own clock). The real booth page in Chrome with a pretend camera, real bytes over a slowed line, a 15 s cut, the real guest page; Offline Mode saves as before.
+- **NOT tested:** the real Google Drive, a real laptop, venue internet, a DSLR. To do: one Online Mode session with the QR opened on mobile data, and one scan on the booth Wi-Fi with a real iPhone.
+
+## 2026-12-26 - "Show filters" and "Show the Mirror button" on "Are you ready?" (NOT tested on a real tablet, iPad or second screen)
 
 - **Report (client, Messenger):** the filters show on the screen even when the box is not ticked.
 - **Cause:** nothing in Setup could take them off. "Let guests choose a look" is only for the guest screen and "Check your photos"; "Keep filters open" off still leaves the Filters button.
@@ -16,7 +35,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-25 - Laptop app: a guest's photo page opens fast on the booth Wi-Fi (unreleased; NOT tested on a real laptop hotspot or iPhone)
+## 2026-12-25 - Laptop app: a guest's photo page opens fast on the booth Wi-Fi (NOT tested on a real laptop hotspot or iPhone)
 
 - **Report (client, Happy Snap, iPhone, `192.168.137.1:47777`):** the photo takes very long to load; half a picture at 8:25, a broken picture at 8:27. The print file is 7.2 MB.
 - **Cause:** `/o/<code>`, `/e/<slug>/s/` and `/e/<slug>/p/` put the full print file in the `<img>`, and the GIF, solo shots and videos loaded at the same time on the same hotspot. The app also sets the hotspot to 2.4 GHz (`hotspot.mjs`, mode `start`), which is slow in a crowded hall. That is not changed here.

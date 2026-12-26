@@ -11,7 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
-  { version: '1.1.205', date: '2026-12-25' },
+  { version: '1.1.205', date: '2026-12-26' },
   { version: '1.1.203', date: '2026-12-23' },
   { version: '1.1.201', date: '2026-12-23' },
   { version: '1.1.200', date: '2026-12-22' },
@@ -313,7 +313,7 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
-  { version: '1.1.205', date: '2026-12-25', tag: 'desktop-v1.1.205' },
+  { version: '1.1.205', date: '2026-12-26', tag: 'desktop-v1.1.205' },
   { version: '1.1.204', date: '2026-12-24', tag: 'desktop-v1.1.204' },
   { version: '1.1.203', date: '2026-12-23', tag: 'desktop-v1.1.203' },
   { version: '1.1.133', date: '2026-11-30', tag: 'desktop-v1.1.133' }
@@ -528,8 +528,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-25', title: 'Laptop app 1.1.205: sharper Epson L8050 prints, Vivid print colours, and edit text on every design', for: ['app'], app: '1.1.205',
+    date: '2026-12-26', title: 'Laptop app 1.1.205: guests get their online photo faster on weak internet, sharper Epson L8050 prints, and new print colours', for: ['app'], app: '1.1.205',
     items: [
+      '☁️ Online Mode on weak internet: the guest’s own photo is always sent first, before solo shots and GIFs. Guests scan the QR with their own data, as before.',
+      '🐢 Big files are no longer cut off and started again on slow internet. One big GIF no longer holds up the photos behind it.',
+      '📷 Online photos have the same width and height as before, in a lighter file. On weak internet, solo shots from a DSLR go online in a lighter size too. The camera’s own file is always kept on your laptop.',
+      '🛟 If the app closes while photos are being sent, they go up by themselves the next time you open it with internet.',
+      '🔁 You can switch to Offline Mode while photos are waiting. They stay in the list and go online when you switch back to Online Mode.',
+      '📶 Offline Mode: a guest’s photo page opens much faster on the booth Wi-Fi. The Save photo button still gives the full photo.',
+      '🙈 New: hide the filters or the Mirror button on Are you ready. In Setup, Extras, Decorations, Filter, untick Show filters or Show the Mirror button.',
       '🖨️ Sharper Epson L8050 prints on Windows: 4x6 photos come out crisper. Photos you reprint from the Gallery or the Photographer desk are now as sharp as a new print. Before, reprints were softer.',
       '⚡ Less waiting on thin laptops such as a Surface Pro: on Windows, sending a photo to an Epson L8050 holds up the screen for much less time, so the next guest’s countdown runs smoother.',
       '🎨 New: Print colours. In Setup, Printer, open Fine-tune print and tap Natural, Vivid, Extra vivid, Pastel or Warm skin. Tap Print all looks on one sheet to compare them on paper. Guests’ digital photos do not change.',
@@ -538,7 +545,17 @@ export const NOTES = [
       '✏️ New: Edit text. In Setup, Design, tap a design, then Edit text. Change the name, small line and date, and every word on receipt and newspaper designs. The picture changes while you type.',
       '🌈 Colour photo for the guest’s QR copy is easier to find. It is now in the design preview and in step 2, Layout. A receipt design now always uses its own layout.',
       '🔢 New: Start again at #0001, in Setup, Design, Aa Text. The number on the print starts over. Your saved photos keep their own count, so nothing is replaced.',
-      '🧪 This has not been tried on a real Epson L8050 or Surface yet. Please print a new photo and a reprint before an event.'
+      '🧪 This has not been tried on a real Epson L8050, on a Surface, or with real weak internet at a venue yet. Before an event, please print a new photo and a reprint, and do one Online Mode test with your phone on mobile data.'
+    ]
+  },
+  {
+    date: '2026-12-26', title: 'Website: guests get their photo faster on weak internet, and you can hide the filters', for: ['website'],
+    items: [
+      '☁️ On weak internet, the guest’s own photo is always sent first, before solo shots and GIFs.',
+      '🐢 One big GIF no longer holds up the photos behind it, and photos have the same width and height in a lighter file.',
+      '🛟 If the page is closed while photos are being sent, they go up by themselves the next time you open the booth on the same device with internet.',
+      '🙈 New: hide the filters or the Mirror button on Are you ready. In Setup, Extras, Decorations, Filter, untick Show filters or Show the Mirror button.',
+      '🧪 Please do one test session before an event and open the QR with your phone on mobile data.'
     ]
   },
   {
@@ -551,7 +568,7 @@ export const NOTES = [
     ]
   },
   {
-    date: '2026-12-25', title: 'Android 1.2.126: your templates stay when you enter a new code, and new print colours', for: ['android'], android: '1.2.126',
+    date: '2026-12-26', title: 'Android 1.2.126: your templates stay when you enter a new code, and new print colours', for: ['android'], android: '1.2.126',
     items: [
       '🖼️ New code on the same tablet? Your uploaded frames and your card and certificate templates stay. They are added to the new code by themselves the first time you open the app with it.',
       '☁️ They are saved to the new code too, so your other devices on that code get them. The first time, please connect to Wi-Fi: every picture is sent once.',
@@ -562,12 +579,13 @@ export const NOTES = [
       '🎨 New: Print colours. In Setup, Printer, open Fine-tune print and tap Natural, Vivid, Extra vivid, Pastel or Warm skin. Tap Print all looks on one sheet to compare them on paper. Guests’ digital photos do not change.',
       '🔎 New: Print sharpness, in the same place. Pick Soft, Normal or Extra for each printer. Normal is the starting choice.',
       '👆 New: Layout choices size. In Setup, Session, Display, make the cards guests tap bigger, and see the result live.',
+      '🙈 New: hide the filters or the Mirror button on Are you ready. In Setup, Extras, Decorations, Filter, untick Show filters or Show the Mirror button.',
       '🐢 Also in this version: slow motion in 360 videos is really slow again. The video keeps the length you chose.',
       '🧪 This has not been tried on a real tablet yet. Before you enter a new code, please save your setup as a profile first, so you have a copy.'
     ]
   },
   {
-    date: '2026-12-25', title: 'iPad & iPhone 1.1.129: your templates stay when you enter a new code, and new print colours', for: ['ipad'], ipad: '1.1.129',
+    date: '2026-12-26', title: 'iPad & iPhone 1.1.129: your templates stay when you enter a new code, and new print colours', for: ['ipad'], ipad: '1.1.129',
     items: [
       '🖼️ New code on the same tablet? Your uploaded frames and your card and certificate templates stay. They are added to the new code by themselves the first time you open the app with it.',
       '☁️ They are saved to the new code too, so your other devices on that code get them. The first time, please connect to Wi-Fi: every picture is sent once.',
@@ -578,6 +596,7 @@ export const NOTES = [
       '🎨 New: Print colours. In Setup, Printer, open Fine-tune print and tap Natural, Vivid, Extra vivid, Pastel or Warm skin. Tap Print all looks on one sheet to compare them on paper. Guests’ digital photos do not change.',
       '🔎 New: Print sharpness, in the same place. Pick Soft, Normal or Extra for each printer. Normal is the starting choice.',
       '👆 New: Layout choices size. In Setup, Session, Display, make the cards guests tap bigger, and see the result live.',
+      '🙈 New: hide the filters or the Mirror button on Are you ready. In Setup, Extras, Decorations, Filter, untick Show filters or Show the Mirror button.',
       '☁️ This version also has everything listed under 1.1.128 below, including Online mode for the 360 Arm Camera. Version 1.1.128 was not available to download, so go straight to this one.',
       '🧪 This has not been tried on a real tablet yet. Before you enter a new code, please save your setup as a profile first, so you have a copy.'
     ]

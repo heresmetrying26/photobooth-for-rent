@@ -43214,9 +43214,157 @@
         }
       }
 
+      // ---- Online uploads: order, smaller files, and sending in pieces ----
+      // Weak venue internet: the print the guest is standing there waiting for goes first. Waiting prints come next, then solo shots,
+      // then GIFs and videos. A lower one waits (between two pieces of its file) while a higher one is sending.
+      // Pieces (laptop app, and only after the relay said "pieces": true): the file goes straight to Google Drive as it is (not as text, which is a third
+      // bigger), a piece at a time. When the signal drops, it goes on from the last piece Google has. Everything else, and an older relay,
+      // sends the whole file the old way, with the same order.
+      var UP_LIVE = 0, UP_PRINT = 1, UP_SOLO = 2, UP_MOTION = 3;
+      var upJobs = [], upWaiters = [], upSeq = 0, upState = {}, upSlots = {}, upMbps = 0, upPrintWaiting = 0;
+      function upLevel(filename, live) {
+        var n = String(filename || '');
+        if (/\.(gif|mp4|webm|mov|m4v)$/i.test(n)) return UP_MOTION;
+        if (/_solo_\d+|_nofilter|_cut/i.test(n)) return UP_SOLO;
+        return live ? UP_LIVE : UP_PRINT;
+      }
+      function upWake() { var w = upWaiters; upWaiters = []; w.forEach(function (f) { f(); }); }
+      function upEnter(level) { var j = { level: level, n: ++upSeq }; upJobs.push(j); upWake(); return j; }
+      function upLeave(j) { var i = upJobs.indexOf(j); if (i >= 0) upJobs.splice(i, 1); upWake(); }
+      var UP_ORIGINALS = 8;                                       // Mbps: from here on solo shots go up as the camera's own file, as before
+      var UP_FAST = 5;                                            // Mbps: from here on solo shots and GIFs go up side by side, as before
+      async function upTurn(j) {
+        // Everything waits for the print of the guest at the booth. On good internet the rest does not wait for each other.
+        while (j.level > UP_LIVE && upJobs.some(function (o) { return o !== j && (o.level === UP_LIVE || (upMbps < UP_FAST && (o.level < j.level || (o.level === j.level && o.n < j.n)))); })) {
+          await new Promise(function (r) { upWaiters.push(r); });
+        }
+      }
+      // The JPEG quality of what is uploaded (the laptop's own copy keeps the higher one). Same pixels either way.
+      function upJpegQuality() { return upMbps > 0 && upMbps < 1.5 ? 0.85 : 0.90; }
+      function upSpeed(bytes, ms) {
+        if (!(bytes > 60000 && ms > 0)) return;
+        var m = bytes * 8 / ms / 1000, was = upMbps;
+        upMbps = was ? was * 0.6 + m * 0.4 : m;
+        if ((was < UP_FAST) !== (upMbps < UP_FAST)) upWake();
+      }
+      function upKey(dest, filename) { return dest.folderKey + '|' + (dest.subfolder || '') + '|' + (dest.photoman ? 'pm|' : '') + filename; }
+      function upCanPieces() { try { return DESKTOP_ONLINE && localStorage.getItem('pb_up_pieces') === '1'; } catch (e) { return false; } }
+      function upRelayCan(on) { try { if (on) localStorage.setItem('pb_up_pieces', '1'); else localStorage.removeItem('pb_up_pieces'); } catch (e) { } }
+      // Asks the relay for a place to put one file. null = this relay is an older one.
+      async function upOpen(filename, mime, dest) {
+        const ticket = await getUploadTicket(dest.folderKey);
+        const res = await driveFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ start: true, filename: filename, mimeType: mime, folderKey: dest.folderKey, subfolder: dest.subfolder || undefined, ticket }) });
+        if (!res.ok) throw new Error('Drive upload failed (' + res.status + ')');
+        const d = await res.json();
+        if (d.ok && d.session) return { session: d.session, folderUrl: d.folderUrl || null, from: 0, sure: true };
+        if (isPermanentUploadError(new Error(d.error || ''))) throw new Error(d.error);
+        upRelayCan(false);                                       // switched off again, or an older relay: the old way, from now on
+        return null;
+      }
+      // Opened while the guest is still posing, so the print does not wait for the relay afterwards.
+      function upPrepare(filename, mime, dest) {
+        if (!upCanPieces() || navigator.onLine === false) return;
+        const k = upKey(dest, filename); if (upSlots[k] || upState[k]) return;
+        upSlots = {};                                             // only the next print's place is kept ready
+        upSlots[k] = upOpen(filename, mime, dest).catch(function () { return null; });
+      }
+      async function upPiece(st, blob, from, to) {
+        const total = blob ? blob.size : st.size;
+        const r = await fetch('/cloud/piece?total=' + total + (to > from ? '&from=' + from : ''), {
+          method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'x-pb-session': st.session }, body: to > from ? blob.slice(from, to) : ''
+        });
+        const d = await r.json().catch(function () { return {}; });
+        if (d.gone) return d;
+        if (!r.ok || !d.ok) throw new Error(d.error || ('Drive upload failed (' + r.status + ')'));
+        return d;
+      }
+      // hold: stop before the last piece (see upHeadStart); Google only makes a file once the last piece is in.
+      async function upSendPieces(blob, filename, dest, job, onSession, hold) {
+        const k = upKey(dest, filename);
+        let st = upState[k];
+        if (!st) {
+          const slot = upSlots[k]; delete upSlots[k];
+          st = slot ? await slot : null;
+          if (!st) st = await upOpen(filename, blob.type || 'image/jpeg', dest);
+          if (!st) return null;
+          upState[k] = st;
+          if (onSession) { try { await onSession({ session: st.session, folderUrl: st.folderUrl }); } catch (e) { } }
+        }
+        st.size = blob.size;
+        let size = st.step || 262144;                              // Google takes multiples of 256 KB
+        const last = hold ? Math.floor((blob.size - 1) / 262144) * 262144 : blob.size;
+        for (let guard = 0; guard < 4000; guard++) {
+          await upTurn(job);
+          if (job.queued && job.level > UP_PRINT && upPrintWaiting) { const p = new Error('paused'); p.paused = true; throw p; }
+          if (hold && (hold.stop || (st.sure && st.from >= last))) return { held: true };
+          let d;
+          if (!st.sure) d = await upPiece(st, null, 0, 0);         // after a failure: ask Google how much it has
+          else {
+            const to = Math.min(last, st.from + size), t0 = Date.now();
+            st.sure = false;
+            d = await upPiece(st, blob, st.from, to);
+            const ms = Date.now() - t0; upSpeed(to - st.from, Math.max(ms - 500, ms * 0.3));   // about 0.5 s is Google's answer, not the internet
+            if (ms < 2500 && size < 4194304) size *= 2; else if (ms > 9000 && size > 262144) size = Math.max(262144, size / 2);
+            st.step = size;
+          }
+          if (d.gone) { delete upState[k]; throw new Error('Drive upload failed (session ended)'); }
+          st.sure = true;
+          if (d.done) { delete upState[k]; return { ok: true, fileId: d.id, folderUrl: st.folderUrl, downloadUrl: 'https://drive.google.com/uc?export=download&id=' + d.id }; }
+          st.from = d.next || 0;
+        }
+        throw new Error('Drive upload failed');
+      }
+
+      // The file name the next finished print will get.
+      function upNextPrintName(layoutKey) {
+        const n = parseInt(localStorage.getItem(sessionNumStorageKey()) || '0', 10) + 1;
+        return filePrefix() + n + '_' + String(layoutKey || 'photo').replace(/[^A-Za-z0-9_-]+/g, '_') + deviceTag() + '.jpg';
+      }
+      function upPrepareNextPrint() {
+        try { if (driveReady() && outputMode !== 'gif') upPrepare(upNextPrintName(currentLayout), 'image/jpeg', { folderKey: rawFolderKey(), subfolder: driveSubfolder() }); } catch (e) { }
+      }
+      // While the guest looks at the final preview, its upload already starts. The last piece is held back until the photo is kept; a
+      // retake, a sticker or a cancel throws it away. uploadLayoutForQR goes on with it only when the finished file is the same to the byte.
+      var upHead = null;
+      function upHeadStop() { if (upHead) { upHead.stop = true; if (upHead.key) delete upState[upHead.key]; upHead = null; } }
+      async function upHeadStart(layoutKey) {
+        upHeadStop();
+        if (!upCanPieces() || navigator.onLine === false || !driveReady() || layoutUsesSessionNumber(layoutKey) || !canReusePreviewCanvas(layoutKey, true)) return;
+        const h = upHead = { stop: false, q: upJpegQuality() }, dest = { folderKey: rawFolderKey(), subfolder: driveSubfolder() }, name = upNextPrintName(layoutKey);
+        const flat = document.createElement('canvas');
+        try {
+          flat.width = previewCanvas.width; flat.height = previewCanvas.height;
+          const x = flat.getContext('2d', { alpha: false });
+          x.fillStyle = '#ffffff'; x.fillRect(0, 0, flat.width, flat.height);
+          x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(previewCanvas, 0, 0);
+          h.blob = await pbCanvasBlob(flat, 'image/jpeg', h.q);
+        } catch (e) { h.blob = null; } finally { pbReleaseCanvas(flat); }
+        if (!h.blob || h.stop) return;
+        h.key = upKey(dest, name);
+        const job = upEnter(UP_LIVE);
+        h.p = upSendPieces(h.blob, name, dest, job, null, h).catch(function () { }).then(function () { upLeave(job); });
+      }
+      async function upSameBytes(a, b) {
+        if (!a || !b || a.size !== b.size) return false;
+        const x = new Uint8Array(await a.arrayBuffer()), y = new Uint8Array(await b.arrayBuffer());
+        for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+        return true;
+      }
+
       // dest = { folderKey, subfolder, photoman } for photos queued earlier (they keep the
       // folder they were taken for); left out = the folder set up right now.
-      async function uploadToDrive(blob, filename, dest) {
+      // how (online only): { live: the guest's own print, queued: from the waiting list, onSession(up): keep this to go on after a restart }
+      async function uploadToDrive(blob, filename, dest, how) {
+        if (LOCALSHARE || !blob) return uploadToDriveNow(blob, filename, dest);
+        const job = upEnter(upLevel(filename, !!(how && how.live)));
+        job.queued = !!(how && how.queued);
+        try {
+          await upTurn(job);
+          return await uploadToDriveNow(blob, filename, dest, job, how);
+        } finally { upLeave(job); }
+      }
+      async function uploadToDriveNow(blob, filename, dest, job, how) {
         const folderKey = dest ? dest.folderKey : rawFolderKey();
         const subfolder = dest ? dest.subfolder : driveSubfolder();
         const isPhotoman = !!(dest && dest.photoman);
@@ -43224,8 +43372,13 @@
         const guestCode = (!isMaster && (LOCALSHARE || outputMode === 'both') && (gvActive() || outputMode === 'both') && gvFileNum(filename)) ? gvCodeFor(gvFileNum(filename)) : undefined;
         // A copy in the renter's own Google Drive (Setup > Share > Connect Google account), in the background: never delays or stops this upload.
         if (!LOCALSHARE && !subfolder && !isPhotoman && blob) { try { if (gdv.connected && !gdv.lost) gdvMirror(blob, filename, folderKey); } catch (e) { } }
-        let res;
-        if (LOCALSHARE && !TABLET_LOCAL && blob && typeof blob.arrayBuffer === 'function') {
+        let res, sent = null;
+        if (job && upCanPieces() && typeof blob.slice === 'function') {
+          sent = await upSendPieces(blob, filename, { folderKey: folderKey, subfolder: subfolder, photoman: isPhotoman }, job, how && how.onSession);
+        }
+        if (sent) {
+          // done above, in pieces
+        } else if (LOCALSHARE && !TABLET_LOCAL && blob && typeof blob.arrayBuffer === 'function') {
           const q = new URLSearchParams();
           q.set('filename', filename || '');
           if (folderKey) q.set('folderKey', folderKey);
@@ -43254,15 +43407,23 @@
             ticket
           };
           if (LOCALSHARE && isPhotoman) payload.photoman = true;
-          res = await driveFetch({
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(payload)
-          });
+          const sendT0 = Date.now(), sendBody = JSON.stringify(payload);
+          const sendInit = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: sendBody };
+          // Online: a connection that died without a word must not hold up the files behind it. Slow internet gets the time it needs.
+          let sendTimer = null;
+          if (!LOCALSHARE && typeof AbortController === 'function') {
+            const sendCtl = new AbortController(); sendInit.signal = sendCtl.signal;
+            sendTimer = setTimeout(function () { sendCtl.abort(); }, Math.min(910000, 75000 + sendBody.length * 0.08));
+          }
+          try { res = await driveFetch(sendInit); } catch (e) { clearTimeout(sendTimer); throw e; }
+          clearTimeout(sendTimer);
+          // About 2 s of every relay call is Google's script itself, not the internet.
+          if (!LOCALSHARE && res.ok) { const took = Date.now() - sendT0; upSpeed(sendBody.length, Math.max(took - 1800, took * 0.3)); }
         }
-        if (!res.ok) throw new Error('Drive upload failed (' + res.status + ')');
-        const data = await res.json();
+        if (!sent && !res.ok) throw new Error('Drive upload failed (' + res.status + ')');
+        const data = sent || await res.json();
         if (!data.ok) throw new Error(data.error || 'Drive upload failed');
+        if (DESKTOP_ONLINE && !sent && data.pieces === true) upRelayCan(true);
         if (TABLET_LOCAL && !TABLET_ONLINE) { try { tabletSaveNotes(data); } catch (e) { } }
         // folderUrl is optional on the Apps Script side (older scripts may not
         // return it yet) — everything still works, we just can't show the
@@ -45739,6 +45900,7 @@
           });
           const data = await res.json();
           if (!data.ok) throw new Error(data.error || 'Could not set up that folder');
+          if (DESKTOP_ONLINE) upRelayCan(data.pieces === true);
           rememberFolderUrl(data.folderUrl);
           registerEvent(data.folderUrl, false);
           syncSessionNumberFromServer(data.nextSessionNumber);
@@ -45814,37 +45976,47 @@
           id: dest.folderKey + '|' + (dest.subfolder || '') + '|' + (isPhotoman ? 'pm|' : '') + filename,
           blob: blob, filename: filename, folderKey: dest.folderKey, subfolder: dest.subfolder || '',
           photoman: isPhotoman,
+          route: LOCALSHARE ? 'device' : 'online',      // a photo meant for the online gallery waits for Online Mode, it is not "saved" to the laptop instead
+          up: (!LOCALSHARE && upState[upKey(dest, filename)]) ? { session: upState[upKey(dest, filename)].session, folderUrl: upState[upKey(dest, filename)].folderUrl } : undefined,
           t: Date.now(), error: ''
         };
         await dbDo('uploads', 'readwrite', st => st.put(item));
+        if (!LOCALSHARE && !(opts && opts.quiet) && upLevel(filename) === UP_PRINT) { upPrintWaiting++; upWake(); }
         if (opts && opts.quiet) return true;      // outbox copy (see uploadViaOutbox): the upload is about to start, no banner, no timer
         await refreshQueueUI();
-        scheduleQueue(30000);
+        scheduleQueue(LOCALSHARE ? 30000 : 5000);
         return true;
+      }
+      function keepSession(id) {
+        return async function (up) {
+          const it = await dbDo('uploads', 'readonly', st => st.get(id));
+          if (it) { it.up = up; await dbDo('uploads', 'readwrite', st => st.put(it)); }
+        };
       }
       // Solo shots and GIFs: keep a copy on this device FIRST (the same waiting-to-upload store a weak connection uses), then upload,
       // and remove the copy only once Drive has the file. If the upload fails, the app is closed, the laptop sleeps or the booth
       // restarts, the copy is still there and uploads by itself later (processQueue also runs at start-up). The guest's QR does not
       // wait for any of this: it comes from the print's upload, which has already finished when the solos and the GIF start.
       var outboxBusy = {};
-      async function uploadViaOutbox(blob, filename, dest, tries) {
+      async function uploadViaOutbox(blob, filename, dest, tries, onKept) {
         const id = dest.folderKey + '|' + (dest.subfolder || '') + '|' + (dest.photoman ? 'pm|' : '') + filename;
         let kept = false, lastErr = null;
         try { kept = await queueUpload(blob, filename, dest, { quiet: true }); } catch (e) { console.warn('Could not keep a waiting copy:', e); }
         outboxBusy[id] = 1;
+        if (kept && onKept) onKept();
         try {
           for (let a = 0; a < (tries || 2); a++) {
             if (a) await wait(2500);
             if (navigator.onLine === false) { lastErr = new Error('offline'); break; }
             try {
-              const r = await uploadToDrive(blob, filename, dest);
+              const r = await uploadToDrive(blob, filename, dest, { onSession: kept ? keepSession(id) : null });
               if (kept) { try { await dbDo('uploads', 'readwrite', st => st.delete(id)); } catch (e) { } }
               return r;
             } catch (e) { lastErr = e; if (isPermanentUploadError(e)) break; }
           }
         } finally { delete outboxBusy[id]; }
         if (!kept) { try { kept = await queueUpload(blob, filename, dest); } catch (e) { console.error('Could not keep the file for later:', e); } }
-        else { try { await refreshQueueUI(); } catch (e) { } scheduleQueue(15000); }
+        else { if (upLevel(filename) === UP_PRINT) { upPrintWaiting++; upWake(); } try { await refreshQueueUI(); } catch (e) { } scheduleQueue(5000); }
         const err = lastErr || new Error('Upload failed');
         err.queued = !!kept;
         throw err;
@@ -45876,12 +46048,18 @@
         try { return (await dbDo('uploads', 'readonly', st => st.getAll())) || []; } catch (e) { return []; }
       }
       async function refreshQueueUI() {
-        const items = await queuedItems();
+        const all = await queuedItems(), items = all.filter(queueMine), other = all.length - items.length;
         queueCount = items.length;
         const sec = document.getElementById('uploadQueueSection');
         if (!sec) return items;
-        sec.classList.toggle('hidden', !items.length || state === 'capturing');
-        if (!items.length) return items;
+        sec.classList.toggle('hidden', !all.length || state === 'capturing');
+        if (!items.length) {
+          if (other) {
+            document.getElementById('uploadQueueText').textContent = (other === 1 ? '1 photo' : other + ' photos') + (LOCALSHARE ? ' waiting for Online Mode' : ' waiting for Offline Mode');
+            document.getElementById('uploadQueueHint').textContent = LOCALSHARE ? 'Guests are waiting for these online. Switch back to Online Mode with internet and they upload by themselves.' : 'Kept safely in the booth.';
+          }
+          return items;
+        }
         const stuck = items.filter(i => i.error);
         document.getElementById('uploadQueueText').textContent =
           (items.length === 1 ? '1 photo' : items.length + ' photos') + (LOCALSHARE ? ' waiting to be saved' : ' waiting to upload');
@@ -45892,6 +46070,9 @@
             : 'Kept safely on this device. They upload by themselves when the internet is back.';
         return items;
       }
+      // Older entries have no route: they are sent as before.
+      function queueMine(it) { return !it.route || it.route === (LOCALSHARE ? 'device' : 'online'); }
+      var queueWait = 5000;
       function scheduleQueue(ms) {
         clearTimeout(queueTimer);
         queueTimer = setTimeout(() => processQueue(false), ms);
@@ -45902,8 +46083,16 @@
         const before = queueCount;
         let uploaded = 0;
         try {
-          const items = (await queuedItems()).sort((a, b) => a.t - b.t);
-          for (const it of items) {
+          // Online: prints first, then solo shots, then GIFs, oldest first in each. The list is looked at again after every file, so a
+          // print that starts waiting while a GIF uploads is next.
+          const tried = {}, order = (a, b) => (LOCALSHARE ? 0 : upLevel(a.filename) - upLevel(b.filename)) || a.t - b.t;
+          let netFails = 0;
+          for (;;) {
+            const list = (await queuedItems()).filter(queueMine).sort(order);
+            upPrintWaiting = 0;
+            const it = list.find(i => !tried[i.id]);
+            if (!it) break;
+            tried[it.id] = 1;
             if (it.error && !manual) continue;          // needs the operator's attention
             if (outboxBusy[it.id]) continue;            // being uploaded right now (solo shot / GIF): not twice
             if (!LOCALSHARE && !navigator.onLine && !manual) break;
@@ -45913,12 +46102,16 @@
               continue;
             }
             try {
-              const r = await uploadToDrive(it.blob, it.filename, { folderKey: it.folderKey, subfolder: it.subfolder, photoman: !!it.photoman });
+              const itDest = { folderKey: it.folderKey, subfolder: it.subfolder, photoman: !!it.photoman };
+              if (!LOCALSHARE && it.up && it.up.session && !upState[upKey(itDest, it.filename)]) upState[upKey(itDest, it.filename)] = { session: it.up.session, folderUrl: it.up.folderUrl, from: 0, sure: false };
+              const r = await uploadToDrive(it.blob, it.filename, itDest, { queued: true, onSession: keepSession(it.id) });
+              netFails = 0; queueWait = 5000;
               _driveNetDownAt = 0;
               await dbDo('uploads', 'readwrite', st => st.delete(it.id));
               uploaded++;
               if (r.folderUrl && it.folderKey === rawFolderKey()) rememberFolderUrl(r.folderUrl);
             } catch (e) {
+              if (e && e.paused) { delete tried[it.id]; continue; }     // a print came in: it goes first, this one goes on after it
               if (isPermanentUploadError(e)) {
                 it.error = driveErrorText(e);
                 try { await dbDo('uploads', 'readwrite', st => st.put(it)); } catch (e2) { }
@@ -45930,18 +46123,18 @@
                 try { if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'waiting list: ' + it.filename + ' not saved yet', { state: 'retry', file: it.filename, err: String((e && e.message) || e || '').slice(0, 160) }, true); } catch (e3) { }
                 continue;
               }
-              break;                                    // still offline: try again later
+              if (++netFails >= 2) break;               // still offline: try again later (one file that fails never holds up the rest)
             }
           }
         } catch (e) { console.error('Upload queue:', e); }
         queueBusy = false;
         const left = await refreshQueueUI();
-        if (left.some(i => !i.error)) scheduleQueue(30000);
+        if (left.some(i => !i.error)) { scheduleQueue(LOCALSHARE ? 30000 : queueWait); queueWait = Math.min(30000, queueWait * 2); }
         if (uploaded && !left.length) showToast((before > 1 ? 'All waiting photos ' : 'Waiting photo ') + (LOCALSHARE ? 'saved ✓' : 'uploaded ✓'));
         else if (manual && left.length) showToast(left.length === 1 ? '1 photo pending upload. Check network connection.' : left.length + ' photos pending upload. Check network connection.', 5000);
       }
       async function saveQueuedToComputer() {
-        const items = await queuedItems();
+        const items = await queuedItems();   // every waiting photo, whichever mode it is for
         if (!items.length) return;
         let saved = 0;
         for (const it of items) {
@@ -46255,7 +46448,7 @@
           if (_pbFlatBusyPromise === _flatBusyP) _pbFlatBusyPromise = null;
         };
         const flat = document.createElement('canvas');
-        let blob = null, flatW = 0, flatH = 0, needsFlatAfterBlob = false;
+        let blob = null, upBlob = null, flatW = 0, flatH = 0, needsFlatAfterBlob = false;
         let flatRefs = 0;
         const retainFlat = () => { flatRefs++; };
         const releaseFlat = () => { if (--flatRefs <= 0) { flat._pbFlatDone = null; pbReleaseCanvas(flat); } };
@@ -46276,6 +46469,8 @@
             pbReleaseCanvas(flat);
             throw new Error('The photo could not be made because this device is short of memory. Close other apps, or restart the app.');
           }
+          // Online: the uploaded file is a little smaller (same pixels). The laptop copy and the backup folder keep the better one above.
+          if (!LOCALSHARE && driveReady()) { try { upBlob = await pbCanvasBlob(flat, 'image/jpeg', upHead ? upHead.q : upJpegQuality()); } catch (e) { upBlob = null; } }
           const cutFrame = (layoutKey === 'myframe' && typeof activeFrame === 'function') ? activeFrame() : null;
           const hasCutSections = !!(cutFrame && cutFrame.saveCuts && Array.isArray(cutFrame.sections) && cutFrame.sections.length > 1);
           needsFlatAfterBlob = !!((driveReady() || LOCALSHARE) && (masterPngOn() || hasCutSections));
@@ -46325,18 +46520,37 @@
           if (!online) lastErr = new Error('offline');
           const netRecentFail = !LOCALSHARE && _driveNetDownAt && (Date.now() - _driveNetDownAt) < 15000;
           const maxAttempts = netRecentFail ? 1 : (LOCALSHARE ? PB_SAVE_RETRIES : 3);
+          // Online: the print is kept on this device before it is sent (solo shots and GIFs already were), so closing the app or a flat
+          // battery in the middle of a slow upload does not lose it.
+          const sendBlob = LOCALSHARE ? blob : (upBlob || blob), outId = upKey(dest, filename);
+          let keptFirst = false;
+          const head = upHead; upHead = null;
+          if (head) {                                    // the upload that began during the final preview
+            head.stop = true;
+            if (head.key === outId && await upSameBytes(head.blob, sendBlob)) { try { await head.p; } catch (e) { } }
+            else if (head.key) delete upState[head.key];
+          }
+          if (!LOCALSHARE) {
+            outboxBusy[outId] = 1;
+            try { keptFirst = await queueUpload(sendBlob, filename, dest, { quiet: true }); } catch (e) { }
+            if (keptFirst && opts && opts.onKept) opts.onKept();     // the solo shots can be made and kept now; they are sent after this print
+          }
           for (let attempt = 0; attempt < maxAttempts && !drive && online; attempt++) {
             if (attempt) { if (onRetry) onRetry(attempt); await wait(attempt === 1 ? 1500 : 4000); try { if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'save retry ' + attempt + '/' + (maxAttempts - 1) + ' (' + filename + ') ' + String((lastErr && lastErr.message) || lastErr || '').slice(0, 120), { state: 'retry', file: filename, attempt: attempt }, true); } catch (e) { } }
-            try { drive = await uploadToDrive(blob, filename, dest); _driveNetDownAt = 0; }
+            try { drive = await uploadToDrive(sendBlob, filename, dest, { live: true, onSession: keptFirst ? keepSession(outId) : null }); _driveNetDownAt = 0; }
             catch (e) {
               lastErr = e;
               if (isPermanentUploadError(e)) break;
               _driveNetDownAt = Date.now();
             }
           }
+          if (!LOCALSHARE) {
+            delete outboxBusy[outId];
+            if (drive && keptFirst) { try { await dbDo('uploads', 'readwrite', st => st.delete(outId)); } catch (e) { } }
+          }
           if (!drive) {
             let queued = false;
-            try { queued = await queueUpload(blob, filename, dest); } catch (e) { console.error('Could not keep photo for later:', e); }
+            try { queued = await queueUpload(sendBlob, filename, dest); } catch (e) { console.error('Could not keep photo for later:', e); }
             if (layoutKey === 'myframe' && typeof activeFrame === 'function') {
               var cutF0 = activeFrame();
               if (cutF0 && cutF0.saveCuts && Array.isArray(cutF0.sections) && cutF0.sections.length > 1) {
@@ -47004,7 +47218,9 @@
               var blob = await soloShotBlob(sc);
               if (!blob) continue;
               var soloFilename = filePrefix() + num + '_solo_' + (i + 1) + deviceTag() + '.jpg';
-              await saveSoloBlob(blob, soloFilename, dest, isPhotoman);
+              var upSolo = null;
+              if (!LOCALSHARE && !isPhotoman && upMbps < UP_ORIGINALS) { try { upSolo = await soloShotBlob(sc, true); } catch (e) { upSolo = null; } if (upSolo && upSolo.size >= blob.size) upSolo = null; }
+              await saveSoloBlob(blob, soloFilename, dest, isPhotoman, upSolo);
               if (sc._plain) {
                 var plainBlob = null;
                 try { await wait(lowIos ? 90 : 16); plainBlob = await soloShotBlob(sc._plain); }
@@ -47080,8 +47296,10 @@
         try { await saveSoloBlob(blob, name, dest, false); } catch (e) { console.warn('No-filter strip not saved:', e); }
       }
       // A solo shot as a JPEG: the camera's own file when it can be used (see soloOriginal), else the canvas on white.
-      async function soloShotBlob(sc) {
-        var blob = await soloOriginal(sc);
+      // forUpload (online): the shot at its full booth size as a normal JPEG. The untouched camera file is 5 to 14 MB each, too much for
+      // weak venue internet; it is still what is saved on the laptop, and what goes up when the internet is good (UP_ORIGINALS).
+      async function soloShotBlob(sc, forUpload) {
+        var blob = forUpload ? null : await soloOriginal(sc);
         if (blob) return blob;
         var flat = document.createElement('canvas');
         try {
@@ -47092,13 +47310,13 @@
           fctx.imageSmoothingEnabled = true;
           fctx.imageSmoothingQuality = 'high';
           fctx.drawImage(sc, 0, 0);
-          return await pbCanvasBlob(flat, 'image/jpeg', offlineJpegQuality('solo'), 300);
+          return await pbCanvasBlob(flat, 'image/jpeg', forUpload ? upJpegQuality() : offlineJpegQuality('solo'), 300);
         } finally {
           pbReleaseCanvas(flat);
         }
       }
       // Writes one solo JPEG everywhere a solo shot goes: backup folder, laptop copy (online laptop app), Drive / local gallery.
-      async function saveSoloBlob(blob, soloFilename, dest, isPhotoman) {
+      async function saveSoloBlob(blob, soloFilename, dest, isPhotoman, upBlob) {
         if (backupDir && backupOk) {
           try { await saveToBackupFolder(blob, soloFilename, { photoman: isPhotoman }); } catch (e) { }
         }
@@ -47108,8 +47326,12 @@
         if (driveReady() || LOCALSHARE) {
           if (!LOCALSHARE) {
             // Online: a copy is kept on this device first, then uploaded (retried here, then in the background).
-            try { await uploadViaOutbox(blob, soloFilename, dest, 2); }
-            catch (err) { console.warn('Solo photo not uploaded yet' + (err && err.queued ? ' (kept on this device, will retry)' : '') + ':', err); }
+            // Goes on as soon as the copy is kept (not when it is uploaded), so on slow internet the next shots are not held in memory.
+            await new Promise(function (go) {
+              uploadViaOutbox(upBlob || blob, soloFilename, dest, 2, go)
+                .catch(function (err) { console.warn('Solo photo not uploaded yet' + (err && err.queued ? ' (kept on this device, will retry)' : '') + ':', err); })
+                .then(go);
+            });
           } else {
             // Saved on this device: retried up to PB_SAVE_RETRIES times, then kept in the waiting list (see saveLocalOrKeep).
             try { await saveLocalOrKeep(blob, soloFilename, dest, PB_SAVE_RETRIES); }
@@ -47343,13 +47565,14 @@
         if (myGeneration !== qrGeneration) { clearTimeout(slowTimer); if (filesGate) filesGate.open(); return null; }
         let result = null, lastError = null;
         const onRetry = () => { if (myGeneration !== qrGeneration) return; if (evFolder) setCap('All photos \u00b7 weak internet, still uploading\u2026'); else failQrSlot('photo', 'Weak internet. Trying again\u2026'); };
-        const saveP = uploadLayoutForQR(currentLayout, onRetry, { photoman: isPhotoman });
+        let printKept = null; const printKeptP = new Promise(function (r) { printKept = r; });
+        const saveP = uploadLayoutForQR(currentLayout, onRetry, { photoman: isPhotoman, onKept: printKept });
         _pbActiveSavePromise = saveP;
         // Register the solo-save job before awaiting the composite upload, but do not clone the
         // full-size shots until that upload finishes and the guest-facing QR screen has painted.
         let soloP = null;
         if (saveSoloLater && soloSourceShots === shotCanvases && state === 'result') {
-          soloP = saveSoloPhotosAsync(soloSessionNum, soloSourceShots, { lazySource: true, waitFor: saveP, photoman: isPhotoman });
+          soloP = saveSoloPhotosAsync(soloSessionNum, soloSourceShots, { lazySource: true, waitFor: LOCALSHARE ? saveP : Promise.race([saveP, printKeptP]), photoman: isPhotoman });
         }
         if (filesGate) {
           // Saved or failed, the print goes on (a failed file is kept in the waiting list; the print is never lost to it).
@@ -59347,6 +59570,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               : '\u2713 Save Photo \u2192');
           updateFilmTrack();
           try { renderReviewLooks(); } catch (e) { }
+          if (!framing && !guestStickersOn) setTimeout(function () { if (sess && sess.reviewing) upHeadStart(currentLayout).catch(function () { }); }, 300);
           var tick = null;
           // Continue from final review after the configured photo pause when the guest is idle.
           // Guest input restarts the timer so active framing or retaking is not interrupted.
@@ -59405,6 +59629,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       async function reviewPhase() {
         for (; ;) {
           const pick = await reviewOnce();
+          if (pick !== 'done') upHeadStop();
           if (pick === 'done' || pick === 'cancel' || sess.cancelled) return;
           if (shotCanvases[pick]) pbReleaseShotCanvas(shotCanvases[pick]);
           shotCanvases[pick] = null;
@@ -61010,6 +61235,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         let i = 0;
         while (i < shotCanvases.length) {
+          if (i === shotCanvases.length - 1) upPrepareNextPrint();   // online: the upload's place is opened during the last countdown
           await countdownThenCapture(i);
           if (sess.cancelled) break;
           if (sess.retake) {                         // redo this photo

@@ -376,9 +376,11 @@ async function cloudDriveForward(req) {
   if (!L.status().ok) return jsonRes({ ok: false, error: 'This laptop’s licence isn’t active.' }, 401);
   if (!isOnlineMode()) return jsonRes({ ok: false, error: 'Online mode is not active on this device.' }, 403);
   const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), 65000);
+  let t = null;
   try {
     const raw = await req.text();
+    // Slow venue internet: a bigger file gets more time (down to about 0.1 Mbps), instead of being cut off at 65 s and started again.
+    t = setTimeout(() => ctl.abort(), Math.min(900000, 65000 + raw.length * 0.08));
     const r = await net.fetch(DRIVE_SCRIPT_URL, {
       method: 'POST',
       headers: { 'content-type': 'text/plain;charset=utf-8' },
@@ -388,6 +390,31 @@ async function cloudDriveForward(req) {
     });
     const text = await r.text();
     return new Response(text, { status: r.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  } catch (e) {
+    return jsonRes({ ok: false, error: 'Failed to reach Google Drive. Check the internet and try again.' }, 503);
+  } finally { clearTimeout(t); }
+}
+
+// Online Mode, one piece of a file straight to Google Drive (see "Online uploads" in the booth page). The address comes from the relay
+// and only lets this one file be written. No body = "how much do you have?".
+async function cloudPieceForward(req, sp) {
+  if (!L.status().ok) return jsonRes({ ok: false, error: 'This laptop’s licence isn’t active.' }, 401);
+  if (!isOnlineMode()) return jsonRes({ ok: false, error: 'Online mode is not active on this device.' }, 403);
+  const session = String(req.headers.get('x-pb-session') || '');
+  if (!/^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files\?/.test(session)) return jsonRes({ ok: false, error: 'Bad request' }, 400);
+  const total = Number(sp.get('total')) || 0, from = Number(sp.get('from')) || 0;
+  const body = Buffer.from(await req.arrayBuffer());
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000 + body.length * 0.2);   // a piece gets up to 72 s at 256 KB
+  try {
+    const r = await net.fetch(session, {
+      method: 'PUT', signal: ctl.signal,
+      headers: { 'content-range': body.length ? 'bytes ' + from + '-' + (from + body.length - 1) + '/' + total : 'bytes */' + total },
+      body: body.length ? body : undefined
+    });
+    if (r.status === 308) { const m = /bytes=0-(\d+)/.exec(r.headers.get('range') || ''); return jsonRes({ ok: true, done: false, next: m ? Number(m[1]) + 1 : 0 }); }
+    if (r.status === 200 || r.status === 201) { const j = await r.json().catch(() => ({})); return jsonRes({ ok: true, done: true, id: j.id || '' }); }
+    if (r.status === 404 || r.status === 410) return jsonRes({ ok: false, gone: true });
+    return jsonRes({ ok: false, error: 'Drive upload failed (' + r.status + ')' }, 502);
   } catch (e) {
     return jsonRes({ ok: false, error: 'Failed to reach Google Drive. Check the internet and try again.' }, 503);
   } finally { clearTimeout(t); }
@@ -410,6 +437,7 @@ async function handle(req) {
       return await handleApi(req, p);
     }
     if (p === '/cloud/drive' && req.method === 'POST') return await cloudDriveForward(req);
+    if (p === '/cloud/piece' && req.method === 'POST') return await cloudPieceForward(req, url.searchParams);
     if (p === '/local/drive' && req.method === 'POST') {
       if (!L.status().ok) return jsonRes({ ok: false, error: 'This laptop’s licence isn’t active.' }, 401);
       if (!isOnlineMode()) hotspotWake();   // Option 1: photo saved = session active, wake hotspot if idle

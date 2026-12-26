@@ -60,6 +60,12 @@ function sandbox(extra) {
   return ctx;
 }
 function load(ctx, names) { vm.runInContext(names.map(extract).join('\n'), ctx); }
+// The order of online uploads (prints, solo shots, GIFs), which the waiting list uses.
+function loadLane(ctx) {
+  const a = html.indexOf('var UP_LIVE = 0'), b = html.indexOf('// The file name the next finished print will get.');
+  assert.ok(a > 0 && b > a, 'the upload lane is in the page');
+  vm.runInContext(html.slice(a, b) + '\nvar queueWait = 5000;', ctx);
+}
 
 // ---- pbCanvasBlob ----
 {
@@ -85,6 +91,8 @@ function queueCtx(uploads) {
     dbDo: async (store, mode, fn) => { fn({ put: (it) => stored.push(it), delete() { }, getAll() { } }); },
     refreshQueueUI: async () => [], scheduleQueue() { },
   });
+  ctx.LOCALSHARE = true;
+  loadLane(ctx);
   load(ctx, ['isPermanentUploadError', 'queueUpload', 'saveLocalOrKeep']);
   ctx.stored = stored;
   return ctx;
@@ -117,11 +125,12 @@ async function runQueue(localShare, items, failNames) {
     queueBusy: false, queueCount: 0, _driveNetDownAt: 0,
     queuedItems: async () => items.slice(),
     uploadToDrive: async (blob, name) => { if (failNames.includes(name)) throw new Error('Write failed: disk'); saved.push(name); return { fileId: 'x/' + name }; },
-    dbDo: async (store, mode, fn) => { fn({ delete: (id) => deleted.push(id), put() { } }); },
+    dbDo: async (store, mode, fn) => fn({ delete: (id) => { deleted.push(id); items = items.filter((i) => i.id !== id); }, put() { }, get() { } }),
     rawFolderKey: () => 'Wedding', rememberFolderUrl() { }, refreshQueueUI: async () => [], scheduleQueue() { },
     driveErrorText: (e) => String(e && e.message),
   });
-  load(ctx, ['isPermanentUploadError', 'processQueue']);
+  loadLane(ctx);
+  load(ctx, ['isPermanentUploadError', 'queueMine', 'keepSession', 'processQueue']);
   await ctx.processQueue(false);
   return { deleted, saved };
 }
@@ -137,8 +146,20 @@ async function runQueue(localShare, items, failNames) {
   ok('processQueue (iPad / laptop offline): an empty entry is dropped, a failing file is skipped, the rest is saved');
 
   const online = await runQueue(false, items.slice(1), ['2_strip.jpg']);
-  assert.deepEqual(online.saved, []);
-  ok('processQueue (website online): still stops at the first failure and waits for the internet');
+  assert.deepEqual(online.saved, ['2_solo_1.jpg']);
+  ok('processQueue (online): one file that fails does not hold up the files behind it');
+  const more = [1, 2, 3, 4].map((n) => ({ id: 'n' + n, t: n, filename: n + '_strip.jpg', blob: { size: 9 }, folderKey: 'Wedding' }));
+  const dead = await runQueue(false, more, more.slice(0, 2).map((i) => i.filename));
+  assert.deepEqual(dead.saved, []);
+  ok('processQueue (online): two failures in a row mean no internet, and it waits');
+  const order = await runQueue(false, [
+    { id: 'g', t: 1, filename: '1_gif.gif', blob: { size: 9 }, folderKey: 'Wedding' }, { id: 's', t: 2, filename: '1_solo_1.jpg', blob: { size: 9 }, folderKey: 'Wedding' },
+    { id: 'p2', t: 4, filename: '2_strip.jpg', blob: { size: 9 }, folderKey: 'Wedding' }, { id: 'p1', t: 3, filename: '1_strip.jpg', blob: { size: 9 }, folderKey: 'Wedding' }], []);
+  assert.deepEqual(order.saved, ['1_strip.jpg', '2_strip.jpg', '1_solo_1.jpg', '1_gif.gif']);
+  ok('processQueue (online): prints first, then solo shots, then GIFs');
+  const other = await runQueue(true, [{ id: 'o', t: 1, route: 'online', filename: '1_strip.jpg', blob: { size: 9 }, folderKey: 'Wedding' }, { id: 'd', t: 2, route: 'device', filename: '2_strip.jpg', blob: { size: 9 }, folderKey: 'Wedding' }], []);
+  assert.deepEqual(other.saved, ['2_strip.jpg']); assert.deepEqual(other.deleted, ['d']);
+  ok('processQueue (Offline Mode): a photo that waits for the online gallery stays in the list');
 }
 
 // ---- tabletSaveNotes ----

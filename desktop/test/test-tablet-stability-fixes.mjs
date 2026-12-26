@@ -115,6 +115,7 @@ function loadBridgeSandbox(extra = {}) {
     currentDeviceId: 'dslr',
     liveFilterCss: () => '',
     qrPopOn: false, hideQrOn: false, shareStationOn: false, printFirstHolding: false,
+    qrGuideSlotInfo: (el) => ({ label: (el.querySelector('.qr-caption') || {}).textContent || '', sub: [] }), qrNoteNow: () => '',
     qrResults: { querySelectorAll: () => [] },
     filmTrack: { children: [] },
     shotThumb: () => '',

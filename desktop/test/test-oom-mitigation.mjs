@@ -104,6 +104,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     previewCanvas,
     labelInput: { value: 'Event' }, currentDateLabel: () => 'DEC 15', currentBoxAspect: () => 1.5, camAspect: () => 1.5, camViewAspect: () => 1.5,
     shotBoxAspect: () => 1.5, stageShot: 0, liveFullOn: false,
+    qrGuideSlotInfo: (el) => ({ label: (el.querySelector('.qr-caption') || {}).textContent || '', sub: [] }), qrNoteNow: () => '',
     qrResults: { querySelectorAll: () => ctx.__slots || [] }, __slots: [], printFirstHolding: false,
     filmTrack: { children: [] }, shotThumb: () => 'data:image/jpeg;base64,THUMB',
     pickKeys: [], pickGrid: { children: [] }, pickDesignMode: false, pickTierMode: false, pickTierFilter: null, pickBackAllowed: false, pickDesignsList: [], pickIdx: 0,

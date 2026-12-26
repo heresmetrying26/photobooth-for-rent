@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.206', date: '2026-12-26' },
   { version: '1.1.205', date: '2026-12-26' },
   { version: '1.1.203', date: '2026-12-23' },
   { version: '1.1.201', date: '2026-12-23' },
@@ -313,6 +314,7 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
+  { version: '1.1.206', date: '2026-12-26', tag: 'desktop-v1.1.206' },
   { version: '1.1.205', date: '2026-12-26', tag: 'desktop-v1.1.205' },
   { version: '1.1.204', date: '2026-12-24', tag: 'desktop-v1.1.204' },
   { version: '1.1.203', date: '2026-12-23', tag: 'desktop-v1.1.203' },
@@ -528,6 +530,30 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-26', title: 'Laptop app 1.1.206: guests join the booth Wi-Fi first, then scan their photo', for: ['app'], app: '1.1.206',
+    items: [
+      '📶 New for Offline Mode: help guests join the booth Wi-Fi before they scan. In Setup, Session, Result & QR, open QR, timer & sharing and tick Show Join the booth Wi-Fi first. The Wi-Fi QR, name and password show on top as step 1, and the photo QR is step 2.',
+      '✍️ New: add your own instructions under the QR, in any language. You can also make the QR card Large. Both are in the same place.',
+      '🧪 This has not been tried on a real laptop hotspot yet. Before an event, please do one test with your phone: scan step 1 to join the Wi-Fi, then scan step 2.'
+    ]
+  },
+  {
+    date: '2026-12-26', title: 'Android 1.2.127: guests join the booth Wi-Fi first, then scan their photo', for: ['android'], android: '1.2.127',
+    items: [
+      '📶 New for Offline Mode: help guests join the booth Wi-Fi before they scan. In Setup, Session, Result & QR, open QR, timer & sharing and tick Show Join the booth Wi-Fi first. The Wi-Fi QR, name and password show on top as step 1, and the photo QR is step 2.',
+      '✍️ New: add your own instructions under the QR, in any language. You can also make the QR card Large. Both are in the same place.',
+      '🧪 This has not been tried on a real tablet yet. Before an event, please do one test with your phone: scan step 1 to join the Wi-Fi, then scan step 2.'
+    ]
+  },
+  {
+    date: '2026-12-26', title: 'iPad & iPhone 1.1.130: guests join the booth Wi-Fi first, then scan their photo', for: ['ipad'], ipad: '1.1.130',
+    items: [
+      '📶 New for Offline Mode: help guests join the booth Wi-Fi before they scan. In Setup, Session, Result & QR, open QR, timer & sharing and tick Show Join the booth Wi-Fi first. The Wi-Fi QR, name and password show on top as step 1, and the photo QR is step 2.',
+      '✍️ New: add your own instructions under the QR, in any language. You can also make the QR card Large. Both are in the same place.',
+      '🧪 This has not been tried on a real iPad yet. Before an event, please do one test with your phone: scan step 1 to join the Wi-Fi, then scan step 2.'
+    ]
+  },
+  {
     date: '2026-12-26', title: 'Laptop app 1.1.205: guests get their online photo faster on weak internet, sharper Epson L8050 prints, and new print colours', for: ['app'], app: '1.1.205',
     items: [
       '☁️ Online Mode on weak internet: the guest’s own photo is always sent first, before solo shots and GIFs. Guests scan the QR with their own data, as before.',
@@ -553,6 +579,7 @@ export const NOTES = [
   {
     date: '2026-12-26', title: 'Website: guests get their photo faster on weak internet, and you can hide the filters', for: ['website'],
     items: [
+      '✍️ New: add your own instructions for guests under the QR, in any language, and make the QR card Large. In Setup, Session, Result & QR, open QR, timer & sharing.',
       '☁️ On weak internet, the guest’s own photo is always sent first, before solo shots and GIFs.',
       '🐢 One big GIF no longer holds up the photos behind it, and photos have the same width and height in a lighter file.',
       '🛟 If the page is closed while photos are being sent, they go up by themselves the next time you open the booth on the same device with internet.',

@@ -198,6 +198,7 @@ function makeBridgeHarness({ viewport = { vw: 800, vh: 1280 }, qrMatchWelcome = 
     hideQrOn: false,
     shareStationOn: false,
     printFirstHolding: false,
+    qrGuideSlotInfo: (el) => ({ label: (el.querySelector('.qr-caption') || {}).textContent || '', sub: [] }), qrNoteNow: () => '',
     qrResults: { querySelectorAll: () => [qrSlot] },
     filmTrack: { children: [{ classList: { contains: () => false } }, { classList: { contains: () => false } }, { classList: { contains: () => false } }] },
     previewCanvas: { width: 600, height: 1800, style: { display: 'block' }, toDataURL: () => PNG_1X1 },

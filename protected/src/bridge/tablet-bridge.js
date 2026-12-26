@@ -871,13 +871,16 @@ async function buildAndPushTabletState() {
   const showQr = result && slots.length > 0 && !printFirstHolding && !hideQrOn && qrPopPhase !== 'wait';   // Setup "No QR" covers the tablet too
   const qrs = showQr ? T('QR codes', () => slots.map(sl => {
     const im = sl.querySelector('.qr-img');
+    const info = qrGuideSlotInfo(sl);   // numbered when the booth Wi-Fi is step 1; sub = the Wi-Fi name and password
     return {
       kind: sl.dataset.kind || '',
       src: im ? im.src : '',
       wait: (sl.querySelector('.qr-wait') || {}).textContent || 'One moment…',
-      label: (sl.querySelector('.qr-caption') || {}).textContent || ''
+      label: info.label,
+      sub: info.sub
     };
   }), []) : [];
+  const qrNote = showQr ? T('QR instructions', () => qrNoteNow(), '') : '';
 
   let shots = T('photo strip', () => shotCanvases.map((shot, i) => {
     const mf = filmTrack.children[i];
@@ -1130,6 +1133,7 @@ async function buildAndPushTabletState() {
     printBtnTheme,
     showQr,
     qrs,
+    qrNote,
     qrPop: qrPopPhase,
     qrTitle: (qrTitleEl && qrTitleEl.textContent || '').trim(),
     ga: Number(asp.ga.toFixed(4)),

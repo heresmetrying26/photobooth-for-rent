@@ -68,6 +68,12 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
     private var cachedBattery = -1
     private var cachedLastError = ""
     private var lastBrowserKickAt: UInt64 = 0
+    // Power and camera permission, for the "no camera" message and the diagnostics log. An iPad has one port: power coming in while
+    // a camera is expected means a hub (or adapter) sits between them. No power proves nothing: a hub can be used without a charger.
+    private var cachedPowerIn = false
+    private var cachedUsbAccess = ""
+    private var powerObserver: NSObjectProtocol?
+    private let workedOnPowerKey = "pbCamWorkedOnPower"   // a camera has connected on this device while it was charging: its hub works
     private var cachedRovingPassive = false
     private var cachedRovingBrand = ""
     private var cachedCatalogReady = false
@@ -348,7 +354,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             if force || !self.browserAuthRequested {
                 self.browserAuthRequested = true
                 self.browser.requestContentsAuthorization { _ in }
-                self.browser.requestControlAuthorization { _ in }
+                self.browser.requestControlAuthorization { [weak self] status in self?.noteUsbAccess(status) }
             }
             if force {
                 self.browser.stop()
@@ -439,9 +445,10 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         serverLock.unlock()
 
         DispatchQueue.main.async {
+            self.watchPower()
             self.browserAuthRequested = true
             self.browser.requestContentsAuthorization { _ in }
-            self.browser.requestControlAuthorization { _ in }
+            self.browser.requestControlAuthorization { [weak self] status in self?.noteUsbAccess(status) }
             if !self.browser.isBrowsing {
                 self.browser.start()
             }
@@ -574,6 +581,58 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         }
     }
     #endif
+
+    // MARK: - Power and camera permission
+
+    /// Main thread only (UIDevice).
+    private func watchPower() {
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        notePower()
+        if powerObserver == nil {
+            powerObserver = NotificationCenter.default.addObserver(forName: UIDevice.batteryStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.notePower()
+            }
+        }
+    }
+
+    private func notePower() {
+        let state = UIDevice.current.batteryState
+        let on = (state == .charging || state == .full)
+        stateLock.lock()
+        let changed = cachedPowerIn != on
+        cachedPowerIn = on
+        stateLock.unlock()
+        if changed { log("Power: \(on ? "charging" : "not charging")") }
+    }
+
+    private func powerIn() -> Bool {
+        stateLock.lock()
+        let v = cachedPowerIn
+        stateLock.unlock()
+        return v
+    }
+
+    private func noteUsbAccess(_ status: ICAuthorizationStatus) {
+        let text = status == .authorized ? "allowed" : (status == .denied ? "denied" : (status == .restricted ? "restricted" : "not asked"))
+        stateLock.lock()
+        cachedUsbAccess = text
+        stateLock.unlock()
+    }
+
+    /// Sent with every failed connection: tells "the iPad sees no camera at all" (hub, cable, port) from "it sees it but cannot open it".
+    private func openFailJson(code: String, message: String) -> [String: Any] {
+        stateLock.lock()
+        let access = cachedUsbAccess
+        stateLock.unlock()
+        return [
+            "ok": false,
+            "code": code,
+            "error": message,
+            "charging": powerIn(),
+            "seen": discoveredCameraNames(),
+            "access": access
+        ]
+    }
 
     // MARK: - ICDeviceBrowserDelegate
 
@@ -1181,7 +1240,10 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         }
 
         guard !cams.isEmpty else {
-            let hint = roving
+            // Not once a camera has worked here while charging: then the hub is fine and the camera is off, flat or unplugged.
+            let hint = !roving && powerIn() && !UserDefaults.standard.bool(forKey: workedOnPowerKey)
+                ? "The iPad has power but can\u{2019}t see the camera. Check the camera is on (Wi-Fi OFF on Canon M50) and its cable carries data. Using a USB hub? Try another port for the camera: USB-A if there is one, never the PD (charging) port. Keep the iPad unlocked and tap Allow if it asks. Still nothing? Plug the camera straight into the iPad."
+                : roving
                 ? "No DSLR detected on USB. Plug your camera into this iPhone/iPad with a USB data cable, turn it on, set Canon R-series USB app to 'Photo Import/Remote Control', and turn camera Wi-Fi OFF."
                 : "No camera found. Plug your camera into the iPad using a USB data cable and powered USB-C hub, switch it on (Wi-Fi OFF on Canon M50), and allow camera access if iPadOS asks."
             throw CamErr("NOCAMERA", hint)
@@ -1327,7 +1389,8 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             "canonKeepLive": keepLive,
             "saveTo": cn ? (canonToHost ? "host" : "card") : "",
             "toCard": cn && !canonToHost && !keepLive && !keepOnCard,
-            "aspectCrop": (cn && canonAspectCrop)
+            "aspectCrop": (cn && canonAspectCrop),
+            "charging": powerIn()
         ]
     }
 
@@ -3961,11 +4024,12 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             let saveToCard = query.contains("saveToCard=1")
             do {
                 let info = try camQueue.sync { try self.openCamera(fresh: fresh, classic: classic, roving: false, saveToCard: saveToCard) }
+                if powerIn() { UserDefaults.standard.set(true, forKey: workedOnPowerKey) }
                 sendJson(clientSock, json: info)
             } catch let e as CamErr {
-                sendJson(clientSock, status: e.httpStatus, json: ["ok": false, "code": e.code, "error": e.message])
+                sendJson(clientSock, status: e.httpStatus, json: openFailJson(code: e.code, message: e.message))
             } catch {
-                sendJson(clientSock, status: 409, json: ["ok": false, "code": "ERROR", "error": error.localizedDescription])
+                sendJson(clientSock, status: 409, json: openFailJson(code: "ERROR", message: error.localizedDescription))
             }
 
         case ("POST", "/camera/live"):

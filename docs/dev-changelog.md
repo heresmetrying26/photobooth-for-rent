@@ -4,6 +4,22 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-26 - iPad: camera not found behind a USB hub, clearer message and the reason in the log (NOT tested on a real iPad, camera or hub)
+
+- **Report (client, Messenger + diagnostics log):** iPad A16 (iPad15,7), app 1.1.127, Canon R50. Works plugged straight in, not found through a USB-C hub (needed to charge the iPad while it runs).
+- **Log:** `drop` 15:56:38, then 8 x "did not open after resting" up to 15:58:39 and no `save-mode` (written on every connection) until 16:06:22. Three of the eight took 1145-1155 ms, the 1100 ms search of `rescanCamerasIfEmpty` ending with nothing: most likely iPadOS listed no camera. The two "opened" lines (16:02:47, 16:05:04) have no `save-mode`, so probably the iPad's own camera. When the hub was plugged in is not in the log.
+- **Checked in the code:** nothing filters on hubs. `ICDeviceBrowser` browses local cameras, and a hub is local. So the port, the cable or the hub is the likely cause, not proven.
+- **Gap:** a failed connection through the camera part (`HelperCamera`) was never logged, and the message told a client on a powered hub to use a powered hub.
+- **Now (`IccCameraHelper.swift`):** the app follows the iPad's charging state. One port, so charging while a camera is expected means a hub or adapter. `NOCAMERA` while charging names the hub port to use, unless a camera has already connected on that device while charging (`pbCamWorkedOnPower`): then its hub works and the older message is shown. A failed `/camera/open` also sends `charging`, `seen` (cameras iPadOS lists) and `access` (permission); a good one sends `charging`.
+- **Camera log:** new `open-fail` line (`usbLogOpenFail`), written once for each reason, then every 20th time, until the camera connects. `save-mode` has `ipadCharging` and `failsBefore`. The laptop and Android apps get `open-fail` too, without the iPad fields.
+- **How to read it:** `ipadCharging: true, seen: []` = the camera is off or unplugged, or the hub, its port or the cable. A name in `seen` = iPadOS sees the camera and opening it failed. `ipadCharging: false` does not prove a direct cable: a hub can have no charger, or one too weak to charge.
+- **Guides:** `/how-to-ipad/` and `/how-to-ipad-offline/` say which hub port to use and how to test it with a flash drive.
+- **Not changed:** how the app searches for cameras.
+- **Checked:** `scripts/test-ipad-hub-camera.mjs`; the built page in Chrome at 1180 x 820 and 820 x 1180 with a stand-in camera part; the iPad app compiles on GitHub Actions.
+- **Version:** iPad & iPhone 1.1.131 (build 140), not tagged yet. The guides are live after the merge. The laptop and Android apps get the `open-fail` log line at their next release.
+
+---
+
 ## 2026-12-26 - 360 Arm Cam uses a device slot and its phone model is recorded (server tested here; NOT tested on a real phone)
 
 - **Ask (owner):** the standalone 360 app must use a device slot, and Admin must see the phone's model. Until now it used none, so one code could run any number of 360 phones and nobody could see them.

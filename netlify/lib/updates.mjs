@@ -548,6 +548,15 @@ export const NOTES = [
     ]
   },
   {
+    date: '2026-12-26', title: 'iPad & iPhone 1.1.131: clearer help when a camera is not found through a USB hub', for: ['ipad'], ipad: '1.1.131',
+    items: [
+      '🔌 If the iPad is charging but can’t find your camera, the app now tells you what to check first, and which port on your USB hub to use.',
+      '📋 When a camera doesn’t connect, Send diagnostics log now tells us why, so we can help you faster.',
+      '📖 The iPad guide now shows how to connect a camera through a USB hub, and how to test the hub with a flash drive.',
+      '🧪 This has not been tried on a real iPad with a hub yet. Before an event, please take one test photo with your own camera and hub.'
+    ]
+  },
+  {
     date: '2026-12-26', title: '360 Arm Cam 1.0.19 for iPhone and iPad: your exact model shows in My Account', for: ['ipad'],
     items: [
       '📱 The 360 app now uses one device slot on your code. My Account shows the exact model, for example iPhone 15 Pro Max, so you can tell your phones apart.',

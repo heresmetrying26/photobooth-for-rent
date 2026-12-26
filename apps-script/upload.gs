@@ -424,11 +424,14 @@ function doPost(e) {
         // account). Not when the address is bad or our limits stopped the share.
         if (share.ok || share.reason === 'google') mail = mailGalleryLink_(folder, t.e, t.u, share.ok);
       }
-      return jsonOut({ ok: true, folderName: folder.getName(), folderUrl: folder.getUrl(), nextSessionNumber: nextNumber, share: share || undefined, mail: mail || undefined });
+      return jsonOut({ ok: true, pieces: true, folderName: folder.getName(), folderUrl: folder.getUrl(), nextSessionNumber: nextNumber, share: share || undefined, mail: mail || undefined });
     }
     if (data.getNextNumber) {
       return jsonOut({ ok: true, nextSessionNumber: getNextSessionNumber(folder) });
     }
+
+    // The laptop app sends the file itself straight to Drive, in pieces; the relay only opens the place for it (in the ticket's folder).
+    if (data.start) return jsonOut(startUpload_(folder, data));
 
     var b64 = String(data.imageBase64 || '');
     if (!b64) return jsonOut({ ok: false, error: 'No image data was received.' });
@@ -450,7 +453,7 @@ function doPost(e) {
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
     return jsonOut({
-      ok: true,
+      ok: true, pieces: true,       // this relay knows "start" (the laptop app may send the next files in pieces)
       fileId: file.getId(),
       fileName: file.getName(),
       folderName: folder.getName(),
@@ -460,6 +463,25 @@ function doPost(e) {
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
   }
+}
+
+// Opens a resumable upload for ONE file in the event's folder and gives back its address. Needs the "Drive API" service switched on in
+// the Apps Script editor and the external_request permission; without them it answers "pieces-off" and the booth sends the old way.
+// The file is readable with the link because its folder is (see resolveTicketFolder_).
+function startUpload_(folder, data) {
+  var mime = /^(image\/(png|jpeg|webp|gif)|video\/(mp4|quicktime|webm|x-m4v))$/.test(data.mimeType || '') ? data.mimeType : 'image/jpeg';
+  var name = String(data.filename || ('photo-' + Date.now() + '.jpg')).replace(/[\/\\]/g, '_').slice(0, 120);
+  var target = SORT_INTO_SUBFOLDERS ? categoryFolder_(folder, fileCategory_(name)) : folder;
+  try {
+    var r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,size', {
+      method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'X-Upload-Content-Type': mime },
+      payload: JSON.stringify({ name: name, mimeType: mime, parents: [target.getId()] })
+    });
+    var h = r.getHeaders(), loc = h.Location || h.location || '';
+    if (r.getResponseCode() === 200 && loc) return { ok: true, session: loc, folderName: folder.getName(), folderUrl: folder.getUrl() };
+    return { ok: false, error: 'pieces-off (' + r.getResponseCode() + ')' };
+  } catch (e) { return { ok: false, error: 'pieces-off (' + e + ')' }; }
 }
 
 function jsonOut(obj) {

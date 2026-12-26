@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.207', date: '2026-12-27' },
   { version: '1.1.206', date: '2026-12-26' },
   { version: '1.1.205', date: '2026-12-26' },
   { version: '1.1.203', date: '2026-12-23' },
@@ -314,6 +315,7 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
+  { version: '1.1.207', date: '2026-12-27', tag: 'desktop-v1.1.207' },
   { version: '1.1.206', date: '2026-12-26', tag: 'desktop-v1.1.206' },
   { version: '1.1.205', date: '2026-12-26', tag: 'desktop-v1.1.205' },
   { version: '1.1.204', date: '2026-12-24', tag: 'desktop-v1.1.204' },
@@ -529,6 +531,42 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-27', title: 'Laptop app 1.1.207: guests can retake a photo while decorating', for: ['app'], app: '1.1.207',
+    items: [
+      '📷 New: guests can still retake a photo on the Decorate your photo screen. They tap Retake, pick the photo and take only that one again. Their stickers, text and drawing stay.',
+      '⚙️ It is off until you turn it on: in Setup, Extras, Decorations, Stickers, tick Guests can still retake a photo here. You will see it once Customise stickers, text & photo framing before printing is on.',
+      '🖨️ Guests need to retake before they tap Done & Print. After that the photo is already saved.',
+      '🧪 This has not been tried on a real booth camera yet. Before an event, please do one test session with your own camera and retake one photo.'
+    ]
+  },
+  {
+    date: '2026-12-27', title: 'Android 1.2.128: guests can retake a photo while decorating', for: ['android'], android: '1.2.128',
+    items: [
+      '📷 New: guests can still retake a photo on the Decorate your photo screen. They tap Retake, pick the photo and take only that one again. Their stickers, text and drawing stay.',
+      '⚙️ It is off until you turn it on: in Setup, Extras, Decorations, Stickers, tick Guests can still retake a photo here. You will see it once Customise stickers, text & photo framing before printing is on.',
+      '🖨️ Guests need to retake before they tap Done & Print. After that the photo is already saved.',
+      '🧪 This has not been tried on a real tablet yet. Before an event, please do one test session and retake one photo.'
+    ]
+  },
+  {
+    date: '2026-12-27', title: 'iPad & iPhone 1.1.132: guests can retake a photo while decorating', for: ['ipad'], ipad: '1.1.132',
+    items: [
+      '📷 New: guests can still retake a photo on the Decorate your photo screen. They tap Retake, pick the photo and take only that one again. Their stickers, text and drawing stay.',
+      '⚙️ It is off until you turn it on: in Setup, Extras, Decorations, Stickers, tick Guests can still retake a photo here. You will see it once Customise stickers, text & photo framing before printing is on.',
+      '🖨️ Guests need to retake before they tap Done & Print. After that the photo is already saved.',
+      '🧪 This has not been tried on a real iPad yet. Before an event, please do one test session and retake one photo.'
+    ]
+  },
+  {
+    date: '2026-12-27', title: 'Website booth: guests can retake a photo while decorating', for: ['website'],
+    items: [
+      '📷 New: guests can still retake a photo on the Decorate your photo screen. They tap Retake, pick the photo and take only that one again. Their stickers, text and drawing stay.',
+      '⚙️ It is off until you turn it on: in Setup, Extras, Decorations, Stickers, tick Guests can still retake a photo here. You will see it once Customise stickers, text & photo framing before printing is on.',
+      '🖨️ Guests need to retake before they tap Done & Print. After that the photo is already saved.',
+      '🧪 This has not been tried on a real booth camera yet. Before an event, please do one test session with your own camera and retake one photo.'
+    ]
+  },
   {
     date: '2026-12-26', title: 'Website: the separate 360 app now uses one device slot', for: ['website'],
     items: [

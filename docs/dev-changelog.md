@@ -4,6 +4,19 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-27 - Retake on the Customize screen (NOT tested on a real booth, DSLR, tablet or iPad)
+
+- **Ask (client, Messenger):** on "Decorate your photo" guests could not go back to take a photo again. Retake was only on the final review before it.
+- **Now (Setup > Extras > Decorations > Stickers > "Guests can still retake a photo here", off by default):** a Retake tab next to Photo Framing. The guest taps a photo, on the picture or in the row, then Retake. Only that photo is taken again and the screen comes back on the same tab. Stickers, text and drawing stay; that photo's own zoom and position start over. Saved as `guestStickerRetake`, only when on.
+- **Code (`booth.src.html`):** `decoratePhase()` runs `guestStickersPhase()` in a loop. `retakeShot(pick)` was cut out of `reviewPhase()` and both use it. `gsoRetakeOk()` decides if the tab shows: not with Allow retakes off, GIF only, Mall extra photos or a passed time limit, and not from "Edit Design & Framing" on the result (already uploaded, maybe printed).
+- **Time to decorate:** stops during the retake and goes on with what was left, 15 s at least.
+- **Camera:** woken before the old photo is let go. Not ready: the old photo is kept and the guest is told.
+- **Cancel during the retake** cancels the whole session, the same as a retake from the final review.
+- **Checked:** `scripts/test-customize-retake.mjs`. The built page in Chrome with a pretend camera: full sessions at 1366 x 768, 1024 x 600, 800 x 1280 and 390 x 844, two retakes in a row, cancel, camera lost, no final preview, Photo + GIF, a separate guest monitor with and without touch, and the switch after a reload.
+- **Version:** Desktop 1.1.207, Android 1.2.128, iPad & iPhone 1.1.132 (build 141), not tagged yet. The website booth has it after the merge.
+
+---
+
 ## 2026-12-26 - iPad: camera not found behind a USB hub, clearer message and the reason in the log (NOT tested on a real iPad, camera or hub)
 
 - **Report (client, Messenger + diagnostics log):** iPad A16 (iPad15,7), app 1.1.127, Canon R50. Works plugged straight in, not found through a USB-C hub (needed to charge the iPad while it runs).

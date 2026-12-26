@@ -146,7 +146,8 @@ await test('startSession brings live pictures back while Get ready shows, and re
   assert.match(ss, /if \(!shotCanvases\[i\] && \(sess\.missed = \(sess\.missed \|\| 0\) \+ 1\) <= 2\) \{/);
 });
 await test('the review retake loop takes a photo again when it did not come through', async () => {
-  const rp = grab(src, 'async function reviewPhase()');
+  assert.match(grab(src, 'async function reviewPhase()'), /await retakeShot\(pick\);/);
+  const rp = grab(src, 'async function retakeShot(pick)');
   assert.match(rp, /for \(let again = 0; again < 2 && !sess\.cancelled && !shotCanvases\[pick\]; again\+\+\)/);
 });
 await test('the built booth page has the fix', async () => {

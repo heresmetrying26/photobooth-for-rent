@@ -26189,6 +26189,10 @@
       background: rgba(255, 255, 255, 0.06);
     }
 
+    .gso-mode-tab[hidden] {
+      display: none;
+    }
+
     .gso-mode-tab.on {
       background: #ffffff;
       color: #12151a;
@@ -26246,6 +26250,79 @@
       border-color: #00e5ff;
       color: #00e5ff;
       box-shadow: 0 0 12px rgba(0, 229, 255, 0.3);
+    }
+
+    /* Retake tab: pick a photo, then one big button */
+    .gso-retake-slots {
+      /* one low row, so the Retake button below it stays on screen on a short laptop too */
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 0;
+      scrollbar-width: none;
+    }
+
+    .gso-retake-slot {
+      position: relative;
+      flex: 1 1 0;
+      min-width: 56px;
+      max-width: 120px;
+      height: 64px;
+      padding: 0;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .gso-retake-slot img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+    }
+
+    .gso-retake-slot b {
+      position: absolute;
+      left: 6px;
+      top: 6px;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      box-sizing: border-box;
+      border-radius: 99px;
+      background: rgba(18, 21, 26, 0.82);
+      color: #ffffff;
+      font: 800 12px/22px 'Manrope', 'Segoe UI', sans-serif;
+      text-align: center;
+    }
+
+    .gso-retake-slot.on {
+      border-color: #00e5ff;
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.3);
+    }
+
+    .gso-retake-slot.on b {
+      background: #00e5ff;
+      color: #12151a;
+    }
+
+    .gso-retake-go {
+      flex: 0 0 auto;
+      min-height: 52px;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 14px;
+      background: #ffffff;
+      color: #12151a;
+      font: 800 16px/1.2 'Manrope', 'Segoe UI', sans-serif;
+      cursor: pointer;
+    }
+
+    .gso-retake-go:active {
+      transform: scale(0.98);
     }
 
     .gso-ctrl-card {
@@ -34674,6 +34751,14 @@
                   <select id="guestStickerSec" class="mini-select"></select>
                 </div>
                 <p class="panel-hint" id="guestStickerSecHint" style="margin:4px 0 0;"></p>
+                <label class="switch-row" id="guestStickerRetakeRow" style="margin:12px 0 0;">
+                  <span>Guests can still retake a photo here</span>
+                  <input type="checkbox" id="guestStickerRetakeToggle">
+                </label>
+                <p class="panel-hint" id="guestStickerRetakeHint" style="margin:4px 0 0;">Adds a <b>Retake</b> tab next to
+                  Photo Framing. The guest picks a photo, the booth takes only that one again and comes back to this screen;
+                  their stickers, text and drawing stay. Not shown when <b>Allow retakes</b> is off (Setup &gt; Session), in GIF
+                  only mode, or with Mall mode&rsquo;s extra photos.</p>
               </div>
             </div>
           </div>
@@ -37921,6 +38006,7 @@
                 <button type="button" class="gso-mode-tab" data-mode="text">🔤 Add Text</button>
                 <button type="button" class="gso-mode-tab" data-mode="draw">✍️ Draw &amp; Sign</button>
                 <button type="button" class="gso-mode-tab" data-mode="crop">✂️ Photo Framing</button>
+                <button type="button" class="gso-mode-tab" data-mode="retake" id="gsoRetakeTab" hidden>📷 Retake</button>
               </div>
 
               <!-- 1. Stickers Pane -->
@@ -38017,6 +38103,16 @@
                 </div>
                 <p class="gso-crop-hint">💡 Tip: You can also tap and drag directly on any photo above to adjust
                   framing!</p>
+              </div>
+
+              <!-- 4. Retake Pane (Setup > Extras > "Guests can still retake a photo here") -->
+              <div class="gso-mode-pane gso-crop-pane hidden" id="gsoRetakePane">
+                <div id="gsoRetakePick">
+                  <p class="gso-ctrl-title" style="margin-bottom:6px;">Which photo?</p>
+                  <div class="gso-retake-slots" id="gsoRetakeSlots"></div>
+                </div>
+                <button type="button" class="gso-retake-go" id="gsoRetakeBtn">📷 Retake photo 1</button>
+                <p class="gso-crop-hint">Only this photo is taken again. Your stickers, text and drawing stay.</p>
               </div>
               <div class="gso-actions-row has-undo">
                 <button type="button" class="gso-btn-skip" id="gsoSkipBtn">Skip</button>
@@ -59775,41 +59871,74 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           sess.reviewEnd = finish;
         });
       }
+      // Takes photo `pick` (0-based) again: from the final review, and from the Retake tab of the Customize screen.
+      async function retakeShot(pick) {
+        if (shotCanvases[pick]) pbReleaseShotCanvas(shotCanvases[pick]);
+        shotCanvases[pick] = null;
+        pbClearShotMotionClip(pick);
+        if (shotCrops && shotCrops[pick]) delete shotCrops[pick];
+        updateFilmTrack(); guestCall('shots');
+        countdownOverlay.style.display = 'flex';
+        await camEnsureLive();
+        await countdownThenCapture(pick, true);
+        // No photo and no recent live picture to use instead: take it again (twice at most), never keep a gap or an old picture.
+        for (let again = 0; again < 2 && !sess.cancelled && !shotCanvases[pick]; again++) {
+          try { showToast('That photo did not come through. Taking it again.', 3000); } catch (e) { }
+          countdownOverlay.style.display = 'flex';
+          await camEnsureLive();
+          await countdownThenCapture(pick, true);
+        }
+        if (!sess.cancelled) await tabletStillSettle();
+        usbCam.shotsDone = true; usbSleepNow();
+      }
       async function reviewPhase() {
         for (; ;) {
           const pick = await reviewOnce();
           if (pick !== 'done') upHeadStop();
           if (pick === 'done' || pick === 'cancel' || sess.cancelled) return;
-          if (shotCanvases[pick]) pbReleaseShotCanvas(shotCanvases[pick]);
-          shotCanvases[pick] = null;
-          pbClearShotMotionClip(pick);
-          if (shotCrops && shotCrops[pick]) delete shotCrops[pick];
-          updateFilmTrack(); guestCall('shots');
-          countdownOverlay.style.display = 'flex';
-          await camEnsureLive();
-          await countdownThenCapture(pick, true);
-          // No photo and no recent live picture to use instead: take it again (twice at most), never keep a gap or an old picture.
-          for (let again = 0; again < 2 && !sess.cancelled && !shotCanvases[pick]; again++) {
-            try { showToast('That photo did not come through. Taking it again.', 3000); } catch (e) { }
-            countdownOverlay.style.display = 'flex';
-            await camEnsureLive();
-            await countdownThenCapture(pick, true);
-          }
-          if (!sess.cancelled) await tabletStillSettle();
-          usbCam.shotsDone = true; usbSleepNow();
+          await retakeShot(pick);
           if (sess.cancelled) return;
+        }
+      }
+      // The Customize screen. Its Retake tab closes it, takes that one photo again and opens it again with the guest's stickers still on.
+      async function decoratePhase() {
+        let back = null;
+        for (; ;) {
+          const r = await guestStickersPhase(back);
+          if (!r || typeof r.retake !== 'number' || !sess || sess.cancelled) return;
+          back = { mode: 'retake', leftSec: r.leftSec };
+          // Back to the live picture, on the booth and on the guest screen (the same as leaving the final review for a retake).
+          video.style.display = 'block'; previewCanvas.style.display = 'none';
+          try { applyStageAspect(); } catch (e) { }
+          try { if (typeof usbSyncStageCanvases === 'function') usbSyncStageCanvases(); } catch (e) { }
+          if (streamActive) recDot.style.display = 'flex';
+          guestCall('reviewEnd');
+          try { guestRender(); } catch (e) { }
+          // The camera may have rested while the guest decorated. Wake it before the old photo is let go: with no camera, that photo is kept.
+          await camOpeningNote(camEnsureLive());
+          if (sess.cancelled) return;
+          if (!streamActive || usbCamGone()) {
+            if (!usbCamGoneStop('retake from Customize')) { try { showToast('The camera is not ready, so your photo was kept.', 5000); } catch (e) { } }
+            usbCam.shotsDone = true; countdownOverlay.style.display = 'none';
+            continue;
+          }
+          await retakeShot(r.retake);
+          if (sess && sess.cancelAskOpen && sess.cancelAskPromise) await sess.cancelAskPromise;
+          if (!sess || sess.cancelled) return;
+          countdownOverlay.style.display = 'none'; recDot.style.display = 'none';
         }
       }
 
       // ---- In-session Guest Stickers, Text & Photo Framing State ----
       let guestStickersOn = false;
+      var guestStickerRetakeOn = false;   // Setup > Extras: a Retake tab on the Customize screen
       let guestDecor = [];
       let selGuestDecor = -1;
       let gsoPack = '';           // package tab open on the guest sticker screen
       var printFirstHolding = false;
       var printFirstState = { gen: 0, startedAt: 0, softMs: 20000, maxWaitMs: 45000, pollTimer: 0, softTimer: 0, hardTimer: 0, tracks: [], doubleChecked: false, waitingAirPrint: false, isReceipt: false, canSkip: false, guestMsg: '', guestSub: '' };
-      let gsoMode = 'stickers';   // 'stickers' | 'text' | 'crop'
-      let selCropShot = 0;        // photo slot selected for framing (0..n)
+      let gsoMode = 'stickers';   // 'stickers' | 'text' | 'draw' | 'crop' | 'retake'
+      let selCropShot = 0;        // photo slot selected for framing or for a retake (0..n)
       let customTextState = { font: 'manrope', color: '#ffffff', style: 'pill' };
       let gCropDrag = null, gCropPinch = null;
 
@@ -59824,7 +59953,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
 
       function drawCropSlotIndicator(ctx, force) {
-        if (!force && gsoMode !== 'crop') return;
+        if (!force && gsoMode !== 'crop' && gsoMode !== 'retake') return;
         var b = shotSlotBoxes[selCropShot];
         if (!b) return;
         if (ctx && ctx.canvas) ctx.canvas._hasCropOverlay = true;
@@ -59878,6 +60007,63 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (zVal) zVal.textContent = (curCrop.zoom || 1.0).toFixed(2) + '×';
       }
 
+      // The Retake tab: only before the photo is saved (never when editing from the result screen: it is uploaded and maybe printed by
+      // then), and only when retakes are allowed at all.
+      function gsoRetakeOk() {
+        return !!(guestStickerRetakeOn && sess && !sess.decoFromResult && !sess.cancelled && retakesAllowed() && !mallTimeUp());
+      }
+      function refreshRetakePane() {
+        var box = gsoDoc().getElementById('gsoRetakeSlots'), go = gsoDoc().getElementById('gsoRetakeBtn'), pickRow = gsoDoc().getElementById('gsoRetakePick');
+        if (!box || !go) return;
+        var n = Array.isArray(shotCanvases) ? shotCanvases.length : 0;
+        if (selCropShot >= n) selCropShot = Math.max(0, n - 1);
+        if (pickRow) pickRow.style.display = n > 1 ? '' : 'none';
+        if (box.children.length !== n) box.innerHTML = '';
+        for (var i = 0; i < n; i++) {
+          var b = box.children[i];
+          if (!b) {
+            b = gsoDoc().createElement('button');
+            b.type = 'button'; b.className = 'gso-retake-slot'; b.dataset.i = String(i);
+            b.appendChild(gsoDoc().createElement('img')).alt = '';
+            b.appendChild(gsoDoc().createElement('b')).textContent = String(i + 1);
+            b.setAttribute('aria-label', 'Photo ' + (i + 1));
+            box.appendChild(b);
+          }
+          var url = shotCanvases[i] ? shotThumb(shotCanvases[i]) : '', im = b.firstChild;
+          if (url && im.src !== url) im.src = url;
+          im.style.display = url ? '' : 'none';
+          b.classList.toggle('on', i === selCropShot);
+          b.setAttribute('aria-pressed', i === selCropShot ? 'true' : 'false');
+        }
+        go.textContent = n > 1 ? '\uD83D\uDCF7 Retake photo ' + (selCropShot + 1) : '\uD83D\uDCF7 Retake photo';
+      }
+      var gsoRetakeWired = false;
+      function wireRetakeControls() {
+        if (gsoRetakeWired) return;
+        gsoRetakeWired = true;
+        var box = gsoDoc().getElementById('gsoRetakeSlots'), go = gsoDoc().getElementById('gsoRetakeBtn');
+        if (box) box.addEventListener('click', function (e) {
+          var b = e.target.closest ? e.target.closest('.gso-retake-slot') : null;
+          if (!b) return;
+          e.stopPropagation();
+          selCropShot = Number(b.dataset.i) || 0;
+          refreshRetakePane();
+          gsoRedraw();
+        });
+        if (go) go.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (!sess || !sess.decorating || !sess.decoEnd || sess.cancelAskOpen) return;
+          if (!gsoRetakeOk()) {             // Mall mode's time ran out while this screen was open
+            var tab = gsoDoc().getElementById('gsoRetakeTab');
+            if (tab) tab.hidden = true;
+            gsoSetMode('stickers');
+            showToast('Time is up, so no more retakes.', 3000);
+            return;
+          }
+          sess.decoEnd('retake', selCropShot);
+        });
+      }
+
       var gsoTabsWired = false;
       function wireGsoModeTabs() {
         if (gsoTabsWired) return;
@@ -59899,6 +60085,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var tp = gsoDoc().getElementById('gsoTextPane');
         var cp = gsoDoc().getElementById('gsoCropPane');
         var dp = gsoDoc().getElementById('gsoDrawPane');
+        var rp = gsoDoc().getElementById('gsoRetakePane');
+        if (rp) rp.classList.toggle('hidden', gsoMode !== 'retake');
         if (sp) sp.classList.toggle('hidden', gsoMode !== 'stickers');
         if (tp) tp.classList.toggle('hidden', gsoMode !== 'text');
         if (cp) cp.classList.toggle('hidden', gsoMode !== 'crop');
@@ -59909,9 +60097,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (gsoMode === 'crop') sub.textContent = 'Tap photo to select · drag to pan · pinch to zoom';
           else if (gsoMode === 'text') sub.textContent = 'Type caption · choose font, color & style';
           else if (gsoMode === 'draw') sub.textContent = 'Draw or sign with your finger · two fingers to zoom';
+          else if (gsoMode === 'retake') sub.textContent = 'Tap a photo, then tap Retake';
           else sub.textContent = 'Tap a sticker to add it · drag to move · pinch to resize';
         }
-        try { previewCanvas.style.cursor = gsoMode === 'draw' ? 'crosshair' : 'grab'; } catch (e) { }
+        try { previewCanvas.style.cursor = gsoMode === 'draw' ? 'crosshair' : gsoMode === 'retake' ? 'pointer' : 'grab'; } catch (e) { }
 
         var gz = gsoDoc().getElementById('gsoZoom');
         if (gz) gz.hidden = (gsoMode === 'crop');
@@ -59923,6 +60112,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           selGuestDecor = -1;
           refreshGuestStickerControls();
           refreshCropUI();
+        }
+        if (gsoMode === 'retake') {
+          selGuestDecor = -1;
+          refreshGuestStickerControls({ skipPlace: true });
+          refreshRetakePane();
+          if (gsoMounted() && gsoView.z > 1.001) gsoZoomAt(1);   // every photo in view to tap
         }
         gsoRedraw();
       }
@@ -60531,7 +60726,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function gsoRedraw(opts) {
         var decorOnly = (opts && opts.decorOnly !== undefined) ? !!opts.decorOnly : (typeof gsoMode === 'undefined' || gsoMode !== 'crop');
         renderComposite(decorOnly ? { decorOnly: true } : null);
-        if (gsoMode === 'crop' && typeof sess !== 'undefined' && sess && sess.decorating && !sess.decoPreview) {
+        if ((gsoMode === 'crop' || gsoMode === 'retake') && typeof sess !== 'undefined' && sess && sess.decorating && !sess.decoPreview) {
           drawCropSlotIndicator(previewCanvas.getContext('2d'));
         }
         gsoPlaceTools();
@@ -60749,6 +60944,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           e.preventDefault();
           var gz = gsoDoc().getElementById('gsoZoom');
         if (gz) gz.hidden = (gsoMode === 'crop');
+        if (gsoMode === 'retake') {        // a tap on a photo picks it for the retake; nothing is dragged on this tab
+            var rpt = guestPreviewPoint(e), rhit = hitShotSlot(rpt.x * previewCanvas.width, rpt.y * previewCanvas.height);
+            if (rhit >= 0 && rhit < shotCanvases.length && rhit !== selCropShot) { selCropShot = rhit; refreshRetakePane(); gsoRedraw(); }
+            return;
+          }
         if (gsoMode === 'draw') {
             var dps = gPtrList();
             if (dps.length === 2) {          // second finger: stop drawing, the two fingers zoom the photo
@@ -61002,14 +61202,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (!overlay) { resolve(); return; }
           var fromResult = !!(opts && opts.fromResult);
           sess.decorating = true; sess.decoFromResult = fromResult;
+          var retakeTab = gsoDoc().getElementById('gsoRetakeTab');
+          if (retakeTab) retakeTab.hidden = !gsoRetakeOk();
           if (!fromResult && typeof cashSend === 'function') { try { cashSend('preview'); } catch (e) { } }   // still the photo preview, before Print
           selGuestDecor = -1;
           wireGsoModeTabs();
           wireTextControls();
           wireCropControls();
           wireDrawControls();
+          wireRetakeControls();
           gInk = null;
-          gsoSetMode('stickers');
+          gsoSetMode(opts && opts.mode === 'retake' && gsoRetakeOk() ? 'retake' : 'stickers');   // after a retake: the same tab, on the new photo
           refreshCropUI();
           buildGuestStickerTray();
           refreshGuestStickerControls({ skipPlace: true });
@@ -61024,16 +61227,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           renderComposite();
           overlay.classList.remove('hidden');
           gsoMount();                                     // full screen: the photo moves into the editor, as big as it fits
+          if (gsoMode === 'retake') gsoRedraw();          // the marker around the photo just taken
 
           var totalSec = guestStickerSec;                 // set in Setup; 0 = no timer, the guest taps Done when finished
-          var leftSec = totalSec;
+          var leftSec = totalSec > 0 && opts && opts.leftSec > 0 ? Math.min(totalSec, opts.leftSec) : totalSec;
           var secEl = gsoDoc().getElementById('gsoTimerSec');
           var fillEl = gsoDoc().getElementById('gsoTimerFill');
           var pillEl = overlay.querySelector('.gso-timer-pill'), barEl = overlay.querySelector('.gso-timer-bar');
           if (pillEl) pillEl.style.display = totalSec > 0 ? '' : 'none';
           if (barEl) barEl.style.display = totalSec > 0 ? '' : 'none';
           if (secEl) secEl.textContent = String(leftSec);
-          if (fillEl) fillEl.style.width = '100%';
+          if (fillEl) fillEl.style.width = (totalSec > 0 ? (leftSec / totalSec) * 100 : 100) + '%';
           if (pillEl) pillEl.classList.remove('low');
           sess.decoPreview = false; overlay.classList.remove('previewing');
           var pvBtn = gsoDoc().getElementById('gsoPreviewBtn');
@@ -61060,7 +61264,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             gsoRedraw({ decorOnly: true });
           };
 
-          function finish() {
+          function finish(why, pick) {
             if (timer) clearInterval(timer);
             sess.decoPreview = false; overlay.classList.remove('previewing');
             sess.decoEnd = null;
@@ -61076,6 +61280,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             overlay.classList.add('hidden');
             gsoUnmount();
             if (typeof pbReleaseDecorBase === 'function') pbReleaseDecorBase(previewCanvas);
+            // Retake: the time that was left goes on afterwards (15 s at least, to look at the new photo), so retakes don't add up to extra time.
+            if (why === 'retake') { resolve({ retake: pick, leftSec: Math.max(15, leftSec) }); return; }
             renderComposite();
             resolve();
           }
@@ -61443,7 +61649,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!sess.cancelled && !finalReviewSkipped) await reviewPhase();
         if (sess && sess.cancelAskOpen && sess.cancelAskPromise) await sess.cancelAskPromise;
         if (sess.cancelled) { endCancelledSession(); return; }
-        if (guestStickersOn && !sess.cancelled) await guestStickersPhase();
+        if (guestStickersOn && !sess.cancelled) await decoratePhase();
         if (sess && sess.cancelAskOpen && sess.cancelAskPromise) await sess.cancelAskPromise;
         if (sess.cancelled) { endCancelledSession(); return; }
         if (sess && sess.cancelAskOpen && typeof pbChoiceDismiss === 'function') { try { pbChoiceDismiss(); } catch (e) { } }
@@ -117049,6 +117255,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           decor: decor.map(function (d) { return { src: d.src, x: Math.round(d.x * 1000) / 1000, y: Math.round(d.y * 1000) / 1000, s: Math.round(d.s * 1000) / 1000, r: Math.round(d.r || 0) }; }),
           guestStickersOn: !!guestStickersOn,
           stickerPacks: stickerPacksOn.slice(), guestStickerSec: guestStickerSec,
+          guestStickerRetake: guestStickerRetakeOn || undefined,   // only saved when on, so older profiles don't show as changed
           myProps: myProps.slice(),
           frames: framesSnapshot().frames, activeFrame: activeFrameId, sheet: framesSnapshot().sheet, sheetPresets: framesSnapshot().sheetPresets, activeSheetPresetId: activeSheetPresetId, sfDone: startFrameDone, slDone: startLogoDone,
           frameMode: frameMode, chooseIds: chooseList(), sheetSize: sheetSize,
@@ -117805,6 +118012,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           guestStickersOn = !!s.guestStickersOn;
           stickerPacksOn = Array.isArray(s.stickerPacks) ? STICKER_PACKS.map(function (p) { return p.id; }).filter(function (id) { return s.stickerPacks.indexOf(id) >= 0; }) : STICKER_PACKS.map(function (p) { return p.id; });
           guestStickerSec = [0, 15, 25, 35, 60, 90, 120].indexOf(Number(s.guestStickerSec)) >= 0 ? Number(s.guestStickerSec) : 35;
+          guestStickerRetakeOn = s.guestStickerRetake === true;
           var gsTog = document.getElementById('guestStickersToggle');
           if (gsTog) gsTog.checked = guestStickersOn;
           if (typeof refreshGuestStickersUI === 'function') refreshGuestStickersUI();
@@ -130672,7 +130880,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var ltCache = { sig: '', urls: {} }, ltQueue = [], ltDirty = true, ltTimer = null, ltBusy = false;
       function layoutDesignSig() {
         var s = snapshotSetup({ skipDesignSync: true });
-        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestNone', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'mallExtra', 'mallTime', 'guestRestart', 'guestReadyBack', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'cdPos', 'cdOpacity', 'qrPop', 'qrPopDelay', 'qrWifiStep', 'qrNoteOn', 'qrNote', 'qrCard', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'attractPosterCardOn', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
+        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestNone', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'guestStickerRetake', 'mallExtra', 'mallTime', 'guestRestart', 'guestReadyBack', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'cdPos', 'cdOpacity', 'qrPop', 'qrPopDelay', 'qrWifiStep', 'qrNoteOn', 'qrNote', 'qrCard', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'attractPosterCardOn', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
         var liveDay = (typeof myFrames !== 'undefined' && Array.isArray(myFrames) && myFrames.some(function (fr) { return fr && Array.isArray(fr.fields) && fr.fields.some(function (fd) { return fd && /\{date\}/i.test(fd.t || ''); }); })) ? ('|' + todayISO()) : '';
         return JSON.stringify(s) + '|' + (backgroundImg ? backgroundImg.src.length : 0) + '|' + labelInput.value + liveDay + '|slotNo';
       }
@@ -131075,7 +131283,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function refreshGuestStickersUI() {
         var opts = document.getElementById('guestStickerOpts');
         if (opts) opts.style.display = guestStickersOn ? '' : 'none';
+        var rt = document.getElementById('guestStickerRetakeToggle');
+        if (rt) rt.checked = guestStickerRetakeOn;
       }
+      (function () {
+        var rt = document.getElementById('guestStickerRetakeToggle');
+        if (rt) rt.addEventListener('change', function () {
+          guestStickerRetakeOn = rt.checked;
+          if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        });
+      })();
       var guestStickersToggle = document.getElementById('guestStickersToggle');
       if (guestStickersToggle) {
         guestStickersToggle.addEventListener('change', function () {
@@ -132335,6 +132552,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         guestPickToggle: 'Lets guests choose between the ticked layouts (or all layouts when Tick all layouts is clicked) before their session.',
         afterPrintFirstToggle: 'Holds the download QR code until automatic printing finishes — useful when prints should finish before guests walk away.',
         allowRetakeToggle: 'Allows guests to tap a shot during review and retake it before printing/saving.',
+        guestStickerRetakeToggle: 'Adds a Retake tab to the Customize screen, so guests can still redo one photo after choosing Next: Customize.',
         masterPngToggle: 'Keeps a lossless PNG copy of every finished picture in a Masters folder inside the event folder, for you only (never shown to guests).',
         saveNoFilterToggle: 'When a filter or look is on, also saves the finished photo and each solo shot without it, so you have both versions. Prints still use the filter.',
         saveSoloToggle: 'Saves clean raw individual shots (without frame design) alongside the finished collage inside your gallery Solo Photos tab.',

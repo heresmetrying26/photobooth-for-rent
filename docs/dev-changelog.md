@@ -4,6 +4,18 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-26 - Table signs: no photobooth4u logo, "My logo", and a preview (NOT tested on a real laptop, tablet or iPad)
+
+- **Ask (client, Messenger; owner):** take our logo off the Wi-Fi QR sign: off by default, or the client's own logo, and a way to see the sign before downloading it.
+- **Now (`protected/src/ui/table-sign.js`):** one drawing (`drawSign`) for both signs, the Wi-Fi sign (apps) and the QR sign (website booth). `brandMarkCanvas` is not used on signs any more (it stays for the trial watermark). Without a logo the content sits 75 px lower, so the card is not empty at the bottom.
+- **Logo on the sign:** `signLogo` `{ on, id }`, saved with the setup, off by default. Setups and profiles from before keep the choice on the device. No picture uploaded for the sign: the Welcome, top-left or print logo is used. See-through borders are cut off; a pale logo gets a dark plate, because the sign is white.
+- **Preview:** mouse over the QR, Preview or Download = a box beside it (`#signPeek`, mouse only). Click or tap the QR or Preview sign = `#signPvModal`, with the logo choice and Download. Same drawing as the file at half size, kept until something on the sign changes.
+- **Also:** the last line of the Wi-Fi sign touched the edges of the card; it now fits.
+- **Checked:** `scripts/test-table-sign.mjs`. The built page in Chrome as laptop app, website booth and touch screen (390 x 780, 1180 x 820): dark, white and JPG logo, after a reload, and the QR in every saved file read back.
+- **Version:** goes out with Desktop 1.1.205, Android 1.2.126 and iPad & iPhone 1.1.129, which were not published yet. Merge before publishing them.
+
+---
+
 ## 2026-12-26 - Releases: Desktop 1.1.205, Android 1.2.126, iPad & iPhone 1.1.129 & Website (NOT tested on a real laptop, tablet, iPad or with the real Google Drive)
 
 - **Ask (owner):** a prefilled release with everything committed on main and on other branches.

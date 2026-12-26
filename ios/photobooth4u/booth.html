@@ -11829,15 +11829,6 @@
       justify-content: center;
     }
 
-    #qrSection .qr-result[data-kind="wifi"] .qr-box {
-      width: 88px;
-      height: 88px;
-    }
-
-    #qrSection .qr-result[data-kind="wifi"] .qr-caption {
-      font-size: 12px;
-    }
-
     .qr-box .qr-img {
       width: 100%;
       height: 100%;
@@ -31302,6 +31293,375 @@ html.fs-open .toast { z-index: 2147483000; }
         animation: none !important;
       }
     }
+
+    /* ---- Guest QR card: booth Wi-Fi as step 1, the operator's own instructions, Large size (ui/qr-guide.js) ---- */
+    @media (min-width: 861px) and (orientation: landscape) {
+      body.in-session .app-shell.result.qr-wide:not(.capturing):not(.solo) {
+        grid-template-columns: minmax(0, 1fr) clamp(360px, 35vw, 480px);
+      }
+
+      body.in-session .app-shell.result.qr-wide-l:not(.capturing):not(.solo) {
+        grid-template-columns: minmax(0, 1fr) clamp(380px, 42vw, 600px);
+      }
+    }
+
+    #qrSection {
+      --qr-step: min(150px, 21vh);
+    }
+
+    #qrSection.qr-card-l {
+      --qr-step: min(196px, 25vh);
+    }
+
+    #qrPopOv #qrSection {
+      --qr-step: min(190px, 36vw, 24vh);
+    }
+
+    #qrPopOv #qrSection.qr-card-l {
+      --qr-step: min(250px, 38vw, 27vh);
+    }
+
+    .app-shell .panel #qrSection.qr-steps-3.qr-steps-3,
+    #qrPopOv #qrSection.qr-steps-3.qr-steps-3 {
+      --qr-step: min(150px, 15vh);
+    }
+
+    /* Large, one QR: a bigger code. (Two codes keep their own sizes.) */
+    #qrSection.qr-card-l:not(.qr-steps) .qr-box {
+      width: min(290px, 40vh);
+      height: min(290px, 40vh);
+    }
+
+    #qrPopOv #qrSection.qr-card-l:not(.hidden) {
+      width: min(780px, 94vw) !important;
+    }
+
+    #qrPopOv #qrSection.qr-card-l.qr-card-l:not(.qr-steps) .qr-box {
+      width: min(440px, 78vw, 50vh) !important;
+      height: min(440px, 78vw, 50vh) !important;
+    }
+
+    /* Two steps, top to bottom: the QR on the left, what to do on the right */
+    #qrSection.qr-steps .qr-results {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 8px;
+      width: 100%;
+      counter-reset: qrstep;
+    }
+
+    #qrSection.qr-steps .qr-results .qr-result {
+      flex: 0 0 auto;
+      flex-direction: row;
+      align-items: center !important;
+      gap: 16px;
+      padding: 10px 12px;
+      border-radius: 18px;
+      text-align: left;
+      counter-increment: qrstep;
+    }
+
+    #qrSection.qr-steps .qr-results .qr-result[data-kind="wifi"] {
+      background: rgba(128, 128, 128, .13);
+    }
+
+    #qrSection.qr-steps.qr-steps .qr-results .qr-result .qr-box,
+    #qrPopOv #qrSection.qr-steps.qr-steps .qr-results .qr-result .qr-box {
+      flex: 0 0 auto;
+      width: var(--qr-step) !important;
+      height: var(--qr-step) !important;
+    }
+
+    body.in-session.result-themed #qrSection.qr-steps .qr-box,
+    #qrPopOv.res-themed #qrSection.qr-steps .qr-box {
+      padding: 5px;
+    }
+
+    #qrSection.qr-steps .qr-box .qr-img {
+      border: 0;
+      padding: 3px;
+    }
+
+    #qrSection.qr-steps .qr-side {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    #qrSection .qr-step-t {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0 0 2px;
+      font: 800 17px/1.2 'Manrope', sans-serif;
+      text-align: left;
+      color: inherit;
+    }
+
+    #qrSection .qr-step-t::before {
+      content: counter(qrstep);
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      background: var(--res-btn-bg, var(--brand));
+      color: var(--res-btn-ink, #fff);
+    }
+
+    #qrSection.qr-steps .qr-side .qr-caption,
+    #qrSection .qr-net {
+      margin: 0;
+      font: 700 13.5px/1.35 'Manrope', sans-serif;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+
+    #qrSection .qr-net span {
+      font-weight: 600;
+      opacity: .72;
+    }
+
+    #qrSection .qr-net-tip {
+      margin: 2px 0 0;
+      font: 600 12.5px/1.35 'Manrope', sans-serif;
+      text-align: left;
+      opacity: .78;
+    }
+
+    #qrSection.qr-card-l .qr-step-t,
+    #qrPopOv #qrSection .qr-step-t {
+      font-size: 20px;
+    }
+
+    #qrSection.qr-card-l.qr-steps .qr-side .qr-caption,
+    #qrSection.qr-card-l .qr-net,
+    #qrPopOv #qrSection.qr-steps .qr-side .qr-caption,
+    #qrPopOv #qrSection .qr-net {
+      font-size: 15.5px !important;
+    }
+
+    #qrSection.qr-card-l .qr-net-tip,
+    #qrPopOv #qrSection .qr-net-tip {
+      font-size: 14px;
+    }
+
+    /* The operator's own instructions, under the QR. They take the place of the standard "Scan with your phone camera" line. */
+    #qrSection .qr-note {
+      display: none;
+    }
+
+    #qrSection.qr-noted:not(.print-first-on):not(.qr-off) .qr-note {
+      display: block;
+      width: fit-content;
+      max-width: 100%;
+      box-sizing: border-box;
+      margin: 12px auto 0;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: rgba(128, 128, 128, .13);
+      color: inherit;
+      font: 700 14.5px/1.45 'Manrope', sans-serif;
+      text-align: left;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+
+    #qrSection.qr-noted.qr-card-l .qr-note.qr-note,
+    #qrPopOv #qrSection.qr-noted .qr-note.qr-note {
+      font-size: 17px;
+    }
+
+    #qrSection.qr-noted #qrHint,
+    #qrSection.qr-steps #qrHint {
+      display: none;
+    }
+
+    body.in-session.in-result #qrSection.rb-qr-open.qr-steps .rb-qr-card,
+    body.in-session.in-result #qrSection.rb-qr-open.qr-card-l .rb-qr-card {
+      max-width: min(560px, 94vw);
+    }
+
+    /* Tall screens and small windows lay the card out as a grid: give the steps the full width and the note its own row */
+    @media (max-width: 860px), (orientation: portrait) {
+      .app-shell .panel #qrSection.qr-noted.qr-noted.qr-noted:not(.hidden):not(.print-first-on):not(.qr-off) {
+        grid-template-areas: 'steps steps' 'qr title' 'qr note' 'qr acts' 'qr timer' !important;
+      }
+
+      .app-shell .panel #qrSection.qr-steps.qr-steps.qr-steps:not(.hidden):not(.print-first-on):not(.qr-off) {
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-areas: 'steps' 'title' 'qr' 'note' 'acts' 'timer' !important;
+        text-align: center !important;
+        justify-items: center !important;
+      }
+
+      .app-shell .panel #qrSection.qr-steps:not(.print-first-on):not(.qr-off) .panel-label {
+        justify-self: center !important;
+        text-align: center !important;
+      }
+
+      .app-shell .panel #qrSection.qr-steps:not(.print-first-on):not(.qr-off) .result-actions {
+        width: 100% !important;
+        justify-content: center !important;
+      }
+
+      .app-shell .panel #qrSection.qr-steps .qr-results {
+        margin: 8px 0 0 !important;
+      }
+
+      .app-shell .panel #qrSection .qr-note {
+        grid-area: note;
+        margin: 8px 0 0 !important;
+      }
+
+      .app-shell .panel #qrSection.qr-steps .qr-note {
+        margin: 10px auto 0 !important;
+      }
+
+      .app-shell .panel #qrSection.qr-card-l:not(.qr-steps) .qr-box {
+        width: clamp(150px, 28vw, 230px) !important;
+        height: clamp(150px, 28vw, 230px) !important;
+      }
+    }
+
+    /* Low, wide screens (a 1024 x 600 tablet): a wider card with smaller codes, so Done stays on screen */
+    @media (min-width: 861px) and (orientation: landscape) and (max-height: 700px) {
+      body.in-session .app-shell.result.qr-wide:not(.capturing):not(.solo),
+      body.in-session .app-shell.result.qr-wide-l:not(.capturing):not(.solo) {
+        grid-template-columns: minmax(0, 1fr) min(46vw, 560px);
+      }
+
+      .app-shell .panel #qrSection.qr-steps,
+      .app-shell .panel #qrSection.qr-noted {
+        --qr-step: min(128px, 18vh);
+        padding-top: 14px;
+        padding-bottom: 14px;
+      }
+
+      .app-shell .panel #qrSection.qr-card-l {
+        --qr-step: min(150px, 21vh);
+      }
+
+      .app-shell .panel #qrSection.qr-steps .guest-flow-steps,
+      .app-shell .panel #qrSection.qr-noted .guest-flow-steps {
+        display: none;
+      }
+
+      .app-shell .panel #qrSection.qr-noted:not(.qr-steps) .qr-box {
+        width: min(200px, 30vh);
+        height: min(200px, 30vh);
+      }
+
+      .app-shell .panel #qrSection.qr-steps .qr-results .qr-result {
+        padding: 6px 10px;
+      }
+
+      .app-shell .panel #qrSection.qr-steps .result-actions,
+      .app-shell .panel #qrSection.qr-noted .result-actions {
+        margin-top: 10px;
+      }
+
+      .app-shell .panel #qrSection.qr-noted .qr-note {
+        margin-top: 6px;
+        padding: 7px 12px;
+      }
+    }
+
+    /* A tall kiosk has room for the two steps beside each other, which leaves more of the screen to the photo */
+    @media (orientation: portrait) and (min-width: 640px) {
+      .app-shell .panel #qrSection.qr-steps:not(.qr-card-l) .qr-results {
+        flex-direction: row;
+      }
+
+      .app-shell .panel #qrSection.qr-steps:not(.qr-card-l) .qr-results .qr-result {
+        flex: 1 1 0;
+        min-width: 0;
+        gap: 12px;
+      }
+
+      .app-shell .panel #qrSection:not(.qr-card-l) {
+        --qr-step: 132px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .app-shell .panel #qrSection.qr-noted.qr-noted.qr-noted:not(.hidden):not(.print-first-on):not(.qr-off) {
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-areas: 'steps' 'title' 'qr' 'note' 'acts' 'timer' !important;
+      }
+
+      .app-shell .panel #qrSection .qr-note {
+        margin: 10px auto 0 !important;
+      }
+
+      #qrSection,
+      #qrSection.qr-card-l,
+      #qrPopOv #qrSection,
+      #qrPopOv #qrSection.qr-card-l {
+        --qr-step: 124px;
+      }
+
+      #qrSection.qr-steps .qr-results .qr-result {
+        gap: 12px;
+        padding: 10px;
+      }
+    }
+
+    /* Setup > Session > QR, timer & sharing: "Help guests get their copy" */
+    .qr-guide-box {
+      margin: 12px 0 10px;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+    }
+
+    .qr-guide-box textarea.label-input {
+      width: 100%;
+      box-sizing: border-box;
+      resize: vertical;
+      min-height: 96px;
+      line-height: 1.45;
+    }
+
+    .qr-guide-warn {
+      margin: 0 0 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(201, 61, 39, .09);
+      border: 1px solid rgba(201, 61, 39, .28);
+      color: var(--ink);
+    }
+
+    .qr-guide-warn[hidden] {
+      display: none;
+    }
+
+    .qr-guide-warn .action-btn {
+      display: block;
+      width: auto;
+      min-height: 34px;
+      padding: 5px 12px;
+      margin: 7px 0 0;
+      font-size: 12.5px;
+    }
+
+    .qr-guide-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 6px 0 10px;
+    }
+
+    .qr-guide-foot .panel-hint {
+      margin: 0 0 0 auto;
+    }
   </style>
   <script>/* qrcode-generator 1.4.4 (MIT) — QR codes are made on this device, no outside service. */
     // Copyright (c) 2009 Kazuhiko Arase
@@ -35138,7 +35498,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
               <p class="tb-g-head">2. Guests connect to Booth Wi-Fi BEFORE scanning</p>
               <ol>
                 <li><b>Join first:</b> Guests&rsquo; phones <b>must connect to this Booth Wi-Fi before scanning their photo or GIF QR</b> &mdash; otherwise the offline download page will not open.</li>
-                <li>Guests scan the <b>Join Booth Wi-Fi QR</b> (shown next to the photo/GIF QR or on your printed Wi-Fi sign), or connect manually in their phone&rsquo;s Wi-Fi settings using the name &amp; password below.</li>
+                <li>Guests scan the <b>Join Booth Wi-Fi QR</b> (on your printed Wi-Fi sign, or above their photo QR when <b>Show this to guests as step 1</b> is on), or connect manually in their phone&rsquo;s Wi-Fi settings using the name &amp; password below.</li>
                 <li>Once connected to the Booth Wi-Fi, guests scan the <b>Photo / GIF QR</b> with their phone camera to open and save their prints, solo shots, and GIFs &mdash; 100% offline.</li>
               </ol>
               <p class="tb-g-head">3. If a guest&rsquo;s phone won&rsquo;t open the photo / GIF</p>
@@ -35198,6 +35558,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
             <div id="deskWifiQrBox" style="display:none; margin-top:12px; text-align:center;">
               <img id="deskWifiQrImg" class="qr-img" style="width:140px;height:140px;" alt="Wi-Fi QR code">
               <p class="qr-caption" id="deskWifiQrCap"></p>
+              <label class="switch-row" style="text-align:left;"><span>Show this to guests as step 1, above their photo QR</span><input type="checkbox" id="deskWifiStepToggle"></label>
               <div class="sign-tools">
                 <div class="sign-logo" role="group" aria-label="Logo on the sign">
                   <span class="sign-lbl">Logo on the sign</span>
@@ -35995,6 +36356,34 @@ If you want to offset all timestamps of a track such that the first one is zero,
           </div>
           <p class="panel-hint" id="qrPopHint" style="margin:2px 0 8px;">Shows the finished picture on its own first,
             then opens a big pop-up with the QR code (or Print &amp; Done when No QR is chosen).</p>
+          <div class="qr-guide-box" id="qrGuideBox">
+            <p class="sub-label" style="margin:0 0 6px;">Help guests get their copy</p>
+            <div id="qrWifiStepWrap">
+              <label class="switch-row"><span>Show &ldquo;Join the booth Wi-Fi&rdquo; first</span><input type="checkbox" id="qrWifiStepToggle"></label>
+              <p class="panel-hint" style="margin:2px 0 10px;">For offline events. Puts the Wi-Fi QR, name and password on top as step 1. The photo QR becomes step 2.</p>
+              <div class="panel-hint qr-guide-warn" id="qrWifiStepWarn" hidden>Your booth Wi-Fi is not set yet, so guests only see the photo QR. Turn the booth Wi-Fi on, or type its name and password.
+                <button type="button" class="action-btn" id="qrWifiStepGo">Set the booth Wi-Fi</button>
+              </div>
+            </div>
+            <label class="switch-row"><span>Add my own instructions</span><input type="checkbox" id="qrNoteToggle"></label>
+            <p class="panel-hint" style="margin:2px 0 8px;">Your words under the QR, in any language.</p>
+            <div id="qrNoteBox" hidden>
+              <textarea class="label-input" id="qrNoteText" rows="4" maxlength="240" spellcheck="false" aria-label="Instructions for guests"
+                placeholder="Example: Connect to the booth Wi-Fi first, then scan the QR."></textarea>
+              <div class="qr-guide-foot">
+                <button type="button" class="chip" data-qr-sample="en">Use English sample</button>
+                <button type="button" class="chip" data-qr-sample="tl">Use Taglish sample</button>
+                <span class="panel-hint" id="qrNoteCount">0 / 240</span>
+              </div>
+            </div>
+            <div class="opt-row">
+              <span class="lbl">QR card size</span>
+              <select class="mini-select pillify" id="qrCardSizeSelect" aria-label="QR card size">
+                <option value="m" selected>Normal</option>
+                <option value="l">Large</option>
+              </select>
+            </div>
+          </div>
           <label class="switch-row" id="afterPrintFirstRow" style="margin-top:6px;">
             <span>Wait for the print before showing the QR</span>
             <input type="checkbox" id="afterPrintFirstToggle">
@@ -38171,6 +38560,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
             <div class="rb-qr-card">
               <div class="qr-results" id="qrResults"></div>
               <p class="panel-hint" id="qrHint">Scan with your phone camera to save it.</p>
+              <p class="qr-note" id="qrNote"></p>
               <button type="button" class="rb-qr-close" id="rbQrCloseBtn">Close</button>
             </div>
           </div>
@@ -45902,6 +46292,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
           document.getElementById('wifiPopPass').textContent = w.pass ? 'Password: ' + w.pass : 'No password';
         } else closeWifiPop();
         if (typeof scheduleDock === 'function') scheduleDock();
+        try { syncQrGuide(); refreshQrGuideUI(); guestRender(); } catch (e) { }   // step 1 on the guest's QR card follows the Wi-Fi, also during a session
       }
       function closeWifiPop() {
         const pop = document.getElementById('wifiPop'); if (!pop || pop.hidden) return;
@@ -47955,6 +48346,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         const cap = document.createElement('p'); cap.className = 'qr-caption'; cap.textContent = label;
         wrap.append(box, cap);
         qrResults.appendChild(wrap);
+        syncQrGuide();
         return wrap;
       }
       function fillQrSlot(kind, url) {
@@ -48072,7 +48464,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         }
         // Photo + GIF: the GIF usually lands a few seconds after the photo, on the same page; say so until it does.
         const gifSoon = isBoth && typeof gifPendingSession !== 'undefined' && gifPendingSession === soloSessionNum ? GIF_SOON_NOTE : '';
-        setCap((qrResults.querySelector('.qr-result[data-kind="wifi"]') ? (isBoth ? '2 \u00b7 Your photo & GIF' : '2 \u00b7 Your photo') : (isBoth ? 'Your photo & GIF' : 'Your photo')) + gifSoon);
+        setCap((isBoth ? 'Your photo & GIF' : 'Your photo') + gifSoon);
         fillQrSlot('photo', result.fileId ? fileShareUrl(result.fileId, true) : result.url);
         // Camera log: "firstQrMs" is when a QR (the event's All photos link or the guest's own page) was first on screen (null = none until the
         // photo was saved); "ownQrMs" is when the QR for this guest's own photo replaced it. A slow ownQrMs with a fast firstQrMs means guests
@@ -52372,6 +52764,7 @@ async function encodeMp4(framesObj, opts) {
           var cap = document.createElement('p'); cap.className = 'qr-caption'; cap.textContent = capText;
           slot.append(box, cap);
           qrResults.appendChild(slot);
+          syncQrGuide();
         };
         if (!isBoth && !existing) {
           var nShots = src.shots.length;
@@ -57812,6 +58205,7 @@ async function encodeMp4(framesObj, opts) {
         qrSection.classList.toggle('hidden', !showQr);
         qrSection.classList.toggle('qr-off', hideQrOn);
         qrSection.classList.toggle('print-first-on', !!printFirstHolding);
+        try { syncQrGuide(); } catch (e) { }
         if (!showQr && typeof qrPopEnd === 'function') qrPopEnd();
         appShell.classList.toggle('has-qr', showQr);
         try {
@@ -84701,6 +85095,8 @@ function gbPicCss(p) {
         '.qr img{width:100%;height:100%;display:block;}' +
         '.qr span{font-weight:700;color:var(--dim);font-size:clamp(10px,.85vw,15px);text-align:center;padding:1vh;}' +
         '.qrl{font-weight:800;letter-spacing:.18em;text-transform:uppercase;font-size:clamp(10px,.9vw,16px);color:var(--red);}' +
+        '.qrsub{font-weight:700;font-size:clamp(12px,1vw,18px);line-height:1.3;max-width:26vw;overflow-wrap:anywhere;text-align:center;}.qrnote{display:flex;justify-content:center;flex-basis:100%;margin:0;max-width:26vw;font-weight:700;font-size:clamp(12px,1.05vw,19px);line-height:1.4;text-align:left;white-space:pre-line;overflow-wrap:anywhere;}' +
+        'body.ps.is-result:not(.res-themed) .qrsub,body.ps.is-result:not(.res-themed) .qrnote{color:#fff;}@media (orientation:landscape){body.ps.is-result.qr-guide:not(.qrpop-show) .qr{width:min(20vh,13vw);}}@media (orientation:portrait){.qrsub{max-width:40vw;font-size:clamp(12px,1.8vw,19px);}.qrnote{max-width:84vw;font-size:clamp(12px,1.9vw,20px);}.qrs{align-items:flex-start;}body.ps.is-result.qr-guide:not(.qrpop-show):not(.res-win-on) .frame{max-height:45vh;width:min(92vw,calc(45vh * var(--ga,0.8))) !important;height:min(45vh,calc(92vw / var(--ga,0.8))) !important;}}' +
         '.fs{position:fixed;top:1.6vh;left:50%;transform:translateX(-50%);z-index:25;padding:10px 18px;border-radius:99px;border:1.5px solid rgba(255,255,255,.28);background:rgba(20,18,22,.72);color:#fff;font:700 13px Manrope,sans-serif;cursor:pointer;backdrop-filter:blur(8px);}' +
         '.gallery-pill{position:fixed;right:2vw;bottom:2vh;z-index:7;padding:12px 18px;border:0;border-radius:99px;background:var(--red);color:#fff;font:800 clamp(12px,1vw,17px) Manrope,sans-serif;box-shadow:0 8px 24px rgba(28,26,30,.22);cursor:pointer;}.gallery-card{position:fixed;right:2vw;bottom:calc(2vh + 58px);z-index:8;width:min(300px,90vw);padding:18px;border-radius:18px;background:#fff;box-shadow:0 18px 44px rgba(28,26,30,.28);text-align:center;}.gallery-card.hide{display:none !important;}.gallery-card h2{margin:0;font:600 22px Fraunces,Georgia,serif;}.gallery-card img{width:min(210px,60vw);aspect-ratio:1;object-fit:contain;margin:8px auto;display:block;}.gallery-card a{display:block;overflow-wrap:anywhere;color:var(--red);font-weight:700;font-size:12px;}.gallery-card button{margin-top:10px;min-height:42px;padding:0 20px;border:1px solid #D6CEC1;border-radius:99px;background:#fff;font:800 13px Manrope,sans-serif;cursor:pointer;}' +
         '.lk{position:absolute;left:0;right:0;bottom:2.6%;z-index:6;display:flex;flex-direction:column;align-items:center;gap:1vh;pointer-events:none;}.lk>*{pointer-events:auto;}' +
@@ -85653,6 +86049,7 @@ function gbPicCss(p) {
           G.qrw.classList.toggle('hide', !showQr);
           G.d.body.classList.toggle('is-result', psMode && result);
           G.d.body.classList.toggle('has-qr', psMode && showQr);
+          G.d.body.classList.toggle('qr-guide', psMode && showQr && (qrSection.classList.contains('qr-steps') || !!qrNoteNow()));   // two steps or a note: more room for the card
           const guestResThemed = !!(psMode && result && typeof qrMatchWelcome !== 'undefined' && qrMatchWelcome);
           G.d.body.classList.toggle('res-themed', guestResThemed);
           if (guestResThemed && typeof getWelcomeThemeTokens === 'function') {
@@ -85684,19 +86081,23 @@ function gbPicCss(p) {
             gps.setProperty('--print-btn-border', ptok.border);
           }
           if (showQr) {
-            const sig = slots.map(sl => sl.dataset.kind + '|' + ((sl.querySelector('.qr-img') || {}).src || 'wait')).join(',');
+            const qrInfo = slots.map(sl => qrGuideSlotInfo(sl)), qrGuestNote = qrNoteNow();
+            const sig = slots.map((sl, i) => sl.dataset.kind + '|' + ((sl.querySelector('.qr-img') || {}).src || 'wait') + '|' + qrInfo[i].sub.join('|')).join(',') + '|' + qrGuestNote;
             if (G.qrSig !== sig) {
               G.qrSig = sig;
               G.qrw.innerHTML = '';
-              slots.forEach(sl => {
+              slots.forEach((sl, i) => {
                 const box = G.d.createElement('div'); box.className = 'qrb';
                 const q = G.d.createElement('div'); q.className = 'qr';
                 const im = sl.querySelector('.qr-img');
                 if (im) { const i2 = G.d.createElement('img'); i2.src = im.src; i2.alt = 'QR code'; q.appendChild(i2); }
                 else { const w = G.d.createElement('span'); w.textContent = (sl.querySelector('.qr-wait') || {}).textContent || 'One moment…'; q.appendChild(w); }
-                const l = G.d.createElement('span'); l.className = 'qrl'; l.textContent = (sl.querySelector('.qr-caption') || {}).textContent || '';
-                box.append(q, l); G.qrw.appendChild(box);
+                const l = G.d.createElement('span'); l.className = 'qrl'; l.textContent = qrInfo[i].label;
+                box.append(q, l);
+                qrInfo[i].sub.forEach(t => { const p = G.d.createElement('span'); p.className = 'qrsub'; p.textContent = t; box.appendChild(p); });
+                G.qrw.appendChild(box);
               });
+              if (qrGuestNote) { const p = G.d.createElement('p'); p.className = 'qrnote'; const ps = G.d.createElement('span'); ps.textContent = qrGuestNote; p.appendChild(ps); G.qrw.appendChild(p); }
             }
           }
           G.film.classList.toggle('hide', showQr || (result && hideQrOn));
@@ -86795,13 +87196,16 @@ async function buildAndPushTabletState() {
   const showQr = result && slots.length > 0 && !printFirstHolding && !hideQrOn && qrPopPhase !== 'wait';   // Setup "No QR" covers the tablet too
   const qrs = showQr ? T('QR codes', () => slots.map(sl => {
     const im = sl.querySelector('.qr-img');
+    const info = qrGuideSlotInfo(sl);   // numbered when the booth Wi-Fi is step 1; sub = the Wi-Fi name and password
     return {
       kind: sl.dataset.kind || '',
       src: im ? im.src : '',
       wait: (sl.querySelector('.qr-wait') || {}).textContent || 'One moment…',
-      label: (sl.querySelector('.qr-caption') || {}).textContent || ''
+      label: info.label,
+      sub: info.sub
     };
   }), []) : [];
+  const qrNote = showQr ? T('QR instructions', () => qrNoteNow(), '') : '';
 
   let shots = T('photo strip', () => shotCanvases.map((shot, i) => {
     const mf = filmTrack.children[i];
@@ -87054,6 +87458,7 @@ async function buildAndPushTabletState() {
     printBtnTheme,
     showQr,
     qrs,
+    qrNote,
     qrPop: qrPopPhase,
     qrTitle: (qrTitleEl && qrTitleEl.textContent || '').trim(),
     ga: Number(asp.ga.toFixed(4)),
@@ -90374,6 +90779,7 @@ function renderTabletBridgeSetup(info) {
         if (afterPrintFirstToggle && typeof printPrefs !== 'undefined') afterPrintFirstToggle.checked = !!printPrefs.printFirst;
         try { if (typeof refreshPrintFirstWarnings === 'function') refreshPrintFirstWarnings(); } catch (e) { }
         try { qrSection.classList.toggle('qr-off', hideQrOn); } catch (e) { }
+        try { syncQrGuide(); refreshQrGuideUI(); } catch (e) { }
         try { if (typeof scheduleAfterPreview === 'function') scheduleAfterPreview(); } catch (e) { }
       }
       function refreshPrintFirstWarnings() {
@@ -90496,6 +90902,234 @@ function renderTabletBridgeSetup(info) {
       qrPopToggle.addEventListener('change', function () { qrPopOn = qrPopToggle.checked; refreshQrPopUI(); if (typeof scheduleSetupSave === 'function') scheduleSetupSave(); });
       qrPopDelaySelect.addEventListener('change', function () { qrPopDelay = Math.max(0, Math.min(15, Number(qrPopDelaySelect.value) || 0)); if (typeof scheduleSetupSave === 'function') scheduleSetupSave(); });
       refreshQrPopUI();
+
+      // ---- Guest QR card: booth Wi-Fi as step 1, the operator's own instructions, Large size (styles: ui/qr-guide.css) ----
+      // Offline guests who scan the photo QR first get a page that never opens: their phone must join the booth Wi-Fi before that.
+      // Setup > Session > "QR, timer & sharing" > "Help guests get their copy". All off / Normal by default: no booth changes by itself.
+      var qrWifiStepOn = false;    // the Join Wi-Fi QR as step 1, above the photo QR (offline sharing only)
+      var qrNoteOn = false;        // show qrNoteText under the QR
+      var qrNoteText = '';
+      var qrCardSize = 'm';        // 'm' Normal | 'l' Large
+      var QR_NOTE_MAX = 240;
+      // Only a network that is really set (typed by the operator, or the one this device is making right now). wifiInfo() also falls
+      // back to the name waiting in the hotspot boxes, which is fine for a sign but would send guests to a Wi-Fi that is off.
+      function qrStepWifi() {
+        if (!LOCALSHARE) return null;
+        try {
+          var w = JSON.parse(localStorage.getItem(WIFI_KEY) || 'null');
+          return w && w.ssid ? { ssid: String(w.ssid), pass: String(w.pass || '') } : null;
+        } catch (e) { return null; }
+      }
+      function qrCleanNote(t) {
+        return String(t == null ? '' : t).replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').slice(0, QR_NOTE_MAX);
+      }
+      function qrNoteNow() { return qrNoteOn ? qrCleanNote(qrNoteText).trim() : ''; }
+      function qrNoteSample(lang) {
+        var tl = lang === 'tl';
+        if (qrWifiStepOn && LOCALSHARE) {   // step 1 already says to join: help with what goes wrong next
+          return tl ? 'Ayaw bumukas? I-off muna ang mobile data, tapos i-scan ulit ang QR sa step 2.'
+            : 'Page won\u2019t open? Turn off mobile data, then scan the QR in step 2 again.';
+        }
+        if (!LOCALSHARE) {
+          return tl ? 'Buksan ang camera ng phone, i-scan ang QR, tapos i-save ang photo.'
+            : 'Open your phone camera, scan the QR, then save your photo.';
+        }
+        return tl ? '1. Mag-connect muna sa booth Wi-Fi.\n2. Okay lang kung \u201cno internet\u201d. Huwag mag-disconnect.\n3. I-scan ang QR para makuha ang soft copy.'
+          : '1. Connect to the booth Wi-Fi first.\n2. \u201cNo internet\u201d is OK. Stay connected.\n3. Scan the QR to get your soft copy.';
+      }
+      function qrNoteIsSample(t) {
+        t = String(t || '').trim(); if (!t) return true;
+        var was = qrWifiStepOn, hit = false;
+        [true, false].forEach(function (w) { qrWifiStepOn = w; if (t === qrNoteSample('en') || t === qrNoteSample('tl')) hit = true; });
+        qrWifiStepOn = was;
+        return hit;
+      }
+      // Brings the card on screen in line with the settings. Safe to call at any time, as often as needed.
+      function syncQrGuide() {
+        if (!qrResults || !qrSection) return;
+        var wifi = qrWifiStepOn ? qrStepWifi() : null, slot = null, own = [];
+        [].forEach.call(qrResults.children, function (el) {
+          if (!el.classList.contains('qr-result') || !el.dataset.kind) return;
+          if (el.dataset.kind === 'wifi') slot = el; else own.push(el);
+        });
+        var steps = !!(wifi && own.length);
+        if (!steps) { if (slot) qrResults.removeChild(slot); }
+        else {
+          if (!slot) {
+            slot = document.createElement('div'); slot.className = 'qr-result'; slot.dataset.kind = 'wifi';
+            slot.innerHTML = '<div class="qr-box"><img class="qr-img" alt="Join the booth Wi-Fi QR code"></div>' +
+              '<div class="qr-side"><p class="qr-step-t">Join the booth Wi-Fi</p><p class="qr-net" data-net="ssid"></p><p class="qr-net" data-net="pass"></p>' +
+              '<p class="qr-net-tip">\u201cNo internet\u201d on your phone is OK. Stay connected.</p></div>';
+          }
+          var sig = wifi.ssid + '\n' + wifi.pass;
+          if (slot.dataset.sig !== sig) {
+            slot.dataset.sig = sig;
+            slot.querySelector('.qr-img').src = qrImageUrl(wifiQrText(wifi));
+            var line = function (key, label, val) {
+              var p = slot.querySelector('[data-net="' + key + '"]'); p.textContent = '';
+              if (label) { var s = document.createElement('span'); s.textContent = label + ' '; p.appendChild(s); }
+              p.appendChild(document.createTextNode(val));
+            };
+            line('ssid', 'Wi-Fi:', wifi.ssid);
+            if (wifi.pass) line('pass', 'Password:', wifi.pass); else line('pass', '', 'No password');
+          }
+          if (qrResults.firstElementChild !== slot) qrResults.insertBefore(slot, qrResults.firstChild);
+        }
+        own.forEach(function (el) {
+          var side = el.querySelector('.qr-side'), cap = el.querySelector('.qr-caption');
+          if (steps && !side && cap) {
+            side = document.createElement('div'); side.className = 'qr-side';
+            var t = document.createElement('p'); t.className = 'qr-step-t';
+            t.textContent = el.dataset.kind === 'gif2' ? 'Scan for the second one' : 'Scan to save your copy';
+            el.insertBefore(side, cap); side.appendChild(t); side.appendChild(cap);
+          } else if (!steps && side) {
+            if (cap) el.insertBefore(cap, side);
+            el.removeChild(side);
+          }
+        });
+        var note = qrNoteNow(), noteEl = document.getElementById('qrNote'), large = qrCardSize === 'l';
+        if (noteEl && noteEl.textContent !== note) noteEl.textContent = note;
+        qrSection.classList.toggle('qr-steps', steps);
+        qrSection.classList.toggle('qr-steps-3', steps && own.length > 1);   // two GIFs, each with its own code: smaller codes so Done stays on screen
+        qrSection.classList.toggle('qr-noted', !!note);
+        qrSection.classList.toggle('qr-card-l', large);
+        var shell = document.querySelector('.app-shell');
+        if (shell) {
+          var show = !hideQrOn && !shareStationOn;
+          shell.classList.toggle('qr-wide', show && !large && (steps || !!note));
+          shell.classList.toggle('qr-wide-l', show && large);
+        }
+      }
+      // For the guest monitor and the paired tablet: the same QR codes, numbered, with the Wi-Fi name and password as plain lines.
+      function qrGuideSlotInfo(el) {
+        var steps = qrSection.classList.contains('qr-steps');
+        var n = steps ? [].indexOf.call(qrResults.children, el) + 1 : 0;
+        var cap = el.querySelector('.qr-caption') || el.querySelector('.qr-step-t');
+        return {
+          label: (n ? n + ' \u00b7 ' : '') + ((cap && cap.textContent) || ''),
+          sub: [].map.call(el.querySelectorAll('.qr-net'), function (p) { return p.textContent; })
+        };
+      }
+      function refreshQrGuideUI() {
+        var box = document.getElementById('qrGuideBox'); if (!box) return;
+        var g = function (id) { return document.getElementById(id); };
+        box.hidden = !!(hideQrOn || shareStationOn);
+        g('qrWifiStepWrap').hidden = !LOCALSHARE;
+        g('qrWifiStepToggle').checked = qrWifiStepOn;
+        var mirror = g('deskWifiStepToggle'); if (mirror) mirror.checked = qrWifiStepOn;
+        g('qrWifiStepWarn').hidden = !(LOCALSHARE && qrWifiStepOn && !qrStepWifi());
+        g('qrNoteToggle').checked = qrNoteOn;
+        g('qrNoteBox').hidden = !qrNoteOn;
+        var ta = g('qrNoteText'); if (document.activeElement !== ta && ta.value !== qrNoteText) ta.value = qrNoteText;
+        g('qrNoteCount').textContent = qrNoteText.length + ' / ' + QR_NOTE_MAX;
+        var canSample = qrNoteIsSample(qrNoteText);   // never write over words the operator typed
+        [].forEach.call(box.querySelectorAll('[data-qr-sample]'), function (b) { b.style.display = canSample ? '' : 'none'; });
+        if (typeof setSelectValue === 'function') setSelectValue('qrCardSizeSelect', qrCardSize);
+      }
+      function qrGuideChanged() {
+        syncQrGuide(); refreshQrGuideUI();
+        try { if (state === 'result') updateUI(); else guestRender(); } catch (e) { }
+        try { if (typeof tabletBridgeSync === 'function') tabletBridgeSync(); } catch (e) { }
+        try { scheduleAfterPreview(); } catch (e) { }
+        if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+      }
+      function applyQrGuideSetup(s) {
+        qrWifiStepOn = s.qrWifiStep === true;
+        qrNoteOn = s.qrNoteOn === true;
+        qrNoteText = qrCleanNote(typeof s.qrNote === 'string' ? s.qrNote : '');
+        qrCardSize = s.qrCard === 'l' ? 'l' : 'm';
+        syncQrGuide(); refreshQrGuideUI();
+      }
+      // Setup's picture of the result screen: the steps and the note, drawn in the space between the title and the buttons.
+      function qrGuidePreviewOn() { return !!((qrWifiStepOn && LOCALSHARE) || qrNoteNow()); }
+      function drawQrGuidePreview(ctx, x, y, w, h, o) {
+        var wifi = (qrWifiStepOn && LOCALSHARE) ? (qrStepWifi() || { ssid: 'Your booth Wi-Fi', pass: '' }) : null;
+        var note = qrNoteNow(), font = 'px Manrope, sans-serif', lines = [], fs = o.small ? 17 : 19, lh = Math.round(fs * 1.4);
+        ctx.save();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        var cut = function (t, max) { t = String(t); if (ctx.measureText(t).width <= max) return t; while (t.length > 1 && ctx.measureText(t + '\u2026').width > max) t = t.slice(0, -1); return t + '\u2026'; };
+        if (note) {
+          ctx.font = '700 ' + fs + font;
+          note.split('\n').forEach(function (para) {
+            var cur = '';
+            para.split(' ').forEach(function (wd) {
+              var next = cur ? cur + ' ' + wd : wd;
+              if (cur && ctx.measureText(next).width > w - 32) { lines.push(cur); cur = wd; } else cur = next;
+            });
+            lines.push(cur);
+          });
+          var maxL = Math.max(1, Math.floor((h * 0.42 - 20) / lh));
+          if (lines.length > maxL) { lines = lines.slice(0, maxL); lines[maxL - 1] = cut(lines[maxL - 1] + '\u2026', w - 40); }
+        }
+        var noteH = lines.length ? lines.length * lh + 20 : 0, room = h - (noteH ? noteH + 12 : 0);
+        if (wifi) {
+          // Same places as the real card: top to bottom, or beside each other on a tall screen (o.side).
+          var gap = 10, cw = o.side ? (w - gap) / 2 : w, rowH = o.side ? room : Math.floor((room - gap) / 2);
+          var qs = Math.min(rowH - 16, Math.round(cw * (o.side ? 0.36 : 0.38)), qrCardSize === 'l' ? 210 : 160);
+          rowH = Math.min(rowH, qs + 20);
+          [0, 1].forEach(function (i) {
+            var rx = o.side ? x + i * (cw + gap) : x, ry = o.side ? y : y + i * (rowH + gap), tx = rx + qs + 26, tw = cw - qs - 36, my = ry + rowH / 2;
+            if (!i) { roundRectPath(ctx, rx, ry, cw, rowH, 16); ctx.fillStyle = 'rgba(128,128,128,.14)'; ctx.fill(); }
+            drawAfterPreviewMiniQr(ctx, rx + 10, Math.round(my - qs / 2), qs);
+            var top = i ? my - 14 : my - 38;
+            ctx.beginPath(); ctx.arc(tx + 14, top, 15, 0, Math.PI * 2); ctx.fillStyle = o.accent; ctx.fill();
+            ctx.fillStyle = o.accentInk; ctx.font = '800 17' + font; ctx.textAlign = 'center'; ctx.fillText(String(i + 1), tx + 14, top + 1); ctx.textAlign = 'left';
+            ctx.fillStyle = o.ink; ctx.font = '800 ' + (o.small ? 18 : 20) + font;
+            if (o.side) {   // narrow: the title takes two lines, as on the real card
+              ctx.font = '800 16' + font;
+              (i ? ['Scan to save', 'your copy'] : ['Join the', 'booth Wi-Fi']).forEach(function (t, k) { ctx.fillText(t, tx + 36, top - 8 + k * 18); });
+              top += 4;
+            } else ctx.fillText(cut(i ? 'Scan to save your copy' : 'Join the booth Wi-Fi', tw - 40), tx + 38, top + 1);
+            ctx.font = '700 ' + (o.side ? 13 : o.small ? 15 : 17) + font;
+            if (i) { ctx.fillStyle = o.soft; ctx.fillText('Your photo', tx, top + 32); }
+            else {
+              var gapY = o.side ? 19 : 24;
+              ctx.fillText(cut('Wi-Fi: ' + wifi.ssid, tw), tx, top + 32);
+              ctx.fillText(cut(wifi.pass ? 'Password: ' + wifi.pass : 'No password', tw), tx, top + 32 + gapY);
+              ctx.fillStyle = o.soft; ctx.font = '600 ' + (o.side ? 11.5 : o.small ? 13 : 14.5) + font; ctx.fillText(cut('\u201cNo internet\u201d is OK. Stay connected.', tw), tx, top + 32 + gapY * 2);
+            }
+          });
+          y += o.side ? rowH : rowH * 2 + gap;
+        } else {
+          var one = Math.min(room - 8, w * 0.8, qrCardSize === 'l' ? 330 : 240);
+          drawAfterPreviewMiniQr(ctx, Math.round(x + (w - one) / 2), y, Math.round(one));
+          y += one;
+        }
+        if (noteH) {
+          ctx.font = '700 ' + fs + font;
+          var nw = Math.min(w, 32 + Math.max.apply(null, lines.map(function (t) { return ctx.measureText(t).width; }))), nx = x + (w - nw) / 2;
+          y += 12;
+          roundRectPath(ctx, nx, y, nw, noteH, 14); ctx.fillStyle = 'rgba(128,128,128,.14)'; ctx.fill();
+          ctx.fillStyle = o.ink;
+          lines.forEach(function (t, i) { ctx.fillText(t, nx + 16, y + 10 + lh * (i + 0.5)); });
+        }
+        ctx.restore();
+      }
+      (function () {
+        var g = function (id) { return document.getElementById(id); };
+        if (!g('qrGuideBox')) return;
+        ['qrWifiStepToggle', 'deskWifiStepToggle'].forEach(function (id) {
+          var t = g(id); if (t) t.addEventListener('change', function () { qrWifiStepOn = t.checked; qrGuideChanged(); });
+        });
+        g('qrWifiStepGo').addEventListener('click', function () {
+          try {
+            goStep(6);
+            if (typeof setSharePane === 'function') setSharePane('share', true);
+            var hot = g('deskHotspotBox'), to = hot && hot.style.display !== 'none' ? hot : g('deskExternalWifiBox');
+            setTimeout(function () { if (to) to.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 120);
+          } catch (e) { }
+        });
+        g('qrNoteToggle').addEventListener('change', function () {
+          qrNoteOn = this.checked; qrGuideChanged();
+          if (qrNoteOn && !qrNoteText) try { g('qrNoteText').focus({ preventScroll: true }); } catch (e) { }
+        });
+        g('qrNoteText').addEventListener('input', function () { qrNoteText = qrCleanNote(this.value); qrGuideChanged(); });
+        [].forEach.call(document.querySelectorAll('[data-qr-sample]'), function (b) {
+          b.addEventListener('click', function () { qrNoteText = qrNoteSample(b.dataset.qrSample); g('qrNoteText').value = qrNoteText; qrGuideChanged(); });
+        });
+        g('qrCardSizeSelect').addEventListener('change', function () { qrCardSize = this.value === 'l' ? 'l' : 'm'; qrGuideChanged(); });
+        refreshQrGuideUI();
+      })();
 
       // ---- Separate Sharing Station ----
       var shareStationOn = false;
@@ -119078,6 +119712,7 @@ async function gbAudioChain(raw, p, wantMeter) {
             ctx.fillRect(0, 0, W, H);
             var pcw = isPort ? Math.round(W * 0.84) : Math.round(W * 0.46);
             var pch = showQr ? (isPort ? 620 : 570) : (isPort ? 340 : 310);
+            if (showQr && (qrGuidePreviewOn() || qrCardSize === 'l')) { pch = isPort ? 760 : 690; if (qrCardSize === 'l' && !isPort) pcw = Math.round(W * 0.56); }
             var pcx = Math.round((W - pcw) / 2), pcy = Math.round((H - pch) / 2);
             drawAfterPreviewCard(ctx, pcx, pcy, pcw, pch, tok, themed);
             var pmid = pcx + pcw / 2;
@@ -119091,8 +119726,10 @@ async function gbAudioChain(raw, p, wantMeter) {
               roundRectPath(ctx, pmid - 42, pcy + 84, 84, 5, 3);
               ctx.fillStyle = tok.decoSecondary; ctx.fill();
             }
-            if (showQr) {
-              var qsz = isPort ? 270 : 255;
+            if (showQr && qrGuidePreviewOn()) {
+              drawQrGuidePreview(ctx, pcx + 34, pcy + 100, pcw - 68, pch - 222, { ink: cardInk, soft: cardSoft, accent: btnBg, accentInk: btnInk });
+            } else if (showQr) {
+              var qsz = qrCardSize === 'l' ? 380 : (isPort ? 270 : 255);
               drawAfterPreviewMiniQr(ctx, Math.round(pmid - qsz / 2), pcy + 112, qsz);
               ctx.font = '600 20px Manrope, sans-serif';
               ctx.fillStyle = cardSoft;
@@ -119134,7 +119771,7 @@ async function gbAudioChain(raw, p, wantMeter) {
                 }
               }
               var cw = Math.round(W * 0.41);
-              var ch = showQr ? Math.round(H * 0.72) : Math.round(H * 0.42);
+              var ch = showQr ? Math.round(H * (qrGuidePreviewOn() || qrCardSize === 'l' ? 0.84 : 0.72)) : Math.round(H * 0.42);
               var cx = Math.round(W * 0.54), cy = Math.round((H - ch) / 2);
               drawAfterPreviewCard(ctx, cx, cy, cw, ch, tok, themed);
               var mid = cx + cw / 2;
@@ -119147,8 +119784,10 @@ async function gbAudioChain(raw, p, wantMeter) {
                 roundRectPath(ctx, mid - 38, cy + 82, 76, 4.5, 3);
                 ctx.fillStyle = tok.decoSecondary; ctx.fill();
               }
-              if (showQr) {
-                var qsz2 = Math.min(240, Math.round(ch * 0.44));
+              if (showQr && qrGuidePreviewOn()) {
+                drawQrGuidePreview(ctx, cx + 28, cy + 100, cw - 56, ch - 212, { ink: cardInk, soft: cardSoft, accent: btnBg, accentInk: btnInk });
+              } else if (showQr) {
+                var qsz2 = qrCardSize === 'l' ? 350 : Math.min(240, Math.round(ch * 0.44));
                 drawAfterPreviewMiniQr(ctx, Math.round(mid - qsz2 / 2), cy + 108, qsz2);
                 ctx.font = '600 18px Manrope, sans-serif';
                 ctx.fillStyle = cardSoft;
@@ -119175,7 +119814,8 @@ async function gbAudioChain(raw, p, wantMeter) {
               var pH = showQr ? Math.round(H * 0.56) : Math.round(H * 0.64);
               var pW = Math.round(W * 0.84);
               var pcw2 = Math.round(W * 0.88);
-              var pch2 = showQr ? 320 : 230;
+              var pch2 = showQr ? 320 : 230, guidePv = showQr && qrGuidePreviewOn();
+              if (guidePv) { pch2 = (qrWifiStepOn && LOCALSHARE ? (qrCardSize === 'l' ? 560 : 330) : 420) + (qrNoteNow() ? 100 : 0); pH = Math.round(H * (pch2 > 500 ? 0.44 : 0.52)); }
               var spw = 0, sph = pH;
               if (sample && sample.width) {
                 var pk2 = Math.min(pW / sample.width, pH / sample.height);
@@ -119196,7 +119836,20 @@ async function gbAudioChain(raw, p, wantMeter) {
               var pcx2 = Math.round((W - pcw2) / 2);
               var pcy2 = startY + Math.round(sph) + gapY;
               drawAfterPreviewCard(ctx, pcx2, pcy2, pcw2, pch2, tok, themed);
-              if (showQr) {
+              if (guidePv) {
+                var gmid = pcx2 + pcw2 / 2;
+                ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+                ctx.font = fontString(titleFont, fitFont(ctx, 'Your photo is ready', titleFont, 32, pcw2 - 64, 20)); ctx.fillStyle = cardInk;
+                ctx.fillText('Your photo is ready', gmid, pcy2 + 50);
+                drawQrGuidePreview(ctx, pcx2 + 24, pcy2 + 70, pcw2 - 48, pch2 - 158, { ink: cardInk, soft: cardSoft, accent: btnBg, accentInk: btnInk, small: true, side: qrCardSize !== 'l' });
+                var gbW = Math.round((pcw2 - 84) / 2), gbY = pcy2 + pch2 - 72, gbH = 50;
+                drawPreviewPrintBtn(pcx2 + 34, gbY, gbW, gbH, 19);
+                roundRectPath(ctx, pcx2 + 50 + gbW, gbY, gbW, gbH, gbH / 2);
+                ctx.fillStyle = themed ? 'rgba(128,128,128,.10)' : '#ffffff'; ctx.fill();
+                ctx.strokeStyle = themed ? tok.cardBorder : '#D6CEC1'; ctx.lineWidth = 2; ctx.stroke();
+                ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+                ctx.fillStyle = cardInk; ctx.font = '800 19px Manrope, sans-serif'; ctx.fillText('Done', pcx2 + 50 + gbW + gbW / 2, gbY + gbH / 2 + 7);
+              } else if (showQr) {
                 var qsz3 = 220;
                 drawAfterPreviewMiniQr(ctx, pcx2 + 28, pcy2 + Math.round((pch2 - qsz3) / 2), qsz3);
                 var tx = pcx2 + 28 + qsz3 + 26, tw = pcw2 - (qsz3 + 82);
@@ -135892,7 +136545,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, framesOnly: !!guestFramesOnly, choiceDir: guestChoiceDir !== 'auto' ? guestChoiceDir : undefined, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
-          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, mallExtra: mallExtraRounds, mallTime: mallTimeLimitSec, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, sessUi: sessUiAuto ? 'auto' : sessUiPct, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
+          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, mallExtra: mallExtraRounds, mallTime: mallTimeLimitSec, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, sessUi: sessUiAuto ? 'auto' : sessUiPct, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrWifiStep: qrWifiStepOn || undefined, qrNoteOn: qrNoteOn || undefined, qrNote: qrNoteText || undefined, qrCard: qrCardSize === 'l' ? 'l' : undefined, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
           shareStation: shareStationOn, shareStationHandoff: shareStationHandoff, shareStationPrivacy: shareStationPrivacy,
           outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifThemeId: gifThemeId, gifCustomFrame: (typeof cleanGifCustomFrame === 'function' ? cleanGifCustomFrame(gifCustomFrame) : null), gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSplit: gifSplit, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifPic: gifPic, gifCam: gifCam, gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
           backdropPreset: pendingCustom ? 'custom' : backdropPreset, backdropColor: backdropColor, elementsChoice: elementsChoice,
@@ -136118,6 +136771,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           try { if (typeof syncFilmAlwaysOnUI === 'function') syncFilmAlwaysOnUI(); } catch (e) { }
           if (typeof s.qrPop === 'boolean') { qrPopOn = s.qrPop; refreshQrPopUI(); }
           if (typeof s.hideQr === 'boolean') { hideQrOn = s.hideQr; refreshQrPopUI(); }
+          applyQrGuideSetup(s);
           if (typeof s.qrPopDelay === 'number') { qrPopDelay = Math.max(0, Math.min(15, s.qrPopDelay)); setSelectValue('qrPopDelaySelect', qrPopDelay); }
           if (s.cdPos === 'top' || s.cdPos === 'center' || s.cdPos === 'bottom') {
             if (typeof applyUiCdPos === 'function') applyUiCdPos(s.cdPos, false);
@@ -150074,7 +150728,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
       var ltCache = { sig: '', urls: {} }, ltQueue = [], ltDirty = true, ltTimer = null, ltBusy = false;
       function layoutDesignSig() {
         var s = snapshotSetup({ skipDesignSync: true });
-        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestNone', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'mallExtra', 'mallTime', 'guestRestart', 'guestReadyBack', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'cdPos', 'cdOpacity', 'qrPop', 'qrPopDelay', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'attractPosterCardOn', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
+        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestNone', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'mallExtra', 'mallTime', 'guestRestart', 'guestReadyBack', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'cdPos', 'cdOpacity', 'qrPop', 'qrPopDelay', 'qrWifiStep', 'qrNoteOn', 'qrNote', 'qrCard', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'attractPosterCardOn', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
         var liveDay = (typeof myFrames !== 'undefined' && Array.isArray(myFrames) && myFrames.some(function (fr) { return fr && Array.isArray(fr.fields) && fr.fields.some(function (fd) { return fd && /\{date\}/i.test(fd.t || ''); }); })) ? ('|' + todayISO()) : '';
         return JSON.stringify(s) + '|' + (backgroundImg ? backgroundImg.src.length : 0) + '|' + labelInput.value + liveDay + '|slotNo';
       }

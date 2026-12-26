@@ -2388,6 +2388,7 @@ export const LIVE_UI_SECTIONS = [
       "Make this laptop the booth Wi-Fi (no router needed)",
       "Turn it on whenever the app opens",
       "Auto-clear idle phones when full (prevents 8-phone lockup)",
+      "Show this to guests as step 1, above their photo QR",
       "Pop up automatically when an update is available"
     ],
     "buttons": [
@@ -2585,6 +2586,7 @@ export const LIVE_UI_SECTIONS = [
       "Footer strip / bottom pattern",
       "Photo reveal & print animation",
       "Guest result & QR mode",
+      "Help guests get their copy",
       "After guests scan their QR",
       "Solo photos & roving",
       "Save photos to my own Google Drive",
@@ -2601,6 +2603,8 @@ export const LIVE_UI_SECTIONS = [
       "Ask \"How many copies?\" when guests tap Print",
       "Show separate Delete (×) & top-right Done pill",
       "Show stylized \"Thank you! Printing…\" beat",
+      "Show \"Join the booth Wi-Fi\" first",
+      "Add my own instructions",
       "Wait for the print before showing the QR",
       "Include solo shots in gallery",
       "Also save copies without filters",

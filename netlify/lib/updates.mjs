@@ -545,6 +545,8 @@ export const NOTES = [
       '✏️ New: Edit text. In Setup, Design, tap a design, then Edit text. Change the name, small line and date, and every word on receipt and newspaper designs. The picture changes while you type.',
       '🌈 Colour photo for the guest’s QR copy is easier to find. It is now in the design preview and in step 2, Layout. A receipt design now always uses its own layout.',
       '🔢 New: Start again at #0001, in Setup, Design, Aa Text. The number on the print starts over. Your saved photos keep their own count, so nothing is replaced.',
+      '📶 New for Offline Mode: help guests join the booth Wi-Fi before they scan. In Setup, Session, Result & QR, open QR, timer & sharing and tick Show Join the booth Wi-Fi first. The Wi-Fi QR, name and password show on top as step 1, and the photo QR is step 2.',
+      '✍️ New: add your own instructions under the QR, in any language. You can also make the QR card Large. Both are in the same place.',
       '🪧 New: your Wi-Fi sign no longer has the photobooth4u logo. In Setup, Share, choose No logo or My logo, and tap Preview sign to see it before you download it. You can also rest the mouse on the QR.',
       '🧪 This has not been tried on a real Epson L8050, on a Surface, or with real weak internet at a venue yet. Before an event, please print a new photo and a reprint, and do one Online Mode test with your phone on mobile data.'
     ]
@@ -552,6 +554,7 @@ export const NOTES = [
   {
     date: '2026-12-26', title: 'Website: guests get their photo faster on weak internet, and you can hide the filters', for: ['website'],
     items: [
+      '✍️ New: add your own instructions for guests under the QR, in any language, and make the QR card Large. In Setup, Session, Result & QR, open QR, timer & sharing.',
       '☁️ On weak internet, the guest’s own photo is always sent first, before solo shots and GIFs.',
       '🐢 One big GIF no longer holds up the photos behind it, and photos have the same width and height in a lighter file.',
       '🛟 If the page is closed while photos are being sent, they go up by themselves the next time you open the booth on the same device with internet.',
@@ -583,6 +586,8 @@ export const NOTES = [
       '👆 New: Layout choices size. In Setup, Session, Display, make the cards guests tap bigger, and see the result live.',
       '🙈 New: hide the filters or the Mirror button on Are you ready. In Setup, Extras, Decorations, Filter, untick Show filters or Show the Mirror button.',
       '🐢 Also in this version: slow motion in 360 videos is really slow again. The video keeps the length you chose.',
+      '📶 New for Offline Mode: help guests join the booth Wi-Fi before they scan. In Setup, Session, Result & QR, open QR, timer & sharing and tick Show Join the booth Wi-Fi first. The Wi-Fi QR, name and password show on top as step 1, and the photo QR is step 2.',
+      '✍️ New: add your own instructions under the QR, in any language. You can also make the QR card Large. Both are in the same place.',
       '🪧 New: your Wi-Fi sign no longer has the photobooth4u logo. In Setup, Share, choose No logo or My logo, and tap Preview sign to see it before you download it.',
       '🧪 This has not been tried on a real tablet yet. Before you enter a new code, please save your setup as a profile first, so you have a copy.'
     ]
@@ -601,6 +606,8 @@ export const NOTES = [
       '👆 New: Layout choices size. In Setup, Session, Display, make the cards guests tap bigger, and see the result live.',
       '🙈 New: hide the filters or the Mirror button on Are you ready. In Setup, Extras, Decorations, Filter, untick Show filters or Show the Mirror button.',
       '☁️ This version also has everything listed under 1.1.128 below, including Online mode for the 360 Arm Camera. Version 1.1.128 was not available to download, so go straight to this one.',
+      '📶 New for Offline Mode: help guests join the booth Wi-Fi before they scan. In Setup, Session, Result & QR, open QR, timer & sharing and tick Show Join the booth Wi-Fi first. The Wi-Fi QR, name and password show on top as step 1, and the photo QR is step 2.',
+      '✍️ New: add your own instructions under the QR, in any language. You can also make the QR card Large. Both are in the same place.',
       '🪧 New: your Wi-Fi sign no longer has the photobooth4u logo. In Setup, Share, choose No logo or My logo, and tap Preview sign to see it before you download it.',
       '🧪 This has not been tried on a real tablet yet. Before you enter a new code, please save your setup as a profile first, so you have a copy.'
     ]

@@ -4,6 +4,19 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-26 - Guest QR card: booth Wi-Fi as step 1, own instructions, Large size (NOT tested on a real laptop, tablet, iPad or phone)
+
+- **Ask (client, website chat; owner):** offline guests scan the photo QR straight away, before joining the booth Wi-Fi. A bigger QR box with room for instructions, or the Wi-Fi on top.
+- **Now (Setup > Session > Result & QR > QR, timer & sharing > "Help guests get their copy"):** three settings, all off / Normal by default, saved with the setup: `qrWifiStep`, `qrNoteOn` + `qrNote` (240 characters), `qrCard` (`'l'` = Large). The Wi-Fi switch is also under the Wi-Fi QR in Share (`#deskWifiStepToggle`).
+- **Code:** `protected/src/ui/qr-guide.js` and `qr-guide.css`. `syncQrGuide()` puts a `data-kind="wifi"` slot first in `#qrResults` and numbers the rest; it runs when a slot is made, in `updateUI` and in `refreshWifiUI`, so step 1 comes and goes with the booth Wi-Fi during a session.
+- **Which network:** only the saved one (`pb_wifi`), not the `wifiInfo()` fallback to the name waiting in the hotspot boxes: guests must not be sent to a Wi-Fi that is off. With none set, Setup says so and guests see the photo QR as before. Never shown in Online Mode or on the website booth; the instructions and Large work there too.
+- **Also follows:** QR pop-up, icon buttons (Scan), the guest monitor, the paired tablet (`sub`, `qrNote` in the state, `guest-bridge.mjs`) and the Setup preview.
+- **Not covered:** the Sharing Station page (guests scan there, not on the booth) has no Wi-Fi step on the laptop.
+- **Checked:** `scripts/test-qr-guide.mjs`. The built page in Chrome with a pretend camera: a full session, 1366 x 768, 1920 x 1080, 1024 x 600, 800 x 1280 and 390 x 844, Wi-Fi off and on during a session, print first, two GIFs, after a reload. Both QR codes read back from the screenshots, also with quotes and semicolons in the Wi-Fi name.
+- **Version:** goes out with Desktop 1.1.205, Android 1.2.126 and iPad & iPhone 1.1.129, which are not published yet. Merge before publishing them.
+
+---
+
 ## 2026-12-26 - Table signs: no photobooth4u logo, "My logo", and a preview (NOT tested on a real laptop, tablet or iPad)
 
 - **Ask (client, Messenger; owner):** take our logo off the Wi-Fi QR sign: off by default, or the client's own logo, and a way to see the sign before downloading it.

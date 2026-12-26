@@ -30,6 +30,7 @@
     "test:chroma": "node scripts/test-chroma-key.mjs",
     "test:instax": "node scripts/test-instax.mjs",
     "test:table-sign": "node scripts/test-table-sign.mjs",
+    "test:qr-guide": "node scripts/test-qr-guide.mjs",
     "test:updates": "node scripts/test-updates-notes.mjs",
     "test:support": "node scripts/test-support-chat.mjs",
     "test:design-words": "node scripts/test-design-words.mjs",

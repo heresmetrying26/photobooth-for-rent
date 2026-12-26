@@ -1,0 +1,368 @@
+    /* ---- Guest QR card: booth Wi-Fi as step 1, the operator's own instructions, Large size (ui/qr-guide.js) ---- */
+    @media (min-width: 861px) and (orientation: landscape) {
+      body.in-session .app-shell.result.qr-wide:not(.capturing):not(.solo) {
+        grid-template-columns: minmax(0, 1fr) clamp(360px, 35vw, 480px);
+      }
+
+      body.in-session .app-shell.result.qr-wide-l:not(.capturing):not(.solo) {
+        grid-template-columns: minmax(0, 1fr) clamp(380px, 42vw, 600px);
+      }
+    }
+
+    #qrSection {
+      --qr-step: min(150px, 21vh);
+    }
+
+    #qrSection.qr-card-l {
+      --qr-step: min(196px, 25vh);
+    }
+
+    #qrPopOv #qrSection {
+      --qr-step: min(190px, 36vw, 24vh);
+    }
+
+    #qrPopOv #qrSection.qr-card-l {
+      --qr-step: min(250px, 38vw, 27vh);
+    }
+
+    .app-shell .panel #qrSection.qr-steps-3.qr-steps-3,
+    #qrPopOv #qrSection.qr-steps-3.qr-steps-3 {
+      --qr-step: min(150px, 15vh);
+    }
+
+    /* Large, one QR: a bigger code. (Two codes keep their own sizes.) */
+    #qrSection.qr-card-l:not(.qr-steps) .qr-box {
+      width: min(290px, 40vh);
+      height: min(290px, 40vh);
+    }
+
+    #qrPopOv #qrSection.qr-card-l:not(.hidden) {
+      width: min(780px, 94vw) !important;
+    }
+
+    #qrPopOv #qrSection.qr-card-l.qr-card-l:not(.qr-steps) .qr-box {
+      width: min(440px, 78vw, 50vh) !important;
+      height: min(440px, 78vw, 50vh) !important;
+    }
+
+    /* Two steps, top to bottom: the QR on the left, what to do on the right */
+    #qrSection.qr-steps .qr-results {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 8px;
+      width: 100%;
+      counter-reset: qrstep;
+    }
+
+    #qrSection.qr-steps .qr-results .qr-result {
+      flex: 0 0 auto;
+      flex-direction: row;
+      align-items: center !important;
+      gap: 16px;
+      padding: 10px 12px;
+      border-radius: 18px;
+      text-align: left;
+      counter-increment: qrstep;
+    }
+
+    #qrSection.qr-steps .qr-results .qr-result[data-kind="wifi"] {
+      background: rgba(128, 128, 128, .13);
+    }
+
+    #qrSection.qr-steps.qr-steps .qr-results .qr-result .qr-box,
+    #qrPopOv #qrSection.qr-steps.qr-steps .qr-results .qr-result .qr-box {
+      flex: 0 0 auto;
+      width: var(--qr-step) !important;
+      height: var(--qr-step) !important;
+    }
+
+    body.in-session.result-themed #qrSection.qr-steps .qr-box,
+    #qrPopOv.res-themed #qrSection.qr-steps .qr-box {
+      padding: 5px;
+    }
+
+    #qrSection.qr-steps .qr-box .qr-img {
+      border: 0;
+      padding: 3px;
+    }
+
+    #qrSection.qr-steps .qr-side {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    #qrSection .qr-step-t {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0 0 2px;
+      font: 800 17px/1.2 'Manrope', sans-serif;
+      text-align: left;
+      color: inherit;
+    }
+
+    #qrSection .qr-step-t::before {
+      content: counter(qrstep);
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      background: var(--res-btn-bg, var(--brand));
+      color: var(--res-btn-ink, #fff);
+    }
+
+    #qrSection.qr-steps .qr-side .qr-caption,
+    #qrSection .qr-net {
+      margin: 0;
+      font: 700 13.5px/1.35 'Manrope', sans-serif;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+
+    #qrSection .qr-net span {
+      font-weight: 600;
+      opacity: .72;
+    }
+
+    #qrSection .qr-net-tip {
+      margin: 2px 0 0;
+      font: 600 12.5px/1.35 'Manrope', sans-serif;
+      text-align: left;
+      opacity: .78;
+    }
+
+    #qrSection.qr-card-l .qr-step-t,
+    #qrPopOv #qrSection .qr-step-t {
+      font-size: 20px;
+    }
+
+    #qrSection.qr-card-l.qr-steps .qr-side .qr-caption,
+    #qrSection.qr-card-l .qr-net,
+    #qrPopOv #qrSection.qr-steps .qr-side .qr-caption,
+    #qrPopOv #qrSection .qr-net {
+      font-size: 15.5px !important;
+    }
+
+    #qrSection.qr-card-l .qr-net-tip,
+    #qrPopOv #qrSection .qr-net-tip {
+      font-size: 14px;
+    }
+
+    /* The operator's own instructions, under the QR. They take the place of the standard "Scan with your phone camera" line. */
+    #qrSection .qr-note {
+      display: none;
+    }
+
+    #qrSection.qr-noted:not(.print-first-on):not(.qr-off) .qr-note {
+      display: block;
+      width: fit-content;
+      max-width: 100%;
+      box-sizing: border-box;
+      margin: 12px auto 0;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: rgba(128, 128, 128, .13);
+      color: inherit;
+      font: 700 14.5px/1.45 'Manrope', sans-serif;
+      text-align: left;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+
+    #qrSection.qr-noted.qr-card-l .qr-note.qr-note,
+    #qrPopOv #qrSection.qr-noted .qr-note.qr-note {
+      font-size: 17px;
+    }
+
+    #qrSection.qr-noted #qrHint,
+    #qrSection.qr-steps #qrHint {
+      display: none;
+    }
+
+    body.in-session.in-result #qrSection.rb-qr-open.qr-steps .rb-qr-card,
+    body.in-session.in-result #qrSection.rb-qr-open.qr-card-l .rb-qr-card {
+      max-width: min(560px, 94vw);
+    }
+
+    /* Tall screens and small windows lay the card out as a grid: give the steps the full width and the note its own row */
+    @media (max-width: 860px), (orientation: portrait) {
+      .app-shell .panel #qrSection.qr-noted.qr-noted.qr-noted:not(.hidden):not(.print-first-on):not(.qr-off) {
+        grid-template-areas: 'steps steps' 'qr title' 'qr note' 'qr acts' 'qr timer' !important;
+      }
+
+      .app-shell .panel #qrSection.qr-steps.qr-steps.qr-steps:not(.hidden):not(.print-first-on):not(.qr-off) {
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-areas: 'steps' 'title' 'qr' 'note' 'acts' 'timer' !important;
+        text-align: center !important;
+        justify-items: center !important;
+      }
+
+      .app-shell .panel #qrSection.qr-steps:not(.print-first-on):not(.qr-off) .panel-label {
+        justify-self: center !important;
+        text-align: center !important;
+      }
+
+      .app-shell .panel #qrSection.qr-steps:not(.print-first-on):not(.qr-off) .result-actions {
+        width: 100% !important;
+        justify-content: center !important;
+      }
+
+      .app-shell .panel #qrSection.qr-steps .qr-results {
+        margin: 8px 0 0 !important;
+      }
+
+      .app-shell .panel #qrSection .qr-note {
+        grid-area: note;
+        margin: 8px 0 0 !important;
+      }
+
+      .app-shell .panel #qrSection.qr-steps .qr-note {
+        margin: 10px auto 0 !important;
+      }
+
+      .app-shell .panel #qrSection.qr-card-l:not(.qr-steps) .qr-box {
+        width: clamp(150px, 28vw, 230px) !important;
+        height: clamp(150px, 28vw, 230px) !important;
+      }
+    }
+
+    /* Low, wide screens (a 1024 x 600 tablet): a wider card with smaller codes, so Done stays on screen */
+    @media (min-width: 861px) and (orientation: landscape) and (max-height: 700px) {
+      body.in-session .app-shell.result.qr-wide:not(.capturing):not(.solo),
+      body.in-session .app-shell.result.qr-wide-l:not(.capturing):not(.solo) {
+        grid-template-columns: minmax(0, 1fr) min(46vw, 560px);
+      }
+
+      .app-shell .panel #qrSection.qr-steps,
+      .app-shell .panel #qrSection.qr-noted {
+        --qr-step: min(128px, 18vh);
+        padding-top: 14px;
+        padding-bottom: 14px;
+      }
+
+      .app-shell .panel #qrSection.qr-card-l {
+        --qr-step: min(150px, 21vh);
+      }
+
+      .app-shell .panel #qrSection.qr-steps .guest-flow-steps,
+      .app-shell .panel #qrSection.qr-noted .guest-flow-steps {
+        display: none;
+      }
+
+      .app-shell .panel #qrSection.qr-noted:not(.qr-steps) .qr-box {
+        width: min(200px, 30vh);
+        height: min(200px, 30vh);
+      }
+
+      .app-shell .panel #qrSection.qr-steps .qr-results .qr-result {
+        padding: 6px 10px;
+      }
+
+      .app-shell .panel #qrSection.qr-steps .result-actions,
+      .app-shell .panel #qrSection.qr-noted .result-actions {
+        margin-top: 10px;
+      }
+
+      .app-shell .panel #qrSection.qr-noted .qr-note {
+        margin-top: 6px;
+        padding: 7px 12px;
+      }
+    }
+
+    /* A tall kiosk has room for the two steps beside each other, which leaves more of the screen to the photo */
+    @media (orientation: portrait) and (min-width: 640px) {
+      .app-shell .panel #qrSection.qr-steps:not(.qr-card-l) .qr-results {
+        flex-direction: row;
+      }
+
+      .app-shell .panel #qrSection.qr-steps:not(.qr-card-l) .qr-results .qr-result {
+        flex: 1 1 0;
+        min-width: 0;
+        gap: 12px;
+      }
+
+      .app-shell .panel #qrSection:not(.qr-card-l) {
+        --qr-step: 132px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .app-shell .panel #qrSection.qr-noted.qr-noted.qr-noted:not(.hidden):not(.print-first-on):not(.qr-off) {
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-areas: 'steps' 'title' 'qr' 'note' 'acts' 'timer' !important;
+      }
+
+      .app-shell .panel #qrSection .qr-note {
+        margin: 10px auto 0 !important;
+      }
+
+      #qrSection,
+      #qrSection.qr-card-l,
+      #qrPopOv #qrSection,
+      #qrPopOv #qrSection.qr-card-l {
+        --qr-step: 124px;
+      }
+
+      #qrSection.qr-steps .qr-results .qr-result {
+        gap: 12px;
+        padding: 10px;
+      }
+    }
+
+    /* Setup > Session > QR, timer & sharing: "Help guests get their copy" */
+    .qr-guide-box {
+      margin: 12px 0 10px;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+    }
+
+    .qr-guide-box textarea.label-input {
+      width: 100%;
+      box-sizing: border-box;
+      resize: vertical;
+      min-height: 96px;
+      line-height: 1.45;
+    }
+
+    .qr-guide-warn {
+      margin: 0 0 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(201, 61, 39, .09);
+      border: 1px solid rgba(201, 61, 39, .28);
+      color: var(--ink);
+    }
+
+    .qr-guide-warn[hidden] {
+      display: none;
+    }
+
+    .qr-guide-warn .action-btn {
+      display: block;
+      width: auto;
+      min-height: 34px;
+      padding: 5px 12px;
+      margin: 7px 0 0;
+      font-size: 12.5px;
+    }
+
+    .qr-guide-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 6px 0 10px;
+    }
+
+    .qr-guide-foot .panel-hint {
+      margin: 0 0 0 auto;
+    }

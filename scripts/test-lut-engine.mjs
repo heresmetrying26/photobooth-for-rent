@@ -235,6 +235,7 @@ function ok(msg) { console.log('PASS:', msg); passed++; }
     flipCues: false, flipCoverStyle: 'title', flipCoverAssetId: null, flipBackQr: false, flipBackText: '',
     flipGridPreset: 'auto', flipPrinterPool: '', flipPoolMode: 'pages',
     betweenSec: 1, advanceMode: 'auto', reviewEach: false, qrPopOn: false, hideQrOn: false,
+    qrWifiStepOn: false, qrNoteOn: false, qrNoteText: '', qrCardSize: 'm', applyQrGuideSetup: () => { },
     qrPopDelay: 3, qrMatchWelcome: true, shareStationOn: false, shareStationHandoff: '', shareStationPrivacy: '',
     allowRetake: false, colorAdj: {}, saverDimMin: 0, saverOffMin: 0,
     welcomeOn: true, welcomeMsg: '', welcomeBtnOn: true, welcomeSampleOn: true, welcomeSampleLayout: 'strip',

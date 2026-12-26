@@ -546,6 +546,7 @@ export const NOTES = [
       '🌈 Colour photo for the guest’s QR copy is easier to find. It is now in the design preview and in step 2, Layout. A receipt design now always uses its own layout.',
       '🔢 New: Start again at #0001, in Setup, Design, Aa Text. The number on the print starts over. Your saved photos keep their own count, so nothing is replaced.',
       '🪧 New: your Wi-Fi sign no longer has the photobooth4u logo. In Setup, Share, choose No logo or My logo, and tap Preview sign to see it before you download it. You can also rest the mouse on the QR.',
+      '📷 New: Sony A7 III steps in Setup, Camera, Camera setup guides, including turning off phone control on the camera first.',
       '🧪 This has not been tried on a real Epson L8050, on a Surface, or with real weak internet at a venue yet. Before an event, please print a new photo and a reprint, and do one Online Mode test with your phone on mobile data.'
     ]
   },
@@ -557,6 +558,7 @@ export const NOTES = [
       '🛟 If the page is closed while photos are being sent, they go up by themselves the next time you open the booth on the same device with internet.',
       '🙈 New: hide the filters or the Mirror button on Are you ready. In Setup, Extras, Decorations, Filter, untick Show filters or Show the Mirror button.',
       '🪧 New: your QR sign no longer has the photobooth4u logo. In Setup, Share, choose No logo or My logo, and tap Preview sign, or rest the mouse on the QR, to see it before you download it.',
+      '📷 Sony A7 III: the Cameras page and Setup, Camera, Camera setup guides now show every step to connect it, including turning off phone control on the camera first.',
       '🧪 Please do one test session before an event and open the QR with your phone on mobile data.'
     ]
   },

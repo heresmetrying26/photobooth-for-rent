@@ -17,6 +17,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-26 - Sony A7 III: setup guide in the app, missing step on the Cameras page (text only; NOT tested on a real A7 III)
+
+- **Ask (client with an ASUS laptop and an A7 III; owner):** how to connect the camera. The booth was still on the laptop's own webcam.
+- **Found:** the A7 III card on `/cameras/` did not say to turn off Ctrl w/ Smartphone first (Sony's ILCE-7M3 Help Guide, USB Connection page, asks for it), and Setup > Camera > Camera setup guides had no A7 III, although the 2026-12-01 notes announced one.
+- **Now:** new `a7iii` guide in `protected/src/camera/model-guides.js` with its button in `booth.src.html`; the `/cameras/` card has all the steps in order, up to picking the camera in the booth. The menu path is Setup > USB Connection, not Setup > USB. `/how-to-setup/` names the A7 III too.
+- **Not changed:** the camera code. It has only ever run against a simulated A7 III.
+- **Checked:** `scripts/test-camera-model-guides.mjs`; both pages in Chrome.
+- **Version:** the website part is live after the merge. The app part goes out with Desktop 1.1.205, Android 1.2.126 and iPad & iPhone 1.1.129, not tagged yet.
+
+---
+
 ## 2026-12-26 - Table signs: no photobooth4u logo, "My logo", and a preview (NOT tested on a real laptop, tablet or iPad)
 
 - **Ask (client, Messenger; owner):** take our logo off the Wi-Fi QR sign: off by default, or the client's own logo, and a way to see the sign before downloading it.

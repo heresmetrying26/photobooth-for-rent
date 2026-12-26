@@ -8,6 +8,7 @@
     "check:booth": "node scripts/assemble-booth.mjs --check",
     "check:support-kb": "node scripts/build-support-kb.mjs --check",
     "test:camera": "node scripts/test-camera-quality.mjs",
+    "test:camera-guides": "node scripts/test-camera-model-guides.mjs",
     "test:camera-start": "node scripts/test-camera-worker-start.mjs",
     "test:startup": "node scripts/test-booth-startup.mjs",
     "test:camera-worker": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/print-helper/test-camera-worker.ps1",

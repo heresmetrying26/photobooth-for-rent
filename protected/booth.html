@@ -34008,6 +34008,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
             <p class="panel-hint" style="margin:0 0 8px;">Roving Photoman runs on your phone; connect the camera to the booth computer by USB and keep the phone on the booth Wi-Fi. Choose your camera family or model for setup advice.</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="chip" data-camera-guide="a6300" aria-controls="cameraGuideInfo" aria-pressed="false">Sony A6300</button>
+              <button type="button" class="chip" data-camera-guide="a7iii" aria-controls="cameraGuideInfo" aria-pressed="false">Sony A7 III</button>
               <button type="button" class="chip" data-camera-guide="a7iv" aria-controls="cameraGuideInfo" aria-pressed="false">Sony A7 IV</button>
               <button type="button" class="chip" data-camera-guide="canon" aria-controls="cameraGuideInfo" aria-pressed="false">Canon EOS</button>
               <button type="button" class="chip" data-camera-guide="nikon" aria-controls="cameraGuideInfo" aria-pressed="false">Nikon DSLR / Z</button>
@@ -61448,6 +61449,22 @@ async function encodeMp4(framesObj, opts) {
             settings: [
               'Use still-photo mode and Single Shooting. Set image quality to JPEG or RAW+JPEG; avoid RAW-only.',
               'For this booth, use PC Only as the remote save destination when the camera offers it. Keep an SD card inserted if PC Only is unavailable.',
+              'For flash, start at 1/160 s or slower; adjust aperture and ISO for your light and group depth.',
+              'Keep the camera menu closed during live view. Use a charged battery or AC/dummy-battery power and disable Auto Power OFF for long events.'
+            ]
+          },
+          a7iii: {
+            title: 'Sony A7 III',
+            connection: [
+              'Before plugging in, open MENU → Network → Ctrl w/ Smartphone → Ctrl w/ Smartphone → Off.',
+              'Then open MENU → Setup → USB Connection → PC Remote.',
+              'Close Sony Imaging Edge and any other app using the camera.',
+              'Connect the camera directly to the booth computer with a USB data cable, then turn the camera on. Use its USB-C or its Micro-USB port, not both. If it was already plugged in, unplug it and plug it in again.',
+              'Pick the camera in the Camera list above and wait about 5 seconds for the live picture. Then take a test photo in the Focus & Test tab.'
+            ],
+            settings: [
+              'Use still-photo mode and Single Shooting. Set image quality to JPEG or RAW+JPEG; avoid RAW-only.',
+              'Keep an SD card with free space in slot 1 if you want a backup copy on the camera.',
               'For flash, start at 1/160 s or slower; adjust aperture and ISO for your light and group depth.',
               'Keep the camera menu closed during live view. Use a charged battery or AC/dummy-battery power and disable Auto Power OFF for long events.'
             ]

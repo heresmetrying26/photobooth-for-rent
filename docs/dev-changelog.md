@@ -13,7 +13,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Also follows:** QR pop-up, icon buttons (Scan), the guest monitor, the paired tablet (`sub`, `qrNote` in the state, `guest-bridge.mjs`) and the Setup preview.
 - **Not covered:** the Sharing Station page (guests scan there, not on the booth) has no Wi-Fi step on the laptop.
 - **Checked:** `scripts/test-qr-guide.mjs`. The built page in Chrome with a pretend camera: a full session, 1366 x 768, 1920 x 1080, 1024 x 600, 800 x 1280 and 390 x 844, Wi-Fi off and on during a session, print first, two GIFs, after a reload. Both QR codes read back from the screenshots, also with quotes and semicolons in the Wi-Fi name.
-- **Version:** goes out with Desktop 1.1.205, Android 1.2.126 and iPad & iPhone 1.1.129, which are not published yet. Merge before publishing them.
+- **Version:** Desktop 1.1.206, Android 1.2.127, iPad & iPhone 1.1.130 (build 139). Desktop 1.1.205, Android 1.2.126 and iPad 1.1.129 were published from `1bc792eb` just before this was merged, so they do not have it. The website part is live after the merge.
 
 ---
 

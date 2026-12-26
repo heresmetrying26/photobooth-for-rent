@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.206', date: '2026-12-26' },
   { version: '1.1.205', date: '2026-12-26' },
   { version: '1.1.203', date: '2026-12-23' },
   { version: '1.1.201', date: '2026-12-23' },
@@ -313,6 +314,7 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
+  { version: '1.1.206', date: '2026-12-26', tag: 'desktop-v1.1.206' },
   { version: '1.1.205', date: '2026-12-26', tag: 'desktop-v1.1.205' },
   { version: '1.1.204', date: '2026-12-24', tag: 'desktop-v1.1.204' },
   { version: '1.1.203', date: '2026-12-23', tag: 'desktop-v1.1.203' },
@@ -528,6 +530,30 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-26', title: 'Laptop app 1.1.206: guests join the booth Wi-Fi first, then scan their photo', for: ['app'], app: '1.1.206',
+    items: [
+      '📶 New for Offline Mode: help guests join the booth Wi-Fi before they scan. In Setup, Session, Result & QR, open QR, timer & sharing and tick Show Join the booth Wi-Fi first. The Wi-Fi QR, name and password show on top as step 1, and the photo QR is step 2.',
+      '✍️ New: add your own instructions under the QR, in any language. You can also make the QR card Large. Both are in the same place.',
+      '🧪 This has not been tried on a real laptop hotspot yet. Before an event, please do one test with your phone: scan step 1 to join the Wi-Fi, then scan step 2.'
+    ]
+  },
+  {
+    date: '2026-12-26', title: 'Android 1.2.127: guests join the booth Wi-Fi first, then scan their photo', for: ['android'], android: '1.2.127',
+    items: [
+      '📶 New for Offline Mode: help guests join the booth Wi-Fi before they scan. In Setup, Session, Result & QR, open QR, timer & sharing and tick Show Join the booth Wi-Fi first. The Wi-Fi QR, name and password show on top as step 1, and the photo QR is step 2.',
+      '✍️ New: add your own instructions under the QR, in any language. You can also make the QR card Large. Both are in the same place.',
+      '🧪 This has not been tried on a real tablet yet. Before an event, please do one test with your phone: scan step 1 to join the Wi-Fi, then scan step 2.'
+    ]
+  },
+  {
+    date: '2026-12-26', title: 'iPad & iPhone 1.1.130: guests join the booth Wi-Fi first, then scan their photo', for: ['ipad'], ipad: '1.1.130',
+    items: [
+      '📶 New for Offline Mode: help guests join the booth Wi-Fi before they scan. In Setup, Session, Result & QR, open QR, timer & sharing and tick Show Join the booth Wi-Fi first. The Wi-Fi QR, name and password show on top as step 1, and the photo QR is step 2.',
+      '✍️ New: add your own instructions under the QR, in any language. You can also make the QR card Large. Both are in the same place.',
+      '🧪 This has not been tried on a real iPad yet. Before an event, please do one test with your phone: scan step 1 to join the Wi-Fi, then scan step 2.'
+    ]
+  },
+  {
     date: '2026-12-26', title: 'Laptop app 1.1.205: guests get their online photo faster on weak internet, sharper Epson L8050 prints, and new print colours', for: ['app'], app: '1.1.205',
     items: [
       '☁️ Online Mode on weak internet: the guest’s own photo is always sent first, before solo shots and GIFs. Guests scan the QR with their own data, as before.',
@@ -545,8 +571,6 @@ export const NOTES = [
       '✏️ New: Edit text. In Setup, Design, tap a design, then Edit text. Change the name, small line and date, and every word on receipt and newspaper designs. The picture changes while you type.',
       '🌈 Colour photo for the guest’s QR copy is easier to find. It is now in the design preview and in step 2, Layout. A receipt design now always uses its own layout.',
       '🔢 New: Start again at #0001, in Setup, Design, Aa Text. The number on the print starts over. Your saved photos keep their own count, so nothing is replaced.',
-      '📶 New for Offline Mode: help guests join the booth Wi-Fi before they scan. In Setup, Session, Result & QR, open QR, timer & sharing and tick Show Join the booth Wi-Fi first. The Wi-Fi QR, name and password show on top as step 1, and the photo QR is step 2.',
-      '✍️ New: add your own instructions under the QR, in any language. You can also make the QR card Large. Both are in the same place.',
       '🪧 New: your Wi-Fi sign no longer has the photobooth4u logo. In Setup, Share, choose No logo or My logo, and tap Preview sign to see it before you download it. You can also rest the mouse on the QR.',
       '📷 New: Sony A7 III steps in Setup, Camera, Camera setup guides, including turning off phone control on the camera first.',
       '🧪 This has not been tried on a real Epson L8050, on a Surface, or with real weak internet at a venue yet. Before an event, please print a new photo and a reprint, and do one Online Mode test with your phone on mobile data.'
@@ -588,8 +612,6 @@ export const NOTES = [
       '👆 New: Layout choices size. In Setup, Session, Display, make the cards guests tap bigger, and see the result live.',
       '🙈 New: hide the filters or the Mirror button on Are you ready. In Setup, Extras, Decorations, Filter, untick Show filters or Show the Mirror button.',
       '🐢 Also in this version: slow motion in 360 videos is really slow again. The video keeps the length you chose.',
-      '📶 New for Offline Mode: help guests join the booth Wi-Fi before they scan. In Setup, Session, Result & QR, open QR, timer & sharing and tick Show Join the booth Wi-Fi first. The Wi-Fi QR, name and password show on top as step 1, and the photo QR is step 2.',
-      '✍️ New: add your own instructions under the QR, in any language. You can also make the QR card Large. Both are in the same place.',
       '🪧 New: your Wi-Fi sign no longer has the photobooth4u logo. In Setup, Share, choose No logo or My logo, and tap Preview sign to see it before you download it.',
       '🧪 This has not been tried on a real tablet yet. Before you enter a new code, please save your setup as a profile first, so you have a copy.'
     ]
@@ -608,8 +630,6 @@ export const NOTES = [
       '👆 New: Layout choices size. In Setup, Session, Display, make the cards guests tap bigger, and see the result live.',
       '🙈 New: hide the filters or the Mirror button on Are you ready. In Setup, Extras, Decorations, Filter, untick Show filters or Show the Mirror button.',
       '☁️ This version also has everything listed under 1.1.128 below, including Online mode for the 360 Arm Camera. Version 1.1.128 was not available to download, so go straight to this one.',
-      '📶 New for Offline Mode: help guests join the booth Wi-Fi before they scan. In Setup, Session, Result & QR, open QR, timer & sharing and tick Show Join the booth Wi-Fi first. The Wi-Fi QR, name and password show on top as step 1, and the photo QR is step 2.',
-      '✍️ New: add your own instructions under the QR, in any language. You can also make the QR card Large. Both are in the same place.',
       '🪧 New: your Wi-Fi sign no longer has the photobooth4u logo. In Setup, Share, choose No logo or My logo, and tap Preview sign to see it before you download it.',
       '🧪 This has not been tried on a real tablet yet. Before you enter a new code, please save your setup as a profile first, so you have a copy.'
     ]

@@ -923,7 +923,7 @@ async function buildAndPushTabletState() {
 
   const asp = tabletGuestAspects();
 
-  const looksShow = T('looks', () => !!(guestLooksOn && isTraditional() && !pickOpen && (ready || state === 'idle') && !(sess && sess.reviewing)), false);
+  const looksShow = T('looks', () => !!(guestLooksOn && isTraditional() && !pickOpen && (ready || state === 'idle') && !(ready && typeof filtersShown === 'function' && !filtersShown()) && !(sess && sess.reviewing)), false);
   const looks = looksShow ? T('looks', () => guestLookKeys().map(k => ({ k, label: typeof filterLabel === 'function' ? filterLabel(k) : (FILTER_LABELS[k] || k) })), []) : [];
   const galleryIdle = T('event gallery', () => !psMode && state === 'idle' && !pickOpen && !ready && !!currentFolderLink && !gvPrivate(), false);
   const printState = T('print buttons', () => tabletGuestPrintState(), { printShow: false, nextShow: false });

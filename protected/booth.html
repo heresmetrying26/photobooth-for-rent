@@ -28342,8 +28342,26 @@ html.fs-open .toast { z-index: 2147483000; }
       background: #ede6dc !important;
     }
 
-    .app-shell.getting-ready .session-controls:not(.look-open) #mirrorQuickBtn,
     .app-shell.getting-ready .session-controls:not(.look-open) #quickFilters {
+      display: none !important;
+    }
+
+    /* Setup > Filter > "Show filters" / "Show the Mirror button": each one can be off "Are you ready?". Both off = no box at all.
+       With only Mirror left, the button keeps one easy-to-tap size (Filter size is for the filters). */
+    .app-shell.getting-ready .session-controls.filters-off #stageLookBtn,
+    .app-shell.getting-ready .session-controls.filters-off #quickFilters,
+    .app-shell.getting-ready .session-controls.filters-off .sc-row::before,
+    .app-shell.getting-ready .session-controls.mirror-off #mirrorQuickBtn,
+    body:not(.layout-editing) .app-shell.getting-ready .session-controls.filters-off.mirror-off {
+      display: none !important;
+    }
+
+    .app-shell.getting-ready .session-controls.filters-off {
+      --ui-filter-scale: 1.4;
+    }
+
+    /* filters open for good and no Mirror button: nothing under the line */
+    .app-shell.getting-ready .session-controls.filters-pinned.mirror-off .sc-row {
       display: none !important;
     }
 
@@ -34704,7 +34722,13 @@ If you want to offset all timestamps of a track such that the first one is zero,
             </div>
 
             <div class="sub-group" id="filterBoxOpts" style="margin-top:12px;">
-              <p class="sub-label">Filter box on the &ldquo;Are you ready?&rdquo; screen</p>
+              <p class="sub-label">Buttons on the &ldquo;Are you ready?&rdquo; screen</p>
+              <label class="switch-row"><span>Show the Mirror button</span><input type="checkbox"
+                  id="mirrorShowToggle" autocomplete="off" checked></label>
+              <label class="switch-row"><span>Show filters</span><input type="checkbox"
+                  id="filtersShowToggle" autocomplete="off" checked></label>
+              <p class="panel-hint" id="filtersShowHint" style="margin-top:6px;" hidden>Guests don&rsquo;t see any filters on that screen. Photos use the look you chose above.</p>
+              <div id="filtersShownOpts">
               <label class="switch-row"><span>Keep filters open (guests don&rsquo;t need to tap Filters)</span><input type="checkbox"
                   id="filtersOpenToggle" autocomplete="off" checked></label>
               <div class="opt-row" style="margin-top:8px;">
@@ -34718,6 +34742,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
                 </select>
               </div>
               <p class="panel-hint" style="margin-top:6px;">You can also drag it bigger: <b>Session</b> &rarr; <b>Display &amp; lock</b> &rarr; <b>Resize on the guest screen</b>.</p>
+              </div>
             </div>
 
             <div id="guestLooksPick" class="fb-card" style="margin-top:10px;" hidden>
@@ -61428,6 +61453,8 @@ async function encodeMp4(framesObj, opts) {
       var UI_FILM_SCALE_KEY = 'pb_ui_film_scale';
       var UI_FILTER_SCALE_KEY = 'pb_ui_filter_scale';
       var UI_FILTERS_OPEN_KEY = 'pb_ui_filters_open';
+      var UI_FILTERS_SHOW_KEY = 'pb_ui_filters_show';
+      var UI_MIRROR_SHOW_KEY = 'pb_ui_mirror_show';
       var UI_CD_OP_KEY = 'pb_ui_cd_opacity';
       // The countdown starts see-through (60%) so it never hides a face. A saved 100% from before that was the old default, not a choice,
       // so it counts as "not set" until the operator moves the slider (that flips this flag, which is saved with the setup too).
@@ -61533,8 +61560,16 @@ async function encodeMp4(framesObj, opts) {
         fitFilterBox();
         try { if (typeof guestRender === 'function') guestRender(); } catch (e) { }
       }
+      // Filters and the Mirror button on "Are you ready?": both there unless the operator switched them off (Setup > Filter). Kept per device.
+      function filtersShown() {
+        try { return localStorage.getItem(UI_FILTERS_SHOW_KEY) !== '0'; } catch (e) { return true; }
+      }
+      function mirrorBtnShown() {
+        try { return localStorage.getItem(UI_MIRROR_SHOW_KEY) !== '0'; } catch (e) { return true; }
+      }
       // Open unless the operator switched "Keep filters open" off.
       function filtersStayOpen() {
+        if (!filtersShown()) return false;
         try { return localStorage.getItem(UI_FILTERS_OPEN_KEY) !== '0'; } catch (e) { return true; }
       }
       // A bigger box gets more columns so the filters show without scrolling, and never sits on Cancel / Start:
@@ -62324,7 +62359,7 @@ async function encodeMp4(framesObj, opts) {
       // The real filter box only exists on "Are you ready?", so the editor shows a copy of it to drag bigger.
       function showFilterPreview() {
         var source = document.getElementById('quickFilters');
-        if (!source || !source.children.length) return;
+        if (!source || !source.children.length || !filtersShown()) return;
         var wrap = document.getElementById('lebFilterPreview');
         if (!wrap) {
           wrap = document.createElement('div');
@@ -86203,7 +86238,7 @@ async function buildAndPushTabletState() {
 
   const asp = tabletGuestAspects();
 
-  const looksShow = T('looks', () => !!(guestLooksOn && isTraditional() && !pickOpen && (ready || state === 'idle') && !(sess && sess.reviewing)), false);
+  const looksShow = T('looks', () => !!(guestLooksOn && isTraditional() && !pickOpen && (ready || state === 'idle') && !(ready && typeof filtersShown === 'function' && !filtersShown()) && !(sess && sess.reviewing)), false);
   const looks = looksShow ? T('looks', () => guestLookKeys().map(k => ({ k, label: typeof filterLabel === 'function' ? filterLabel(k) : (FILTER_LABELS[k] || k) })), []) : [];
   const galleryIdle = T('event gallery', () => !psMode && state === 'idle' && !pickOpen && !ready && !!currentFolderLink && !gvPrivate(), false);
   const printState = T('print buttons', () => tabletGuestPrintState(), { printShow: false, nextShow: false });
@@ -89455,7 +89490,8 @@ function renderTabletBridgeSetup(info) {
           // counting down, decorating or on the result.
           var ready = readyOverlay.classList.contains('ready-active');
           var reviewing = !!(sess && sess.reviewing && !sess.decorating && !sess.cancelled);
-          var show = guestLooksOn && isTraditional() && !pickOpen && (ready || reviewing || state === 'idle');
+          // "Show filters" off: no looks on "Are you ready?" here either.
+          var show = guestLooksOn && isTraditional() && !pickOpen && (ready || reviewing || state === 'idle') && !(ready && !filtersShown());
           G.lk.classList.toggle('hide', !show);
           if (!show) { guestLookOpen = false; G.lkRow.classList.add('hide'); if (guestLookTick) { clearInterval(guestLookTick); guestLookTick = null; } return; }
           var pinned = guestLooksPinned(), open = guestLookOpen || pinned;
@@ -89542,12 +89578,27 @@ function renderTabletBridgeSetup(info) {
           if (sessionCtrlsEl.classList.contains('look-open') && !e.target.closest('#sessionControls')) setLookOpen(false);
         });
         var filtersOpenToggle = document.getElementById('filtersOpenToggle');
+        var filtersShowToggle = document.getElementById('filtersShowToggle'), mirrorShowToggle = document.getElementById('mirrorShowToggle');
         var syncFiltersPinned = function () {
-          var on = filtersStayOpen();
+          var on = filtersStayOpen(), shown = filtersShown(), mir = mirrorBtnShown();
           sessionCtrlsEl.classList.toggle('filters-pinned', on);
-          if (filtersOpenToggle) filtersOpenToggle.checked = on;
+          sessionCtrlsEl.classList.toggle('filters-off', !shown);
+          sessionCtrlsEl.classList.toggle('mirror-off', !mir);
+          if (filtersShowToggle) filtersShowToggle.checked = shown;
+          if (mirrorShowToggle) mirrorShowToggle.checked = mir;
+          if (filtersOpenToggle && shown) filtersOpenToggle.checked = on;      // hidden filters keep their "Keep filters open" choice
+          var opts = document.getElementById('filtersShownOpts'), hint = document.getElementById('filtersShowHint');
+          if (opts) opts.hidden = !shown;
+          if (hint) hint.hidden = shown;
           setLookOpen(on);
         };
+        [[filtersShowToggle, UI_FILTERS_SHOW_KEY], [mirrorShowToggle, UI_MIRROR_SHOW_KEY]].forEach(function (p) {
+          if (p[0]) p[0].addEventListener('change', function () {
+            try { localStorage.setItem(p[1], p[0].checked ? '1' : '0'); } catch (e) { }
+            syncFiltersPinned();
+            try { guestRender(); } catch (e) { }
+          });
+        });
         if (filtersOpenToggle) filtersOpenToggle.addEventListener('change', function () {
           try { localStorage.setItem(UI_FILTERS_OPEN_KEY, filtersOpenToggle.checked ? '1' : '0'); } catch (e) { }
           syncFiltersPinned();

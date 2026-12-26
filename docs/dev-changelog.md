@@ -4,6 +4,18 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-26 - "Show filters" and "Show the Mirror button" on "Are you ready?" (unreleased; NOT tested on a real tablet, iPad or second screen)
+
+- **Report (client, Messenger):** the filters show on the screen even when the box is not ticked.
+- **Cause:** nothing in Setup could take them off. "Let guests choose a look" is only for the guest screen and "Check your photos"; "Keep filters open" off still leaves the Filters button.
+- **Now (Setup > Extras > Decorations > Filter):** "Show the Mirror button" and "Show filters", both on by default so no booth changes by itself. Per device, like Mirror and "Keep filters open": `pb_ui_mirror_show`, `pb_ui_filters_show` ('0' = off).
+- **Show filters off:** no filter box and no Filters button; also no looks on "Are you ready?" on the second screen and the tablet (`guestLooksRender`, `looksShow`). They still show there on the waiting screen and on "Check your photos" when "Let guests choose a look" is on. Photos keep the look chosen in Setup. The filter previews are not drawn.
+- **Mirror button:** no longer folds away with the filters: ticked = always there. Both off = no box.
+- **Checked:** `scripts/test-ready-buttons.mjs`; the built page in Chrome, 1280 x 800 and 800 x 1280, all combinations and after a reload.
+- **To do at release:** a `NOTES` entry and the versions.
+
+---
+
 ## 2026-12-25 - Laptop app: a guest's photo page opens fast on the booth Wi-Fi (unreleased; NOT tested on a real laptop hotspot or iPhone)
 
 - **Report (client, Happy Snap, iPhone, `192.168.137.1:47777`):** the photo takes very long to load; half a picture at 8:25, a broken picture at 8:27. The print file is 7.2 MB.

@@ -85,8 +85,8 @@ ok(/if \(sessRes === '__back__' && canBackToPick\) continue;/.test(src), 'beginG
 // 3. Guest window mirrors guestReadyBackOn on #gReadyBack and keeps filter picker independent.
 ok(/const showGBack = !!\(guestReadyBackOn && ready && !pickOpen && rbMain && !rbMain\.hidden\);/.test(src),
   'guest window #gReadyBack must respect guestReadyBackOn');
-ok(/var show = guestLooksOn && isTraditional\(\) && !pickOpen && \(ready \|\| reviewing \|\| state === 'idle'\);/.test(src),
-  'guest window filter picker (#lk) must stay visible on Ready regardless of guestReadyBackOn');
+ok(/var show = guestLooksOn && isTraditional\(\) && !pickOpen && \(ready \|\| reviewing \|\| state === 'idle'\) && !\(ready && !filtersShown\(\)\);/.test(src),
+  'guest window filter picker (#lk) on Ready follows only "Show filters" (Setup > Filter), never guestReadyBackOn');
 
 // 4. Executable VM checks against the real ready/restart functions from booth.src.html.
 const fnReadyActive = grabFunction(src, 'readyScreenActive');

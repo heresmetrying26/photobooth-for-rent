@@ -4,7 +4,7 @@
 //   POST { action: 'deactivate', licence, mid }                          -> { ok }   (frees this laptop's device slot)
 //   GET  /api/license?pub=1                                              -> the public key the app checks licences with
 import { safe, json, licenses, newCode, normCode, throttle, recordFail, clearFail, DAY, MIN, fmtWhen, LIFETIME_EXP, devicesOf, setDevices, putLicense, windowEnd, getShutdown, swapBlocked, logSwap, SWAP_MSG, alertDeviceFreed, getSettings, cleanDeviceLabel, extrasOf } from '../lib/core.mjs';
-import { readLicence, licenceFor, activateOn, saveMap, readMap, dropMap, appDevice, publicKeyInfo, MID_RE, isTrialCode, trialLicence, upgradeTrialToDual, effectiveCodeMode, effectiveDeviceMode, deviceAllowsOffline, parseSpin360Code, spin360CompanionLicence, rovingCompanionLicence, SELF_TRIAL_DAYS, FB_PAGE_URL, TRIAL_ALREADY_USED_MSG, TRIAL_ENDED_MSG, TRIAL_NAME_REQUIRED_MSG, isActiveSelfTrial, cleanTrialName, buildSelfTrialLabel, buildSelfTrialRecord, readTrialDevice, markTrialDevice } from '../lib/license.mjs';
+import { readLicence, licenceFor, activateOn, saveMap, readMap, dropMap, appDevice, publicKeyInfo, MID_RE, isTrialCode, trialLicence, upgradeTrialToDual, effectiveCodeMode, effectiveDeviceMode, deviceAllowsOffline, parseSpin360Code, spin360CompanionLicence, take360Slot, spin360Device, lost360Slot, boothDevice, phoneOf, over360Of, setOver360, KIND_360, rovingCompanionLicence, SELF_TRIAL_DAYS, FB_PAGE_URL, TRIAL_ALREADY_USED_MSG, TRIAL_ENDED_MSG, TRIAL_NAME_REQUIRED_MSG, isActiveSelfTrial, cleanTrialName, buildSelfTrialLabel, buildSelfTrialRecord, readTrialDevice, markTrialDevice } from '../lib/license.mjs';
 import { liveApp } from '../lib/updates.mjs';
 
 const NO_ADDON = 'The offline app isn’t included in your plan yet. Message us to add it to your code.';
@@ -127,20 +127,22 @@ export default safe(async (req, context) => {
     if (rec.status === 'revoked') return json({ error: 'This code has been disabled. Please contact us.' }, 403);
     if (rec.kind === 'bonus') return json({ error: 'Bonus codes work in the web booth only. Use your main booking code.' }, 400);
     const sd = await getShutdown();
-    // Slot-free 360 Arm Cam activation from the standalone 360 Arm Cam app (plain code or optional -360 suffix):
-    // Validates the parent code and extras.spin360, then issues a 360-only licence WITHOUT occupying any device slot.
+    // The standalone 360 Arm Cam app (plain code or optional -360 suffix): needs extras.spin360 on the code, takes one
+    // device slot, and gets a 360-only licence.
     if (isSpin360App) {
       if (!extrasOf(rec).spin360) return json({ error: NO_SPIN360, code: 'no-spin360' }, 403);
       if (rec.status !== 'active') {
         const why = startCode(rec, now);
         if (why) return json({ error: why }, 403);
-        await putLicense(store, key, rec);
       } else if (rec.expiresAt <= now) {
         return json({ error: 'This code has expired.' }, 403);
       }
-      const issued = spin360CompanionLicence(key, rec, { mid, name: b.name, os: b.os, ver: b.ver }, now, sd.on);
+      const r = take360Slot(rec, { mid, name: b.name, os: b.os, ver: b.ver, model: b.model }, now);
+      if (r.error) return json({ error: r.error, code: 'slots-full' }, r.status);
+      await putLicense(store, key, rec);
+      const issued = spin360CompanionLicence(key, rec, { lid: r.dev.app.spin.lid, mid, name: r.dev.app.name, os: b.os, ver: b.ver, deviceNo: r.dev.no }, now, sd.on);
       await saveMap(issued.lid, key, mid);
-      return json({ ok: true, licence: issued.licence, spin360Only: true, slotFree: true, appMode: 'offline', app: await liveApp() });
+      return json({ ok: true, licence: issued.licence, spin360Only: true, slotFree: false, deviceNo: r.dev.no, appMode: 'offline', app: await liveApp() });
     }
     // Slot-free Roving DSLR Bridge activation from the standalone phone app: validates the parent code and
     // extras.roving, then issues a roving-only licence WITHOUT occupying any device slot.
@@ -195,25 +197,56 @@ export default safe(async (req, context) => {
       if (!p.exp || p.exp <= now) return json({ ok: false, revoked: true, reason: 'expired', error: 'Your free trial has ended. Message us to book.' });
       return json({ ok: true, licence: b.licence, app: await liveApp() });
     }
-    // Slot-free 360 Arm Cam companion licence (<CODE>-360): never occupies rec.devices,
-    // but still enforces live parent code validity, revocation, expiry, and spin360 entitlement.
+    // 360 Arm Cam licence: one device slot, plus the code's own state (disabled, expired, 360 add-on).
     if (p.feat && p.feat.spin360Only) {
-      if (b.action === 'deactivate') {
-        await dropMap(p.lid);
-        return json({ ok: true, slotFree: true });
-      }
-      if (b.action === 'rename') {
-        return json({ ok: false, error: '360 Arm Cam (-360) activations don’t occupy a device slot.' }, 400);
-      }
       const map = await readMap(p.lid);
       const rec = (map && map.mid === mid) ? await store.get(map.key, { type: 'json' }) : null;
-      if (!rec) return json({ ok: false, revoked: true, reason: 'removed', error: 'This 360 Arm Cam activation is no longer valid. Activate it again with your code.' });
+      let dev = rec && spin360Device(rec, p.lid, mid);
+      if (b.action === 'deactivate') {
+        if (dev && dev.app.only360) {
+          if (swapBlocked(rec, now)) return json({ ok: false, error: SWAP_MSG, code: 'swap-limit' }, 429);
+          setDevices(rec, devicesOf(rec).filter((d) => d.id !== dev.id));
+          logSwap(rec, now);
+          await putLicense(store, map.key, rec);
+          await alertDeviceFreed(rec, dev, 'deactivated', now);
+        } else if (dev) {                         // the booth app on this phone keeps the slot
+          delete dev.app.spin;
+          await putLicense(store, map.key, rec);
+        } else if (rec && over360Of(rec).some((o) => o.lid === p.lid)) {
+          setOver360(rec, over360Of(rec).filter((o) => o.lid !== p.lid));
+          await putLicense(store, map.key, rec);
+        }
+        if (!dev || dev.app.lid !== p.lid || dev.app.only360) await dropMap(p.lid);
+        return json({ ok: true, slotFree: !dev });
+      }
+      if (b.action === 'rename') {
+        return json({ ok: false, error: 'Rename this phone in My Account.' }, 400);
+      }
+      if (!rec || lost360Slot(rec, p, mid)) return json({ ok: false, revoked: true, reason: 'removed', error: 'This 360 Arm Cam activation is no longer valid. Activate it again with your code.' });
       if (rec.status === 'revoked') return json({ ok: false, revoked: true, reason: 'disabled', error: 'This code has been disabled. Please contact us.' });
       if (rec.status !== 'active' || rec.expiresAt <= now) return json({ ok: false, revoked: true, reason: 'expired', error: 'This code has expired.' });
       if (!extrasOf(rec).spin360) return json({ ok: false, revoked: true, reason: 'no-spin360', error: NO_SPIN360 });
       const sd = await getShutdown();
-      const issued = spin360CompanionLicence(map.key, rec, { lid: p.lid, mid, name: p.name, os: p.os, ver: b.ver || p.ver }, now, sd.on);
-      return json({ ok: true, licence: issued.licence, spin360Only: true, slotFree: true, appMode: 'offline', app: await liveApp() });
+      const phone = { lid: p.lid, mid, name: p.name, os: p.os, ver: b.ver || p.ver, model: b.model };
+      // Activated before the 360 app used a slot: it takes a free one now. With none free it keeps working without a slot
+      // (never locked in the middle of an event), and stays that way so it can't take a slot the client frees for something else.
+      const over = over360Of(rec).find((o) => o.lid === p.lid);
+      if (dev || !over) {
+        const before = dev ? JSON.stringify({ ...dev, seen: 0, app: { ...dev.app, seen: 0, spin: { ...dev.app.spin, seen: 0 } } }) : '';
+        const last = dev ? dev.app.spin.seen || 0 : 0;
+        const r = take360Slot(rec, phone, now);
+        dev = r.dev || null;
+        const after = dev ? JSON.stringify({ ...dev, seen: 0, app: { ...dev.app, seen: 0, spin: { ...dev.app.spin, seen: 0 } } }) : '';
+        if (dev && (before !== after || now - last > 60 * MIN)) await putLicense(store, map.key, rec);
+      }
+      if (!dev && (!over || now - (over.seen || 0) > 60 * MIN || (b.ver && over.ver !== b.ver))) {
+        const ph = phoneOf(phone);
+        const mine = { lid: p.lid, mid, name: ph.name, model: ph.model || (over && over.model) || '', os: p.os, ver: String(phone.ver || '').slice(0, 20), at: (over && over.at) || now, seen: now };
+        setOver360(rec, [...over360Of(rec).filter((o) => o.mid !== mid), mine].slice(-30));
+        await putLicense(store, map.key, rec);
+      }
+      const issued = spin360CompanionLicence(map.key, rec, { ...phone, lid: dev ? dev.app.spin.lid : p.lid, deviceNo: dev ? dev.no : 0 }, now, sd.on);
+      return json({ ok: true, licence: issued.licence, spin360Only: true, slotFree: !dev, deviceNo: dev ? dev.no : 0, appMode: 'offline', app: await liveApp() });
     }
     // Slot-free Roving DSLR Bridge licence: never occupies rec.devices, but still enforces live
     // parent code validity, revocation, expiry, and the roving entitlement.
@@ -237,8 +270,17 @@ export default safe(async (req, context) => {
     }
     const map = await readMap(p.lid);
     const rec = map ? await store.get(map.key, { type: 'json' }) : null;
-    const dev = rec && appDevice(rec, (a) => a.lid === p.lid && a.mid === mid);
+    const dev = rec && boothDevice(rec, p.lid, mid);
     if (b.action === 'deactivate') {
+      if (rec && dev && dev.app.spin) {           // the 360 app on this phone keeps the slot
+        const spinLid = dev.app.spin.lid;
+        dev.app = { ...dev.app, lid: spinLid, ver: dev.app.spin.ver || '', only360: true };
+        dev.kind = KIND_360;
+        delete dev.mode;
+        await putLicense(store, map.key, rec);
+        if (spinLid !== p.lid) await dropMap(p.lid);
+        return json({ ok: true });
+      }
       if (rec && dev) {
         if (swapBlocked(rec, now)) return json({ ok: false, error: SWAP_MSG, code: 'swap-limit' }, 429);
         setDevices(rec, devicesOf(rec).filter((d) => d.id !== dev.id));

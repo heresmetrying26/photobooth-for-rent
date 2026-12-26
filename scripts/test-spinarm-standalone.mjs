@@ -1,4 +1,4 @@
-// Verification suite for standalone "360 Arm Cam" iOS & Android apps + slot-free "-360" license logic.
+// Verification suite for standalone "360 Arm Cam" iOS & Android apps + 360 license logic (device slots: test-360-device-slot.mjs).
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -98,7 +98,7 @@ await test('parseSpin360Code parses -360 suffix variants and preserves regular c
   assert.deepEqual(parseSpin360Code('TRIAL'), { isSpin360Suffix: false, baseCode: 'TRIAL' });
 });
 
-await test('spin360CompanionLicence signs valid Ed25519 360-only licence with 0 device slots', async () => {
+await test('spin360CompanionLicence signs a valid Ed25519 360-only licence and leaves the devices alone', async () => {
   const { privateKey } = generateKeyPairSync('ed25519');
   process.env.PB_LICENSE_KEY = privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
   const { spin360CompanionLicence, readLicence, verifyDesktopAppAuth } = await import('../netlify/lib/license.mjs');
@@ -140,14 +140,15 @@ await test('spin360CompanionLicence signs valid Ed25519 360-only licence with 0 
   assert.equal(auth.status, 401);
 });
 
-await test('netlify/functions/license.mjs enforces automatic 0-slot standalone activation (plain code or -360) and live checkin', () => {
+await test('netlify/functions/license.mjs gives the standalone app a device slot (plain code or -360) and checks it at every check-in', () => {
   const src = read('netlify/functions/license.mjs');
   assert.match(src, /parseSpin360Code\(b\.code\)/);
   assert.match(src, /if \(isSpin360Suffix && !isSpin360App\)/);
   assert.match(src, /if \(isSpin360App\) \{[\s\S]*if \(!extrasOf\(rec\)\.spin360\) return json\(\{ error: NO_SPIN360/);
   assert.match(src, /spin360CompanionLicence\(key, rec,/);
   assert.match(src, /if \(p\.feat && p\.feat\.spin360Only\)/);
-  assert.match(src, /await dropMap\(p\.lid\);\s*return json\(\{ ok: true, slotFree: true \}\);/);
+  assert.match(src, /if \(isSpin360App\) \{[\s\S]*take360Slot\(rec,/);
+  assert.match(src, /lost360Slot\(rec, p, mid\)/);
 });
 
 await test('regular booth apps reject spin360Only licences across Desktop, iOS, and Android', () => {

@@ -5,7 +5,7 @@ import {
   swapBlocked, logSwap, swapsLimited, swapsThisMonth, SWAP_LIMIT, SWAP_MSG,
   emailLocked, logEmailChange, EMAIL_LOCKED_MSG, alertDeviceFreed
 } from '../lib/core.mjs';
-import { effectiveCodeMode, effectiveDeviceMode } from '../lib/license.mjs';
+import { effectiveCodeMode, effectiveDeviceMode, is360Only, dropMap } from '../lib/license.mjs';
 
 // Backs the /lifetime customer page: sign in with the rental code (or, on a
 // booth device, the booth's own saved token) and get every event folder this
@@ -99,6 +99,7 @@ export default safe(async (req, context) => {
     setDevices(rec, list.filter((d) => d.no !== no));
     logSwap(rec, now);
     await putLicense(store, rec.key, rec);
+    if (gone.app && gone.app.spin) await dropMap(gone.app.spin.lid);   // the 360 app on that phone stops at its next check-in
     await alertDeviceFreed(rec, gone, 'removed', now);     // email to the owner (ALERT_EMAIL); never blocks or suspends
     return json({ ok: true });
   }
@@ -168,6 +169,9 @@ export default safe(async (req, context) => {
         no: d.no || 1,
         kind: d.kind || null,
         label: d.label || (d.app && d.app.name) || null,
+        model: (d.app && d.app.model) || null,
+        only360: is360Only(d),
+        also360: !!(d.app && d.app.spin && !d.app.only360),
         mode: d.mode || null,
         appMode: d.app ? effectiveDeviceMode(rec, d) : 'online',
         isApp: !!d.app,

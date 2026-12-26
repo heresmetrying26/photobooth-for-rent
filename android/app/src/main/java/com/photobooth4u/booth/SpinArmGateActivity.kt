@@ -27,7 +27,7 @@ import androidx.appcompat.app.AppCompatActivity
  *
  * - First launch (unactivated): shows a branded dark-charcoal Activation screen where the operator
  *   enters their rental/lifetime code with `-360` (e.g. `PB-XXXX-XXXX-XXXX-360`) to unlock
- *   Standalone 360 without occupying any booth device slot — or taps "Pair to Laptop 360 Desk"
+ *   Standalone 360 (this phone takes one device slot on the code) — or taps "Pair to Laptop 360 Desk"
  *   for free companion pairing with no code required.
  * - Subsequent launches (already activated): launches straight into `SpinArmActivity` immediately
  *   so the live 360 camera appears right away, keeping this gate beneath so pressing ✕ / Back
@@ -67,7 +67,7 @@ class SpinArmGateActivity : AppCompatActivity() {
 
     // Active status card views
     private lateinit var activeCard: LinearLayout
-    private lateinit var slotFreePill: TextView
+    private lateinit var slotPill: TextView
     private lateinit var activeCodeLabel: TextView
     private lateinit var activeRenterLabel: TextView
     private lateinit var warnLabel: TextView
@@ -360,7 +360,7 @@ class SpinArmGateActivity : AppCompatActivity() {
         card.addView(title)
 
         val hint = TextView(this).apply {
-            text = "Enter your regular photobooth4u access code (e.g. PB-XXXX-XXXX-XXXX). Activating in 360 Arm Cam automatically uses 0 device slots on your account."
+            text = "Enter your regular photobooth4u access code (e.g. PB-XXXX-XXXX-XXXX). This phone uses 1 device slot on your code."
             setTextColor(MUTED_TEXT)
             textSize = 13f
         }
@@ -469,8 +469,8 @@ class SpinArmGateActivity : AppCompatActivity() {
             typeface = Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        slotFreePill = TextView(this).apply {
-            text = "0 slots used"
+        slotPill = TextView(this).apply {
+            text = "1 slot used"
             setTextColor(CREAM_TEXT)
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
@@ -478,7 +478,7 @@ class SpinArmGateActivity : AppCompatActivity() {
             setPadding(dp(10), dp(4), dp(10), dp(4))
         }
         topRow.addView(activeBadge)
-        topRow.addView(slotFreePill)
+        topRow.addView(slotPill)
         card.addView(topRow)
 
         activeCodeLabel = TextView(this).apply {
@@ -540,7 +540,7 @@ class SpinArmGateActivity : AppCompatActivity() {
     }
 
     private fun updateSuffixChip() {
-        suffixChipBtn.text = "✓ Automatically uses 0 device slots (no -360 needed)"
+        suffixChipBtn.text = "✓ Your normal code works here (no -360 needed)"
         suffixChipBtn.setTextColor(OK_GREEN)
         suffixChipBtn.background = roundedBg(0x2434C759, 0x8034C759.toInt(), 1, 10)
         suffixChipBtn.isClickable = false
@@ -557,10 +557,12 @@ class SpinArmGateActivity : AppCompatActivity() {
             val p = st.payload
             val masked = p.optString("code", "Activated")
             val renter = p.optString("renter", "")
-            val isSlotFree = p.optJSONObject("feat")?.optBoolean("spin360Only", false) == true
+            val feat = p.optJSONObject("feat")
+            val deviceNo = feat?.optInt("deviceNo", 0) ?: 0
             activeCodeLabel.text = masked
             activeRenterLabel.text = if (renter.isBlank()) "Standalone 360 & Laptop Desk ready." else "$renter · Standalone 360 ready."
-            slotFreePill.visibility = if (isSlotFree) View.VISIBLE else View.GONE
+            slotPill.text = if (deviceNo > 0) "Device $deviceNo · 1 slot used" else "0 slots used"
+            slotPill.visibility = if (feat?.optBoolean("spin360Only", false) == true) View.VISIBLE else View.GONE
             if (st.warn.isNotBlank()) {
                 warnLabel.text = st.warn
                 warnLabel.visibility = View.VISIBLE
@@ -569,7 +571,7 @@ class SpinArmGateActivity : AppCompatActivity() {
             }
         } else {
             if (st.ok && !lic.hasSpin360Entitlement()) {
-                noticeLabel.text = "Your current code does not have 360 Video Booth enabled. Activate a code with 360 enabled (add -360 for zero device slots), or pair to Laptop 360 Desk below."
+                noticeLabel.text = "Your current code does not have 360 Video Booth enabled. Activate a code with 360 enabled, or pair to Laptop 360 Desk below."
                 noticeLabel.visibility = View.VISIBLE
             } else if (st.message.isNotBlank() && st.reason != "none") {
                 noticeLabel.text = st.message
@@ -659,7 +661,7 @@ class SpinArmGateActivity : AppCompatActivity() {
     private fun confirmDeactivate() {
         AlertDialog.Builder(this)
             .setTitle("Deactivate 360 Arm Cam?")
-            .setMessage("This removes the active code from this device so you can enter another code.")
+            .setMessage("This removes the code from this phone and frees its device slot. You need internet for this.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Deactivate") { _, _ ->
                 deactivateBtn.isEnabled = false

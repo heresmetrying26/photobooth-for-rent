@@ -4,6 +4,21 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-26 - 360 Arm Cam uses a device slot and its phone model is recorded (server tested here; NOT tested on a real phone)
+
+- **Ask (owner):** the standalone 360 app must use a device slot, and Admin must see the phone's model. Until now it used none, so one code could run any number of 360 phones and nobody could see them.
+- **Slot (`take360Slot` in `netlify/lib/license.mjs`):** the device is in `rec.devices` with kind `360 Arm Cam`, `app.only360: true` and `app.spin = { lid, at, ver, seen }`. The licence keeps `feat.spin360Only`, with the real `deviceNo`. All slots taken: 403 `slots-full`.
+- **One device, one slot:** the machine id is the same in the booth app and the 360 app on Android (same signing key), so both share one entry; `only360` is off while the booth is on it. Deactivating one app leaves the other. `boothDevice()` refuses a booth licence on an `only360` device. On iPhone and iPad installed with Sideloadly the two apps can have different ids and then take two slots.
+- **Phones from before (`deviceNo` 0):** at the next check-in they take a free slot without the code. With none free they are NOT locked: they stay without a slot, are listed in `rec.over360` (Admin: "360 phone, no slot", with Remove) and never take a slot that is freed later.
+- **Model:** Android already sends brand and model in its name. iOS only says "iPhone", so the app now sends `utsname.machine` and `appleModelName()` in `license.mjs` names it. Unknown ids are shown as they are; add new iPhones there, no app update needed. iPhones show without a model until they have the next 360 build.
+- **Removal:** My Account and Admin drop the 360 activation too. `lost360Slot()` also stops Online uploads and template sync. Freeing one counts toward the 3 a month on agreement codes.
+- **Apps (`spinarm-android-v1.0.22`, `spinarm-ios-v1.0.19`):** the "0 slots" texts are gone, and Deactivate needs internet when the phone holds a slot. Older builds keep showing "0 slots used". Nothing else in the 360 apps changed since Android 1.0.21 and iOS 1.0.18.
+- **Not changed:** Roving DSLR Bridge (no slot), Pair to Laptop 360 Desk (no code, no slot).
+- **Laptop build:** nothing new to copy. The iPhone names are inside `license.mjs` on purpose: a new file there would have to be added to `prepare.mjs`.
+- **Checked:** `scripts/test-360-device-slot.mjs` (the real functions on a local store), `test-spinarm-standalone.mjs`, `test-spin-online.mjs`.
+
+---
+
 ## 2026-12-26 - Guest QR card: booth Wi-Fi as step 1, own instructions, Large size (NOT tested on a real laptop, tablet, iPad or phone)
 
 - **Ask (client, website chat; owner):** offline guests scan the photo QR straight away, before joining the booth Wi-Fi. A bigger QR box with room for instructions, or the Wi-Fi on top.

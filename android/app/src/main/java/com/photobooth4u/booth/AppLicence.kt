@@ -390,12 +390,13 @@ class AppLicence(private val ctx: Context) {
             mainHandler.post { cb(true, null) }
             return
         }
-        val isSpin360Only = readLicence(l)?.optJSONObject("feat")?.let { it.optBoolean("spin360Only", false) || it.optBoolean("rovingOnly", false) } == true
+        // A licence without a device slot can be cleared offline. One with a slot (deviceNo) needs internet, or the slot would stay taken.
+        val isSlotFree = readLicence(l)?.optJSONObject("feat")?.let { (it.optBoolean("spin360Only", false) || it.optBoolean("rovingOnly", false)) && it.optInt("deviceNo", 0) == 0 } == true
         thread(name = "pb-licence-deactivate") {
             val body = JSONObject().put("action", "deactivate").put("licence", l).put("mid", machineId())
             val res = post(body, 15000)
             if (res == null) {
-                if (isSpin360Only) {
+                if (isSlotFree) {
                     clearLocal()
                     mainHandler.post { cb(true, null) }
                 } else {

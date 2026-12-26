@@ -53901,7 +53901,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               sdBackupOn: pbSaveCardMode() === '1', sdBackupMode: pbSaveCardMode() === '1' ? 'on' : pbSaveCardMode() === '0' ? 'off' : 'auto',
               battery: i.battery != null && i.battery >= 0 ? i.battery + '%' : 'unknown',
               olderCanon: !!i.olderCanon, note: String(i.note || '').slice(0, 160),
-              ipadCharging: typeof i.charging === 'boolean' ? i.charging : undefined,   // true = the camera came through a hub
+              ipadCharging: typeof i.charging === 'boolean' ? i.charging : undefined,   // true = through a hub; false proves nothing (a hub with no charger)
               failsBefore: usbCam.openFail ? usbCam.openFail.n : undefined
             });
             usbCam.openFail = null;
@@ -54106,13 +54106,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
       }
       // Why the camera did not connect, for the diagnostics log. The booth retries every few seconds and the log keeps only the newest
-      // lines, so the same reason is written once, then every 20th time.
+      // lines, so each reason is written once, then every 20th time, also when two reasons take turns (a hub that comes and goes).
       function usbLogOpenFail(err) {
         const u = (err && err.usbInfo) || {};
         const code = String(err && (err.code || err.name) || '');
         const key = JSON.stringify([code, u.charging, u.seen, u.access]);
-        if (!usbCam.openFail || usbCam.openFail.key !== key) usbCam.openFail = { key: key, n: 0 };
-        const n = ++usbCam.openFail.n;
+        const f = usbCam.openFail || (usbCam.openFail = { n: 0, by: {} });   // cleared when the camera connects
+        f.n++;
+        const n = f.by[key] = (f.by[key] || 0) + 1;
         if (n !== 1 && n % 20) return;
         usbLog('open-fail', {
           code: code, tries: n, ipadCharging: u.charging, seen: u.seen, access: u.access,

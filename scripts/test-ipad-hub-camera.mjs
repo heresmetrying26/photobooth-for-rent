@@ -41,6 +41,11 @@ await test('a new reason is logged straight away', async () => {
   await b.open();
   assert.equal(b.log.length, 2); assert.equal(b.log[1].code, 'ERROR'); assert.deepEqual(b.log[1].seen, ['Canon EOS R50']);
 });
+await test('two reasons taking turns (a hub that comes and goes) do not flood the log', async () => {
+  let i = 0; const b = booth(() => i++ % 2 ? { status: 409, json: { ok: false, code: 'ERROR', error: 'took too long', charging: true, seen: ['Canon EOS R50'], access: 'allowed' } } : none(true));
+  for (let k = 0; k < 38; k++) await b.open();
+  assert.equal(b.log.length, 2); assert.equal(b.usbCam.openFail.n, 38);
+});
 await test('a connection says whether the iPad was charging, and how many tries failed before it', async () => {
   let a = none(true); const b = booth(() => a);
   await b.open(); await b.open(); await b.open();
@@ -67,7 +72,12 @@ await test('the iPad app sends power, cameras seen and permission with a failed 
 });
 await test('the message names the port to use, and only when the iPad has power', () => {
   const m = cut(swift, 'let hint = !roving && powerIn()', 'throw CamErr("NOCAMERA", hint)');
-  assert(/USB-A port/.test(m) && /never the PD \(charging\) port/.test(m) && /straight into the iPad/.test(m));
+  assert(/USB-A if there is one, never the PD \(charging\) port/.test(m) && /straight into the iPad/.test(m) && /Wi-Fi OFF on Canon M50/.test(m));
+  assert(m.indexOf('Check the camera is on') < m.indexOf('USB hub'), 'the camera itself comes before the hub');
   assert(m.includes('No camera found. Plug your camera into the iPad'));
+});
+await test('a client whose hub has already worked is not told to change ports', () => {
+  assert(cut(swift, 'let hint = !roving && powerIn()', '\n').includes('!UserDefaults.standard.bool(forKey: workedOnPowerKey)'));
+  assert(cut(swift, 'case ("POST", "/camera/open"):', 'case ("POST", "/camera/live"):').includes('if powerIn() { UserDefaults.standard.set(true, forKey: workedOnPowerKey) }'));
 });
 console.log(n + ' checks passed');

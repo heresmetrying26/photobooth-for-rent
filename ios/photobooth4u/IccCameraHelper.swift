@@ -69,10 +69,11 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
     private var cachedLastError = ""
     private var lastBrowserKickAt: UInt64 = 0
     // Power and camera permission, for the "no camera" message and the diagnostics log. An iPad has one port: power coming in while
-    // a camera is expected means a hub (or adapter) sits between them.
+    // a camera is expected means a hub (or adapter) sits between them. No power proves nothing: a hub can be used without a charger.
     private var cachedPowerIn = false
     private var cachedUsbAccess = ""
     private var powerObserver: NSObjectProtocol?
+    private let workedOnPowerKey = "pbCamWorkedOnPower"   // a camera has connected on this device while it was charging: its hub works
     private var cachedRovingPassive = false
     private var cachedRovingBrand = ""
     private var cachedCatalogReady = false
@@ -1239,8 +1240,9 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         }
 
         guard !cams.isEmpty else {
-            let hint = !roving && powerIn()
-                ? "The iPad has power but can\u{2019}t see the camera. Using a USB hub? Move the camera\u{2019}s cable to another port on it: a USB-A port if there is one, never the PD (charging) port. Switch the camera on, keep the iPad unlocked and tap Allow if it asks. Still nothing? Plug the camera straight into the iPad."
+            // Not once a camera has worked here while charging: then the hub is fine and the camera is off, flat or unplugged.
+            let hint = !roving && powerIn() && !UserDefaults.standard.bool(forKey: workedOnPowerKey)
+                ? "The iPad has power but can\u{2019}t see the camera. Check the camera is on (Wi-Fi OFF on Canon M50) and its cable carries data. Using a USB hub? Try another port for the camera: USB-A if there is one, never the PD (charging) port. Keep the iPad unlocked and tap Allow if it asks. Still nothing? Plug the camera straight into the iPad."
                 : roving
                 ? "No DSLR detected on USB. Plug your camera into this iPhone/iPad with a USB data cable, turn it on, set Canon R-series USB app to 'Photo Import/Remote Control', and turn camera Wi-Fi OFF."
                 : "No camera found. Plug your camera into the iPad using a USB data cable and powered USB-C hub, switch it on (Wi-Fi OFF on Canon M50), and allow camera access if iPadOS asks."
@@ -4022,6 +4024,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             let saveToCard = query.contains("saveToCard=1")
             do {
                 let info = try camQueue.sync { try self.openCamera(fresh: fresh, classic: classic, roving: false, saveToCard: saveToCard) }
+                if powerIn() { UserDefaults.standard.set(true, forKey: workedOnPowerKey) }
                 sendJson(clientSock, json: info)
             } catch let e as CamErr {
                 sendJson(clientSock, status: e.httpStatus, json: openFailJson(code: e.code, message: e.message))

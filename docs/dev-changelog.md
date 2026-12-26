@@ -16,7 +16,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Guides:** `/how-to-ipad/` and `/how-to-ipad-offline/` say which hub port to use and how to test it with a flash drive.
 - **Not changed:** how the app searches for cameras.
 - **Checked:** `scripts/test-ipad-hub-camera.mjs`; the built page in Chrome at 1180 x 820 and 820 x 1180 with a stand-in camera part; the iPad app compiles on GitHub Actions.
-- **Version:** not in iPad & iPhone 1.1.130. Goes out with the next iPad release; the guides are live after the merge.
+- **Version:** iPad & iPhone 1.1.131 (build 140), not tagged yet. The guides are live after the merge. The laptop and Android apps get the `open-fail` log line at their next release.
 
 ---
 

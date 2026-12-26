@@ -4,7 +4,7 @@ import UIKit
 ///
 /// - First launch (unactivated): shows a branded dark-charcoal Activation screen where the operator
 ///   enters their rental/lifetime code with `-360` (e.g. `PB-XXXX-XXXX-XXXX-360`) to unlock
-///   Standalone 360 **without occupying any booth device slot** — or taps "Pair to Laptop 360 Desk"
+///   Standalone 360 (this phone takes one device slot on the code) — or taps "Pair to Laptop 360 Desk"
 ///   for free companion pairing with no code required.
 /// - Subsequent launches (already activated): skips straight into `SpinArmViewController` full-screen
 ///   so the live 360 camera preview appears immediately.
@@ -38,7 +38,7 @@ final class SpinArmGateViewController: UIViewController, UITextFieldDelegate {
     // Active status card views (shown when returning from camera via ✕)
     private let activeCard = UIView()
     private let activeBadgeLabel = UILabel()
-    private let slotFreePill = UILabel()
+    private let slotPill = UILabel()
     private let activeCodeLabel = UILabel()
     private let activeRenterLabel = UILabel()
     private let warnLabel = UILabel()
@@ -309,7 +309,7 @@ final class SpinArmGateViewController: UIViewController, UITextFieldDelegate {
         stack.addArrangedSubview(title)
 
         let hint = UILabel()
-        hint.text = "Enter your regular photobooth4u access code (e.g. PB-XXXX-XXXX-XXXX). Activating in 360 Arm Cam automatically uses 0 device slots on your account."
+        hint.text = "Enter your regular photobooth4u access code (e.g. PB-XXXX-XXXX-XXXX). This phone uses 1 device slot on your code."
         hint.font = .systemFont(ofSize: 13, weight: .regular)
         hint.textColor = mutedText
         hint.numberOfLines = 0
@@ -344,7 +344,7 @@ final class SpinArmGateViewController: UIViewController, UITextFieldDelegate {
         codeField.addTarget(self, action: #selector(codeFieldChanged), for: .editingChanged)
         stack.addArrangedSubview(codeField)
 
-        suffixChipBtn.setTitle("+ Add -360 (uses 0 device slots)", for: .normal)
+        suffixChipBtn.setTitle("+ Add -360", for: .normal)
         suffixChipBtn.titleLabel?.font = .systemFont(ofSize: 12, weight: .semibold)
         suffixChipBtn.setTitleColor(creamText, for: .normal)
         suffixChipBtn.backgroundColor = accentRed.withAlphaComponent(0.18)
@@ -408,19 +408,19 @@ final class SpinArmGateViewController: UIViewController, UITextFieldDelegate {
         activeBadgeLabel.font = .systemFont(ofSize: 13, weight: .bold)
         activeBadgeLabel.textColor = okGreen
 
-        slotFreePill.text = "0 slots used"
-        slotFreePill.font = .systemFont(ofSize: 11, weight: .bold)
-        slotFreePill.textColor = creamText
-        slotFreePill.backgroundColor = accentRed.withAlphaComponent(0.28)
-        slotFreePill.layer.cornerRadius = 8
-        slotFreePill.layer.masksToBounds = true
-        slotFreePill.textAlignment = .center
-        slotFreePill.widthAnchor.constraint(greaterThanOrEqualToConstant: 84).isActive = true
-        slotFreePill.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        slotPill.text = "1 slot used"
+        slotPill.font = .systemFont(ofSize: 11, weight: .bold)
+        slotPill.textColor = creamText
+        slotPill.backgroundColor = accentRed.withAlphaComponent(0.28)
+        slotPill.layer.cornerRadius = 8
+        slotPill.layer.masksToBounds = true
+        slotPill.textAlignment = .center
+        slotPill.widthAnchor.constraint(greaterThanOrEqualToConstant: 84).isActive = true
+        slotPill.heightAnchor.constraint(equalToConstant: 22).isActive = true
 
         pillRow.addArrangedSubview(activeBadgeLabel)
         pillRow.addArrangedSubview(UIView())
-        pillRow.addArrangedSubview(slotFreePill)
+        pillRow.addArrangedSubview(slotPill)
         stack.addArrangedSubview(pillRow)
 
         activeCodeLabel.font = .monospacedSystemFont(ofSize: 17, weight: .bold)
@@ -479,15 +479,17 @@ final class SpinArmGateViewController: UIViewController, UITextFieldDelegate {
             let maskedCode = (p["code"] as? String) ?? "Activated"
             let renter = (p["renter"] as? String) ?? ""
             let feat = p["feat"] as? [String: Any]
-            let isSlotFree = (feat?["spin360Only"] as? NSNumber)?.boolValue ?? false
+            let is360Licence = (feat?["spin360Only"] as? NSNumber)?.boolValue ?? false
+            let deviceNo = (feat?["deviceNo"] as? NSNumber)?.intValue ?? 0
             activeCodeLabel.text = maskedCode
             activeRenterLabel.text = renter.isEmpty ? "Standalone 360 & Laptop Desk ready." : "\(renter) · Standalone 360 ready."
-            slotFreePill.isHidden = !isSlotFree
+            slotPill.text = deviceNo > 0 ? "  Device \(deviceNo) · 1 slot used  " : "0 slots used"
+            slotPill.isHidden = !is360Licence
             warnLabel.text = st.warn
             warnLabel.isHidden = st.warn.isEmpty
         } else {
             if st.ok && !AppLicence.shared.hasSpin360Entitlement() {
-                noticeLabel.text = "Your current code does not have 360 Video Booth enabled. Activate a code with 360 enabled (add -360 for zero device slots), or pair to Laptop 360 Desk below."
+                noticeLabel.text = "Your current code does not have 360 Video Booth enabled. Activate a code with 360 enabled, or pair to Laptop 360 Desk below."
                 noticeLabel.isHidden = false
             } else if !st.message.isEmpty && st.reason != "none" {
                 noticeLabel.text = st.message
@@ -505,7 +507,7 @@ final class SpinArmGateViewController: UIViewController, UITextFieldDelegate {
     }
 
     private func updateSuffixChipTitle() {
-        suffixChipBtn.setTitle("✓ Automatically uses 0 device slots (no -360 needed)", for: .normal)
+        suffixChipBtn.setTitle("✓ Your normal code works here (no -360 needed)", for: .normal)
         suffixChipBtn.setTitleColor(okGreen, for: .normal)
         suffixChipBtn.backgroundColor = okGreen.withAlphaComponent(0.14)
         suffixChipBtn.layer.borderColor = okGreen.withAlphaComponent(0.5).cgColor
@@ -625,7 +627,7 @@ final class SpinArmGateViewController: UIViewController, UITextFieldDelegate {
     @objc private func didTapDeactivate() {
         let ac = UIAlertController(
             title: "Deactivate 360 Arm Cam?",
-            message: "This removes the active code from this device so you can enter another code.",
+            message: "This removes the code from this phone and frees its device slot. You need internet for this.",
             preferredStyle: .alert
         )
         ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))

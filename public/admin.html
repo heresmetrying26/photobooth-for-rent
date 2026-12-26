@@ -2832,6 +2832,7 @@
       function appVerChip(d) {
         if (!d.app) return '';
         var v = d.app.ver || '', android = d.app.os === 'android', latest = android ? LATEST.android : LATEST.app;
+        if (d.app.only360) return v ? ' · v' + esc(v) : '';   // the 360 app has its own version numbers
         if (!v) return ' · <i title="No version reported yet: it appears after the app’s next check-in">version unknown</i>';
         // Android apps before 1.0.57 always reported 1.0.9, whatever they really were.
         if (android && v === '1.0.9') return ' · <b class="verold" title="This Android app is older than 1.0.57 and does not report its exact version">older app (before 1.0.57)</b>';
@@ -3192,7 +3193,7 @@
         el.classList.remove('open'); el.querySelector('.lic-detail').classList.add('hidden'); delete OPEN[code];
       }
 
-      function appCount(devs) { return devs.filter(function (d) { return d.app; }).length; }
+      function appCount(devs) { return devs.filter(function (d) { return d.app && !d.app.only360; }).length; }
       function detailHtml(l, parent, parentEnd) {
         var bonus = l.kind === 'bonus';
         var st = statusOf(l, NOW);
@@ -3306,6 +3307,7 @@
             var curMode = (d.mode === 'offline' || d.mode === 'online' || d.mode === 'both') ? d.mode : '';
             var effMode = curMode || codeDef;
             var lblText = d.label ? (' · <b>' + esc(d.label) + '</b>' + (d.app && d.app.name && d.app.name !== d.label ? ' (' + esc(d.app.name) + ')' : '')) : (d.app && d.app.name ? ' · ' + esc(d.app.name) : '');
+            if (d.app && d.app.model && String(d.app.name || '').indexOf(d.app.model) < 0) lblText += ' · ' + esc(d.app.model);
             var modeCtrl = isDeskApp
               ? '<select class="devmode-sel m-' + effMode + '" data-devmode-for="' + c + '" data-n="' + d.no + '" title="Set Offline / Online / Both for this specific device (overrides code default)">' +
                 '<option value=""' + (!curMode ? ' selected' : '') + '>Default (' + modeDesc + ')</option>' +
@@ -3314,7 +3316,10 @@
                 '<option value="both"' + (curMode === 'both' ? ' selected' : '') + '>Both</option>' +
                 '</select>'
               : '';
-            return '<span class="devchip"><b>Device ' + d.no + '</b>' + lblText + (d.kind ? ' · ' + esc(d.kind) : '') + appVerChip(d) + webDevChip(d) + (d.at ? ' · ' + new Date(d.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '') + (d.app && d.app.seen ? ' · checked in ' + new Date(d.app.seen).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '') + modeCtrl + '<button class="small" data-a="devlabel" data-n="' + d.no + '" data-c="' + c + '" title="Set a label so you can tell devices apart">' + (d.label ? 'Rename' : 'Label') + '</button><button class="small danger" data-a="rmdev" data-n="' + d.no + '" data-c="' + c + '" title="' + (d.app ? 'Deactivate this laptop (stops at its next check-in)' : 'Remove this device') + '">' + (d.app ? 'Deactivate' : 'Remove') + '</button></span>';
+            return '<span class="devchip"><b>Device ' + d.no + '</b>' + lblText + (d.kind ? ' · ' + esc(d.kind) : '') + appVerChip(d) + webDevChip(d) + (d.app && d.app.spin && !d.app.only360 ? ' · also 360 Arm Cam' + (d.app.spin.ver ? ' v' + esc(d.app.spin.ver) : '') : '') + (d.at ? ' · ' + new Date(d.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '') + (d.app && d.app.seen ? ' · checked in ' + new Date(d.app.seen).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '') + modeCtrl + '<button class="small" data-a="devlabel" data-n="' + d.no + '" data-c="' + c + '" title="Set a label so you can tell devices apart">' + (d.label ? 'Rename' : 'Label') + '</button><button class="small danger" data-a="rmdev" data-n="' + d.no + '" data-c="' + c + '" title="' + (d.app ? 'Deactivate this device (stops at its next check-in)' : 'Remove this device') + '">' + (d.app ? 'Deactivate' : 'Remove') + '</button></span>';
+          }).join('') + '</div>' : '') +
+          ((l.over360 || []).length ? '<div class="devlist">' + l.over360.map(function (o) {
+            return '<span class="devchip" title="Activated before the 360 app used a slot, and every slot was taken. It keeps working without a slot until you remove it."><b>360 phone, no slot</b>' + (o.name ? ' · ' + esc(o.name) : '') + (o.model && String(o.name || '').indexOf(o.model) < 0 ? ' · ' + esc(o.model) : '') + (o.ver ? ' · v' + esc(o.ver) : '') + (o.seen ? ' · checked in ' + new Date(o.seen).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '') + '<button class="small danger" data-a="rmover360" data-lid="' + esc(o.lid) + '" data-c="' + c + '" title="Stop the 360 app on this phone at its next check-in">Remove</button></span>';
           }).join('') + '</div>' : '') +
           '</div>' +
           (bonus ? '' : '<div class="themerow">Starting theme <select class="sel" data-theme-for="' + c + '">' + themeOptions(l.defaultTheme || '') + '</select>' +
@@ -3700,6 +3705,11 @@
             if (!confirm('Remove device ' + n + ' from ' + code + '? It is locked out within ~5 minutes, and a new device can then use the code.')) return;
             await api({ action: 'unbind', code: code, deviceNo: n });
             toast('Device ' + n + ' removed'); refresh(); return;
+          }
+          if (a === 'rmover360') {
+            if (!confirm('Remove this 360 phone from ' + code + '? The 360 app on it stops at its next check-in. To use it again it needs a free device slot.')) return;
+            await api({ action: 'unbind', code: code, over360: b.dataset.lid });
+            toast('360 phone removed'); refresh(); return;
           }
           if (a === 'devlimit') {
             var cur3 = (LIC[code] && LIC[code].maxDevices) || 1;

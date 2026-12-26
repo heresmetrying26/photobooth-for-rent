@@ -140,6 +140,17 @@ class AppLicence {
         return model.isEmpty ? "iPad" : String(model.prefix(60))
     }
 
+    /// The hardware id, e.g. "iPhone16,2". iOS only gives apps the name "iPhone"; the server turns this into "iPhone 15 Pro Max".
+    private func hardwareModel() -> String {
+        var sys = utsname()
+        uname(&sys)
+        var out = ""
+        for c in Mirror(reflecting: sys.machine).children {
+            if let v = c.value as? Int8, v > 0 { out.append(Character(UnicodeScalar(UInt8(v)))) }
+        }
+        return out
+    }
+
     // MARK: - Keychain Trial Device Persistence (survives uninstall/reinstall on iOS)
 
     private func readPriorTrialMid() -> String? {
@@ -443,6 +454,7 @@ class AppLicence {
             "code": c,
             "mid": midNow,
             "name": deviceName(),
+            "model": hardwareModel(),
             "os": "ios",
             "ver": appVersion(),
             "boothModes": true
@@ -515,12 +527,13 @@ class AppLicence {
             "mid": machineId()
         ]
         let featDict = readLicence(l)?["feat"] as? [String: Any]
-        let isSpin360Only = ((featDict?["spin360Only"] as? NSNumber)?.boolValue ?? false) || ((featDict?["rovingOnly"] as? NSNumber)?.boolValue ?? false)
+        let isCompanion = ((featDict?["spin360Only"] as? NSNumber)?.boolValue ?? false) || ((featDict?["rovingOnly"] as? NSNumber)?.boolValue ?? false)
+        let isSlotFree = isCompanion && ((featDict?["deviceNo"] as? NSNumber)?.intValue ?? 0) == 0
         postLicense(body: body, timeout: 15.0) { [weak self] res in
             guard let self = self else { return }
             guard let res = res else {
-                // Slot-free 360 licences don't occupy a device slot, so clearing locally offline is always safe.
-                if isSpin360Only {
+                // A licence without a device slot can be cleared offline. One with a slot (deviceNo) needs internet, or the slot would stay taken.
+                if isSlotFree {
                     self.clearLocal()
                     DispatchQueue.main.async { completion(true, nil) }
                 } else {
@@ -591,6 +604,7 @@ class AppLicence {
             "action": "checkin",
             "licence": l,
             "mid": machineId(),
+            "model": hardwareModel(),
             "ver": appVersion(),
             "boothModes": true
         ]

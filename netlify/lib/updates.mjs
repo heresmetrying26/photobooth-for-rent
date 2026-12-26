@@ -530,6 +530,34 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-26', title: 'Website: the separate 360 app now uses one device slot', for: ['website'],
+    items: [
+      '📱 A phone you activate in the 360 Arm Cam app now counts as one of your devices. You can see it, with its model, in My Account.',
+      '✅ Already using the 360 app? It keeps working and you do not need to enter your code again.',
+      '🔁 A phone or tablet that runs both the booth app and the 360 app uses only one slot.',
+      '💻 Pair to Laptop 360 Desk still needs no code and no slot.'
+    ]
+  },
+  {
+    date: '2026-12-26', title: '360 Arm Cam 1.0.22 for Android: see which device number your phone is', for: ['android'],
+    items: [
+      '📱 The 360 app now uses one device slot on your code. The status card shows your phone\u2019s device number.',
+      '✅ Install it over your current 360 app. You do not need to enter your code again.',
+      '🌐 Changing phones? Tap Switch or Deactivate Code on the old phone while it has internet, so its slot is free for the new one.',
+      '🧪 This has not been tried on a real phone yet. Please open the app once before your next event.'
+    ]
+  },
+  {
+    date: '2026-12-26', title: '360 Arm Cam 1.0.19 for iPhone and iPad: your exact model shows in My Account', for: ['ipad'],
+    items: [
+      '📱 The 360 app now uses one device slot on your code. My Account shows the exact model, for example iPhone 15 Pro Max, so you can tell your phones apart.',
+      '✅ You do not need to enter your code again.',
+      '🌐 Changing phones? Tap Switch or Deactivate Code on the old phone while it has internet, so its slot is free for the new one.',
+      '🧪 This has not been tried on a real iPhone yet. Please open the app once before your next event.',
+      '📲 To get it, install it over your current 360 Arm Cam with Sideloadly and the same Apple ID.'
+    ]
+  },
+  {
     date: '2026-12-26', title: 'Laptop app 1.1.206: guests join the booth Wi-Fi first, then scan their photo', for: ['app'], app: '1.1.206',
     items: [
       '📶 New for Offline Mode: help guests join the booth Wi-Fi before they scan. In Setup, Session, Result & QR, open QR, timer & sharing and tick Show Join the booth Wi-Fi first. The Wi-Fi QR, name and password show on top as step 1, and the photo QR is step 2.',

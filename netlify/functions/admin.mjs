@@ -11,7 +11,7 @@ import { cleanEventName, cleanDeviceLabel, sendMail, codeEmail, upgradeEmail, PL
 import { printerDiagStore, camDiagStore } from '../lib/core.mjs';
 import { replaceLifetimeCode } from '../lib/replace.mjs';
 import { buildBackup, backupName, runDriveBackup } from '../lib/backup.mjs';
-import { licenceFor, activateOn, saveMap, dropMap, licenceReady, MID_RE, DEVICE_MODES, effectiveCodeMode, effectiveDeviceMode, spin360ModeOf, readTrialDevice, clearTrialDevice } from '../lib/license.mjs';
+import { licenceFor, activateOn, saveMap, dropMap, licenceReady, MID_RE, DEVICE_MODES, effectiveCodeMode, effectiveDeviceMode, spin360ModeOf, over360Of, setOver360, readTrialDevice, clearTrialDevice } from '../lib/license.mjs';
 import { ALL_PLANS, fulfillPlanPayment, getPlanDeliverables } from '../lib/plans.mjs';
 import {
   PHOEBE_GREETING,
@@ -637,7 +637,18 @@ export default safe(async (req, context) => {
       const { key, rec } = await getRec();
       if (!rec || rec.status !== 'active') return json({ error: 'Only an active code can be moved to a new device.' }, 400);
       const no = b.deviceNo == null ? null : Number(b.deviceNo);
-      for (const d of devicesOf(rec)) if (d.app && (no == null || d.no === no)) await dropMap(d.app.lid);   // offline app: cancelled at its next check-in
+      if (b.over360) {                           // a 360 phone that works without a slot (rec.over360): it stops at its next check-in
+        if (!over360Of(rec).some((o) => o.lid === b.over360)) return json({ error: 'That phone is not on this code any more.' }, 404);
+        await dropMap(b.over360);
+        setOver360(rec, over360Of(rec).filter((o) => o.lid !== b.over360));
+        await putLicense(store, key, rec);
+        return json({ ok: true });
+      }
+      for (const d of devicesOf(rec)) if (d.app && (no == null || d.no === no)) {   // offline app: cancelled at its next check-in
+        await dropMap(d.app.lid);
+        if (d.app.spin) await dropMap(d.app.spin.lid);
+      }
+      if (no == null) { for (const o of over360Of(rec)) await dropMap(o.lid); setOver360(rec, []); }
       setDevices(rec, no == null ? [] : devicesOf(rec).filter((d) => d.no !== no));
       await putLicense(store, key, rec);
       return json({ ok: true });

@@ -502,12 +502,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       var dv = data.devices || { used: 0, max: 1, list: [] };
       $('devSub').innerHTML = '<b style="color:var(--ink)">' + dv.used + ' of ' + dv.max + '</b> device' + (dv.max === 1 ? '' : 's') + ' in use. Changed tablets or phones? Remove the old one here, then enter your code on the new device.';
       $('devList').innerHTML = (dv.list || []).map(function(d){
-        var modeTag = d.isApp
+        var modeTag = d.isApp && !d.only360
           ? (d.appMode === 'both' ? ' <span class="mini" style="background:#e4f5f1;color:#125247">Online + Offline</span>'
             : d.appMode === 'online' ? ' <span class="mini" style="background:#e8f1fc;color:#1a4780">Online</span>'
             : ' <span class="mini" style="background:#f1ece3;color:#524b50">Offline</span>')
           : '';
-        return '<div class="vb"><p><b>Device ' + d.no + (d.label ? ' · ' + esc(d.label) : '') + (d.kind ? ' · ' + esc(d.kind) : '') + '</b>' + modeTag + (d.me ? ' <span class="mini" style="background:var(--ok-bg);color:#174F46">This device</span>' : '') +
+        return '<div class="vb"><p><b>Device ' + d.no + (d.label ? ' · ' + esc(d.label) : '') + (d.model && String(d.label || '').indexOf(d.model) < 0 ? ' · ' + esc(d.model) : '') + (d.kind ? ' · ' + esc(d.kind) : '') + (d.also360 ? ' + 360 Arm Cam' : '') + '</b>' + modeTag + (d.me ? ' <span class="mini" style="background:var(--ok-bg);color:#174F46">This device</span>' : '') +
           '<br><small>Added ' + esc(fmt(d.at)) + (d.seen ? ' · last used ' + esc(ago(d.seen)) : '') + '</small></p>' +
           '<span style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn" type="button" data-rendev="' + d.no + '">' + (d.label ? 'Rename' : 'Label') + '</button><button class="btn" type="button" data-rmdev="' + d.no + '">Remove</button></span></div>';
       }).join('') || '<p class="sub" style="margin-top:8px">No devices yet. Enter your code in the booth on each tablet or computer you use.</p>';

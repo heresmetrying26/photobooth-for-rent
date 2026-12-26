@@ -148,9 +148,10 @@ export function licenceFor(key, rec, dev, now, final) {
   });
 }
 
-// ---------- standalone 360 Arm Cam companion (-360 slot-free suffix) ----------
-// Adding "-360" to a rental or lifetime code activates the standalone 360 Arm Cam app
-// (iOS / Android) without occupying any booth device slot on the code's account.
+// ---------- standalone 360 Arm Cam licence ----------
+// The standalone 360 Arm Cam app (iOS / Android) asks for the customer's normal code ("-360" at the end is still
+// accepted) and takes one of the code's device slots: see take360Slot. deviceNo is that device's number. It is 0 only on a
+// phone that was activated when the app used no slot and found none free (rec.over360).
 // Only accepted when the standalone 360 Arm Cam app sends spin360Companion: true and the
 // parent code has extras.spin360 enabled. Regular booth apps reject spin360Only licences.
 export function parseSpin360Code(raw) {
@@ -165,7 +166,7 @@ export function parseSpin360Code(raw) {
   return { isSpin360Suffix: false, baseCode: s };
 }
 
-export function spin360CompanionLicence(key, rec, { lid, mid, name, os, ver }, now, final) {
+export function spin360CompanionLicence(key, rec, { lid, mid, name, os, ver, deviceNo }, now, final) {
   const clean = (v, n) => String(v || '').replace(/[<>"\u0000-\u001f]/g, '').trim().slice(0, n);
   const osKey = os === 'mac' ? 'mac' : os === 'android' ? 'android' : os === 'ios' ? 'ios' : 'win';
   const isFinal = !!final && !!rec.lifetime;
@@ -179,7 +180,7 @@ export function spin360CompanionLicence(key, rec, { lid, mid, name, os, ver }, n
     extras: { vintage: false, roving: false, flipbook: false, video: false, spin360: true },
     folderKey: rec.lifetime ? null : ((rec.folderName || rec.label || '').trim() || null),
     folderPrefix: rec.lifetime ? ((rec.folderName || rec.label || rec.code || '').trim() || null) : null,
-    deviceNo: 0,
+    deviceNo: deviceNo || 0,
     multiDevice: false,
     pinResetAt: rec.pinResetAt || 0,
     appMode: 'offline',
@@ -362,10 +363,89 @@ export async function dropMap(lid) { try { await meta().delete(mapKey(lid)); } c
 
 export const appDevice = (rec, pred) => devicesOf(rec).find((d) => d.app && pred(d.app));
 
+// ---------- the 360 phone's device slot ----------
+// One phone is one device, whatever is installed on it: the booth app and the 360 app on one phone share a slot.
+//   dev.app.spin    = { lid, at, ver, seen }  the 360 app runs on this device (lid = its own activation id)
+//   dev.app.only360 = true                    the 360 app is the only one: a booth licence is not valid for this device
+//   rec.over360     = [{ lid, mid, name, model, os, ver, at, seen }]  phones from before the 360 app used a slot, when all
+//                     slots were taken. They keep working, without a slot, until they are deactivated or removed.
+export const KIND_360 = '360 Arm Cam';
+export const is360Only = (d) => !!(d && d.app && d.app.only360);
+export const boothDevice = (rec, lid, mid) => appDevice(rec, (a) => a.lid === lid && a.mid === mid && !a.only360);
+export const spin360Device = (rec, lid, mid) => appDevice(rec, (a) => a.mid === mid && !!a.spin && a.spin.lid === lid);
+export const over360Of = (rec) => (rec && Array.isArray(rec.over360) ? rec.over360 : []);
+export const setOver360 = (rec, list) => { if (list.length) rec.over360 = list; else delete rec.over360; };
+const cleanText = (v, n) => String(v || '').replace(/[<>"\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+
+// The name people know for an iPhone / iPad, from the hardware id the app sends (utsname.machine, e.g. "iPhone16,2").
+// iOS only tells an app "iPhone", so without this Admin could not tell two phones apart.
+// A model that is not listed is shown as its id: add it here, no app update is needed.
+const IPHONES = {
+  '8,1': '6s', '8,2': '6s Plus', '8,4': 'SE (1st gen)',
+  '9,1': '7', '9,3': '7', '9,2': '7 Plus', '9,4': '7 Plus',
+  '10,1': '8', '10,4': '8', '10,2': '8 Plus', '10,5': '8 Plus', '10,3': 'X', '10,6': 'X',
+  '11,2': 'XS', '11,4': 'XS Max', '11,6': 'XS Max', '11,8': 'XR',
+  '12,1': '11', '12,3': '11 Pro', '12,5': '11 Pro Max', '12,8': 'SE (2nd gen)',
+  '13,1': '12 mini', '13,2': '12', '13,3': '12 Pro', '13,4': '12 Pro Max',
+  '14,4': '13 mini', '14,5': '13', '14,2': '13 Pro', '14,3': '13 Pro Max', '14,6': 'SE (3rd gen)',
+  '14,7': '14', '14,8': '14 Plus', '15,2': '14 Pro', '15,3': '14 Pro Max',
+  '15,4': '15', '15,5': '15 Plus', '16,1': '15 Pro', '16,2': '15 Pro Max',
+  '17,3': '16', '17,4': '16 Plus', '17,1': '16 Pro', '17,2': '16 Pro Max', '17,5': '16e',
+  '18,3': '17', '18,1': '17 Pro', '18,2': '17 Pro Max', '18,4': 'Air'
+};
+const APPLE_ID = /^(iPhone|iPad|iPod)\d{1,2},\d{1,2}$/;
+export function appleModelName(id) {
+  const s = String(id || '').trim();
+  if (!APPLE_ID.test(s)) return '';
+  const known = s.startsWith('iPhone') ? IPHONES[s.slice(6)] : '';
+  return known ? 'iPhone ' + known : s.replace(/^(iPhone|iPad|iPod)/, '$1 ($1') + ')';
+}
+
+// What the phone is: { name, model }. An iPhone sends its hardware id (from the app version that has it); an Android phone
+// puts brand + model in its name, after the name shown in its settings ("Galaxy S23 - Samsung SM-S918B").
+export function phoneOf({ name, model, os }) {
+  const n = cleanText(name, 60);
+  const m = os === 'android' ? cleanText(model, 60) || n.split(' - ').pop().trim() : appleModelName(model);
+  return { name: m && (!n || /^(iphone|ipad|ipod touch)$/i.test(n)) ? m : n, model: m };
+}
+
+// true when this 360 licence was given a device slot and that device is no longer on the code.
+export const lost360Slot = (rec, lp, mid) => !!(lp.feat && lp.feat.deviceNo > 0) && !spin360Device(rec, lp.lid, mid);
+
+// Gives the 360 app on this phone a device slot (or refreshes the one it has). Returns { dev } or { error, status }.
+// The caller saves rec.
+export function take360Slot(rec, { lid, mid, name, os, ver, model }, now) {
+  const osKey = os === 'android' ? 'android' : 'ios';
+  const ph = phoneOf({ name, model, os: osKey });
+  const v = cleanText(ver, 20);
+  let dev = appDevice(rec, (a) => a.mid === mid);
+  if (dev) {
+    const had = dev.app.spin;
+    dev.app.spin = { lid: (had && had.lid) || lid || randomBytes(10).toString('hex'), at: (had && had.at) || now, ver: v, seen: now };
+  } else {
+    const devs = devicesOf(rec);
+    const max = maxDevicesOf(rec);
+    if (devs.length >= max) {
+      return { status: 403, error: 'The 360 phone uses one device slot, and ' + (max === 1 ? 'the 1 slot' : 'all ' + max + ' slots') + ' on this code ' + (max === 1 ? 'is' : 'are') + ' in use. Remove a device in My Account or ask us to add one, then activate again. You can also tap \u201cPair to Laptop 360 Desk\u201d, which needs no slot.' };
+    }
+    const id = lid || randomBytes(10).toString('hex');
+    addDevice(rec, 'app:' + id, now, KIND_360);
+    dev = devicesOf(rec)[devicesOf(rec).length - 1];
+    dev.app = { lid: id, mid, os: osKey, only360: true, spin: { lid: id, at: now, ver: v, seen: now } };
+  }
+  if (dev.app.only360) {
+    dev.seen = now;
+    dev.app = { ...dev.app, name: ph.name || dev.app.name || '', os: osKey, ver: v, seen: now };
+  }
+  if (ph.model) dev.app.model = ph.model;
+  setOver360(rec, over360Of(rec).filter((o) => o.mid !== mid));
+  return { dev };
+}
+
 // Verifies a Desktop / App cloud request carrying { licence, mid }.
 // Returns null when no Desktop licence was provided (caller falls back to web token auth).
 // allowSpin360: this service also takes the 360 camera's videos (Online mode of the 360, see spin360ModeOf). It then accepts the
-// slot-free 360 Arm Cam licence, and a booth licence whose request says spin360: true, whatever the booth's own mode is.
+// 360 Arm Cam licence, and a booth licence whose request says spin360: true, whatever the booth's own mode is.
 // Only the upload ticket and the guest's own page pass it; every other service keeps refusing the 360 Arm Cam licence.
 export async function verifyDesktopAppAuth(b, { requireOnline = false, allowSpin360 = false } = {}) {
   if (!(b && b.licence && b.mid && process.env.PB_LICENSE_KEY)) return null;
@@ -377,7 +457,7 @@ export async function verifyDesktopAppAuth(b, { requireOnline = false, allowSpin
   }
   const map = await readMap(lp.lid);
   const rec = map ? await licenses().get(map.key, { type: 'json' }) : null;
-  const dev = rec && appDevice(rec, (a) => a.lid === lp.lid && a.mid === mid);
+  const dev = rec && boothDevice(rec, lp.lid, mid);
   if (!rec || !dev) return { ok: false, status: 401, error: 'locked', reason: 'device-removed' };
   if (rec.status === 'revoked') return { ok: false, status: 401, error: 'locked', reason: 'revoked' };
   if (rec.status !== 'active' || rec.expiresAt <= Date.now()) return { ok: false, status: 401, error: 'locked', reason: 'expired' };
@@ -416,12 +496,12 @@ function spin360Refusal(rec) {
   return null;
 }
 
-// The 360 Arm Cam licence has no device on the code (it uses 0 slots), so only the code itself decides: it must be running, have
-// the 360 add-on, and Admin must not have set its 360 mode to Offline. Same shape as verifyDesktopAppAuth.
+// The 360 Arm Cam licence: the code must be running, have the 360 add-on, and Admin must not have set its 360 mode to Offline.
+// A phone that has a device slot must still be on the code. Same shape as verifyDesktopAppAuth.
 async function verifySpin360Online(lp, mid) {
   const map = await readMap(lp.lid);
   const rec = map && map.mid === mid ? await licenses().get(map.key, { type: 'json' }) : null;
-  if (!rec) return { ok: false, status: 401, error: 'locked', reason: 'device-removed' };
+  if (!rec || lost360Slot(rec, lp, mid)) return { ok: false, status: 401, error: 'locked', reason: 'device-removed' };
   if (rec.status === 'revoked') return { ok: false, status: 401, error: 'locked', reason: 'revoked' };
   if (rec.status !== 'active' || rec.expiresAt <= Date.now()) return { ok: false, status: 401, error: 'locked', reason: 'expired' };
   const no360 = spin360Refusal(rec);
@@ -446,6 +526,7 @@ export function activateOn(rec, { mid, name, os, ver, label }, now) {
   let dev = appDevice(rec, (a) => a.mid === mid);
   if (dev) {
     dev.app = { ...dev.app, name: clean(name, 60) || dev.app.name, os: osKey, ver: clean(ver, 20), seen: now };
+    delete dev.app.only360;                       // the phone had the 360 app only: the booth joins it on the same slot
     dev.kind = APP_KINDS[osKey];
     if (cleanLbl) dev.label = cleanLbl;
     setDevices(rec, devicesOf(rec).map((d) => (d.id === dev.id ? dev : d)));

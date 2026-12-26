@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { safe, json, checkLicense, verifyToken, licenses, setupsStore, cleanEventName, setupKeyFor as keyFor, extrasOf, devicesOf, cleanDeviceLabel } from '../lib/core.mjs';
 import { cleanLinks, peersOf, setPeers, pickSetup } from '../lib/device-sync.mjs';
 import { mergeProfiles, mergeThemes, mergeFrames, mergeFrameOrder, mergeEditPresets, cleanSpinLook, mergeSpinPresets, mergeSpinActiveLook, mergeEventIndex, cleanEventIndex } from '../lib/profiles-merge.mjs';
-import { readLicence, readMap, appDevice } from '../lib/license.mjs';
+import { readLicence, readMap, boothDevice, lost360Slot, is360Only } from '../lib/license.mjs';
 
 // Saves and loads the booth's Setup (layout, theme, backdrop, event name,
 // fonts, timers, filters...) on the server, so it survives refreshes, restarts
@@ -79,13 +79,13 @@ export default safe(async (req) => {
     const map = await readMap(lp.lid);
     rec = map ? await licenses().get(map.key, { type: 'json' }) : null;
     if (lp.feat && lp.feat.spin360Only) {
-      if (!map || map.mid !== mid || !rec) return json({ error: 'locked', reason: 'device-removed' }, 401);
+      if (!map || map.mid !== mid || !rec || lost360Slot(rec, lp, mid)) return json({ error: 'locked', reason: 'device-removed' }, 401);
       if (rec.status === 'revoked') return json({ error: 'locked', reason: 'revoked' }, 401);
       if (rec.status !== 'active' || rec.expiresAt <= Date.now()) return json({ error: 'locked', reason: 'expired' }, 401);
       if (!extrasOf(rec).spin360) return json({ error: 'locked', reason: 'no-spin360' }, 403);
       isSpin360Only = true;
     } else {
-      const dev = rec && appDevice(rec, (a) => a.lid === lp.lid && a.mid === mid);
+      const dev = rec && boothDevice(rec, lp.lid, mid);
       if (!rec || !dev) return json({ error: 'locked', reason: 'device-removed' }, 401);
       if (rec.status === 'revoked') return json({ error: 'locked', reason: 'revoked' }, 401);
       if (rec.status !== 'active' || rec.expiresAt <= Date.now()) return json({ error: 'locked', reason: 'expired' }, 401);
@@ -399,7 +399,7 @@ export default safe(async (req) => {
       const booking = owner === codeKey ? null : await licenses().get(owner, { type: 'json' });
       const seen = new Set([deviceId]);
       const list = [...devicesOf(rec), ...(booking ? devicesOf(booking) : [])]
-        .filter((d) => d && d.id && !seen.has(d.id) && seen.add(d.id));
+        .filter((d) => d && d.id && !is360Only(d) && !seen.has(d.id) && seen.add(d.id));   // a 360 phone has no booth setup to share
       const others = await Promise.all(list.map(async (d) => {
         const [mark, latest] = await Promise.all([store.get(ownerId + '_ready_' + keyFor(d.id)), store.get(latestOf(d.id))]);
         // ref stands in for the device id, which the booth never needs to see.

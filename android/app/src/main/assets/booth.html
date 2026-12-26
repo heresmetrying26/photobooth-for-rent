@@ -55329,6 +55329,7 @@ async function encodeMp4(framesObj, opts) {
           try { j = await r.json(); } catch (e) { }
           const err = (r.status === 410 || r.status === 503) ? new HelperGone(j.error || 'camera lost') : new Error(j.error || ('Helper error ' + r.status));
           err.code = j.code || ''; err.helperMsg = j.error || '';
+          if (typeof j.charging === 'boolean') err.usbInfo = { charging: j.charging, seen: j.seen, access: j.access };   // iPad app: see usbLogOpenFail
           throw err;
         }
         async connect() {
@@ -55346,8 +55347,11 @@ async function encodeMp4(framesObj, opts) {
               meaning: sv === 'host' ? 'laptop only (fast)' : sv === 'both' ? 'laptop + SD card (fast)' : sv === 'card' ? 'SD card first, then copied (SLOW)' : '',
               sdBackupOn: pbSaveCardMode() === '1', sdBackupMode: pbSaveCardMode() === '1' ? 'on' : pbSaveCardMode() === '0' ? 'off' : 'auto',
               battery: i.battery != null && i.battery >= 0 ? i.battery + '%' : 'unknown',
-              olderCanon: !!i.olderCanon, note: String(i.note || '').slice(0, 160)
+              olderCanon: !!i.olderCanon, note: String(i.note || '').slice(0, 160),
+              ipadCharging: typeof i.charging === 'boolean' ? i.charging : undefined,   // true = the camera came through a hub
+              failsBefore: usbCam.openFail ? usbCam.openFail.n : undefined
             });
+            usbCam.openFail = null;
             if (i.battery != null && i.battery >= 0 && i.battery <= 25) usbLog('battery-low', { camera: this.name, battery: i.battery + '%', hint: 'Low battery can make the camera drop off USB. Charge it or use the AC adapter.' });
           } catch (e) { }
           // Live view brightness (Setup > Camera): tell the camera part what the operator chose, so live view is bright from the first picture.
@@ -55546,6 +55550,20 @@ async function encodeMp4(framesObj, opts) {
             cameraSelect.value = USB_CAM_ID;
             if (await initCamera(USB_CAM_ID)) showToast((usbCam.name || 'Camera') + ' connected.', 4000);
           } catch (e) { console.warn('USB camera plugged in:', e); }
+        });
+      }
+      // Why the camera did not connect, for the diagnostics log. The booth retries every few seconds and the log keeps only the newest
+      // lines, so the same reason is written once, then every 20th time.
+      function usbLogOpenFail(err) {
+        const u = (err && err.usbInfo) || {};
+        const code = String(err && (err.code || err.name) || '');
+        const key = JSON.stringify([code, u.charging, u.seen, u.access]);
+        if (!usbCam.openFail || usbCam.openFail.key !== key) usbCam.openFail = { key: key, n: 0 };
+        const n = ++usbCam.openFail.n;
+        if (n !== 1 && n % 20) return;
+        usbLog('open-fail', {
+          code: code, tries: n, ipadCharging: u.charging, seen: u.seen, access: u.access,
+          error: String(err && (err.helperMsg || err.message) || err).slice(0, 110)
         });
       }
       // A crash inside the library (anything but a plain Error) leaves that copy
@@ -56877,6 +56895,7 @@ async function encodeMp4(framesObj, opts) {
         } catch (err) {
           console.error('USB camera failed:', err);
           const isHelperErr = usbIsHelper() || (err && (err instanceof HelperGone || !!err.helperMsg));
+          if (isHelperErr) { try { usbLogOpenFail(err); } catch (e) { } }
           if (usbIsCritical(err)) usbCam.camera = null;
           // Mac: the camera is held by macOS or another app. Let go of it (the app, or the Helper in Chrome) and try once more by itself.
           if (!isHelperErr && !retried && usbBusyError(err) && usbCanFree()) {

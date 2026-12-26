@@ -13,7 +13,7 @@ const SRC = readFileSync(join(ROOT, 'protected', 'src', 'booth.src.html'), 'utf8
 const cut = (from, to) => { const a = SRC.indexOf(from), b = SRC.indexOf(to, a); assert.ok(a >= 0 && b > a, 'found ' + from); return SRC.slice(a, b); };
 
 // ---------------- 1. outbox ----------------
-const code = 'var outboxBusy = {};\n' + cut('async function queueUpload(', 'async function queuedItems(');
+const code = 'var outboxBusy = {};\n' + cut('var UP_LIVE = 0', '// The file name the next finished print will get.') + cut('async function queueUpload(', 'async function queuedItems(');
 function world({ uploads, online = true, dbBroken = false }) {
   const store = new Map(), log = { uploads: 0, timers: [], refresh: 0, busyDuring: [] };
   const sb = {
@@ -65,7 +65,7 @@ const blob = { size: 5 };
   await assert.rejects(() => w.sb.uploadViaOutbox(blob, '3_gif.gif', dest, 3), (e) => e.queued === true);
   assert.equal(w.log.uploads, 3, 'tried three times');
   assert.equal(w.store.size, 1, 'GIF kept on the device');
-  assert.ok(w.log.timers.includes(15000), 'the queue is scheduled to retry');
+  assert.ok(w.log.timers.includes(5000), 'the queue is scheduled to retry');
   assert.equal(w.log.refresh, 1, 'the waiting-to-upload note is shown');
 }
 { // offline: no pointless attempts, kept
@@ -90,10 +90,10 @@ console.log('  OK solo shots / GIFs are kept on the device first, retried, and n
 const gifBlock = cut("var gifResult = null, gifKept = false;", "if (isBoth) {");
 assert.ok(/uploadViaOutbox\(blob, gifFilename, dest, 3\)/.test(gifBlock), 'GIF goes through the outbox');
 assert.ok(/gifKept/.test(SRC) && /Your GIF is saved on this booth and uploads by itself/.test(SRC), 'guest sees a calm message, not "failed"');
-assert.ok(/await uploadViaOutbox\(blob, soloFilename, dest, 2\)/.test(SRC), 'solo shots go through the outbox');
+assert.ok(/uploadViaOutbox\(upBlob \|\| blob, soloFilename, dest, 2, go\)/.test(SRC), 'solo shots go through the outbox');
 assert.ok(/if \(outboxBusy\[it\.id\]\) continue;/.test(SRC), 'the background queue skips files being uploaded right now');
 // QR must not wait for the solos / GIF: the print's upload is awaited first, the solo job only registers.
-assert.ok(/saveSoloPhotosAsync\(soloSessionNum, soloSourceShots, \{ lazySource: true, waitFor: saveP/.test(SRC), 'solos still start only after the print upload');
+assert.ok(/saveSoloPhotosAsync\(soloSessionNum, soloSourceShots, \{ lazySource: true, waitFor: LOCALSHARE \? saveP : Promise\.race\(\[saveP, printKeptP\]\)/.test(SRC), 'solos start once the print is kept on the device; the upload lane sends them after it');
 console.log('  OK call sites use the outbox; the QR still comes from the print upload alone');
 
 // ---------------- 2. private galleries ----------------

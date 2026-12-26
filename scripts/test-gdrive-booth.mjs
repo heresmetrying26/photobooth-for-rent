@@ -276,7 +276,7 @@ const blob = (n = 1000, type = 'image/jpeg') => new Blob([new Uint8Array(n)], { 
 
 // ---- how the upload code calls it ----
 for (const [label, html] of [['source', srcHtml], ['built page', builtHtml]]) {
-  const u = html.indexOf('async function uploadToDrive(blob, filename, dest)');
+  const u = html.indexOf('async function uploadToDriveNow(blob, filename, dest, job, how)');
   const body = html.slice(u, u + 6000);
   const hook = /if \(!LOCALSHARE && !subfolder && !isPhotoman && blob\) \{ try \{ if \(gdv\.connected && !gdv\.lost\) gdvMirror\(blob, filename, folderKey\); \} catch \(e\) \{ \} \}/.exec(body);
   check(label + ': the copy is started before our own upload, never awaited, and skipped for Bonus, desk and offline', !!hook && !/await gdvMirror/.test(body) && body.indexOf('gdvMirror') < body.indexOf('const base64Data = await blobToBase64'));

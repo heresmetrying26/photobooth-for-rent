@@ -1581,8 +1581,8 @@
         };
         if (/^a7\s?iii$/i.test(model)) return {
           title: 'Sony A7 III (ILCE-7M3)', route: 'USB PC Remote — no HDMI card', tone: 'usb',
-          description: 'For wired control, set USB Connection to PC Remote before connecting.',
-          requirements: ['Set USB Connection to PC Remote, under MENU → Setup → USB.', 'Use a photo mode and save as JPEG, not RAW only.', 'Close Imaging Edge and any other app that uses the camera.']
+          description: 'For wired control, turn off smartphone control and set USB Connection to PC Remote before connecting.',
+          requirements: ['Before plugging in: MENU → Network → Ctrl w/ Smartphone → Ctrl w/ Smartphone → Off.', 'Then set MENU → Setup → USB Connection → PC Remote.', 'Use a photo mode and save as JPEG, not RAW only.', 'Close Imaging Edge and any other app that uses the camera.', 'Now connect a USB data cable directly to the computer, using the USB-C or the Micro-USB port, not both. If it was already plugged in, unplug it and plug it in again.', 'In the booth, open Setup → Camera and pick the camera in the list. It can show as DSLR / Mirrorless camera (USB Helper).']
         };
         if (series.includes('external transfer')) return {
           title: 'Sony ' + model, route: 'USB photo transfer · HDMI optional for live view', tone: 'limited',

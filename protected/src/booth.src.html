@@ -783,7 +783,7 @@
     }
 
     /* The apps give guests a Wi-Fi sign (Share & start), not the old All photos sign: that QR is on the booth screen. */
-    html.pb-desktop #qrSignBtn,
+    html.pb-desktop #qrSignTools,
     html.pb-desktop #driveFolderSignHint {
       display: none !important;
     }
@@ -24621,6 +24621,136 @@
       background: #1C1A1E;
     }
 
+    /* ---- Printable table signs: "Logo on the sign" and the preview (ui/table-sign.js) ---- */
+    .sign-tools {
+      margin-top: 12px;
+    }
+
+    .sign-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .sign-logo .sign-lbl {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .sign-logo .chip {
+      min-height: 40px;
+      padding: 6px 14px;
+      font-size: 13.5px;
+    }
+
+    .sign-own {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sign-own[hidden],
+    .sign-own img[hidden],
+    .sign-peek[hidden] {
+      display: none;
+    }
+
+    /* Grey behind the small picture, so a white logo shows too */
+    .sign-own img {
+      width: 62px;
+      height: 40px;
+      padding: 4px;
+      object-fit: contain;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #B9B3AD;
+    }
+
+    .sign-own .sign-change {
+      min-height: 40px;
+      padding: 0 12px;
+      margin: 0;
+      width: auto;
+      font-size: 13px;
+    }
+
+    .sign-tools .desk-row {
+      justify-content: center;
+      margin-top: 10px;
+    }
+
+    .sign-tools .desk-row .action-btn {
+      width: auto;
+      margin: 0;
+      padding: 9px 16px;
+    }
+
+    #deskWifiQrImg,
+    html:not(.pb-desktop) #driveFolderQrImg {
+      cursor: zoom-in;
+    }
+
+    .sign-peek {
+      position: fixed;
+      z-index: 260;
+      padding: 8px;
+      border-radius: 14px;
+      background: #fff;
+      border: 1px solid var(--line);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, .32);
+      pointer-events: none;
+    }
+
+    .sign-peek img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border-radius: 8px;
+    }
+
+    .sign-pv-card {
+      width: min(480px, 100%);
+      max-height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sign-pv-img {
+      flex: 0 1 auto;
+      min-height: 0;
+      display: flex;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    .sign-pv-img img {
+      display: block;
+      width: auto;
+      height: auto;
+      max-width: 100%;
+      max-height: min(64vh, 620px);
+      aspect-ratio: 1748 / 2480;
+      object-fit: contain;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #F5F1EA;
+    }
+
+    .sign-pv-card .desk-row {
+      justify-content: center;
+      margin-top: 14px;
+    }
+
+    .sign-pv-card .desk-row .action-btn {
+      flex: 1 1 130px;
+      width: auto;
+      margin: 0;
+    }
+
     /* ---- Your logo on the guest screen (Setup 5) ---- */
     .brand-row {
       display: flex;
@@ -34842,8 +34972,18 @@
               <a id="driveFolderAll" class="web-only" href="/lifetime/?booth=1" target="_blank" rel="noopener"
                 style="display:none;">All my events ↗</a>
             </div>
-            <button type="button" class="action-btn" id="qrSignBtn"
-              style="width:auto; margin:10px auto 0; padding:9px 16px;">Download QR sign</button>
+            <div class="sign-tools" id="qrSignTools">
+              <div class="sign-logo" role="group" aria-label="Logo on the sign">
+                <span class="sign-lbl">Logo on the sign</span>
+                <button type="button" class="chip active" data-sign-logo="none" aria-pressed="true">No logo</button>
+                <button type="button" class="chip" data-sign-logo="own" aria-pressed="false">My logo</button>
+                <span class="sign-own" hidden><img alt="Your logo" hidden><button type="button" class="action-btn sign-change">Change</button></span>
+              </div>
+              <div class="desk-row">
+                <button type="button" class="action-btn" id="qrSignPvBtn">Preview sign</button>
+                <button type="button" class="action-btn" id="qrSignBtn">Download QR sign</button>
+              </div>
+            </div>
             <p class="panel-hint" id="driveFolderSignHint" style="margin-top:8px;">Print and place beside the booth. Offline photos sync to this gallery once back online.</p>
           </div>
           <p class="panel-hint" id="driveFolderHelp"></p>
@@ -34917,7 +35057,7 @@
               <ol>
                 <li><b>Windows laptop / Android tablet:</b> Switch ON <b>&ldquo;Make this laptop / tablet the booth Wi-Fi&rdquo;</b> below (and tick <b>&ldquo;Turn it on whenever the app opens&rdquo;</b>). Wait until it shows <b>&ldquo;The booth Wi-Fi is on &#10003;&rdquo;</b> and <b>Guests&rsquo; phones</b> above shows an address with <b>&#10003;</b>.</li>
                 <li><b>iPad, Mac, or pocket router / phone hotspot:</b> Connect this device to your offline pocket Wi-Fi router or spare phone hotspot (no SIM/data needed), then enter its <b>Wi-Fi name &amp; password</b> below (or click <b>Use current Wi-Fi</b> on laptop) so the Join QR appears.</li>
-                <li>Click <b>Download WIFI QR Sign</b> to print a table sign for guests &mdash; or tap the <b>Wi-Fi</b> button in the bottom dock anytime during the event.</li>
+                <li>Click <b>Download WIFI QR Sign</b> to print a table sign for guests (<b>Preview sign</b> shows it first, and <b>My logo</b> puts your own logo on it) &mdash; or tap the <b>Wi-Fi</b> button in the bottom dock anytime during the event.</li>
               </ol>
               <p class="tb-g-head">2. Guests connect to Booth Wi-Fi BEFORE scanning</p>
               <ol>
@@ -34982,8 +35122,18 @@
             <div id="deskWifiQrBox" style="display:none; margin-top:12px; text-align:center;">
               <img id="deskWifiQrImg" class="qr-img" style="width:140px;height:140px;" alt="Wi-Fi QR code">
               <p class="qr-caption" id="deskWifiQrCap"></p>
-              <button type="button" class="action-btn" id="wifiSignBtn"
-                style="width:auto; margin:10px auto 0; padding:9px 16px;">Download WIFI QR Sign</button>
+              <div class="sign-tools">
+                <div class="sign-logo" role="group" aria-label="Logo on the sign">
+                  <span class="sign-lbl">Logo on the sign</span>
+                  <button type="button" class="chip active" data-sign-logo="none" aria-pressed="true">No logo</button>
+                  <button type="button" class="chip" data-sign-logo="own" aria-pressed="false">My logo</button>
+                  <span class="sign-own" hidden><img alt="Your logo" hidden><button type="button" class="action-btn sign-change">Change</button></span>
+                </div>
+                <div class="desk-row">
+                  <button type="button" class="action-btn" id="wifiSignPvBtn">Preview sign</button>
+                  <button type="button" class="action-btn" id="wifiSignBtn">Download WIFI QR Sign</button>
+                </div>
+              </div>
             </div>
             </div>
             <details class="setup-tools-drawer" id="deskLicDrawer" style="margin-top:12px;">
@@ -39335,6 +39485,24 @@
       aria-hidden="true">
       <use href="#i-lock" />
     </svg></button>
+  <input type="file" id="signLogoFile" accept="image/*" aria-label="Your logo for the sign">
+  <div class="sign-peek" id="signPeek" hidden aria-hidden="true"><img alt=""></div>
+  <div class="pin-modal" id="signPvModal" hidden>
+    <div class="pin-card sign-pv-card" role="dialog" aria-modal="true" aria-labelledby="signPvTitle">
+      <p class="pin-title" id="signPvTitle">Your sign</p>
+      <div class="sign-pv-img"><img id="signPvImg" alt="The sign as it will be downloaded"></div>
+      <div class="sign-logo" role="group" aria-label="Logo on the sign">
+        <span class="sign-lbl">Logo on the sign</span>
+        <button type="button" class="chip active" data-sign-logo="none" aria-pressed="true">No logo</button>
+        <button type="button" class="chip" data-sign-logo="own" aria-pressed="false">My logo</button>
+        <span class="sign-own" hidden><img alt="Your logo" hidden><button type="button" class="action-btn sign-change">Change</button></span>
+      </div>
+      <div class="desk-row">
+        <button type="button" class="action-btn" id="signPvClose">Close</button>
+        <button type="button" class="action-btn primary" id="signPvSave">Download sign</button>
+      </div>
+    </div>
+  </div>
   <div class="pin-modal" id="hitiPaperModal" hidden>
     <div class="pin-card" role="dialog" aria-label="HiTi printers now print like DSLRBooth" style="max-width:460px;text-align:left;">
       <p class="pin-title" style="text-align:left;">HiTi printers now print like DSLRBooth</p>
@@ -45723,7 +45891,7 @@
         if (typeof refreshSetupNav === 'function') refreshSetupNav();
         driveFolderQrImg.style.display = url && !gvPrivate() ? '' : 'none';
         if (url) driveFolderQrImg.src = qrImageUrl(url);
-        document.getElementById('qrSignBtn').style.display = url && !gvPrivate() ? '' : 'none';
+        document.getElementById('qrSignTools').style.display = url && !gvPrivate() ? '' : 'none';
         if (gvPrivate()) document.getElementById('driveFolderQrCaption').textContent = 'Guests see only their own photos. This link is for you.';
         driveFolderQrPreview.style.display = 'block';
       }
@@ -45744,43 +45912,9 @@
         driveFolderQrImg.src = qrImageUrl(url);
         // Guests see only their own photos: the event QR and sign are not for them, so they are not shown.
         driveFolderQrImg.style.display = gvPrivate() ? 'none' : '';
-        document.getElementById('qrSignBtn').style.display = gvPrivate() ? 'none' : '';
+        document.getElementById('qrSignTools').style.display = gvPrivate() ? 'none' : '';
         driveFolderQrPreview.style.display = 'block';
       }
-
-      // A printable "Scan for your photos" sign with the event gallery QR (A5, 300 dpi PNG).
-      async function downloadQrSign() {
-        const url = currentFolderLink; if (!url) { showToast('Set up the event folder first.'); return; }
-        try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { }
-        const W = 1748, H = 2480, c = document.createElement('canvas'); c.width = W; c.height = H;
-        const x = c.getContext('2d');
-        x.fillStyle = '#F5F1EA'; x.fillRect(0, 0, W, H);
-        x.fillStyle = '#ffffff'; x.fillRect(110, 110, W - 220, H - 220);
-        x.textAlign = 'center'; x.fillStyle = '#1C1A1E';
-        const name = ((labelInput && labelInput.value) || '').trim();
-        const fit = (t, font, size, maxW) => { let f = size; do { x.font = font.replace('#', f); f -= 4; } while (f > 40 && x.measureText(t).width > maxW); };
-        x.fillStyle = '#6B666C'; fit('SCAN FOR YOUR PHOTOS', "800 #px 'Manrope', system-ui, sans-serif", 64, W - 400);
-        x.fillText('SCAN FOR YOUR PHOTOS', W / 2, 330);
-        x.fillStyle = '#1C1A1E'; fit(name || 'Photo booth', "600 #px 'Fraunces', Georgia, serif", 150, W - 360);
-        x.fillText(name || 'Photo booth', W / 2, 500);
-        let q = null; try { q = qrcode(0, 'M'); q.addData(String(url)); q.make(); } catch (e) { }
-        if (q) {
-          const n = q.getModuleCount(), size = 1100, cell = Math.floor(size / (n + 4)), qs = cell * (n + 4);
-          const ox = Math.round((W - qs) / 2), oy = 620;
-          x.fillStyle = '#ffffff'; x.fillRect(ox, oy, qs, qs);
-          x.fillStyle = '#000000';
-          for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect(ox + (k + 2) * cell, oy + (r + 2) * cell, cell, cell);
-          x.strokeStyle = '#E4DCCF'; x.lineWidth = 6; x.strokeRect(ox - 3, oy - 3, qs + 6, qs + 6);
-        }
-        x.fillStyle = '#1C1A1E'; x.font = "700 58px 'Manrope', system-ui, sans-serif";
-        x.fillText('Open your phone camera and point it here.', W / 2, 1880);
-        x.fillStyle = '#6B666C'; x.font = "600 46px 'Manrope', system-ui, sans-serif";
-        x.fillText('Every photo from the booth lands in this gallery.', W / 2, 1960);
-        x.fillText('No signal at the booth? Your photo still arrives later.', W / 2, 2030);
-        try { const mk = brandMarkCanvas(), mw = 520, mh = Math.round(mw * mk.height / mk.width); x.drawImage(mk, (W - mw) / 2, 2180, mw, mh); } catch (e) { }
-        await saveSignPng(c, 'qr-sign', name, 'QR sign');
-      }
-      document.getElementById('qrSignBtn').addEventListener('click', downloadQrSign);
 
       async function saveSignPng(c, base, name, title) {
         const blob = await new Promise(r => c.toBlob(r, 'image/png'));
@@ -45822,40 +45956,7 @@
         showToast(title + ' saved. Print it on A5 or bigger.');
       }
 
-      // Apps: a printable "Join our Wi-Fi" sign (A5, 300 dpi PNG) with the booth Wi-Fi QR, name and password.
-      // The photos' QR is not here: guests get it on the booth screen after each session.
-      async function downloadWifiSign() {
-        const w = wifiInfo(); if (!w) { showToast('Add the booth Wi-Fi name first.'); return; }
-        let q = null; try { q = qrcode(0, 'M'); q.addData(String(wifiQrText(w))); q.make(); } catch (e) { return; }
-        try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { }
-        const W = 1748, H = 2480, c = document.createElement('canvas'); c.width = W; c.height = H;
-        const x = c.getContext('2d');
-        x.fillStyle = '#F5F1EA'; x.fillRect(0, 0, W, H);
-        x.fillStyle = '#ffffff'; x.fillRect(110, 110, W - 220, H - 220);
-        x.textAlign = 'center';
-        const name = ((labelInput && labelInput.value) || '').trim();
-        const fit = (t, font, size, maxW) => { let f = size; do { x.font = font.replace('#', f); f -= 4; } while (f > 40 && x.measureText(t).width > maxW); };
-        x.fillStyle = '#6B666C'; fit('JOIN OUR WI-FI', "800 #px 'Manrope', system-ui, sans-serif", 64, W - 400);
-        x.fillText('JOIN OUR WI-FI', W / 2, 330);
-        x.fillStyle = '#1C1A1E'; fit(name || 'Photo booth', "600 #px 'Fraunces', Georgia, serif", 150, W - 360);
-        x.fillText(name || 'Photo booth', W / 2, 500);
-        const n = q.getModuleCount(), size = 1100, cell = Math.floor(size / (n + 4)), qs = cell * (n + 4);
-        const ox = Math.round((W - qs) / 2), oy = 620;
-        x.fillStyle = '#ffffff'; x.fillRect(ox, oy, qs, qs);
-        x.fillStyle = '#000000';
-        for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect(ox + (k + 2) * cell, oy + (r + 2) * cell, cell, cell);
-        x.strokeStyle = '#E4DCCF'; x.lineWidth = 6; x.strokeRect(ox - 3, oy - 3, qs + 6, qs + 6);
-        x.fillStyle = '#1C1A1E'; fit(w.ssid, "800 #px 'Manrope', system-ui, sans-serif", 72, W - 360);
-        x.fillText(w.ssid, W / 2, 1860);
-        x.fillStyle = '#6B666C';
-        if (w.pass) { fit('Password: ' + w.pass, "600 #px 'Manrope', system-ui, sans-serif", 54, W - 360); x.fillText('Password: ' + w.pass, W / 2, 1940); }
-        else { x.font = "600 54px 'Manrope', system-ui, sans-serif"; x.fillText('No password', W / 2, 1940); }
-        x.font = "600 46px 'Manrope', system-ui, sans-serif";
-        x.fillText('Point your phone camera here, then scan your photo QR at the booth.', W / 2, 2030);
-        try { const mk = brandMarkCanvas(), mw = 520, mh = Math.round(mw * mk.height / mk.width); x.drawImage(mk, (W - mw) / 2, 2180, mw, mh); } catch (e) { }
-        await saveSignPng(c, 'wifi-sign', name, 'Wi-Fi sign');
-      }
-      document.getElementById('wifiSignBtn').addEventListener('click', downloadWifiSign);
+      /*@include ui/table-sign.js*/
       (function initBoothWifiGuide() {
         var guideBtn = document.getElementById('boothWifiGuideBtn');
         var guideBox = document.getElementById('boothWifiGuide');
@@ -116885,6 +116986,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           saveNoFilter: saveNoFilterCopy,
           shareEmail: shareEmail,
           brand: JSON.parse(JSON.stringify(brand)),
+          signLogo: { on: !!signLogo.on, id: signLogo.id || '' },
           pay: JSON.parse(JSON.stringify(payCfg)),
           androidOrientation: (typeof _androidOrientationChoice === 'string') ? _androidOrientationChoice : 'landscape'
         };
@@ -117648,6 +117750,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (s.saveSolo !== undefined || s.saveNoFilter !== undefined) { if (s.saveSolo !== undefined) saveSoloPhotos = s.saveSolo !== false; saveNoFilterCopy = s.saveNoFilter === true; refreshSoloUI(); }
             if (s.shareEmail !== undefined) { shareEmail = cleanShareEmail(s.shareEmail); refreshShareEmailUI(); }
             brand = cleanBrand(s.brand);
+            if (s.signLogo !== undefined) signLogo = cleanSignLogo(s.signLogo);   // older setups and profiles: keep the choice made here
             applyPaySetup(s.pay);
             applyFramesSetup(s);
             applyTplsSetup(s.tpls);
@@ -119757,6 +119860,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof bgMine !== 'undefined') bgMine.forEach(function (a) { ids.push(a); });
         if (typeof fx !== 'undefined' && fx) { if (fx.sShut) ids.push(fx.sShut.id); if (fx.sTick) ids.push(fx.sTick.id); }
         if (brand) { if (brand.c.id) ids.push(brand.c.id); if (brand.w.id) ids.push(brand.w.id); }
+        if (signLogo.id) ids.push(signLogo.id);
         if (typeof attractPosterId !== 'undefined' && attractPosterId) ids.push(attractPosterId);
         if (typeof camOverlayId !== 'undefined' && camOverlayId) ids.push(camOverlayId);
         if (typeof resBrand !== 'undefined' && resBrand) {
@@ -120843,6 +120947,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           brandEls.lead.textContent = 'Customise the screen guests see between sessions, plus your logo and footer strip.';
         }
         brandThumb('c'); brandThumb('w');
+        refreshSignUI();
         var cDet = document.getElementById('brandCornerPvDetails');
         if (cDet) cDet.style.display = (trad && brand.c && brand.c.on) ? '' : 'none';
         if (brandEls.tip) brandEls.tip.hidden = (brandTipSeen() && !brandTipKeep) || !(trad && brand.c.on);

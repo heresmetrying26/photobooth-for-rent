@@ -55,7 +55,8 @@ check `protected/booth.html` is byte-identical before changing anything in it.
   back online", and the photo waits on the tablet until the connection returns (no retry delay when clearly
   offline). The event folder must have been set up online once (Setup), so the booth knows the gallery link.
 - **QR sign:** Setup → 6 Share → **Download QR sign** makes an A5 "Scan for your photos" sign (300 dpi PNG) with the
-  event name and gallery QR, to print and stand by the booth.
+  event name and gallery QR, to print and stand by the booth. The apps have a "Join our Wi-Fi" sign instead. No logo is on
+  either by default; **My logo** adds the client's own, and **Preview sign** (or the mouse over the QR) shows it first.
 - **Upload retry + waiting list:** each Drive upload is tried 3 times. If it still fails, the
   photo is kept on the device (IndexedDB) and the Photo Session panel shows **Waiting to
   upload** with **Retry now** / **Save to this computer**. Waiting photos upload by themselves

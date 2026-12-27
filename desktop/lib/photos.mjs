@@ -625,7 +625,7 @@ window.addEventListener('deviceorientation',function(e){if(e.gamma==null)return;
 })();</script>`;
 const holoFor = (names) => (names || []).some((n) => /_card(_|\.)/i.test(n)) ? HOLO : '';
 
-function pipeStreamSafe(rs, res) {
+export function pipeStreamSafe(rs, res) {
   rs.on('error', () => { try { if (!res.headersSent) res.writeHead(500); res.destroy(); } catch { /* ignore */ } });
   res.on('close', () => { try { rs.destroy(); } catch { /* ignore */ } });
   rs.pipe(res);

@@ -4,6 +4,29 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-27 - Laptop app: the diagnostics log says how many phones are on the booth Wi-Fi, when it is full, and which guest pages failed (NOT tested on a real laptop hotspot)
+
+- **Report (client, Messenger, Windows laptop, Offline Mode):** offline sharing is unstable, some phones connect and often the others cannot. Not reproduced, cause not known yet.
+- **Gap:** `camera.log` had the hotspot's own faults (start failed, went off and restarted, cleared phones) but not the phone count, not when it was full, not when auto-clear was held back, and nothing about guests' pages. The firewall's result was only on screen.
+- **New `desktop/lib/wifi-log.mjs`** (wording, limits and totals, no Windows calls of its own). All lines start with `[hotspot]`:
+  - `phones connected: 5 of 8`: from the status the app already asks Windows for every 15 to 60 s, so no extra PowerShell. One line per 5 minutes at most.
+  - `FULL: 8 of 8 phones connected (Windows allows 20, the Wi-Fi chip 8)` with why idle phones are not cleared yet, `still full (...)` for a reason that stays (booth tablet on the Wi-Fi, Auto-clear off, driver error), and `not full any more ... for about 3 min`.
+  - `the booth Wi-Fi went off by itself (N phones were connected at the last count)`, venue Wi-Fi joined or left, the count could not be read 3 times in a row.
+  - `firewall OK` (with another active firewall's name), `firewall NOT set up: ...`.
+  - `guest iPhone (.23): photo cut off after 12 s, about 30% sent`, `not opened, it is not on this laptop`, `error 500`, `still waiting for its photo after 32 s`. On any Wi-Fi, a router too. At most 6 lines per 10 minutes, the rest is counted.
+  - Totals (`since the app opened: ...`, `guests since the app opened: ...`) every 30 minutes when something changed, and when the booth Wi-Fi is switched off.
+- **Not called a failure:** closed within 2 s, a stopped video, part (range) downloads, thumbnails, the laptop's own windows, and booth tablets and stations.
+- **In the report (`applog.mjs`, `tailWithWifi`):** Copy log and Send diagnostics log end with the totals as they are now, and with up to 1800 / 900 characters of older Wi-Fi lines that the tail no longer has. Same total length as before. Nothing is added when there are no Wi-Fi lines.
+- **Privacy:** a line has the kind of phone and the last number of its address, never the guest's code, the file name or the full address. The camera report, which goes out by itself, leaves guests' lines out (`GUEST_LOG_LINE`): the Agreement says it has no guest details.
+- **How to read it:** `FULL` around the time of the complaint = the phone limit. Few phones and no `FULL`, but guests still can't join = look at `went off by itself`, the venue Wi-Fi and the driver line. Phones connected and pages cut off = weak signal or phones leaving a Wi-Fi with no internet. Phones connected and no guest pages at all = the firewall, or phones using mobile data for the link.
+- **Cannot be seen:** a phone that Windows turns away. Windows does not tell the app. `cut off` cannot tell a lost Wi-Fi from a guest who closed the page.
+- **Mac:** has the guest pages and `went off by itself`, but no phone count: the app does not ask macOS for one.
+- **Test repaired:** `test-applog.mjs` looked for `boxAppLog(6000)`, which the page has not used since the USB camera log was added to the report.
+- **Checked:** `desktop/test/test-wifi-log.mjs` (pretend clock, real cut-off connections, and the real watcher in `hotspot.mjs` with stand-ins for Windows and PowerShell), `test-applog.mjs`, and the real photo server opened from another network address.
+- **Version:** goes out with Desktop 1.1.207 (not tagged yet).
+
+---
+
 ## 2026-12-27 - Delete photos in Browse & Reprint and Open gallery, one or many (NOT tested on a real booth, tablet, iPad or the live Drive)
 
 - **Ask (owner):** delete in Browse & Reprint, one or in bulk, and in Open gallery.

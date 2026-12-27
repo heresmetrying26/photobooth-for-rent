@@ -42,10 +42,12 @@ jobs:
         if: success() || failure()
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File scripts\smoke-test.ps1
-      - name: Deleting photos on Windows (real files)
+      - name: Booth Wi-Fi log on Windows
         if: success() || failure()
         shell: bash
         working-directory: .
         run: |
-          npm ci --no-audit --no-fund
-          node scripts/test-delete-photos.mjs
+          node desktop/test/test-wifi-log.mjs
+          node desktop/test/test-applog.mjs
+          node scripts/test-hotspot-capacity.mjs
+          node scripts/test-booth-wifi-never-locked.mjs

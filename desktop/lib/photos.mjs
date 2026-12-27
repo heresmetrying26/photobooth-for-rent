@@ -14,6 +14,7 @@ import { deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import http from 'node:http';
 import { hotspotInfo } from './hotspot.mjs';
+import { wifiLog, guestRequest } from './wifi-log.mjs';
 import { attachBridgeUpgrade, handleBridgeHttp, hasHotspotBridgeClient, closeBridgeSockets } from './guest-bridge.mjs';
 import { handleLanStationHttp, getLanStationInfo } from './lan-print-station.mjs';
 import { startLanDiscovery, stopLanDiscovery } from './lan-discovery.mjs';
@@ -650,6 +651,7 @@ function serveFile(req, res, full, type, extra) {
     if (req.method === 'HEAD') return res.end();
     return pipeStreamSafe(createReadStream(full, { start: a, end: b }), res);
   }
+  res.pbSize = size;   // for the diagnostics log (trackGuestPage): how much of it was sent when a phone drops off
   res.writeHead(200, { ...h, 'content-length': size });
   if (req.method === 'HEAD') return res.end();
   pipeStreamSafe(createReadStream(full), res);
@@ -2545,6 +2547,7 @@ async function handleOwn(req, res, url, om) {
   const code = om[1], c = codes[code];
   if (!c) {
     if (om[2]) return send(res, 404, om[2] === 'print' ? 'application/json' : 'text/plain', om[2] === 'print' ? JSON.stringify({ ok: false, error: 'photo' }) : 'Not found');
+    res.pbWaiting = true;
     return send(res, 200, 'text/html; charset=utf-8', page('Your photos', '<div class="one"><h1>Your photos are on their way</h1><p class="sub">They appear here in a few seconds. You can keep this page open.</p></div><script>setTimeout(function(){location.reload()},4000)</script>'));
   }
   const dir = dirOf(c.slug);
@@ -2579,6 +2582,7 @@ async function handleOwn(req, res, url, om) {
       return a.localeCompare(b, undefined, { numeric: true });
     });
   mine.forEach((f) => recordStat(c.slug, 'views', f));
+  if (!mine.length) res.pbWaiting = true;
   const items = mine.map((file, i) => {
     const type = TYPES[extname(file).toLowerCase()] || 'application/octet-stream';
     const isGif = isGifFile(file), isVid = VIDEO_RE.test(file), isSoloPhoto = /_solo_\d+/i.test(file);
@@ -3941,11 +3945,35 @@ function trackHotspotHttp(req, res) {
   res.once('close', dec);
 }
 
+// For the diagnostics log: guests' pages and photos that fail, are cut off or keep waiting (wifi-log.mjs decides what is worth a
+// line). Any Wi-Fi, so a booth on a router has it too. The laptop's own windows and the booth's tablets are left out.
+export function trackGuestPage(req, res) {
+  try {
+    const path = String((req && req.url) || '').split('?')[0];
+    const sock = req.socket, ip = String((sock && sock.remoteAddress) || '').replace(/^::ffff:/, '');
+    if (HS_STATION_RE.test(path)) { wifiLog.station(ip); return; }
+    if (req.method !== 'GET' || !guestRequest(path) || isLocalReq(req)) return;
+    const t0 = Date.now(), before = sock.bytesWritten || 0;
+    let done = false;   // not res.writableFinished: after a cut-off that says true once the socket is gone
+    res.once('finish', () => { done = !sock.destroyed; });
+    res.once('close', () => {
+      try {
+        wifiLog.guest({
+          ip, path, ua: req.headers['user-agent'], status: res.statusCode, done, ms: Date.now() - t0,
+          sent: (sock.bytesWritten || 0) - before, size: res.pbSize || 0,
+          ranged: !!req.headers.range, saving: /[?&]dl=1/.test(req.url), waiting: !!res.pbWaiting
+        });
+      } catch { /* the log is a convenience */ }
+    });
+  } catch { /* never in the way of a guest's photo */ }
+}
+
 let lanHandler = null;
 export function setLanHandler(fn) { lanHandler = fn; }
 
 async function handleShare(req, res) {
   trackHotspotHttp(req, res);
+  trackGuestPage(req, res);
   // The attendant's phone page first: lan.mjs (iPad sharing) forwards every /pay/ path and answered the phone with a raw
   // "locked" error, on any Wi-Fi, even with iPad sharing off (Desktop 1.1.175-1.1.178). Only the page's own token matches here.
   try { const pu = new URL(req.url, 'http://x'); if (isPayPhonePath(pu.pathname)) { await handlePayPhoneHttp(req, res, pu, send); return; } } catch { /* bad URL: answered below */ }
@@ -4102,6 +4130,7 @@ async function handleShare(req, res) {
       return a.localeCompare(b, undefined, { numeric: true });
     });
     mine.forEach((f) => recordStat(m[1], 'views', f));
+    if (!mine.length) res.pbWaiting = true;
     const items = mine.map((f, i) => {
       const type = TYPES[extname(f).toLowerCase()] || 'application/octet-stream';
       const isGif = isGifFile(f), isVid = VIDEO_RE.test(f), isSoloPhoto = /_solo_\d+/i.test(f);
@@ -4135,6 +4164,7 @@ async function handleShare(req, res) {
         '<p class="empty" style="padding:10px 0 20px">' + msg + '</p>' +
         (guestView !== 'only' ? '<a class="btn alt" href="/e/' + m[1] + '/">All photos</a>' : '') + '</div>' +
         '<script>setTimeout(function(){location.reload()},3000)</script>';
+      res.pbWaiting = true;
       return send(res, 200, 'text/html; charset=utf-8', page(title, body), { 'cache-control': 'no-store' });
     }
     return send(res, 404, 'text/plain', 'Not found');
@@ -4187,6 +4217,7 @@ export function startShareServer() {
       s.headersTimeout = 70_000;
       s.maxConnections = 160;   // headroom for 20+ phones + booth stations while preventing FD/RAM exhaustion on budget laptops
       s.on('connection', (sock) => { try { sock.setNoDelay(true); sock.setKeepAlive(true, 15_000); } catch { /* ignore */ } });
+      s.on('drop', () => wifiLog.refused());   // more than maxConnections at once
       s.once('error', () => { try { s.close(); } catch { /* ignore */ } tryNext(); });
       s.listen(port, '0.0.0.0', () => {
         server = s;

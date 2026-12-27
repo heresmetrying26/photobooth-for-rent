@@ -1,0 +1,37 @@
+    /* Video guestbook only (a special activation, set per code in Admin). gbOnlyApply() in ui/guestbook-only.js puts body.gb-only on.
+       Everything that belongs to photos is out of the way; the elements stay, so other code can still fill them. */
+    body.gb-only .gbo-hide,
+    body.gb-only #btSwitch,
+    body.gb-only #startPrevBtn,
+    body.gb-only #previewSection,
+    body.gb-only #previewFab,
+    body.gb-only #step4 > .step-nav .back-btn,
+    body.gb-only #welcomeSampleCardRow,
+    body.gb-only #welcomeFloatSampleWrap,
+    body.gb-only #welcomeShortcutsRow,
+    body.gb-only #welHideExtraBtnsBar,
+    body.gb-only #welcomeConsentRow,
+    body.gb-only #welcomeConsentChip,
+    body.gb-only #sessLogRow,
+    body.gb-only #printFab,
+    body.gb-only #pstatFab,
+    body.gb-only #printQuickBtn,
+    body.gb-only #reqFab,
+    body.gb-only #studioFab,
+    body.gb-only #roveBridgeFab,
+    body.gb-only #printStationFab,
+    body.gb-only #menuPrintStation,
+    body.gb-only [data-setup-tool="reqFab"],
+    body.gb-only [data-setup-tool="studioFab"],
+    body.gb-only [data-setup-tool="roveBridgeFab"] {
+      display: none !important;
+    }
+    /* No photo preview beside Setup, so on a wide screen the one column sits in the middle. */
+    @media (min-width: 900px) {
+      body.gb-only:not(.setup-welcome-pv):not(.setup-after-pv) .setup-shell { grid-template-columns: minmax(0, 760px); }
+    }
+    /* Locked booth: guests have no Close button. The small lock stays in reach above the guestbook, so the owner can still get out with the PIN. */
+    body.gb-only.booth-locked #vgClose { visibility: hidden; }
+    body.gb-only.booth-locked #vgOverlay .qs-top { padding-right: 52px; }
+    body.gb-only.booth-locked #lockIcon { z-index: 9720; }
+    body.gb-only #pinModal { z-index: 9730; }

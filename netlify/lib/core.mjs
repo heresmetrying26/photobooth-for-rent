@@ -345,7 +345,13 @@ function fmtEmailDate(ms) {
     return new Date(ms).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', timeZone: process.env.BOOTH_TZ || 'Asia/Manila' });
   } catch { return new Date(ms).toISOString().slice(0, 10); }
 }
-function codeFacts(r) {
+function codeFacts(rec) {
+  // A guestbook-only code has no photos, so its email lists no photo features and no printer or photo guides.
+  const guestbookOnly = isGuestbookOnly(rec);
+  const r = !guestbookOnly ? rec : {
+    ...rec, print: null, gifOpt: false, retakeOpt: false, payOpt: false, rushOpt: false, printStationOpt: false, arrangePrintOpt: false, typesOpt: false,
+    extras: { vintage: false, roving: false, flipbook: false, video: true, spin360: false }
+  };
   const code = (r && r.code) || (r && r.key ? displayCode(r.key) : '');
   const lifetime = !!(r && r.lifetime);
   const days = (r && r.days) || 1;
@@ -380,7 +386,7 @@ function codeFacts(r) {
       : (r && r.startsAt)
         ? daysSpan + ' starting ' + fmtWhen(r.startsAt)
         : daysSpan + ' from first use';
-  const features = [traditional ? 'Laptop + guest screen' : 'Tablet booth'];
+  const features = [guestbookOnly ? 'Video guestbook only' : traditional ? 'Laptop + guest screen' : 'Tablet booth'];
   if (retake) features.push('Retake');
   if (lock) features.push('Lock booth');
   if (gif) features.push('GIF mode');
@@ -388,14 +394,14 @@ function codeFacts(r) {
   if (ex.vintage) features.push('Vintage looks');
   if (ex.roving) features.push('Photographer desk');
   if (ex.flipbook) features.push('Flipbook');
-  if (ex.video) features.push('Video guestbook');
+  if (ex.video && !guestbookOnly) features.push('Video guestbook');
   if (ex.spin360) features.push('360 video desk');
   if (types) features.push('Card & certificate booths');
   if (rush) features.push('Rush ID station');
   if (printStation) features.push('Print Station');
   if (arrangePrint) features.push('Arrange & Print');
   if (print) features.push('Printing' + (sizesCount > 1 ? ' (' + sizesCount + ' paper sizes' + (lifetime ? ' + custom' : '') + ')' : ''));
-  return { code, name: cleanCustomerName(r), lifetime, days, devices, offlineOpt, offlineOnly, online, traditional, android, print, sizesCount, rush, printStation, types, ex, modeLabel, validity, features };
+  return { code, name: cleanCustomerName(r), lifetime, days, devices, offlineOpt, offlineOnly, online, traditional, android, print, sizesCount, rush, printStation, types, ex, guestbookOnly, modeLabel, validity, features };
 }
 // "Your photobooth4u credentials & setup guides" email; recs = the booking(s) registered to that address.
 export function codeEmail(recs, origin, opts = {}) {
@@ -437,6 +443,7 @@ export function codeEmail(recs, origin, opts = {}) {
     addGuide('Citizen Printer Guide', '/how-to-print-citizen/', 'CX-02, CX-02W, CY-02, CZ-01');
     addGuide('Thermal Printer Guide', '/how-to-print-thermal/', '80 / 58 mm receipt printers');
   }
+  if (facts.some((f) => f.guestbookOnly)) addGuide('Video Guestbook Guide', '/how-to-video-guestbook/', 'Set-up, video quality, sound & running it at the event');
   if (anyExtras) addGuide('Booth Extras Guide', '/how-to-extras/', 'Vintage looks, photographer desk, print preview & flipbook');
   if (anyRoving) addGuide('Roving DSLR Guide (PDF)', '/lifetime/photobooth4u-roving-dslr-guide.pdf', 'Send camera shots straight to booth, print & QR');
   if (anySpin) addGuide('360 Video Guide', '/how-to-360/', 'Record, edit & share 360 videos');
@@ -599,7 +606,14 @@ export function normExtras(x) {
   for (const k of EXTRA_KEYS) o[k] = k === 'spin360' ? !!(x && x[k] === true) : !(x && x[k] === false);
   return o;
 }
-export const extrasOf = (rec) => normExtras(rec && rec.extras);
+// "Video guestbook only" (a special activation, set per code in Admin): the booth opens as a video guestbook and no photo session
+// can start. The code's own extras stay saved on the record, so switching it off brings everything back; while it is on, the
+// guestbook is always on and the tools that are another way into photos or 360 videos (photographer desk, 360) are off.
+export const isGuestbookOnly = (rec) => !!(rec && rec.guestbookOnly === true);
+export const extrasOf = (rec) => {
+  const o = normExtras(rec && rec.extras);
+  return isGuestbookOnly(rec) ? { ...o, video: true, roving: false, spin360: false } : o;
+};
 export function trialOsOf(rec) {
   if (!rec) return null;
   const raw = String(rec.trialOs || '').trim().toLowerCase();
@@ -624,7 +638,7 @@ export function summaryOf(rec) {
     kind: rec.kind || 'rental', parent: rec.parent || null, bonusKey: rec.bonusKey || null,
     lifetime: !!rec.lifetime, days: rec.days || 0, minutes: rec.minutes || null, startsAt: rec.startsAt || null,
     status: rec.status, redeemedAt: rec.redeemedAt || null, expiresAt: rec.expiresAt || null,
-    maxDevices: rec.maxDevices || 1, devicesUsed: devicesOf(rec).length, traditional: rec.traditional !== false, gifOpt: !!rec.gifOpt, rushOpt: !!rec.rushOpt, retakeOpt: !!rec.retakeOpt, typesOpt: !!rec.typesOpt, debugOpt: !!rec.debugOpt, payOpt: !!rec.payOpt, offlineOpt: !!rec.offlineOpt, offlineOnly: !!rec.offlineOnly, appMode: rec.appMode || null, ipadOpt: !!rec.ipadOpt, printStationOpt: !!rec.printStationOpt, arrangePrintOpt: !!rec.arrangePrintOpt, appsUsed: devicesOf(rec).filter((d) => d.app).length, lockOpt: !!rec.lockOpt, pinResetAt: rec.pinResetAt || 0, extras: extrasOf(rec), orientation: (rec.orientation && rec.orientation !== 'landscape') ? rec.orientation : 'either',
+    maxDevices: rec.maxDevices || 1, devicesUsed: devicesOf(rec).length, traditional: rec.traditional !== false, gifOpt: !!rec.gifOpt, rushOpt: !!rec.rushOpt, retakeOpt: !!rec.retakeOpt, typesOpt: !!rec.typesOpt, debugOpt: !!rec.debugOpt, payOpt: !!rec.payOpt, offlineOpt: !!rec.offlineOpt, offlineOnly: !!rec.offlineOnly, appMode: rec.appMode || null, ipadOpt: !!rec.ipadOpt, printStationOpt: !!rec.printStationOpt, arrangePrintOpt: !!rec.arrangePrintOpt, guestbookOnly: isGuestbookOnly(rec), appsUsed: devicesOf(rec).filter((d) => d.app).length, lockOpt: !!rec.lockOpt, pinResetAt: rec.pinResetAt || 0, extras: extrasOf(rec), orientation: (rec.orientation && rec.orientation !== 'landscape') ? rec.orientation : 'either',
     print: !!(rec.print && rec.print.enabled), createdAt: rec.createdAt || 0, defaultTheme: rec.defaultTheme || null, startFrame: rec.startFrame || null, startLogo: rec.startLogo || null, startName: rec.startName || null, startCardOnly: !!rec.startCardOnly,
     revokeReason: rec.revokeReason || null, replacedBy: rec.replacedBy || null, replacedFrom: rec.replacedFrom || null, transferredAt: rec.transferredAt || null,
     selfTrial: !!rec.selfTrial, trialMid: rec.trialMid || null, trialOs: rec.selfTrial ? trialOsOf(rec) : null,
@@ -938,9 +952,10 @@ export async function checkLicense(token, deviceId, ua) {
       print: normPrint(rec.print && rec.print.enabled, rec.print && rec.print.sizes, rec.print),
       traditional: rec.traditional !== false,
       gifOpt: !!rec.gifOpt,
-      rushOpt: !!rec.rushOpt,
+      rushOpt: !!rec.rushOpt && !isGuestbookOnly(rec),
       printStationOpt: !!rec.printStationOpt,
       arrangePrintOpt: !!rec.arrangePrintOpt,
+      guestbookOnly: isGuestbookOnly(rec),
       extras: extrasOf(rec),
       retakeOpt: !!rec.retakeOpt,
       typesOpt: !!rec.typesOpt,
@@ -1004,7 +1019,8 @@ export async function checkLicense(token, deviceId, ua) {
     multiDevice: maxDevicesOf(rec) > 1,
     print: normPrint(rec.print && rec.print.enabled, rec.print && rec.print.sizes, rec.print),
     traditional: rec.traditional !== false,
-    gifOpt: !!rec.gifOpt, rushOpt: !!rec.rushOpt, printStationOpt: !!rec.printStationOpt, arrangePrintOpt: !!rec.arrangePrintOpt,
+    gifOpt: !!rec.gifOpt, rushOpt: !!rec.rushOpt && !isGuestbookOnly(rec), printStationOpt: !!rec.printStationOpt, arrangePrintOpt: !!rec.arrangePrintOpt,
+    guestbookOnly: isGuestbookOnly(rec),
     extras: extrasOf(rec),
     retakeOpt: !!rec.retakeOpt,
     typesOpt: !!rec.typesOpt,

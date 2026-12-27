@@ -1999,6 +1999,10 @@
             <div class="meta" style="margin:6px 0 0;">The booth opens with this design (e.g. a graduation theme). The
               renter can still change everything; once they edit, their own design is kept.</div>
           </div>
+          <div class="modebox">
+            <label class="toggle"><input type="checkbox" id="newGuestbookOnly"> 🎥 Video guestbook only (special activation)</label>
+            <div class="meta" style="margin:0;">The app opens as a video guestbook: guests record, save and scan their QR. No photo, GIF or 360 sessions. You can turn it off later on the code. Leave it unticked for a normal photo booth.</div>
+          </div>
           <div class="printbox" id="newPrint"></div>
           <div class="modebox">
             <label class="toggle"><input type="checkbox" id="newTraditional" checked> Guest screen / traditional booth (laptop &amp; tablet)</label>
@@ -3100,6 +3104,7 @@
           (l.lifetime ? '<span class="badge b-lifetime">lifetime</span>' : '') +
           (maxD > 1 ? '<span class="badge b-devices">' + devCount(l) + '/' + maxD + ' dev</span>' : '') +
           (l.appMode === 'both' ? '<span class="badge b-both" title="Online + Offline switching enabled on this code">online+offline</span>' : '') +
+          (l.guestbookOnly ? '<span class="badge" style="background:#F3E8FF;color:#6B21A8;" title="Special activation: the booth is a video guestbook only, no photo sessions">guestbook only</span>' : '') +
           (l.traditional && !(tp && tp.label) ? '<span class="badge b-trad">laptop</span>' : '') + (printOn ? '<span class="badge b-print">print</span>' : '') +
           '<span class="badge b-' + st + '">' + (ST_NAME[st] || st) + '</span>';
       }
@@ -3215,6 +3220,7 @@
           if (st !== 'revoked' && !l.lifetime) acts += '<button class="small" data-a="makelifetime" data-tier="multi" data-c="' + c + '" title="Never expires, up to 5 devices (raised if lower, never lowered), then copies a thank-you message">Make lifetime Multi</button>';
           if (unusedish || (st === 'expired' && !l.redeemedAt)) acts += '<button class="small" data-a="schedopen" data-c="' + c + '">' + (l.startsAt ? 'Change date' : 'Set date') + '</button>';
         }
+        acts += '<button class="small" data-a="guestbookonly" data-c="' + c + '" title="Special activation: the app opens as a video guestbook and photo sessions cannot start">' + (l.guestbookOnly ? 'Turn off video guestbook only' : '🎥 Make video guestbook only') + '</button>';
         acts += '<button class="small" data-a="printedit" data-c="' + c + '">Print settings</button>';
         acts += '<button class="small" data-a="mode" data-c="' + c + '">' + (l.traditional ? 'Switch to basic (hide guest screen)' : 'Make traditional (add guest screen)') + '</button>';
         acts += '<button class="small" data-a="retakeopt" data-c="' + c + '">' + (l.retakeOpt ? 'Hide retake switch' : 'Give retake switch') + '</button>';
@@ -3228,7 +3234,8 @@
         if (l.offlineOpt || l.offlineOnly) acts += '<button class="small" data-a="ipadopt" data-c="' + c + '" title="Lets an iPad use the laptop app\'s camera over Wi-Fi (Setup → Share &amp; start)">' + (l.ipadOpt ? 'Turn off iPad camera' : 'Turn on iPad camera') + '</button>';
         if (l.offlineOpt || l.offlineOnly) acts += '<button class="small" data-a="printstationopt" data-c="' + c + '" title="Shows Tools → Print Station inside the Laptop App so an iPad/Android tablet can print to it offline over Wi-Fi">' + (l.printStationOpt ? 'Turn off Print Station' : 'Turn on Print Station') + '</button>';
         acts += '<button class="small" data-a="arrangeprintopt" data-c="' + c + '" title="Shows Tools → Arrange &amp; Print so the renter can arrange, crop, and pack strips/photos onto a sheet">' + (l.arrangePrintOpt ? 'Turn off Arrange &amp; Print' : 'Turn on Arrange &amp; Print') + '</button>';
-        [['vintage', 'vintage looks'], ['roving', 'photographer desk'], ['flipbook', 'flipbook'], ['video', 'video guestbook'], ['spin360', '360 video desk']].forEach(function (x) {
+        // Guestbook only: these are fixed while it is on, and come back as they were when it is turned off.
+        if (!l.guestbookOnly) [['vintage', 'vintage looks'], ['roving', 'photographer desk'], ['flipbook', 'flipbook'], ['video', 'video guestbook'], ['spin360', '360 video desk']].forEach(function (x) {
           var on = x[0] === 'spin360' ? !!(l.extras && l.extras[x[0]] === true) : !(l.extras && l.extras[x[0]] === false);
           acts += '<button class="small" data-a="extra" data-x="' + x[0] + '" data-c="' + c + '">' + (on ? 'Hide ' : 'Give ') + x[1] + '</button>';
         });
@@ -3300,6 +3307,7 @@
             '</div>';
         }
         return '<div class="meta">' + (l.label ? '<b>' + esc(l.label) + '</b><br>' : '') + flags + (emList && emList.length ? (emList.length > 1 ? 'Emails (' + emList.length + '): ' : 'Email: ') + '<b>' + esc(emList.join(', ')) + '</b><br>' : '') + 'Drive folder: <b>' + folder + '</b><br>' + printSummary(l.print) +
+          (l.guestbookOnly ? '<br>Activation: <b>Video guestbook only</b> (no photo sessions; the photo options below do nothing until you turn it off)' : '') +
           '<br>Mode: <b>' + (l.traditional ? 'Traditional (laptop + guest screen)' : 'Tablet') + '</b><br>GIF mode: <b>' + (l.gifOpt ? 'Yes (Photo + GIF &amp; GIF-only options)' : 'No (Photo only)') + '</b><br>Rush ID &amp; Photo Print station (/rush): <b>' + (l.rushOpt ? 'On' : 'Off') + '</b><br>Offline Print Station (Tools): <b>' + (l.printStationOpt ? 'On' : 'Off') + '</b><br>Arrange &amp; Print: <b>' + (l.arrangePrintOpt ? 'On' : 'Off') + '</b><br>Retake switch in Setup: <b>' + (l.retakeOpt ? 'Yes (renter can turn retakes off)' : 'No (retakes always on)') + '</b><br>Lock booth: <b>' + (l.lockOpt ? 'Yes (guest-only screen with a PIN)' : 'No') + '</b><br>Card &amp; certificate booths: <b>' + (l.typesOpt ? 'Yes (Booth type switch in Setup)' : 'No') + '</b><br>Debug tools (Android printer IDs, colour tests): <b>' + (l.debugOpt ? 'On' : 'Off') + '</b><br>Android screen orientation: <b>' + (l.orientation === 'portrait' ? 'Portrait' : l.orientation === 'either' ? 'Either (renter picks in Setup)' : 'Landscape') + '</b><br>Guest payments: <b>' + (l.payOpt ? 'Yes (QR via their PayMongo, vouchers)' : 'No') + '</b>' + (bonus ? '' : '<br>Offline app (Windows / Mac): <b>' + (l.offlineOpt ? (l.offlineOnly ? 'Laptop app only' : 'Yes') + (appCount(devs) ? ' · ' + appCount(devs) + ' laptop' + (appCount(devs) === 1 ? '' : 's') + ' activated' : ' · none activated yet') : 'No') + '</b>' + codeModeRow) + '<br>' + infoLine(l, st, parentEnd) +
           '<br><span style="font-size:11.5px;">Created ' + fmtDate(l.createdAt) + '</span>' +
           (devs.length ? '<div class="devlist">' + devs.map(function (d) {
@@ -3924,6 +3932,16 @@
             refresh();
             return;
           }
+          if (a === 'guestbookonly') {
+            var gbo = !(LIC[code] && LIC[code].guestbookOnly);
+            if (!confirm(gbo
+              ? 'Make ' + code + ' a VIDEO GUESTBOOK ONLY?\n\nThe app opens as a video guestbook on every device of this code. No more photos or GIFs, and the 360 app, Photoman and Rush ID stop working with this code.\n\nTheir designs and settings are kept and come back when you turn this off.\n\nThe laptop, Android and iPad apps need a version that has this feature. Until they are updated they still take photos.'
+              : 'Turn off video guestbook only for ' + code + '?\n\nPhoto sessions and the other tools of this code come back.')) return;
+            await api({ action: 'guestbookonly', code: code, guestbookOnly: gbo });
+            toast((gbo ? 'Video guestbook only is on' : 'Back to the full photo booth') + ' — an open booth updates within ~5 minutes, an app at its next check-in');
+            refresh();
+            return;
+          }
           if (a === 'arrangeprintopt') {
             var ap = !(LIC[code] && LIC[code].arrangePrintOpt);
             await api({ action: 'arrangeprintopt', code: code, arrangePrintOpt: ap });
@@ -4363,7 +4381,7 @@
           var startsAt = readStartInputs($('newStartDate'), $('newStartTime'));
           var appBoth = !!($('newAppBoth') && $('newAppBoth').checked);
           var hasOff = $('newOffline').checked || $('newOfflineOnly').checked || appBoth;
-          var createBody = { action: 'create', label: $('newLabel').value, folderName: $('newFolderName').value, days: $('newDays').value, count: parsedEmails.entries.length ? (emailMode === 'shared' ? 1 : parsedEmails.entries.length) : $('newCount').value, startsAt: startsAt, lifetime: $('newLifetime').checked, agreementAccepted: $('newAgreed').checked, maxDevices: $('newDevices').value, emails: $('newEmails').value.trim(), emailMode: emailMode, sendEmail: sendEmail, retakeOpt: $('newRetake').checked, typesOpt: $('newTypes').checked, rushOpt: $('newRush').checked, printStationOpt: !!($('newPrintStation') && $('newPrintStation').checked), arrangePrintOpt: !!($('newArrangePrint') && $('newArrangePrint').checked), lockOpt: $('newLock').checked, extras: { vintage: $('newXVintage').checked, roving: $('newXRoving').checked, flipbook: $('newXFlipbook').checked, video: $('newXVideo').checked, spin360: $('newXSpin').checked }, payOpt: $('newPay').checked, printEnabled: np.enabled, printSizes: np.sizes, printEventLimit: np.eventLimit, printSessionLimit: np.sessionLimit, traditional: $('newTraditional').checked, gifOpt: $('newGif').checked, offlineOpt: hasOff, offlineOnly: $('newOfflineOnly').checked, appMode: appBoth ? 'both' : (hasOff ? 'offline' : null), defaultTheme: $('newTheme').value || null, orientation: (document.querySelector('[name="newOrientation"]:checked') || {}).value || 'either' };
+          var createBody = { action: 'create', label: $('newLabel').value, folderName: $('newFolderName').value, days: $('newDays').value, count: parsedEmails.entries.length ? (emailMode === 'shared' ? 1 : parsedEmails.entries.length) : $('newCount').value, startsAt: startsAt, lifetime: $('newLifetime').checked, agreementAccepted: $('newAgreed').checked, maxDevices: $('newDevices').value, emails: $('newEmails').value.trim(), emailMode: emailMode, sendEmail: sendEmail, retakeOpt: $('newRetake').checked, typesOpt: $('newTypes').checked, rushOpt: $('newRush').checked, printStationOpt: !!($('newPrintStation') && $('newPrintStation').checked), arrangePrintOpt: !!($('newArrangePrint') && $('newArrangePrint').checked), guestbookOnly: !!($('newGuestbookOnly') && $('newGuestbookOnly').checked), lockOpt: $('newLock').checked, extras: { vintage: $('newXVintage').checked, roving: $('newXRoving').checked, flipbook: $('newXFlipbook').checked, video: $('newXVideo').checked, spin360: $('newXSpin').checked }, payOpt: $('newPay').checked, printEnabled: np.enabled, printSizes: np.sizes, printEventLimit: np.eventLimit, printSessionLimit: np.sessionLimit, traditional: $('newTraditional').checked, gifOpt: $('newGif').checked, offlineOpt: hasOff, offlineOnly: $('newOfflineOnly').checked, appMode: appBoth ? 'both' : (hasOff ? 'offline' : null), defaultTheme: $('newTheme').value || null, orientation: (document.querySelector('[name="newOrientation"]:checked') || {}).value || 'either' };
           var j = await createWithDuplicatePrompt(createBody);
           if (!j) { btn.disabled = false; return; }
           LAST_CREATED_BATCH = { created: j.created || [], emailResults: j.emailResults || [], autoCopied: false };
@@ -4784,6 +4802,7 @@
         var orRadio = document.querySelector('[name="newOrientation"][value="either"]'); if (orRadio) orRadio.checked = true;
         $('newRetake').checked = true; $('newTypes').checked = false; $('newLock').checked = true; $('newPay').checked = true;
         if ($('newArrangePrint')) $('newArrangePrint').checked = false;
+        if ($('newGuestbookOnly')) $('newGuestbookOnly').checked = false;
         $('newXSpin').checked = (p.spin === true);
         syncSelectedPkg();
         syncEmailCreateUI();
@@ -4887,6 +4906,8 @@
           f.arrangePrint = !!r.arrangePrintOpt;
           f.rush = !!r.rushOpt;
           f.printStation = !!r.printStationOpt;
+          f.guestbookOnly = !!r.guestbookOnly;
+          if (f.guestbookOnly) { f.gif = f.retake = f.pay = f.print = f.vintage = f.roving = f.flipbook = f.spin360 = f.arrangePrint = f.rush = f.printStation = false; f.video = true; }
           f.endsOn = (!f.lifetime && r.status === 'active' && r.expiresAt)
             ? new Date(r.expiresAt).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
             : '';
@@ -4959,7 +4980,7 @@
       }
       function handoutFeatures(f) {
         var a = [];
-        a.push(f.traditional ? 'Laptop + guest screen' : 'Tablet booth');
+        a.push(f.guestbookOnly ? 'Video guestbook only' : f.traditional ? 'Laptop + guest screen' : 'Tablet booth');
         if (f.retake) a.push('Retake');
         if (f.lock) a.push('Lock booth');
         if (f.gif) a.push('GIF mode');
@@ -4967,7 +4988,7 @@
         if (f.vintage) a.push('Vintage looks');
         if (f.roving) a.push('Photographer desk');
         if (f.flipbook) a.push('Flipbook');
-        if (f.video) a.push('Video guestbook');
+        if (f.video && !f.guestbookOnly) a.push('Video guestbook');
         if (f.spin360) a.push('360 video desk');
         if (f.rush) a.push('Rush ID station');
         if (f.printStation) a.push('Print Station');
@@ -5030,8 +5051,8 @@
         steps.push(f.android
           ? '<b>Connect your Camera</b> &mdash; The tablet’s own camera works right away. Pick it in <b>Setup &rarr; Camera</b>.'
           : '<b>Connect your Camera</b> &mdash; Allow camera access. With the laptop app (or the Print Helper) you can plug in a Nikon / Canon / Sony via USB and choose it in <b>Setup &rarr; Camera</b>.');
-        steps.push('<b>Customize</b> &mdash; Change overlay, countdown &amp; print layout in <b>Setup &rarr; Design</b>.' + (f.online ? (f.lifetime ? ' Enter an <b>event name</b> for each event so every event gets its own Drive folder.' : ' Your photos save to the Drive folder named in <b>Setup &rarr; Share</b>.') : ' Photos save on the ' + (f.android ? 'tablet' : 'laptop') + ' and guests scan a QR over the booth Wi-Fi.'));
-        if (f.online) steps.push('<b>Guest Gallery &amp; Sharing</b> &mdash; Guests scan the QR on their photo to view &amp; download. Visit <b>My Events</b> to manage galleries and guest access.');
+        steps.push((f.guestbookOnly ? '<b>Customize</b> &mdash; Set the questions, message length &amp; wording in <b>Setup &rarr; Guestbook</b>.' : '<b>Customize</b> &mdash; Change overlay, countdown &amp; print layout in <b>Setup &rarr; Design</b>.') + (f.online ? (f.lifetime ? ' Enter an <b>event name</b> for each event so every event gets its own Drive folder.' : ' Your photos save to the Drive folder named in <b>Setup &rarr; Share</b>.') : ' Photos save on the ' + (f.android ? 'tablet' : 'laptop') + ' and guests scan a QR over the booth Wi-Fi.'));
+        if (f.online) steps.push('<b>Guest Gallery &amp; Sharing</b> &mdash; Guests scan the QR ' + (f.guestbookOnly ? 'after their message' : 'on their photo') + ' to view &amp; download. Visit <b>My Events</b> to manage galleries and guest access.');
         if (f.print) steps.push('<b>Printing</b> &mdash; Pick a paper size in the print panel' + (f.lifetime ? ' (or add your own size)' : '') + ', then connect a printer (see the Printer Guide).');
         if (f.upgrade) {
           // An upgrade confirmation: they already know the booth, so say what changed and what stays the same.
@@ -5068,7 +5089,8 @@
         if (f.offlineOpt) guides.push(['offline-app-guide', 'Offline App Guide PDF', 'Windows, Mac &amp; Android app: install, activation, Wi-Fi sharing']);
         if (f.print) guides.push(['hiti-printing-guide', 'Photo Printer Guide PDF', 'Hiti, DNP &amp; Canon Selphy']);
         guides.forEach(function (g) { links.push(['📖 ' + g[1], origin + '/lifetime/photobooth4u-' + g[0] + '.pdf', g[2]]); });
-        links.push(['✨ Booth Extras Guide', origin + '/how-to-extras/', 'Vintage looks, photographer desk, print preview, flipbook']);
+        if (f.guestbookOnly) links.push(['🎥 Video Guestbook Guide', origin + '/how-to-video-guestbook/', 'Set-up, video quality, sound, running it at the event']);
+        else links.push(['✨ Booth Extras Guide', origin + '/how-to-extras/', 'Vintage looks, photographer desk, print preview, flipbook']);
         if (f.spin360) links.push(['🎥 360 Video Guide', origin + '/how-to-360/', 'Record, send, edit and share 360 videos']);
         if (f.print) links.push(['🖨️ Which Printers Work', origin + '/printers/', 'DNP, HiTi, Citizen, Mitsubishi, Sinfonia &amp; more']);
         if (f.print) links.push(['🖨️ Citizen Printer Guide', origin + '/how-to-print-citizen/', 'CX-02, CX-02W, CY-02, CZ-01']);

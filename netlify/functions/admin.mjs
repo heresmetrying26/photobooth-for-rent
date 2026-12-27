@@ -1,6 +1,6 @@
 import {
   safe, json, licenses, meta, getSettings, sign, verifyToken, sha,
-  newCode, displayCode, normCode, throttle, recordFail, clearFail, normPrint, extrasOf, normExtras, EXTRA_KEYS, DAY, MIN, BONUS_SUBFOLDER,
+  newCode, displayCode, normCode, throttle, recordFail, clearFail, normPrint, extrasOf, isGuestbookOnly, normExtras, EXTRA_KEYS, DAY, MIN, BONUS_SUBFOLDER,
   LIFETIME_EXP, MAX_DEVICES, maxDevicesOf, devicesOf, setDevices, printsStore
   , putLicense, delLicense, readIndex, rebuildIndex, windowEnd, trialOsOf
 } from '../lib/core.mjs';
@@ -180,7 +180,7 @@ function bonusRecord(key, parent, minutes) {
   return {
     key, code: displayCode(key), kind: 'bonus', parent: parent.key,
     label: (parent.label || parent.code) + ' · Bonus', folderName: parent.folderName, subfolder: BONUS_SUBFOLDER,
-    minutes, days: 0, startsAt: null, print: parent.print, traditional: !!parent.traditional, gifOpt: !!parent.gifOpt, retakeOpt: !!parent.retakeOpt, typesOpt: !!parent.typesOpt, payOpt: !!parent.payOpt, lockOpt: !!parent.lockOpt, ipadOpt: !!parent.ipadOpt, printStationOpt: !!parent.printStationOpt, arrangePrintOpt: !!parent.arrangePrintOpt, defaultTheme: parent.defaultTheme || null,
+    minutes, days: 0, startsAt: null, print: parent.print, traditional: !!parent.traditional, gifOpt: !!parent.gifOpt, retakeOpt: !!parent.retakeOpt, typesOpt: !!parent.typesOpt, payOpt: !!parent.payOpt, lockOpt: !!parent.lockOpt, ipadOpt: !!parent.ipadOpt, printStationOpt: !!parent.printStationOpt, arrangePrintOpt: !!parent.arrangePrintOpt, guestbookOnly: isGuestbookOnly(parent), defaultTheme: parent.defaultTheme || null,
     status: 'unused', createdAt: Date.now() + 1, redeemedAt: null, expiresAt: null, deviceId: null
   };
 }
@@ -530,6 +530,7 @@ export default safe(async (req, context) => {
           rushOpt: !!b.rushOpt,
           printStationOpt: !!b.printStationOpt,
           arrangePrintOpt: !!b.arrangePrintOpt,
+          guestbookOnly: b.guestbookOnly === true,
           extras: normExtras(b.extras),
           retakeOpt: b.retakeOpt !== false,
           typesOpt: !!b.typesOpt,
@@ -841,6 +842,15 @@ export default safe(async (req, context) => {
       await putLicense(store, key, rec);
       await syncBonus(rec, { arrangePrintOpt: rec.arrangePrintOpt });
       return json({ ok: true, arrangePrintOpt: rec.arrangePrintOpt });
+    }
+
+    case 'guestbookonly': { // special activation: this code's booth is a video guestbook only (no photo sessions). Applies within ~5 minutes
+      const { key, rec } = await getRec();
+      if (!rec) return json({ error: 'Code not found.' }, 404);
+      rec.guestbookOnly = !!b.guestbookOnly;      // rec.extras is left alone, so switching it off brings the same extras back
+      await putLicense(store, key, rec);
+      await syncBonus(rec, { guestbookOnly: rec.guestbookOnly });
+      return json({ ok: true, guestbookOnly: rec.guestbookOnly });
     }
 
     case 'pinreset': { // forgotten lock PIN: the booth clears it and unlocks within ~5 minutes
@@ -1260,7 +1270,7 @@ export default safe(async (req, context) => {
       if (!rec) return json({ error: 'Code not found.' }, 404);
       const name = String(b.name || '');
       if (!EXTRA_KEYS.includes(name)) return json({ error: 'Unknown option.' }, 400);
-      const cur = extrasOf(rec);
+      const cur = normExtras(rec.extras);      // the saved choices, not what "Video guestbook only" makes of them
       cur[name] = typeof b.on === 'boolean' ? b.on : !cur[name];
       rec.extras = cur;
       await putLicense(store, key, rec);

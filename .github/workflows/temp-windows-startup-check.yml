@@ -1,0 +1,51 @@
+# Temporary: the release SOP's start-up check on a GitHub Windows computer. Builds and checks only, never releases. Not for main.
+name: Temp Windows start-up check
+on:
+  push:
+    branches: ['temp-windows-startup-check']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        shell: bash
+        run: npm ci || { rm -rf node_modules; npm install --no-audit; }
+      - name: Build the Windows app
+        shell: bash
+        env:
+          PB4U_LICENSE_PUB: ${{ secrets.PB4U_LICENSE_PUB }}
+          PB4U_REQUIRE_FFMPEG: '1'
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          npm install --no-save ffmpeg-static
+          node scripts/prepare.mjs
+          npx electron-builder --win --publish never
+      - name: Printer and camera worker checks
+        shell: bash
+        working-directory: .
+        run: |
+          set -euo pipefail
+          node desktop/test/test-selphy-windows-usb.mjs
+          node desktop/test/test-dnp-upgrades.mjs
+          node scripts/test-camera-worker-start.mjs
+      - name: Start-up check
+        if: success() || failure()
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts\smoke-test.ps1
+      - name: Deleting photos on Windows (real files)
+        if: success() || failure()
+        shell: bash
+        working-directory: .
+        run: |
+          npm ci --no-audit --no-fund
+          node scripts/test-delete-photos.mjs

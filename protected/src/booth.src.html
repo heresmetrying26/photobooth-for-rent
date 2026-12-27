@@ -8800,6 +8800,137 @@
       box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
     }
 
+    /* Select mode: pick photos to delete */
+    .rg-grid.picking .rg-reprint-pill {
+      display: none;
+    }
+
+    .rg-grid.picking .rg-tile::after {
+      content: '';
+      position: absolute;
+      right: 7px;
+      top: 7px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2.5px solid #fff;
+      background: rgba(28, 26, 30, .45);
+      box-shadow: 0 1px 6px rgba(0, 0, 0, .4);
+      box-sizing: border-box;
+    }
+
+    .rg-grid.picking .rg-tile.picked {
+      border-color: var(--brand, #c93d27);
+      box-shadow: 0 0 0 2px var(--brand, #c93d27);
+    }
+
+    .rg-grid.picking .rg-tile.picked::after {
+      content: '\2713';
+      background: var(--brand, #c93d27);
+      color: #fff;
+      font: 800 15px/23px 'Manrope', sans-serif;
+      text-align: center;
+    }
+
+    .rg-pick {
+      flex: none;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-top: 1px solid var(--line);
+      background: #faf7f2;
+    }
+
+    .rg-pick[hidden] {
+      display: none;
+    }
+
+    .rg-pick b {
+      flex: 1 1 auto;
+      font: 800 14px 'Manrope', sans-serif;
+      color: var(--ink);
+    }
+
+    .rg-pick .desk-btn,
+    .rg-del-acts .desk-btn {
+      min-height: 44px;
+    }
+
+    @media (max-width: 560px) {
+      .rg-pick b {
+        flex-basis: 100%;
+      }
+
+      .rg-pick .desk-btn {
+        flex: 1 1 auto;
+        padding-left: 10px;
+        padding-right: 10px;
+      }
+    }
+
+    .desk-btn.rg-danger {
+      background: #c0392b;
+      border-color: #c0392b;
+      color: #fff;
+    }
+
+    .desk-btn.rg-danger:disabled {
+      opacity: .45;
+    }
+
+    #rgDel {
+      z-index: 9750;
+    }
+
+    .rg-del-card {
+      width: min(440px, 100%);
+      padding: 22px;
+    }
+
+    .rg-del-card h3 {
+      margin: 0 0 8px;
+      font: 800 20px/1.25 'Manrope', sans-serif;
+      color: var(--ink);
+    }
+
+    .rg-del-card p {
+      margin: 0 0 14px;
+      font: 500 14px/1.55 'Manrope', sans-serif;
+      color: var(--ink-dim);
+    }
+
+    .rg-del-card label {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      margin: 0 0 16px;
+      font: 700 14px/1.45 'Manrope', sans-serif;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .rg-del-card label[hidden] {
+      display: none;
+    }
+
+    .rg-del-card input {
+      width: 22px;
+      height: 22px;
+      flex: none;
+      margin: 0;
+    }
+
+    .rg-del-acts {
+      display: flex;
+      gap: 8px;
+    }
+
+    .rg-del-acts .desk-btn {
+      flex: 1;
+    }
+
     .rg-empty {
       grid-column: 1 / -1;
       text-align: center;
@@ -40842,6 +40973,7 @@
   <div class="desk-ov" id="rgOverlay" hidden role="dialog" aria-label="All photos reprint gallery">
     <div class="desk-card rg-card">
       <div class="desk-head"><b>&#128424; All photos &middot; Reprint</b><span class="sp"></span><button type="button"
+          class="desk-btn" id="rgSelect" hidden>Select</button><button type="button"
           class="desk-btn" id="rgRefresh">Refresh</button><button type="button" class="desk-btn" id="rgClose">Close</button></div>
       <div class="rg-bar">
         <select id="rgFolder" aria-label="Event folder" hidden></select>
@@ -40854,6 +40986,23 @@
       </div>
       <div class="rg-scroll" id="rgScroll">
         <div class="rg-grid" id="rgGrid"></div>
+      </div>
+      <div class="rg-pick" id="rgPick" hidden>
+        <b id="rgPickN">Tap the photos to delete</b>
+        <button type="button" class="desk-btn" id="rgPickAll">Select all</button>
+        <button type="button" class="desk-btn" id="rgPickCancel">Cancel</button>
+        <button type="button" class="desk-btn rg-danger" id="rgPickDel" disabled>&#128465;&#65039; Delete</button>
+      </div>
+    </div>
+  </div>
+  <div class="desk-ov" id="rgDel" hidden role="dialog" aria-modal="true" aria-labelledby="rgDelTitle">
+    <div class="desk-card rg-del-card">
+      <h3 id="rgDelTitle">Delete photos?</h3>
+      <p id="rgDelText"></p>
+      <label id="rgDelMoreRow" hidden><input type="checkbox" id="rgDelMore"><span id="rgDelMoreText"></span></label>
+      <div class="rg-del-acts">
+        <button type="button" class="desk-btn" id="rgDelNo">Keep</button>
+        <button type="button" class="desk-btn rg-danger" id="rgDelYes">Delete</button>
       </div>
     </div>
   </div>
@@ -40905,6 +41054,7 @@
             <button type="button" class="desk-btn reprint-go" id="rpPrintBtn">&#128424; Reprint now</button>
             <button type="button" class="desk-btn reprint-sys" id="rpSettingsBtn" hidden>Print settings</button>
             <button type="button" class="desk-btn reprint-sys" id="rpQrBtn">&#128241; Show guest QR</button>
+            <button type="button" class="desk-btn reprint-sys" id="rpDelBtn" hidden>&#128465;&#65039; Delete photo</button>
           </div>
         </div>
       </div>
@@ -42769,7 +42919,7 @@
         document.documentElement.classList.add('pb-desktop-hw', 'pb-desktop-online', 'pb-tablet-online');
         // These calls are signed with the app's licence (the laptop app adds it in its own proxy).
         (function () {
-          var realFetch = window.fetch.bind(window), paths = /^\/api\/(ticket|events|guestview|gdrive|printreq)$/;
+          var realFetch = window.fetch.bind(window), paths = /^\/api\/(ticket|events|guestview|gdrive|printreq|gallery\/delete)$/;
           window.fetch = function (url, init) {
             if (typeof url === 'string' && paths.test(url) && init && typeof init.body === 'string') {
               try {
@@ -46022,6 +46172,7 @@
         currentFolderLink = url;
         refreshGalleryUI();
         document.getElementById('driveFolderOpen').href = gvOpUrl(url);
+        try { if (gallery) galOwnLink(url); } catch (e) { }
         document.getElementById('driveFolderOpen').textContent = gallery ? 'Open gallery' : 'Open folder';
         var dl = document.getElementById('driveFolderDrive');
         if (dl) { dl.href = folderUrl; dl.style.display = 'none'; }   // renters use the gallery; the Drive folder stays private
@@ -47687,6 +47838,28 @@
         var k = ''; try { k = localStorage.getItem('pb_gvk:' + gvFolderId(getCachedFolderUrl())) || ''; } catch (e) { }
         return k ? url + (url.indexOf('?') < 0 ? '?k=' : '&k=') + k : url;
       }
+      // "Open gallery" on the booth also carries a delete key (good for a day), so the owner can delete photos on that page. Only this
+      // link has it: Copy link, the QR codes and the signs are for guests and never do. The page takes it out of its address at once.
+      var galOwn = { fk: '', key: '', exp: 0, url: '', busy: false };
+      function galOwnShow() {
+        var a = document.getElementById('driveFolderOpen'), fk = rawFolderKey();
+        if (a && galOwn.url && galOwn.key && galOwn.fk === fk && galOwn.exp > Date.now() + 60000) a.href = gvOpUrl(galOwn.url) + '#own=' + galOwn.key;
+      }
+      async function galOwnLink(url) {
+        if (LOCALSHARE) return;
+        if (url) galOwn.url = url;
+        var fk = rawFolderKey(); if (!fk || !galOwn.url || galOwn.busy) return;
+        if (galOwn.fk === fk && galOwn.exp > Date.now() + 12 * 3600000) { galOwnShow(); return; }
+        galOwn.busy = true;
+        try {
+          var token = null, deviceId = null; try { token = localStorage.getItem('pb_token'); deviceId = localStorage.getItem('pb_device'); } catch (e) { }
+          var r = await fetch('/api/gallery/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'key', token: token, deviceId: deviceId, folderKey: fk }) });
+          var j = await r.json().catch(function () { return {}; });
+          if (r.ok && j.ok && j.key) { galOwn.fk = fk; galOwn.key = j.key; galOwn.exp = Number(j.exp) || 0; galOwnShow(); }
+        } catch (e) { /* offline: the link opens the gallery without the delete button */ }
+        finally { galOwn.busy = false; }
+      }
+      setInterval(function () { try { if (galOwn.url) galOwnLink(''); } catch (e) { } }, 3600000);
       // Where a QR points while the guest's own photo is still saving (or the booth is offline).
       function qrFallbackUrl(folderUrl) { return gvActive() ? gvSessionUrl() : shareUrlFor(folderUrl); }
 
@@ -95966,7 +96139,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       window.addEventListener('pb-print-change', function () { reprintSyncExternalConfig(false); });
 
       // ---- In-booth All Photos Gallery & Prefilled Reprint Pop-up ----
-      var RG = { list: [], view: [], cat: 'prints', folders: [], folder: '', cur: -1, cfg: null, copies: 1, qual: 'best', busy: false, userPickedPrinter: false, urls: [], io: null, seq: 0, previewUrl: '' };
+      var RG = { list: [], view: [], cat: 'prints', folders: [], folder: '', cur: -1, cfg: null, copies: 1, qual: 'best', busy: false, userPickedPrinter: false, urls: [], io: null, seq: 0, previewUrl: '', pick: null, all: [], guest: false, delBusy: false, delList: [], delMore: [] };
       var rgOverlay = document.getElementById('rgOverlay'), rpModal = document.getElementById('rpModal');
       function rgEl(id) { return document.getElementById(id); }
       function rgIsSolo(name) { return /_solo_\d+/i.test(String(name || '')); }
@@ -96011,7 +96184,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (sc) sc.scrollTop = 0;
         rgUpdateTabs();
         RG.view = rgFiltered();
-        rgEl('rgMeta').textContent = RG.view.length ? (RG.view.length + ' photo' + (RG.view.length === 1 ? '' : 's') + ' · tap any photo to reprint or show its QR') : 'No photos yet';
+        rgEl('rgMeta').textContent = RG.view.length ? (RG.view.length + ' photo' + (RG.view.length === 1 ? '' : 's') + ' · ' + (RG.pick ? 'tap the photos to select' : 'tap any photo to reprint or show its QR')) : 'No photos yet';
         if (!RG.view.length) {
           var p = document.createElement('p'); p.className = 'rg-empty';
           p.textContent = 'No printable photos in this gallery yet. Take a photo session and tap Refresh.';
@@ -96063,11 +96236,177 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           frag.appendChild(b);
         });
         g.appendChild(frag);
+        rgPickDraw();
+      }
+      // ---- Delete (one photo, or many with Select) ----
+      // Only for the owner: never while the booth is locked, and not when the gallery was opened from the Welcome screen's corner
+      // photo, which guests can tap. '' = no delete here (an iPad that shows the laptop's booth, or an older app).
+      function rgDelHow() {
+        if (RG.guest || LANREMOTE || document.body.classList.contains('booth-locked')) return '';
+        if (DESKTOP) return PBX && PBX.studioDelete && PBX.studioFiles ? 'desktop' : '';
+        if (LOCALSHARE) return TABLET_LOCAL && typeof window.__PBLocal.deletePhotos === 'function' ? 'tablet' : '';
+        return 'online';
+      }
+      function rgKey(f) { return f.id || f.name; }
+      function rgSession(n) { var m = /^((?:BONUS_)?\d+)_/.exec(String(n || '')); return m ? m[1] : ''; }
+      function rgWords(list) {
+        var pics = list.every(function (f) { return rgIsPrintable(f.name, f.mime); });
+        return list.length + (pics ? ' photo' : ' file') + (list.length === 1 ? '' : 's');
+      }
+      function rgPicked() { return RG.pick ? RG.list.filter(function (f) { return RG.pick[rgKey(f)]; }) : []; }
+      function rgPickDraw() {
+        var how = rgDelHow(), on = !!(RG.pick && how), g = rgEl('rgGrid');
+        rgEl('rgSelect').hidden = !how || on || !RG.list.length;
+        rgEl('rgPick').hidden = !on;
+        g.classList.toggle('picking', on);
+        var meta = rgEl('rgMeta');
+        if (RG.view && RG.view.length) meta.textContent = meta.textContent.replace(/tap (the photos to select|any photo to reprint or show its QR)/, on ? 'tap the photos to select' : 'tap any photo to reprint or show its QR');
+        var tiles = g.querySelectorAll('.rg-tile');
+        for (var i = 0; i < tiles.length; i++) {
+          var f = RG.view[Number(tiles[i].dataset.i)], p = !!(on && f && RG.pick[rgKey(f)]);
+          tiles[i].classList.toggle('picked', p);
+          if (on) tiles[i].setAttribute('aria-pressed', p ? 'true' : 'false'); else tiles[i].removeAttribute('aria-pressed');
+        }
+        if (!on) return;
+        var n = rgPicked().length, all = RG.view.length > 0 && RG.view.every(function (x) { return RG.pick[rgKey(x)]; });
+        rgEl('rgPickN').textContent = n ? n + ' selected' : 'Tap the photos to delete';
+        rgEl('rgPickAll').textContent = all ? 'Select none' : 'Select all (' + RG.view.length + ')';
+        rgEl('rgPickDel').disabled = !n;
+        rgEl('rgPickDel').innerHTML = '&#128465;&#65039; Delete' + (n ? ' (' + n + ')' : '');
+      }
+      function rgPickStop() { RG.pick = null; rgPickDraw(); }
+      function rgDelNote(how, list) {
+        if (how === 'desktop') {
+          var bin = /Mac/i.test(navigator.platform || '') ? 'Trash' : 'Recycle Bin';
+          var t = 'They go to this laptop’s ' + bin + ', so you can still get them back from there. Guests’ QR links to them stop working.';
+          if (DESKTOP_ONLINE) t += rgIsCurrentEvent(list[0]) ? ' They are also removed from the online gallery.' : ' This is an older event: its online copies are not removed from here.';
+          return t;
+        }
+        if (how === 'tablet') return IOS_LOCAL
+          ? 'They are deleted from this app and guests’ QR links to them stop working. This cannot be undone. Copies in the iPad’s Photos app stay: delete those in Photos.'
+          : 'They are deleted from this app and from the tablet’s Gallery, and guests’ QR links to them stop working. You may not be able to get them back.';
+        return 'They are removed from the online gallery and guests’ QR links to them stop working. If you need them back, ask photobooth4u within 30 days.' +
+          (TABLET_ONLINE ? ' The copies in this tablet’s Gallery stay.' : ' Copies in your own Google Drive or backup folder stay.');
+      }
+      function rgDelLabel() {
+        var l = rgEl('rgDelMore').checked ? RG.delList.concat(RG.delMore) : RG.delList;
+        rgEl('rgDelYes').textContent = 'Delete ' + rgWords(l);
+      }
+      async function rgDelAsk(list) {
+        var how = rgDelHow();
+        if (!how || !list.length || RG.delBusy) return;
+        var all = RG.all;
+        if (how === 'desktop') { try { all = (await PBX.studioFiles(list[0].slug) || []).map(function (n) { return { kind: 'desktop', slug: list[0].slug, name: n }; }); } catch (e) { all = []; } }
+        var have = {}, ses = {};
+        list.forEach(function (f) { have[rgKey(f)] = 1; if (rgSession(f.name)) ses[rgSession(f.name)] = 1; });
+        RG.delList = list;
+        RG.delMore = all.filter(function (f) { return !have[rgKey(f)] && ses[rgSession(f.name)]; });
+        rgEl('rgDelTitle').textContent = 'Delete ' + rgWords(list) + '?';
+        rgEl('rgDelText').textContent = rgDelNote(how, list);
+        rgEl('rgDelMore').checked = false;
+        rgEl('rgDelMoreRow').hidden = !RG.delMore.length;
+        rgEl('rgDelMoreText').textContent = 'Also delete the ' + RG.delMore.length + ' other file' + (RG.delMore.length === 1 ? '' : 's') + ' from the same session' + (Object.keys(ses).length === 1 ? '' : 's') + ' (single shots, GIFs, videos)';
+        rgEl('rgDelYes').disabled = rgEl('rgDelNo').disabled = false;
+        rgDelLabel();
+        rgEl('rgDel').hidden = false;
+      }
+      function rgDelClose() { if (!RG.delBusy) rgEl('rgDel').hidden = true; }
+      function rgDelProgress(done, total, where) { rgEl('rgDelYes').textContent = 'Deleting ' + Math.min(done, total) + ' of ' + total + (where || '') + '\u2026'; }
+      // Online copies (Google Drive), a few at a time: Drive takes about a second for each. Returns the ids that are gone; throws when it cannot start.
+      async function rgDelOnline(ids, tell) {
+        var gone = [], token = null, deviceId = null;
+        try { token = localStorage.getItem('pb_token'); deviceId = localStorage.getItem('pb_device'); } catch (e) { }
+        for (var i = 0; i < ids.length; i += 8) {
+          tell(i);
+          var j = {}, r = null;
+          try {
+            r = await fetch('/api/gallery/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: token, deviceId: deviceId, folderKey: rawFolderKey(), ids: ids.slice(i, i + 8) }) });
+            j = await r.json().catch(function () { return {}; });
+          } catch (e) { j = { error: 'No internet. Try again when you are back online.' }; }
+          if (!r || !r.ok || !j.ok) {
+            var msg = String(j.error || 'The online gallery could not be reached.');
+            if (!gone.length) throw new Error(msg === 'locked' ? 'The code has changed. Reload the booth and try again.' : msg);
+            RG.delWhy = msg; break;
+          }
+          gone = gone.concat(j.deleted || []);
+        }
+        return gone;
+      }
+      // The online gallery's files by name (laptop app in Online Mode: the list on screen comes from the laptop).
+      async function rgOnlineByName() {
+        var fid = roveFolderId(), k = '', out = {}; if (!fid) return out;
+        try { k = localStorage.getItem('pb_gvk:' + fid) || ''; } catch (e) { }
+        var r = await fetch('/api/gallery?f=' + encodeURIComponent(fid) + (k ? '&k=' + encodeURIComponent(k) : '') + '&v=' + Date.now(), { cache: 'no-store' });
+        var j = await r.json().catch(function () { return {}; });
+        if (!r.ok || !j.ok) throw new Error('The online gallery could not be reached, so nothing was deleted. Try again when you are back online.');
+        (j.files || []).forEach(function (f) { if (f && f.name) out[f.name] = f.id; });
+        return out;
+      }
+      // A deleted photo must not come back from the waiting-to-upload list.
+      async function rgDropWaiting(names) {
+        try {
+          var list = await dbDo('uploads', 'readonly', function (st) { return st.getAll(); }), fk = rawFolderKey(), n = 0;
+          for (var i = 0; i < (list || []).length; i++) if (list[i].folderKey === fk && names[list[i].filename]) { await dbDo('uploads', 'readwrite', (function (id) { return function (st) { return st.delete(id); }; })(list[i].id)); n++; }
+          if (n) await refreshQueueUI();
+        } catch (e) { }
+      }
+      async function rgDelRun() {
+        var how = rgDelHow(); if (!how || RG.delBusy || !RG.delList.length) return;
+        var list = rgEl('rgDelMore').checked ? RG.delList.concat(RG.delMore) : RG.delList.slice();
+        var total = list.length, gone = {}, n = 0, current = rgIsCurrentEvent(list[0]);
+        RG.delBusy = true; RG.delWhy = '';
+        rgEl('rgDelYes').disabled = rgEl('rgDelNo').disabled = true;
+        rgDelProgress(0, total);
+        try {
+          if (how === 'online') {
+            (await rgDelOnline(list.map(function (f) { return f.id; }), function (i) { rgDelProgress(i, total); })).forEach(function (id) { gone[id] = 1; n++; });
+          } else {
+            // Online first: if that fails nothing is deleted, so a photo never stays online while the laptop says it is gone.
+            if (DESKTOP_ONLINE && current && roveFolderId()) {
+              var ids = await rgOnlineByName(), on = list.filter(function (f) { return ids[f.name]; });
+              if (on.length) {
+                var off = {}; (await rgDelOnline(on.map(function (f) { return ids[f.name]; }), function (i) { rgDelProgress(i, on.length, ' online'); })).forEach(function (id) { off[id] = 1; });
+                list = list.filter(function (f) { return !ids[f.name] || off[ids[f.name]]; });
+              }
+            }
+            for (var i = 0; i < list.length; i += 20) {
+              rgDelProgress(i, total);
+              var part = list.slice(i, i + 20).map(function (f) { return f.name; }), r = null;
+              if (how === 'desktop') r = await PBX.studioDelete(list[0].slug, part);
+              else {
+                await new Promise(function (ok) { setTimeout(ok, 0); });        // let the progress show: the tablet's answer is not a promise
+                r = JSON.parse(window.__PBLocal.deletePhotos(rgLocalSlug(), JSON.stringify(part)) || '{}');
+              }
+              if (!r || !r.ok) throw new Error((r && r.error) || 'Could not delete the photos.');
+              (r.deleted || []).forEach(function (x) { gone[x] = 1; n++; });
+              if (r.error) RG.delWhy = r.error;
+            }
+          }
+        } catch (e) { RG.delWhy = (e && e.message) || 'Could not delete the photos.'; }
+        RG.delBusy = false;
+        rgEl('rgDel').hidden = true;
+        if (n) {
+          var names = {}, lastGone = false;
+          list.forEach(function (f) { if (gone[rgKey(f)]) { names[f.name] = 1; if (sessionNumber && gvFileNum(f.name) === sessionNumber) lastGone = true; } });
+          if (current) {
+            await rgDropWaiting(names);
+            if (lastGone) { lastSessionThumbUrl = ''; try { syncWelcomeLastThumb(); } catch (e) { } }      // its picture in the Welcome screen's corner
+          }
+          var keep = function (f) { return !gone[rgKey(f)]; };
+          RG.list = RG.list.filter(keep); RG.all = RG.all.filter(keep);
+          if (!rpModal.hidden) closeReprintModal();
+          RG.pick = null;
+          var sc = rgEl('rgScroll'), top = sc ? sc.scrollTop : 0;
+          rgRenderGrid();
+          if (sc) sc.scrollTop = top;
+        }
+        showToast(((n === total ? (n === 1 ? 'Deleted.' : n + ' files deleted.') : n + ' of ' + total + ' deleted.') + ' ' + RG.delWhy).trim(), n === total && !RG.delWhy ? 3000 : 7000);
       }
       async function rgLoad() {
         var seq = ++RG.seq;
         var g = rgEl('rgGrid');
         g.innerHTML = '<p class="rg-empty">Loading photos…</p>';
+        RG.pick = null; RG.list = []; RG.all = []; rgPickDraw();
         rgEl('rgMeta').textContent = 'Loading…';
         var fSel = rgEl('rgFolder');
         try {
@@ -96097,6 +96436,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (seq !== RG.seq) return;
             if (!r.ok) throw new Error('Could not load photos from this device.');
             var raw = Array.isArray(j.files) ? j.files : [];
+            RG.all = raw.map(function (x) { return { kind: 'url', name: String((x && x.n) || x || '') }; });
             RG.list = raw.map(function (x) { return typeof x === 'string' ? { n: x, t: 0 } : x; })
               .filter(function (x) { return x && rgIsPrintable(x.n); })
               .map(function (x) {
@@ -96114,6 +96454,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             var wj = await wr.json().catch(function () { return {}; });
             if (seq !== RG.seq) return;
             if (!wr.ok || !wj.ok) throw new Error(wj.error === 'private' ? 'This event gallery is private on this device.' : 'Could not load the event gallery.');
+            RG.all = (wj.files || []).filter(function (f) { return f && f.id; }).map(function (f) { return { kind: 'url', id: f.id, name: f.name, mime: f.mime }; });
             RG.list = (wj.files || []).filter(function (f) { return f && f.src && rgIsPrintable(f.name, f.mime); })
               .sort(function (a, b) { return (b.t || 0) - (a.t || 0); })
               .map(function (f) {
@@ -96124,6 +96465,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         } catch (e) {
           if (seq !== RG.seq) return;
           RG.list = []; RG.view = [];
+          rgPickDraw();
           g.innerHTML = '';
           var pe = document.createElement('p'); pe.className = 'rg-empty';
           pe.textContent = (e && e.message) || 'Could not load photos.';
@@ -96131,14 +96473,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           rgEl('rgMeta').textContent = '';
         }
       }
-      function openReprintGallery() {
+      function openReprintGallery(fromGuestScreen) {
         if (state === 'capturing') { showToast('Finish the current session first.', 3000); return; }
+        RG.guest = fromGuestScreen === true;      // opened by a tap on the Welcome screen: guests can do that, so no delete
         try { closeGalleryPop(); } catch (e) { }
         rgOverlay.hidden = false;
         rgLoad();
         reprintBuildConfig(true).then(function (c) { RG.cfg = c; reprintSyncExternalConfig(false); }).catch(function () { });
       }
       function closeReprintGallery() {
+        if (RG.delBusy) return;
+        rgEl('rgDel').hidden = true; RG.pick = null;
         closeReprintModal();
         rgOverlay.hidden = true;
         rgRevokeUrls();
@@ -96266,6 +96611,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       async function openReprintModal(idx) {
         rpModal.hidden = false;
+        rgEl('rpDelBtn').hidden = !rgDelHow();
         rpSetStatus('Checking printers…', '');
         await rpShowItem(idx);
         var cfg = await reprintBuildConfig(true);
@@ -96387,8 +96733,28 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       });
       rgEl('rgGrid').addEventListener('click', function (e) {
         var tile = e.target.closest('.rg-tile'); if (!tile) return;
+        if (RG.pick) {
+          var f = RG.view[Number(tile.dataset.i)]; if (!f) return;
+          if (RG.pick[rgKey(f)]) delete RG.pick[rgKey(f)]; else RG.pick[rgKey(f)] = 1;
+          rgPickDraw();
+          return;
+        }
         openReprintModal(Number(tile.dataset.i));
       });
+      rgEl('rgSelect').addEventListener('click', function () { if (rgDelHow()) { RG.pick = {}; rgPickDraw(); } });
+      rgEl('rgPickCancel').addEventListener('click', rgPickStop);
+      rgEl('rgPickAll').addEventListener('click', function () {
+        if (!RG.pick) return;
+        var all = RG.view.every(function (x) { return RG.pick[rgKey(x)]; });
+        RG.view.forEach(function (x) { if (all) delete RG.pick[rgKey(x)]; else RG.pick[rgKey(x)] = 1; });
+        rgPickDraw();
+      });
+      rgEl('rgPickDel').addEventListener('click', function () { rgDelAsk(rgPicked()); });
+      rgEl('rpDelBtn').addEventListener('click', function () { if (!RG.busy && RG.view[RG.cur]) rgDelAsk([RG.view[RG.cur]]); });
+      rgEl('rgDelNo').addEventListener('click', rgDelClose);
+      rgEl('rgDelYes').addEventListener('click', function () { rgDelRun(); });
+      rgEl('rgDelMore').addEventListener('change', rgDelLabel);
+      rgEl('rgDel').addEventListener('click', function (e) { if (e.target === rgEl('rgDel')) rgDelClose(); });
       rgOverlay.addEventListener('click', function (e) { if (e.target === rgOverlay) closeReprintGallery(); });
       rgEl('rpClose').addEventListener('click', closeReprintModal);
       rpModal.addEventListener('click', function (e) { if (e.target === rpModal) closeReprintModal(); });
@@ -96430,7 +96796,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       rgEl('rpSettingsBtn').addEventListener('click', function () { closeReprintGallery(); openPrintModal(); });
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
-        if (!rpModal.hidden) { e.stopPropagation(); closeReprintModal(); }
+        if (!rgEl('rgDel').hidden) { e.stopPropagation(); rgDelClose(); }
+        else if (!rpModal.hidden) { e.stopPropagation(); closeReprintModal(); }
         else if (!rgOverlay.hidden) { e.stopPropagation(); closeReprintGallery(); }
       }, true);
 
@@ -104464,7 +104831,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           liveThumb.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
-            if (typeof openReprintGallery === 'function') openReprintGallery();
+            if (typeof openReprintGallery === 'function') openReprintGallery(true);
           });
         }
       })();

@@ -52,6 +52,7 @@ async function serveImage(id, sig, req, vary, v = '') {
   if (!isHead) {
     headers['netlify-cdn-cache-control'] = 'public, durable, max-age=604800';
     headers['netlify-vary'] = vary;
+    headers['netlify-cache-tag'] = 'gm-' + id;      // a deleted photo's cached copy is dropped by this (gallerydelete.mjs)
   }
   return new Response(isHead ? null : buf, { status: 200, headers });
 }
@@ -115,6 +116,7 @@ async function serveVideo(id, sig, req, vary, v = '') {
   if (!isHead) {
     headers['netlify-cdn-cache-control'] = 'public, durable, max-age=604800';
     headers['netlify-vary'] = vary;
+    headers['netlify-cache-tag'] = 'gm-' + id;
   }
   const said = Number(r.headers.get('content-length')) || 0;
   if (said > MAX_BYTES) { drop(); return notFound(); }

@@ -65,7 +65,9 @@ export default safe(async (req) => {
       if (/\.gif$/i.test(n) || /_gif[._]/i.test(n) || /\.(mp4|mov|webm|m4v)$/i.test(n) || /^360_/i.test(n)) return 2;
       return 1;
     }
-    const files = (doc.files || []).filter((x) => ID_RE.test(x.id)).map((x) => {
+    const hid = (await s.get('gone/' + doc.folder, { type: 'json' }).catch(() => null)) || {};      // photos the booth deleted (gallerydelete.mjs)
+    const gone = new Set(hid.ids || []);
+    const files = (doc.files || []).filter((x) => ID_RE.test(x.id) && !gone.has(x.id)).map((x) => {
       const isVid = /^video\//.test(x.mime || '') || /\.(mp4|mov|m4v|webm)$/i.test(x.name || '');
       return {
         id: x.id, name: x.name, mime: x.mime, t: x.t,

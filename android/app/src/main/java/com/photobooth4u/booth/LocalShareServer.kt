@@ -35,7 +35,8 @@ import java.util.concurrent.RejectedExecutionException
  *   http://<tablet>:47777/e/<event>/t/<file>        a small preview of it
  *   http://<tablet>:47777/e/<event>/list.json       what the pages above show
  *
- * Read-only: guests can only look at and save photos. Nothing is sent to the internet.
+ * Read-only for guests: they can only look at and save photos. Only this tablet itself gets /owner.js (the Delete photos button on
+ * the gallery page) and may POST /e/<event>/delete. Nothing is sent to the internet.
  */
 class LocalShareServer(private val store: PBLocal) {
 
@@ -50,6 +51,9 @@ class LocalShareServer(private val store: PBLocal) {
         private val OWN_ROUTE = Regex("^/o/([A-Za-z0-9_-]{16,40})(?:/(f|print)/([^/]+))?/?$")
         private val STATION_ROUTE = Regex("^/station(?:/([A-Za-z0-9_-]{6,30}))?(?:/(list|stats))?/?$")
         private val WALL_ROUTE = Regex("^/wall(?:/([A-Za-z0-9_-]{6,30}))?(?:/(feed))?/?$")
+        private val DELETE_ROUTE = Regex("^/e/([A-Za-z0-9_-]{6,40})/delete/?$")
+        private val PLAIN_HOST = Regex("^(?:\\d{1,3}(?:\\.\\d{1,3}){3}|localhost|\\[[0-9a-fA-F:]+\\])(?::\\d+)?$")
+        private const val OWNER_NOTE = "They are deleted from this app and from the tablet\u2019s Gallery, and guests\u2019 QR links to them stop working. You may not be able to get them back."
         private val STATS_ROUTE = Regex("^/e/([A-Za-z0-9_-]{6,40})/stats/?$")
         private val TRACK_ROUTE = Regex("^/e/([A-Za-z0-9_-]{6,40})/track/?$")
         private const val OWN_CSS = "*{box-sizing:border-box}html,body{margin:0}" +
@@ -233,7 +237,16 @@ class LocalShareServer(private val store: PBLocal) {
             return sendJson(out, 405, "{\"ok\":false,\"error\":\"Method not allowed\"}")
         }
 
+        val delM = DELETE_ROUTE.find(path)
+        if (delM != null) return deleteRoute(delM.groupValues[1], method, head, input, out, ip)
+
         if (method != "GET" && !headOnly) return sendText(out, 405, "Method Not Allowed", "Method not allowed", false)
+
+        if (path == "/owner.js") {
+            val js = if (store.isOwnAddress(ip)) store.readAsset("share/owner.js") else null
+            val body = if (js == null) ByteArray(0) else ("window.PB_OWNER_NOTE=" + JSONObject.quote(OWNER_NOTE) + ";\n").toByteArray(Charsets.UTF_8) + js
+            return sendBytes(out, 200, "OK", "application/javascript; charset=utf-8", body, headOnly, "no-store")
+        }
 
         if (path == "/stats" || path == "/api/stats") {
             val tot = JSONObject()
@@ -568,6 +581,26 @@ class LocalShareServer(private val store: PBLocal) {
             try { conn?.disconnect() } catch (_: Exception) { }
         }
         sendBytes(out, code, if (code == 200) "OK" else "Error", "application/json; charset=utf-8", reply.toByteArray(Charsets.UTF_8), false, "no-store")
+    }
+
+    // Deleting photos from the gallery page: only from this tablet, and only from that page. The extra header makes a browser ask
+    // first when another website tries it (and nothing here says yes), and the address must be a plain IP or localhost.
+    private fun deleteRoute(slug: String, method: String, head: String, input: InputStream, out: OutputStream, ip: String) {
+        if (method != "POST") return sendJson(out, 405, "{\"ok\":false,\"error\":\"Method not allowed\"}")
+        if (!store.isOwnAddress(ip)) return sendJson(out, 403, "{\"ok\":false,\"error\":\"Photos can only be deleted on the booth tablet.\"}")
+        if (headerValue(head, "x-pb4u-owner") != "1" || !PLAIN_HOST.matches(headerValue(head, "host") ?: "")) {
+            return sendJson(out, 403, "{\"ok\":false,\"error\":\"Open the gallery from the booth to delete photos.\"}")
+        }
+        val len = headerValue(head, "content-length")?.toIntOrNull() ?: 0
+        val body = if (len in 1..8192) {
+            val b = ByteArray(len); var off = 0
+            while (off < len) { val r = input.read(b, off, len - off); if (r < 0) break; off += r }
+            b
+        } else ByteArray(0)
+        val files = try { JSONObject(body.toString(Charsets.UTF_8)).optJSONArray("files") } catch (_: Exception) { null }
+        val reply = store.deletePhotos(slug, (files ?: JSONArray()).toString())
+        val ok = try { JSONObject(reply).optBoolean("ok", false) } catch (_: Exception) { false }
+        sendJson(out, if (ok) 200 else 400, reply)
     }
 
     // /e/<event>/print/<photo>: a guest asks for a print

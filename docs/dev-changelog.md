@@ -4,6 +4,24 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-27 - Delete photos in Browse & Reprint and Open gallery, one or many (NOT tested on a real booth, tablet, iPad or the live Drive)
+
+- **Ask (owner):** delete in Browse & Reprint, one or in bulk, and in Open gallery.
+- **Booth page (`booth.src.html`, `rgDel*` / `rgPick*`):** Select, Select all (of the tab shown), Delete, and Delete photo in the reprint pop-up. The question can add the other files of the same sessions. `rgDelHow()` decides where it deletes: `desktop`, `tablet`, `online` or not at all (booth locked, opened from the Welcome screen's corner photo, iPad showing the laptop's booth).
+- **Owner only.** Guests open the same gallery pages, so:
+  - Laptop, Android, iPad: `/owner.js` has content, and `POST /e/<slug>/delete` answers, only when the request comes from the booth itself. It also needs the header `x-pb4u-owner` and an IP or localhost `Host`, so another website cannot send it.
+  - Online: `/api/gallery/delete` (`gallerydelete.mjs`). The folder name comes from the signed-in licence and goes in a signed one-time ticket; the relay (`trashFiles` in `upload.gs`) only trashes files inside that folder. Open gallery carries a 24-hour key after `#own=`, which the page takes out of the address at once. Copy link and the QRs never have it.
+- **Where they go:** laptop = Recycle Bin (`shell.trashItem`, never a permanent delete; refused if it cannot). Online = Drive Trash, 30 days. Android 11+ = the Gallery's bin, older = gone. iPad = gone; copies in Photos stay.
+- **Laptop in Online Mode:** the online copy goes first. If that fails, nothing is deleted. Only for the current event: an older event's online copies stay. Copies in the client's own Drive or backup folder always stay.
+- **Session numbers:** the last number used is kept per event (`lastN`), so a deleted number is never given to a new guest (an old QR would show someone else's photo).
+- **Guests' own pages:** deleted files are dropped from the guest codes (local) or hidden by `hideFromGuests` (online).
+- **Same file in 3 places:** `desktop/lib/owner.js`, `android/.../share/owner.js`, `ios/photobooth4u/owner.js`.
+- **Checked:** `scripts/test-delete-photos.mjs` (the real laptop code on real files; the real online functions and relay on a pretend Drive, with one client trying to delete another's photo). The built booth page and all gallery pages in Chrome at laptop, tablet and phone sizes. The changed Android files compiled and ran against stand-ins for SDK 28, 29 and 34. The iPad code has not been compiled on this machine.
+- **Order:** the Drive relay deploys by itself when `apps-script/upload.gs` reaches `main`. Until it has, deleting online says it is not switched on yet.
+- **Version:** goes out with Desktop 1.1.207, Android 1.2.128, iPad & iPhone 1.1.132 (not tagged yet). The website booth has it after the merge.
+
+---
+
 ## 2026-12-27 - Retake on the Customize screen (NOT tested on a real booth, DSLR, tablet or iPad)
 
 - **Ask (client, Messenger):** on "Decorate your photo" guests could not go back to take a photo again. Retake was only on the final review before it.

@@ -28,6 +28,10 @@ try {
   console.warn('[photos] Failed to read qr.js:', e.message);
 }
 
+// "Delete photos" on the gallery page, sent to this laptop only (see handleDelete).
+let OWNER_JS_CODE = '';
+try { OWNER_JS_CODE = readFileSync(fileURLToPath(new URL('owner.js', import.meta.url)), 'utf8'); } catch (e) { console.warn('[photos] Failed to read owner.js:', e.message); }
+
 let ROOT = null, INDEX_FILE = null, index = { folders: {} }, thumbFn = null, viewFn = null, CODES_FILE = null;
 export const SHARE_PORTS = [47777, 47778, 47779, 47787, 47797];
 let sharePort = 0;
@@ -362,8 +366,11 @@ function photosIn(dir) {
   return files;
 }
 export const _photosInForTest = photosIn;   // scripts/test-perf-hotpaths.mjs
-function nextSession(dir) {
-  let max = 0;
+// lastN: the highest number used before photos were deleted. Without it a deleted session's number (and file name) could come back for
+// another guest, and the first guest's old link would open that guest's photo.
+function nextSession(dir, slug) {
+  const f = slug ? index.folders[slug] : null;
+  let max = (f && Number(f.lastN)) || 0;
   for (const { n } of photosIn(dir)) { const m = /^(?:BONUS_)?(\d+)_/.exec(n); if (m) max = Math.max(max, Number(m[1])); }
   return max + 1;
 }
@@ -474,7 +481,7 @@ export async function driveRequest(body) {
   if (!body || typeof body !== 'object') return { ok: false, error: 'Bad request' };
   const f = folderFor(body.folderKey, body.subfolder);
   const folderUrl = 'pb4u-local:' + f.slug;
-  if (body.resolveOnly) return { ok: true, folderUrl, folderName: f.name, nextSessionNumber: nextSession(f.dir), folderPath: f.dir, photomanPath: f.photomanDir };
+  if (body.resolveOnly) return { ok: true, folderUrl, folderName: f.name, nextSessionNumber: nextSession(f.dir, f.slug), folderPath: f.dir, photomanPath: f.photomanDir };
   let buf = Buffer.isBuffer(body.buffer) ? body.buffer : null;
   if (!buf) {
     const m = /^[A-Za-z0-9+/=\s]+$/.test(String(body.imageBase64 || '')) ? body.imageBase64 : null;
@@ -2254,6 +2261,71 @@ export function studioRead(slug, name) {
   try { return p ? readFileSync(p) : null; } catch { return null; }
 }
 
+// ---------- deleting photos (Browse & Reprint, and Open gallery on this laptop) ----------
+// Files go to the Recycle Bin (macOS: Trash), so a wrong tap can be undone. main.mjs gives the function; with none, nothing is deleted:
+// this never removes a photo for good.
+let trashFn = null;
+export function setTrash(fn) { trashFn = typeof fn === 'function' ? fn : null; }
+export const DELETE_MAX = 200;
+export async function deleteEventFiles(slug, names) {
+  slug = String(slug || '');
+  const dir = dirOf(slug), list = [...new Set((Array.isArray(names) ? names : []).map((n) => String(n || '')))].filter(Boolean).slice(0, DELETE_MAX);
+  if (!dir || !eventDirExists(dir)) return { ok: false, error: 'This event is not on this laptop anymore.' };
+  if (!list.length) return { ok: false, error: 'No photos were chosen.' };
+  if (!trashFn) return { ok: false, error: 'This laptop cannot move photos to the Recycle Bin.' };
+  const used = nextSession(dir, slug) - 1;
+  const deleted = [], failed = [];
+  for (const n of list) {
+    const full = IMG_RE.test(n) ? findFileInDir(dir, n) : null;
+    if (!full) { (n === basename(n) && !n.startsWith('.') && IMG_RE.test(n) && !MASTER_RE.test(n) ? deleted : failed).push(n); continue; }   // already gone: nothing left to do
+    try { await trashFn(full); } catch (e) { console.warn('[photos] not deleted:', n, e && e.message); failed.push(n); continue; }
+    if (existsSync(full)) { failed.push(n); continue; }
+    deleted.push(n);
+    photoTimeMemo.delete(full);
+    // The same picture's lossless master (never listed anywhere, so nobody would know it is still there) and its small previews.
+    const stem = n.replace(/\.[a-z0-9]+$/i, '');
+    for (const base of [dir, photomanDirOfDir(dir)]) {
+      if (!base) continue;
+      const master = join(base, 'Masters', stem + '_master.png');
+      if (full.startsWith(join(base, '/')) && existsSync(master)) { try { await trashFn(master); } catch { /* the owner still sees it in the Masters folder */ } }
+    }
+    for (const t of [stem + '.jpg', 'view_' + n + '.jpg']) { try { unlinkSync(join(dir, '.thumbs', t)); } catch { /* none */ } }
+  }
+  if (deleted.length) {
+    const f = index.folders[slug], gone = new Set(deleted);
+    if (f && used > (Number(f.lastN) || 0)) { f.lastN = used; try { saveIndex(); } catch { /* the photos are deleted anyway */ } }
+    let changed = false;                          // guests' own pages (/o/<code>) forget the files too
+    for (const c of Object.values(codes)) if (c && c.slug === slug && Array.isArray(c.files) && c.files.some((x) => gone.has(x))) { c.files = c.files.filter((x) => !gone.has(x)); changed = true; }
+    if (changed) saveCodes();
+    for (let i = printReqs.length - 1; i >= 0; i--) if (printReqs[i].slug === slug && gone.has(printReqs[i].file)) printReqs.splice(i, 1);
+    invalidatePhotosCache(dir);
+  }
+  return { ok: true, deleted, failed, error: failed.length ? 'Some files could not be moved to the ' + BIN_NAME + '. Close any program that has them open and try again.' : undefined };
+}
+const BIN_NAME = process.platform === 'darwin' ? 'Trash' : 'Recycle Bin';
+// Everything saved for an event, GIFs and videos too: Browse & Reprint offers to delete a whole session.
+export function studioFiles(slug) {
+  const dir = dirOf(String(slug || '')); if (!dir) return [];
+  return photosIn(dir).map((p) => p.n);
+}
+// The gallery page's own script. A guest's phone gets an empty one.
+const OWNER_TAG = '<script src="/owner.js"></script>';
+function ownerJs(req) {
+  if (!isLocalReq(req) || !trashFn) return '';
+  return 'window.PB_OWNER_NOTE=' + JSON.stringify('They go to this laptop\u2019s ' + BIN_NAME + ', so you can still get them back from there. Guests\u2019 QR links to them stop working.') + ';\n' + OWNER_JS_CODE;
+}
+// POST /e/<slug>/delete { files: [...] }: only from this laptop, and only from the gallery page itself. The extra header makes a
+// browser ask first when another website tries it (and nothing here says yes), and the address must be a plain IP or localhost.
+async function handleDelete(req, res, slug) {
+  const reply = (code, o) => send(res, code, 'application/json; charset=utf-8', JSON.stringify(o));
+  if (req.method !== 'POST') return reply(405, { ok: false, error: 'Method not allowed' });
+  if (!isLocalReq(req)) return reply(403, { ok: false, error: 'Photos can only be deleted on the booth laptop.' });
+  if (req.headers['x-pb4u-owner'] !== '1' || !/^(?:\d{1,3}(?:\.\d{1,3}){3}|localhost|\[[0-9a-f:]+\])(?::\d+)?$/i.test(String(req.headers.host || ''))) return reply(403, { ok: false, error: 'Open the gallery from the booth to delete photos.' });
+  const body = await readSmallJson(req);
+  const r = await deleteEventFiles(slug, body && body.files);
+  return reply(r.ok ? 200 : 400, r);
+}
+
 const printNowJobs = new Map();
 const PRINTNOW_MAX = 20, PRINTNOW_KEEP_MS = 120000;
 let printNowConfig = null;
@@ -3891,6 +3963,7 @@ async function handleShare(req, res) {
       return send(res, 200, 'application/javascript; charset=utf-8', readFileSync(qrf, 'utf8'), { 'cache-control': 'public, max-age=86400' });
     }
   }
+  if (url.pathname === '/owner.js') return send(res, 200, 'application/javascript; charset=utf-8', ownerJs(req));
   if (url.pathname === '/stats' || url.pathname === '/api/stats') {
     return send(res, 200, 'application/json; charset=utf-8', JSON.stringify({ ok: true, stats: getStats() }), { 'cache-control': 'no-store', 'access-control-allow-origin': '*' });
   }
@@ -3936,6 +4009,8 @@ async function handleShare(req, res) {
   if (url.pathname === '/printnow/config' || url.pathname === '/printnow/config/') return handlePrintNowConfig(req, res);
   const pnm = /^\/e\/([A-Za-z0-9]{6,20})\/printnow\/([^/]+)\/?$/.exec(url.pathname);
   if (pnm) return handlePrintNow(req, res, pnm);
+  const dlm = /^\/e\/([A-Za-z0-9]{6,20})\/delete\/?$/.exec(url.pathname);
+  if (dlm) return handleDelete(req, res, dlm[1]);
   const pns = /^\/printnow\/([a-f0-9]{12})\/?$/.exec(url.pathname);
   if (pns) return handlePrintNowStatus(req, res, pns);
   const prm = /^\/e\/([A-Za-z0-9]{6,20})\/print\/([^/]+)\/?$/.exec(url.pathname);
@@ -4003,7 +4078,7 @@ async function handleShare(req, res) {
       ? '<script>' + GB_ZIP_JS + 'var GB_ITEMS=' + JSON.stringify(gbItems).replace(/</g, '\\u003c') + ';var GB_BASE=' + JSON.stringify(evName).replace(/</g, '\\u003c') + '.replace(/[\\\\\\/:*?"<>|]+/g,"_");' +
         '(function(){var st=setTab;setTab=function(k,b){st(k,b);var d=document.getElementById("gbDl");if(d)d.style.display=k==="guestbook"?"":"none";};var d=document.getElementById("gbDl");if(d)d.onclick=function(){gbDownloadAll(GB_ITEMS,d,GB_BASE);};})();</script>'
       : '';
-    return send(res, 200, 'text/html; charset=utf-8', page(evName + ' photos', body + gbScript));
+    return send(res, 200, 'text/html; charset=utf-8', page(evName + ' photos', body + gbScript + OWNER_TAG));
   }
   if (m[2] === 's') {
     let prefix; try { prefix = decodeURIComponent(m[3]); } catch { prefix = ''; }
@@ -4074,7 +4149,7 @@ async function handleShare(req, res) {
     const itemTitle = isGif ? 'Your GIF' : isVid ? 'Your video' : isSoloPhoto ? 'Solo photo' : 'Your photo';
     const body = '<div class="one"><h1>' + itemTitle + '</h1><p class="sub">' + esc(evName) + '</p>' + media +
       guestButtonsHtml(m[1], file, isVid, isGif, type, req) + '</div>';
-    return send(res, 200, 'text/html; charset=utf-8', page(itemTitle, body + holoFor([file])));
+    return send(res, 200, 'text/html; charset=utf-8', page(itemTitle, body + holoFor([file]) + OWNER_TAG));
   }
   if (m[2] === 't' && thumbFn && /^image\/(jpeg|png|webp)$/.test(type)) {
     const tf = await ensureThumb(dir, file, full);

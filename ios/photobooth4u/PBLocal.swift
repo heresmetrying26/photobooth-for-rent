@@ -22,6 +22,9 @@ class PBLocal {
         let name: String
         let sub: String
         var at: Int64
+        /// The highest session number used before photos were deleted, so a deleted session's number (and file name) never comes back
+        /// for another guest: the first guest's old link would open that guest's photo. Optional: older folders.json files have none.
+        var lastN: Int? = nil
     }
 
     struct GuestCode: Codable {
@@ -394,8 +397,8 @@ class PBLocal {
         return fmt.string(from: Date())
     }
 
-    private func nextSessionNumber(in dir: URL) -> Int {
-        var maxNum = 0
+    private func nextSessionNumber(in dir: URL, folder: Folder) -> Int {
+        var maxNum = folder.lastN ?? 0
         for u in photosIn(dir: dir) {
             let n = u.lastPathComponent
             if let r = n.range(of: "^(?:BONUS_)?(\\d+)_", options: .regularExpression) {
@@ -456,6 +459,70 @@ class PBLocal {
         saveCodes()
     }
 
+    // MARK: - Deleting photos (Browse & Reprint, and the gallery page opened on this iPad)
+
+    static let ownerNote = "They are deleted from this app and guests\u{2019} QR links to them stop working. This cannot be undone. Copies in the iPad\u{2019}s Photos app stay: delete those in Photos."
+
+    /// Deletes these files of one event from the app. The copy in the Photos app stays: the booth may only add there, not delete.
+    /// Returns {"ok":true,"deleted":[...],"failed":[...]}, with "error" when something was left.
+    func deletePhotos(slug: String, names: [String]) -> String {
+        guard let folder = folderBySlug(slug) else { return jsonErr("This event is not on this iPad anymore.") }
+        guard !names.isEmpty else { return jsonErr("No photos were chosen.") }
+        let dir = dirOf(folder: folder)
+        let used = nextSessionNumber(in: dir, folder: folder) - 1
+        let exts = Set(["jpg", "jpeg", "png", "webp", "gif", "mp4", "webm", "mov", "m4v"])
+        var gone: [String] = []
+        var failed: [String] = []
+        for n in names.prefix(200) where !gone.contains(n) && !failed.contains(n) {
+            guard !n.isEmpty, !n.hasPrefix("."), !n.contains("/"), !n.contains("\\"), !n.contains(".."),
+                  exts.contains((n as NSString).pathExtension.lowercased()) else {
+                failed.append(n)
+                continue
+            }
+            if let url = findFile(in: dir, name: n) {
+                do {
+                    try FileManager.default.removeItem(at: url)
+                } catch {
+                    if FileManager.default.fileExists(atPath: url.path) {
+                        failed.append(n)
+                        continue
+                    }
+                }
+            }
+            gone.append(n)
+        }
+        if !gone.isEmpty {
+            lock.lock()
+            if var f = folders[slug], used > (f.lastN ?? 0) {
+                f.lastN = used
+                folders[slug] = f
+                saveIndex()
+            }
+            var changed = false      // guests' own pages forget the files too
+            for (key, value) in codes where value.slug == slug {
+                var gc = value
+                gc.files.removeAll { gone.contains($0) }
+                if gc.files.count != value.files.count {
+                    codes[key] = gc
+                    changed = true
+                }
+            }
+            if changed { saveCodes() }
+            lock.unlock()
+        }
+        var reply: [String: Any] = ["ok": true, "deleted": gone, "failed": failed]
+        if !failed.isEmpty { reply["error"] = "Some files could not be deleted. Try again in a moment." }
+        return jsonStr(reply)
+    }
+
+    /// The booth page's window.__PBLocal.deletePhotos(slug, namesJson).
+    func deletePhotos(json raw: String) -> String {
+        guard let data = raw.data(using: .utf8),
+              let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let slug = obj["slug"] as? String, let names = obj["files"] as? [String] else { return jsonErr("Bad request") }
+        return deletePhotos(slug: slug, names: names)
+    }
+
     // MARK: - Drive Save Operation (window.__PBLocal.drive)
 
     func drive(body: String) -> String {
@@ -483,7 +550,7 @@ class PBLocal {
                     "ok": true,
                     "folderUrl": folderUrl,
                     "folderName": shownName,
-                    "nextSessionNumber": nextSessionNumber(in: dir),
+                    "nextSessionNumber": nextSessionNumber(in: dir, folder: folder),
                     "folderPath": dir.path
                 ]))
             }
@@ -636,7 +703,7 @@ class PBLocal {
         let targetDir = dir.appendingPathComponent("360 Videos", isDirectory: true)
         try? FileManager.default.createDirectory(at: targetDir, withIntermediateDirectories: true)
 
-        let sessionNum = nextSessionNumber(in: dir)
+        let sessionNum = nextSessionNumber(in: dir, folder: folder)
         var rawName = safeName(filename)
         if rawName.isEmpty {
             rawName = "\(sessionNum)_360_spin.mp4"

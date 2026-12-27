@@ -20,6 +20,7 @@ import AVFoundation
  *   /e/<slug>/t/<file>  -> Thumbnail preview
  *   /e/<slug>/s/<pref>  -> Session landing page
  *   /e/<slug>/list.json -> JSON array of items in event
+ *   /owner.js, POST /e/<slug>/delete -> Delete photos, only for this iPad itself (guests get an empty script and a 403)
  *   /o/<code>           -> Guest's own session page
  */
 class LocalShareServer {
@@ -260,6 +261,8 @@ class LocalShareServer {
         var rangeHeader: String? = nil
         var contentLength: Int = 0
         var roveId = ""
+        var ownerHeader = ""
+        var hostHeader = ""
         for h in reqLines.dropFirst() {
             if h.isEmpty { break }   // the body starts here
             if let colon = h.firstIndex(of: ":") {
@@ -271,6 +274,10 @@ class LocalShareServer {
                     contentLength = Int(v) ?? 0
                 } else if k == "x-rove-id" {
                     roveId = v
+                } else if k == "x-pb4u-owner" {
+                    ownerHeader = v
+                } else if k == "host" {
+                    hostHeader = v
                 }
             }
         }
@@ -289,6 +296,33 @@ class LocalShareServer {
         if method == "POST" && path == "/station-mail" {
             let bodyData = readHttpBody(sock: sock, initialData: reqBytes, contentLength: contentLength)
             handleStationMailProxy(sock: sock, bodyData: bodyData)
+            return
+        }
+
+        // Deleting photos from the gallery page: only from this iPad, and only from that page. The extra header makes a browser ask
+        // first when another website tries it (and nothing here says yes), and the address must be a plain IP or localhost.
+        let pathParts = path.split(separator: "/").map(String.init)
+        if method == "POST" && pathParts.count == 3 && pathParts[0] == "e" && pathParts[2] == "delete" {
+            func deny(_ why: String) {
+                let d = (try? JSONSerialization.data(withJSONObject: ["ok": false, "error": why])) ?? Data()
+                sendResponse(sock, status: 403, type: "application/json; charset=utf-8", body: d)
+            }
+            guard isThisDevice(sock) else { return deny("Photos can only be deleted on the booth iPad.") }
+            let plainHost = hostHeader.range(of: "^([0-9]{1,3}(\\.[0-9]{1,3}){3}|localhost)(:[0-9]+)?$", options: .regularExpression) != nil
+            guard ownerHeader == "1", plainHost else { return deny("Open the gallery from the booth to delete photos.") }
+            let bodyData = readHttpBody(sock: sock, initialData: reqBytes, contentLength: contentLength)
+            let names = ((try? JSONSerialization.jsonObject(with: bodyData)) as? [String: Any])?["files"] as? [String] ?? []
+            let reply = PBLocal.shared.deletePhotos(slug: pathParts[1], names: names)
+            sendResponse(sock, status: 200, type: "application/json; charset=utf-8", body: Data(reply.utf8))
+            return
+        }
+        if path == "/owner.js" && (method == "GET" || method == "HEAD") {
+            var js = Data()
+            if isThisDevice(sock), let url = Bundle.main.url(forResource: "owner", withExtension: "js"), let code = try? Data(contentsOf: url),
+               let note = try? JSONSerialization.data(withJSONObject: [PBLocal.ownerNote]) {
+                js = Data("window.PB_OWNER_NOTE=".utf8) + note + Data("[0];\n".utf8) + code
+            }
+            sendResponse(sock, status: 200, type: "application/javascript; charset=utf-8", body: js, headOnly: method == "HEAD")
             return
         }
 
@@ -380,6 +414,21 @@ class LocalShareServer {
             roveRecent[id] = (name, Date())
         }
         json(200, ["ok": true, "name": name])
+    }
+
+    /// Is the other end of this connection this iPad itself (the operator), not a guest's phone? Then both ends have the same address:
+    /// 127.0.0.1, or the iPad's own Wi-Fi address.
+    private func isThisDevice(_ sock: Int32) -> Bool {
+        func address(_ ask: (UnsafeMutablePointer<sockaddr>, UnsafeMutablePointer<socklen_t>) -> Int32) -> UInt32? {
+            var a = sockaddr_in()
+            var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+            let r = withUnsafeMutablePointer(to: &a) { p in
+                p.withMemoryRebound(to: sockaddr.self, capacity: 1) { ask($0, &len) }
+            }
+            return r == 0 && a.sin_family == sa_family_t(AF_INET) ? a.sin_addr.s_addr : nil
+        }
+        guard let peer = address({ getpeername(sock, $0, $1) }), let mine = address({ getsockname(sock, $0, $1) }) else { return false }
+        return peer == mine
     }
 
     private func readHttpBody(sock: Int32, initialData: Data, contentLength: Int) -> Data {
@@ -881,6 +930,7 @@ class LocalShareServer {
             <div class="grid">
                 \(itemsHtml)
             </div>
+            <script src="/owner.js"></script>
         </body>
         </html>
         """
@@ -951,6 +1001,7 @@ class LocalShareServer {
                     im.parentNode.insertBefore(b,im.nextSibling);
                 });}
             })();</script>
+            <script src="/owner.js"></script>
         </body>
         </html>
         """

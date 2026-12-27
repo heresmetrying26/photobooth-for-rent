@@ -11,7 +11,7 @@ import os from 'node:os';
 import cp from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { syncBuiltinESMExports } from 'node:module';
-import { createReadStream, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createReadStream, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const { createWifiLog, guestRequest, phoneName, howLong, wifiLog, wifiNowLines, GUEST_LOG_LINE, GUEST_LINES_MAX } = await import('../lib/wifi-log.mjs');
@@ -148,6 +148,47 @@ test('guest pages: a photo that never arrives, slow photos, and a limit on lines
   assert.match(w.summary()[0], /50 not on this laptop, 1 failed/);
 });
 
+test('guest pages: the page opened but its photo never appeared', () => {
+  const { w, lines, clock } = make();
+  const open = (ip) => w.guest({ ip, ua: IPHONE, path: '/o/' + CODE, picture: true });
+  open('192.168.137.5'); open('192.168.137.6'); open('192.168.137.7');
+  clock.t += 2 * SEC; w.shown('192.168.137.5');
+  clock.t += 40 * SEC; w.tick();
+  assert.deepEqual(lines, [], 'still loading');
+  open('192.168.137.6');                                   // the guest reloads the page: the minute goes on
+  w.shown('192.168.137.7');                                // slow, but it came
+  clock.t += 20 * SEC; w.tick(); w.tick();
+  assert.deepEqual(lines, ['guest iPhone (.6): the photo page opened, but its photo did not appear within a minute (weak signal, the phone left the Wi-Fi or closed the page)']);
+  assert.match(w.summary()[0], /about 3 phones, 4 pages opened, 1 without its photo$/);
+  w.guest({ ip: '192.168.137.8', ua: IPHONE, path: '/e/Slug123/' });   // a gallery has no first photo to wait for
+  clock.t += 5 * MIN; w.tick();
+  assert.equal(lines.length, 1);
+});
+
+test('the real guest pages say when their photo is on the screen, and the laptop hears it', async () => {
+  const photos = await import('../lib/photos.mjs');
+  const dir = mkdtempSync(join(os.tmpdir(), 'pb4u-wl-')), heard = [];
+  mkdirSync(join(dir, 'data'));
+  photos.initPhotos({ root: join(dir, 'photos'), dataDir: join(dir, 'data') });
+  const shown = wifiLog.shown; wifiLog.shown = (ip) => { heard.push(ip); shown(ip); };
+  try {
+    const jpg = Buffer.concat([Buffer.from([255, 216, 255, 224]), Buffer.alloc(3000, 5)]);
+    const save = (filename) => photos.driveRequest({ folderKey: 'Party', filename, buffer: jpg });
+    const slug = (await save('1_strip.jpg')).fileId.split('/')[0];
+    await save('1_solo_1.jpg'); await save('2.gif');
+    const base = 'http://127.0.0.1:' + await photos.startShareServer();
+    const seenIn = async (p) => (await (await fetch(base + p)).text()).split("fetch('/seen'").length - 1;
+    assert.equal(await seenIn('/e/' + slug + '/p/1_strip.jpg'), 1);
+    assert.equal(await seenIn('/e/' + slug + '/s/1'), 1, 'only the first photo of a session says it');
+    assert.equal(await seenIn('/e/' + slug + '/p/2.gif'), 0);
+    assert.equal(await seenIn('/e/' + slug + '/'), 0);
+    assert.equal(await seenIn('/e/' + slug + '/p/9_strip.jpg'), 0, 'the waiting page has no photo yet');
+    const r = await fetch(base + '/seen', { method: 'POST' });
+    assert.equal(r.status, 204);
+    assert.equal(heard.length, 1);
+  } finally { wifiLog.shown = shown; photos.stopShareServer(); rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('the totals go into the log every 30 minutes, only when something happened, and fit the emailed line length', () => {
   const { w, lines, clock, on } = make();
   clock.t += 31 * MIN; w.tick();
@@ -163,7 +204,7 @@ test('the totals go into the log every 30 minutes, only when something happened,
   for (let i = 0; i < 1200; i++) {
     clock.t += 5 * MIN; on(i % 2 ? 20 : 3, { cap: 20 }); w.wentOff(); w.clearedPhones(); w.refused();
     const g = { ip: '10.0.' + (i % 250) + '.' + (i % 200), path: '/e/S1/f/a.jpg' };
-    w.guest({ ...g, status: 404 }); w.guest({ ...g, status: 500 }); w.guest({ ...g, done: false, ms: 9e3 }); w.guest({ ...g, ms: 500_000 });
+    w.guest({ ...g, status: 404 }); w.guest({ ...g, status: 500 }); w.guest({ ...g, done: false, ms: 9e3 }); w.guest({ ...g, ms: 500_000 }); w.guest({ ...g, path: '/e/S1/p/a.jpg', picture: true }); w.tick();
   }
   for (const l of w.summary()) assert.ok((new Date().toISOString() + ' [hotspot] ' + l).length <= 240, l.length + ': ' + l);
   assert.equal(howLong(45_000), '45 s'); assert.equal(howLong(100_000), '2 min'); assert.equal(howLong(3_900_000), '1 h 5 min'); assert.equal(howLong(7_200_000), '2 h');

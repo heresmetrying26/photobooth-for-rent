@@ -34,6 +34,7 @@ import { freeCamera, guardCamera, stopGuardCamera } from './lib/camfree.mjs';
 import { scanUsb } from './lib/usbscan.mjs';
 import { stopUsbEnum } from './lib/usb-enum.mjs';
 import { readAppLogTail } from './lib/applog.mjs';
+import { wifiNowLines, GUEST_LOG_LINE } from './lib/wifi-log.mjs';
 import { DIAG_API_PATHS, forwardDiag } from './lib/diag.mjs';
 import { evaluateGraphicsMode, buildChromiumSwitches, markStartupBegin, markStartupReady, markRunBegin, markRunClean, recordGpuCrash, recordUnresponsive, markAutoRelaunch, canAutoRelaunchNow, describeAppCrash, setManualSafeGraphics, graphicsStatusSummary, createMemoryTracker, SAFE_GFX_CSS } from './lib/stability.mjs';
 import { totalmem, cpus, release as osRelease } from 'node:os';
@@ -335,7 +336,7 @@ async function camDiagForward(req) {
   if (!b || typeof b !== 'object') return jsonRes({ error: 'Bad request' }, 400);
   let workerLog = typeof b.workerLog === 'string' ? b.workerLog : '';
   if (!workerLog) {
-    try { const t = readFileSync(join(dataDir(), 'camera.log'), 'utf8'); workerLog = t.slice(-6000); } catch { workerLog = ''; }
+    try { const t = readFileSync(join(dataDir(), 'camera.log'), 'utf8'); workerLog = t.split('\n').filter((l) => !GUEST_LOG_LINE.test(l)).join('\n').slice(-6000); } catch { workerLog = ''; }
   }
   const report = { camera: b.camera, error: b.error, at: b.at, log: b.log, workerLog };
   try {
@@ -796,7 +797,7 @@ function invalidateLanCache() { lanBaseCache.at = 0; }
 function wireIpc() {
   ipcMain.on('pb4u:lan', (e) => { e.returnValue = shareBaseCached(); });
   ipcMain.on('pb4u:localBase', (e) => { const p = sharePortNow(); e.returnValue = p ? ('http://127.0.0.1:' + p) : null; });
-  ipcMain.handle('pb4u:appLogTail', (e, maxChars) => readAppLogTail(dataDir(), maxChars));
+  ipcMain.handle('pb4u:appLogTail', (e, maxChars) => readAppLogTail(dataDir(), maxChars, wifiNowLines()));
   ipcMain.handle('pb4u:graphicsInfo', () => graphicsStatusSummary({ dataDir: dataDir(), activeSafe: SAFE_GFX, activeReason: GFX_REASON }));
   // Laptop check (lib/laptop-health.mjs): processor, memory, free space where the photos go, Snapdragon. Shown in Setup; never blocks.
   ipcMain.handle('pb4u:laptopHealth', () => {

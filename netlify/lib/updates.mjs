@@ -542,7 +542,8 @@ export const NOTES = [
       '📷 New: guests can still retake a photo on the Decorate your photo screen. They tap Retake, pick the photo and take only that one again. Their stickers, text and drawing stay.',
       '⚙️ It is off until you turn it on: in Setup, Extras, Decorations, Stickers, tick Guests can still retake a photo here. You will see it once Customise stickers, text & photo framing before printing is on.',
       '🖨️ Guests need to retake before they tap Done & Print. After that the photo is already saved.',
-      '🧪 This has not been tried on a real booth camera yet. Before an event, please do one test session with your own camera and retake one photo.'
+      '🧪 This has not been tried on a real booth camera yet. Before an event, please do one test session with your own camera and retake one photo.',
+      '📶 If guests’ phones have trouble with the booth Wi-Fi, your diagnostics log now helps us find out why. On Windows it notes how many phones were connected, when it was full and when it went off by itself. It also notes guests’ photo pages that did not open. In Setup, open Diagnostics and tap Copy log right after it happens. It works without internet.'
     ]
   },
   {

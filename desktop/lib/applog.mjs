@@ -22,8 +22,28 @@ export function tailLines(text, maxChars) {
   return (nl >= 0 ? cut.slice(nl + 1) : cut).trim();
 }
 
+// The booth Wi-Fi lines ([hotspot]: phones connected, full, went off, guests' pages that failed; see wifi-log.mjs) of an event are
+// soon pushed out of the tail by camera, printer and memory lines, and the emailed report keeps only its newest end. So the newest
+// of them that the tail no longer has, and the totals as they are now, go after it. Within maxChars, and nothing is added
+// when there is nothing to add.
+export const WIFI_HEAD = '--- booth Wi-Fi and guest phones, lines from before the ones above ---';
+export const WIFI_NOW_HEAD = '--- booth Wi-Fi and guest phones, totals ---';
+const WIFI_LINE = /^\S+ \[hotspot\] /;
+export function tailWithWifi(text, maxChars, nowLines = []) {
+  const all = tailLines(text, Infinity), whole = tailLines(all, maxChars);
+  const totals = (nowLines || []).filter(Boolean);
+  const cutOff = (tail) => all.slice(0, all.length - tail.length).split('\n').filter((l) => WIFI_LINE.test(l));
+  if (maxChars < 2000 || (!totals.length && !cutOff(whole).length)) return whole;
+  const totalsText = totals.length ? '\n' + WIFI_NOW_HEAD + '\n' + totals.join('\n') : '';
+  let room = Math.min(3000, Math.floor(maxChars * 0.15));                // older Wi-Fi lines: 900 characters of a sent log, 1800 of a copied one
+  const tail = tailLines(all, Math.max(APP_LOG_MIN, maxChars - totalsText.length - room - WIFI_HEAD.length - 2));
+  const older = [];
+  for (const l of cutOff(tail).reverse()) { if (l.length + 1 > room) break; older.unshift(l); room -= l.length + 1; }
+  return tail + (older.length ? '\n' + WIFI_HEAD + '\n' + older.join('\n') : '') + totalsText;
+}
+
 // '' when there is no log yet or it can't be read: the buttons then just leave that part out.
-export async function readAppLogTail(dataDir, maxChars) {
-  try { return tailLines(await readFile(join(dataDir, 'camera.log'), 'utf8'), clampLogChars(maxChars)); }
+export async function readAppLogTail(dataDir, maxChars, wifiNow) {
+  try { return tailWithWifi(await readFile(join(dataDir, 'camera.log'), 'utf8'), clampLogChars(maxChars), wifiNow); }
   catch { return ''; }
 }

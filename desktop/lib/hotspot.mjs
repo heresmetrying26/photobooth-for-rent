@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync, openSync, writeSync, fsyncSync, closeSync } from 'node:fs';
 import { spawn, execFile } from 'node:child_process';
 import { randomInt, createHash } from 'node:crypto';
+import { wifiLog, howLong } from './wifi-log.mjs';
 
 const IS_WIN = platform() === 'win32';
 const IS_MAC = platform() === 'darwin';
@@ -640,6 +641,7 @@ export function hotspotUp() {
 export function initHotspot({ get, save, logger, dir, onChange, skipAuto, isOffline, getTraffic, version }) {
   if (version) fwVersion = String(version);
   if (logger) log = logger;
+  wifiLog.setLogger((m) => log(m));
   if (typeof onChange === 'function') notify = onChange;
   if (typeof isOffline === 'function') offlineCheck = isOffline;
   if (typeof getTraffic === 'function') trafficCheck = getTraffic;
@@ -856,12 +858,13 @@ export async function hotspotStop() {
       });
       st.started = false;
       log('mac hotspot off');
+      wifiLog.turnedOff(); wifiLog.writeSummary();
     } catch { /* ignore */ }
     finally { st.busy = false; }
     return hotspotInfo();
   }
 
-  try { await tether('stop', '', '', 30000); st.started = false; log('off'); }
+  try { await tether('stop', '', '', 30000); st.started = false; log('off'); wifiLog.turnedOff(); wifiLog.writeSummary(); }
   finally { st.busy = false; ping(); }
   return hotspotInfo();
 }
@@ -904,6 +907,7 @@ export function hotspotResume() {
 // Stop the hotspot when the app quits, without holding the quit up.
 export function hotspotStopOnQuit() {
   if (keepTimer) { clearInterval(keepTimer); keepTimer = null; }
+  wifiLog.writeSummary();
   if ((!IS_WIN && !IS_MAC) || !st.started) return;
   st.started = false;
   if (IS_MAC) {
@@ -934,8 +938,10 @@ function keepAlive() {
     keepTick++;
     // Tell the page when the hotspot went on or off by itself (reading the network list costs nothing).
     const up = hotspotUp();
+    wifiLog.tick();
     if (up !== lastUp && !st.recycling) {
       lastUp = up;
+      if (!up && c.on && !st.busy) wifiLog.wentOff();   // nobody switched it off: Windows, the driver or the venue Wi-Fi did
       if (!up) { st.clients = 0; st.venueWifi = ''; st.recycleBlockedByStation = false; st.activeDownloads = 0; }
       ping();
     }
@@ -950,7 +956,7 @@ function keepAlive() {
         statusPolling = true;
         const preferOffline = !!(typeof offlineCheck === 'function' && offlineCheck());
         tether('status', '', '', 12000, preferOffline).then((r) => {
-          if (!r || !r.ok) return;
+          if (!r || !r.ok) { wifiLog.countFailed(r && r.error); return; }
           const now = Date.now();
           const prevClients = st.clients;
           const nextClients = typeof r.clients === 'number' ? r.clients : st.clients;
@@ -989,6 +995,10 @@ function keepAlive() {
           st.activeDownloads = nextActiveDl;
           st.recycleBlockedByStation = !!decision.blockedByStation;
           if (changed) ping();
+          if (c.on && !st.busy) wifiLog.phones({
+            clients: nextClients, cap: computeEffectiveCap(nextMax, st.hwMaxClients), windowsMax: nextMax, chipMax: st.hwMaxClients,
+            why: decision.shouldRecycle ? '' : decision.reason, venueWifi: nextVenue
+          });
           if (decision.shouldRecycle && !st.busy) {
             log('auto-clearing idle phones (' + nextClients + '/' + computeEffectiveCap(nextMax, st.hwMaxClients) + ', reason=' + decision.reason + ')');
             hotspotRecycle({ auto: true }).catch(() => {});
@@ -1064,6 +1074,7 @@ export async function hotspotRecycle({ auto = false } = {}) {
       }
       st.lastClientJoinAt = 0;
       st.recycleBlockedByStation = false;
+      wifiLog.clearedPhones();
       log((auto ? 'auto-' : '') + 'cleared ' + prevClients + ' idle phone(s); back on (' + st.clients + '/' + st.maxClients + ')');
       return { ok: true, cleared: prevClients, info: hotspotInfo() };
     }
@@ -1325,12 +1336,13 @@ async function runEnsureFirewall(reason) {
   const c = cfgStore.get();
   const key = firewallKey(fwVersion, process.execPath);
   if (st.fw.state === 'ok' && Date.now() - (st.fwCheckedAt || 0) < FW_RECHECK_MS) return st.fw;
-  if (firewallTrusted(c, key)) { st.fwCheckedAt = Date.now(); st.fw = { state: 'ok', message: '', warning: '' }; return st.fw; }   // passed on this laptop already
+  if (firewallTrusted(c, key)) { log('firewall OK (checked ' + howLong(Date.now() - (c.fwAt || 0)) + ' ago)'); st.fwCheckedAt = Date.now(); st.fw = { state: 'ok', message: '', warning: '' }; return st.fw; }   // passed on this laptop already
   const probe = await firewallProbe();
   if (!probe) { log('firewall check could not run - leaving the firewall as it is'); return st.fw; }
   if (!firewallNeedsFix(probe)) {
     trustFirewall(c, key); cfgStore.save();
     st.fwCheckedAt = Date.now();
+    log('firewall OK' + (probe.thirdPartyFirewalls.length ? ', but another firewall is active: ' + probe.thirdPartyFirewalls.join(', ') + ' (it can block guests\u2019 phones)' : ''));
     setFw('ok', '', probeWarning(probe));
     return st.fw;
   }
@@ -1347,6 +1359,7 @@ async function runEnsureFirewall(reason) {
     setFw('ok', String(r.message || '').replace(/\s*⚠.*$/, ''), r.warning || probeWarning(probe));
   } else {
     noteFirewallTry(c, key); cfgStore.save();
+    log(r.declined ? 'firewall NOT set up: Yes was not chosen when Windows asked, so guests\u2019 phones may not open their photos' : 'firewall NOT set up: ' + String(r.error || 'unknown'));
     setFw(r.declined ? 'declined' : 'failed',
       r.declined
         ? 'Windows Firewall wasn’t set up because Yes wasn’t chosen, so guests’ phones may not open their photos. The app asks again each time you turn the booth Wi-Fi on.'

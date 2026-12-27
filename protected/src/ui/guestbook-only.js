@@ -1,14 +1,27 @@
-// ---- Video guestbook only: a special activation, set per code in Admin ("Make video guestbook only") ----
-// The booth is a video guestbook and nothing else. Every way to start a photo session (the Welcome screen, Start, the keyboard, a
+// ---- Video guestbook only: the client's own choice at the top of Setup ("Use this device as"), or fixed per code in Admin ----
+// The booth is a video guestbook and nothing else, so photos and video messages never mix. Every way to start a photo session (the Welcome screen, Start, the keyboard, a
 // clicker, a guest screen) ends in beginGuestFlow, and there it opens the guestbook instead. Setup keeps Camera, Guestbook, Share
-// and Session. The client's designs and photo settings are not touched, so they are all back when Admin turns it off.
+// and Session. The client's designs and photo settings are not touched, so they are all back with Photo booth.
 //
 // Pasted into the middle of the booth script: top-level names are var or function only (see CLAUDE.md, "Editing the booth page").
-var gboLic = '', gboLicOn = false;
+var gboLic = '', gboLicOn = false, gboDev = null;
 
-// The website and the laptop app say so in window.__PB. The Android and iPad apps pass on the signed licence, which has it too (so
+function gbOnly() { return gboByCode() || gboByDevice(); }
+
+// The client's choice. Kept on this device only and not in the saved setup or an event profile, so with one code a tablet can be the
+// guestbook while the laptop beside it stays the photo booth. Rush ID and the photographer desk windows are never a guestbook.
+function gboByDevice() {
+  if (gboDev === null) {
+    gboDev = false;
+    try { gboDev = localStorage.getItem('pb_gb_only') === '1' && !/^\/rush(\/|$)/.test(location.pathname) && !DESK_STANDALONE && !PHOTOMAN_APP; } catch (e) { }
+  }
+  return gboDev === true && gboAllowed();
+}
+function gboAllowed() { var x = window.__PB && window.__PB.extras; return !(x && x.video === false); }      // Admin can hide the guestbook of a code
+
+// Fixed in Admin. The website and the laptop app say so in window.__PB. The Android and iPad apps pass on the signed licence, which has it too (so
 // an iPad that only gets the new booth page, and not a new app, still follows it).
-function gbOnly() {
+function gboByCode() {
   var pb = window.__PB;
   if (!pb) return false;
   if (typeof pb.guestbookOnly === 'boolean') return pb.guestbookOnly;
@@ -75,6 +88,7 @@ function gboWords(sel, on, html) {
 }
 function gbOnlyApply() {
   var on = gbOnly();
+  gboSwitchRefresh();
   if (on === gboOn) return;
   if (state === 'capturing') { setTimeout(gbOnlyApply, 5000); return; }      // switched in Admin during a session: let that guest finish
   var first = gboOn === null;
@@ -98,6 +112,33 @@ function gbOnlyApply() {
   [function () { goStep(curStep, { noScroll: true }); }, refreshExtrasTabs, refreshDeskBtn, syncWelcomeShortcutsUI, refreshPayBadge, function () { scheduleWelcomeRender(); }, refreshWelcome]
     .forEach(function (f) { try { f(); } catch (e) { console.error('Video guestbook only:', e); } });
 }
+
+// ---- "Use this device as": Photo booth or Video guestbook only ----
+function gboSwitchRefresh() {
+  var box = document.getElementById('gboSwitch'), on = gbOnly();
+  var canRec = !!(window.MediaRecorder || (typeof hasNativeCamBridge === 'function' && hasNativeCamBridge()));
+  box.hidden = gboByCode() || !gboAllowed() || (!canRec && !on);              // fixed in Admin, or nothing to choose
+  [].forEach.call(box.querySelectorAll('button[data-gbo]'), function (b) {
+    var me = (b.dataset.gbo === 'guestbook') === on;
+    b.classList.toggle('on', me); b.setAttribute('aria-checked', me ? 'true' : 'false');
+  });
+  document.getElementById('gboSwitchHint').hidden = box.hidden || !on;
+}
+function gboSetDevice(on) {
+  if (on === gboByDevice()) return;
+  if (state === 'capturing' || vgIsOpen()) { showToast('Finish the open session first.', 3500); return; }
+  gboDev = !!on;
+  try { if (on) localStorage.setItem('pb_gb_only', '1'); else localStorage.removeItem('pb_gb_only'); } catch (e) { }
+  gbOnlyApply();
+  goStep(on ? 5 : 1);
+  showToast(on ? 'This device is now a video guestbook only. Your photo booth designs and settings are kept.' : 'This device is a photo booth again.', 5000);
+}
+document.getElementById('gboSwitch').addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-gbo]');
+  if (b) gboSetDevice(b.dataset.gbo === 'guestbook');
+});
+document.getElementById('gboCardBtn').addEventListener('click', function () { gboSetDevice(true); });
+
 window.addEventListener('pb-guestbook-only-change', gbOnlyApply);
 window.addEventListener('pb-extras-change', gbOnlyApply);                    // Android and iPad: a new licence arrived
 document.body.classList.toggle('gb-only', gbOnly());                         // from the start, so photo settings never flash up

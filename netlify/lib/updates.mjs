@@ -534,6 +534,8 @@ export const NOTES = [
   {
     date: '2026-12-27', title: 'Laptop app 1.1.207: delete photos, and guests can retake a photo while decorating', for: ['app'], app: '1.1.207',
     items: [
+      '🎥 New: use a device as a video guestbook only, without photos. At the top of Setup, find Use this device as and tap Video guestbook only. Guests tap the screen, record a message, and the screen goes back to Welcome for the next guest.',
+      '↩️ To take photos again, tap Photo booth in the same place. Your designs and settings are kept. The choice is for that device only, so another device can stay a photo booth.',
       '🗑️ New: delete photos you do not want to keep. In Setup, Share, Browse & Reprint, tap Select, tap the photos (or Select all), then Delete. To delete just one, open the photo and tap Delete photo.',
       '🖼️ You can delete in Open gallery too. The Delete button shows only when you open the gallery on the booth itself. Guests never see it, and it is hidden while the booth is locked.',
       '☑️ Tick Also delete the other files from the same session to remove its single shots, GIF and video together.',
@@ -548,6 +550,8 @@ export const NOTES = [
   {
     date: '2026-12-27', title: 'Android 1.2.128: delete photos, and guests can retake a photo while decorating', for: ['android'], android: '1.2.128',
     items: [
+      '🎥 New: use a device as a video guestbook only, without photos. At the top of Setup, find Use this device as and tap Video guestbook only. Guests tap the screen, record a message, and the screen goes back to Welcome for the next guest.',
+      '↩️ To take photos again, tap Photo booth in the same place. Your designs and settings are kept. The choice is for that device only, so another device can stay a photo booth.',
       '🗑️ New: delete photos you do not want to keep. In Setup, Share, Browse & Reprint, tap Select, tap the photos (or Select all), then Delete. To delete just one, open the photo and tap Delete photo.',
       '🖼️ You can delete in Open gallery too. The Delete button shows only when you open the gallery on the booth itself. Guests never see it, and it is hidden while the booth is locked.',
       '☑️ Tick Also delete the other files from the same session to remove its single shots, GIF and video together.',
@@ -562,6 +566,8 @@ export const NOTES = [
   {
     date: '2026-12-27', title: 'iPad & iPhone 1.1.132: delete photos, and guests can retake a photo while decorating', for: ['ipad'], ipad: '1.1.132',
     items: [
+      '🎥 New: use a device as a video guestbook only, without photos. At the top of Setup, find Use this device as and tap Video guestbook only. Guests tap the screen, record a message, and the screen goes back to Welcome for the next guest.',
+      '↩️ To take photos again, tap Photo booth in the same place. Your designs and settings are kept. The choice is for that device only, so another device can stay a photo booth.',
       '🗑️ New: delete photos you do not want to keep. In Setup, Share, Browse & Reprint, tap Select, tap the photos (or Select all), then Delete. To delete just one, open the photo and tap Delete photo.',
       '🖼️ You can delete in Open gallery too. The Delete button shows only when you open the gallery on the booth itself. Guests never see it, and it is hidden while the booth is locked.',
       '☑️ Tick Also delete the other files from the same session to remove its single shots, GIF and video together.',
@@ -571,6 +577,15 @@ export const NOTES = [
       '⚙️ It is off until you turn it on: in Setup, Extras, Decorations, Stickers, tick Guests can still retake a photo here. You will see it once Customise stickers, text & photo framing before printing is on.',
       '🖨️ Guests need to retake before they tap Done & Print. After that the photo is already saved.',
       '🧪 This has not been tried on a real iPad yet. Before an event, please do one test session and retake one photo.'
+    ]
+  },
+  {
+    date: '2026-12-27', title: 'Website booth: use it as a video guestbook only', for: ['website'],
+    items: [
+      '🎥 New: use a device as a video guestbook only, without photos. At the top of Setup, find Use this device as and tap Video guestbook only. Guests tap the screen, record a message, and the screen goes back to Welcome for the next guest.',
+      '↩️ To take photos again, tap Photo booth in the same place. Your designs and settings are kept. The choice is for that device only, so another device can stay a photo booth.',
+      '🔒 Tap Lock before the event. Guests then have no Close button, so they stay in the guestbook.',
+      '🧪 This has not been tried at a real event yet. Please record one test message with your own camera first.'
     ]
   },
   {

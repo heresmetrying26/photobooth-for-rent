@@ -1,4 +1,4 @@
-    /* Video guestbook only (a special activation, set per code in Admin). gbOnlyApply() in ui/guestbook-only.js puts body.gb-only on.
+    /* Video guestbook only (chosen at the top of Setup, or fixed per code in Admin). gbOnlyApply() in ui/guestbook-only.js puts body.gb-only on.
        Everything that belongs to photos is out of the way; the elements stay, so other code can still fill them. */
     body.gb-only .gbo-hide,
     body.gb-only #btSwitch,
@@ -26,6 +26,8 @@
     body.gb-only [data-setup-tool="roveBridgeFab"] {
       display: none !important;
     }
+    #gboSwitch[hidden], #gboSwitchHint[hidden] { display: none; }
+    #gboSwitchHint { margin: -6px 0 14px; }
     /* No photo preview beside Setup, so on a wide screen the one column sits in the middle. */
     @media (min-width: 900px) {
       body.gb-only:not(.setup-welcome-pv):not(.setup-after-pv) .setup-shell { grid-template-columns: minmax(0, 760px); }

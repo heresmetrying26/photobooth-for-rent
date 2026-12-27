@@ -4,6 +4,18 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-27 - "Use this device as": Photo booth or Video guestbook only (NOT tested on a real booth, Android tablet or iPad)
+
+- **Ask (owner, after a client asked the same):** not something given per code, but a choice inside the booth, so photos and video messages do not mix.
+- **Where:** `#gboSwitch` at the top of Setup, for every code that has the video guestbook (`extras.video`), and a button in Extras > Video guestbook (`#gboCardBtn`).
+- **How:** `gbOnly() = gboByCode() || gboByDevice()`. Everything else of the mode is the entry below. The choice is `localStorage.pb_gb_only` on that device, not in the saved setup or an event profile: a second device with the same code stays a photo booth. Ignored on `/rush/` and in Photoman.
+- **Admin:** the per-code activation below still works and is stronger: the switch is then hidden. Hiding the video guestbook of a code hides the switch and ends the mode.
+- `body:not(.bt-allowed)` now hides only `#btSwitch` (it was every `.bt-switch`).
+- **Notes:** also added to the notes of laptop 1.1.207, Android 1.2.128 and iPad 1.1.132, which were not released yet.
+- **Checked:** `scripts/test-guestbook-only.mjs`; the built page in Chrome with a pretend camera: on, record, reload, off, a photo session after that, and two devices with one code.
+
+---
+
 ## 2026-12-27 - "Video guestbook only": a special activation per code (NOT tested on a real booth, DSLR, Android tablet or iPad)
 
 - **Ask (owner):** the app as a video guestbook only, not bundled with photos, switched on per client.

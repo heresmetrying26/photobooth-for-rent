@@ -3,7 +3,7 @@
 // faults, but not how many phones were on it, when it was full, or whether guests' pages opened.
 //
 //  - hotspot.mjs reports the phone count it already asks Windows for, when the Wi-Fi goes off by itself, and cleared phones.
-//  - photos.mjs reports guests' page and photo requests that fail, are cut off, or keep waiting.
+//  - photos.mjs reports guests' page and photo requests that fail, are cut off, or keep waiting, and pages whose photo never appears.
 //
 // Few lines on purpose: this log also carries the camera, printer and crash messages. Everything is counted in summary().
 // Never in a line: a guest's code or file name (the link opens their photos) or a full address, only the last number of it.
@@ -17,6 +17,7 @@ export const GUEST_LINES_MS = 10 * MIN;
 export const SUMMARY_MS = 30 * MIN;
 export const CUT_MIN_MS = 2000;            // closed sooner than this: the guest tapped on or closed the page, not a Wi-Fi drop
 export const SLOW_MS = 15_000;
+export const SHOW_MS = MIN;               // a photo page is open and its photo has not appeared after this long
 export const WAIT_MS = 30_000;             // a "your photo is on its way" page still waiting after this long
 const STATION_MS = 10 * MIN;
 
@@ -69,7 +70,7 @@ export function createWifiLog({ log = () => { }, now = Date.now } = {}) {
     venue: null, offTimes: 0, cleared: 0, badReads: 0
   };
   const g = {
-    phones: new Set(), pages: 0, cut: 0, missing: 0, failed: 0, waited: 0, slow: 0, slowest: 0, refused: 0,
+    phones: new Set(), pages: 0, unshown: 0, opened: new Map(), cut: 0, missing: 0, failed: 0, waited: 0, slow: 0, slowest: 0, refused: 0,
     stations: new Map(), waits: new Map(), lineTimes: [], unsaid: 0, refusedAt: 0
   };
   let summaryAt = now(), dirty = false;
@@ -166,7 +167,7 @@ export function createWifiLog({ log = () => { }, now = Date.now } = {}) {
   }
   const isStation = (ip) => g.stations.has(ip) && now() - g.stations.get(ip) < STATION_MS;
   // One answer to a guest's phone is over. done = all of it was handed over, false = the connection closed first.
-  function guest({ ip = '', ua = '', path = '', status = 200, done = true, ms = 0, sent = 0, size = 0, ranged = false, saving = false, waiting = false } = {}) {
+  function guest({ ip = '', ua = '', path = '', status = 200, done = true, ms = 0, sent = 0, size = 0, ranged = false, saving = false, waiting = false, picture = false } = {}) {
     const what = guestRequest(path);
     if (!what || isStation(ip)) return;
     dirty = true;
@@ -186,6 +187,7 @@ export function createWifiLog({ log = () => { }, now = Date.now } = {}) {
       return;
     }
     if (what.page && !waiting) g.pages++;
+    if (picture && !waiting && !g.opened.has(ip) && g.opened.size < 500) g.opened.set(ip, { t: now(), who });   // until shown()
     if (!what.media && ms >= SLOW_MS) { g.slow++; g.slowest = Math.max(g.slowest, ms); }
     // The waiting page reloads itself every few seconds until the photo is there.
     const key = ip + ' ' + path;
@@ -201,6 +203,19 @@ export function createWifiLog({ log = () => { }, now = Date.now } = {}) {
     if (!x.said && t - x.first >= WAIT_MS) {
       x.said = true; g.waited++;
       guestLine(who + ': still waiting for its photo after ' + howLong(t - x.first) + ' (the page opened, the photo is not on this laptop yet)');
+    }
+  }
+  // The page says its photo is on the screen (photos.mjs, SEEN_ATTR). The surest sign there is: Windows takes a small photo from the
+  // app at once, so a phone that lost the Wi-Fi while loading it does not show up as cut off.
+  function shown(ip) { g.opened.delete(ip); }
+  function checkShown() {
+    const t = now();
+    for (const [ip, o] of g.opened) {
+      if (t - o.t < SHOW_MS) continue;
+      g.opened.delete(ip);
+      if (isStation(ip)) continue;
+      g.unshown++; dirty = true;
+      guestLine(o.who + ': the photo page opened, but its photo did not appear within a minute (weak signal, the phone left the Wi-Fi or closed the page)');
     }
   }
   function refused() {
@@ -221,7 +236,7 @@ export function createWifiLog({ log = () => { }, now = Date.now } = {}) {
     }
     if (g.phones.size || g.refused) {
       const bad = [
-        g.cut ? g.cut + ' cut off' : '', g.missing ? g.missing + ' not on this laptop' : '', g.failed ? g.failed + ' failed' : '',
+        g.unshown ? g.unshown + ' without its photo' : '', g.cut ? g.cut + ' cut off' : '', g.missing ? g.missing + ' not on this laptop' : '', g.failed ? g.failed + ' failed' : '',
         g.waited ? g.waited + ' kept waiting' : '', g.slow ? g.slow + ' slow (longest ' + howLong(g.slowest) + ')' : '', g.refused ? g.refused + ' turned away' : ''
       ].filter(Boolean).join(', ');
       out.push('guests since the app opened: about ' + g.phones.size + (g.phones.size === 1 ? ' phone' : ' phones') + ', ' + g.pages + (g.pages === 1 ? ' page' : ' pages') + ' opened, ' + (bad || 'none failed'));
@@ -235,9 +250,9 @@ export function createWifiLog({ log = () => { }, now = Date.now } = {}) {
     dirty = false;
     summary().forEach(say);
   }
-  function tick() { if (now() - summaryAt >= SUMMARY_MS) writeSummary(); }
+  function tick() { checkShown(); if (now() - summaryAt >= SUMMARY_MS) writeSummary(); }
 
-  return { setLogger: (fn) => { write = fn; }, phones, countFailed, wentOff, turnedOff: closeWifi, clearedPhones, station, guest, refused, summary, writeSummary, tick };
+  return { setLogger: (fn) => { write = fn; }, phones, countFailed, wentOff, turnedOff: closeWifi, clearedPhones, station, guest, shown, refused, summary, writeSummary, tick };
 }
 
 // The one the app uses. initHotspot() (hotspot.mjs) gives it the logger, so its lines start with [hotspot] like the others.

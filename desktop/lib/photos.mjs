@@ -2598,6 +2598,7 @@ async function handleOwn(req, res, url, om) {
   const others = guestView !== 'only' ? '<div class="one" style="padding-top:0"><a class="btn alt" href="/e/' + c.slug + '/">Show photos with other guests</a></div>' : '';
   const body = '<div style="text-align:center;padding:0 16px"><h1>Your photos</h1><p class="sub">' + esc(evName) + '</p></div>' +
     (items.length ? items.join('') + (mine.some((n) => /\.(jpe?g|png)$/i.test(n)) ? FULL_TIP : '') + savingTipHtml(null, null, evName) + LATE_JS : '<p class="empty">This photo isn’t here yet. Wait a moment and refresh.</p><script>setTimeout(function(){location.reload()},5000)</script>') + others;
+  res.pbPicture = hasSeen(body);
   return send(res, 200, 'text/html; charset=utf-8', page('Your photos', body + holoFor(mine)));
 }
 
@@ -2609,8 +2610,12 @@ function guestMediaHtml(base, file, type, alt, late) {
   const from = (u) => (late ? 'data-late="' + u + '" style="min-height:200px"' : 'src="' + u + '"');
   if (/^video\//.test(type)) return '<video ' + from(src) + ' controls playsinline autoplay muted loop></video>';
   if (/\.gif$/i.test(file)) return '<img ' + from(src) + ' alt="' + alt + '">';
-  return '<img ' + from(base + '/v/' + enc) + ' data-full="' + src + '" alt="' + alt + '">';
+  return '<img ' + from(base + '/v/' + enc) + ' data-full="' + src + '" alt="' + alt + '"' + (late ? '' : SEEN_ATTR) + '>';
 }
+// The page tells the laptop once that its first photo is on the guest's screen. Windows takes a small photo from the app at once, so
+// "sent" does not mean that the phone got it. Only for the diagnostics log (trackGuestPage, wifi-log.mjs).
+const SEEN_ATTR = ' onload="if(!window.pbSeen){window.pbSeen=1;fetch(\'/seen\',{method:\'POST\'}).catch(function(){})}"';
+const hasSeen = (body) => body.includes(SEEN_ATTR);
 const FULL_TIP = '<div class="tip"><b>Save photo</b> gives you the full print-quality photo. Pressing and holding the picture saves a smaller copy.</div>';
 const LATE_JS = '<script>(function(){' +
   'var els=[].slice.call(document.querySelectorAll("[data-late]"));if(!els.length)return;' +
@@ -3961,7 +3966,7 @@ export function trackGuestPage(req, res) {
         wifiLog.guest({
           ip, path, ua: req.headers['user-agent'], status: res.statusCode, done, ms: Date.now() - t0,
           sent: (sock.bytesWritten || 0) - before, size: res.pbSize || 0,
-          ranged: !!req.headers.range, saving: /[?&]dl=1/.test(req.url), waiting: !!res.pbWaiting
+          ranged: !!req.headers.range, saving: /[?&]dl=1/.test(req.url), waiting: !!res.pbWaiting, picture: !!res.pbPicture
         });
       } catch { /* the log is a convenience */ }
     });
@@ -3974,6 +3979,10 @@ export function setLanHandler(fn) { lanHandler = fn; }
 async function handleShare(req, res) {
   trackHotspotHttp(req, res);
   trackGuestPage(req, res);
+  if (req.url === '/seen') {   // a guest's page: its photo is on the screen
+    wifiLog.shown(String((req.socket && req.socket.remoteAddress) || '').replace(/^::ffff:/, ''));
+    return send(res, 204, 'text/plain', '');
+  }
   // The attendant's phone page first: lan.mjs (iPad sharing) forwards every /pay/ path and answered the phone with a raw
   // "locked" error, on any Wi-Fi, even with iPad sharing off (Desktop 1.1.175-1.1.178). Only the page's own token matches here.
   try { const pu = new URL(req.url, 'http://x'); if (isPayPhonePath(pu.pathname)) { await handlePayPhoneHttp(req, res, pu, send); return; } } catch { /* bad URL: answered below */ }
@@ -4146,6 +4155,7 @@ async function handleShare(req, res) {
     const others = guestView !== 'only' ? '<div class="one" style="padding-top:0"><a class="btn alt" href="/e/' + m[1] + '/">Show photos with other guests</a></div>' : '';
     const body = '<div style="text-align:center;padding:0 16px"><h1>Your photos</h1><p class="sub">' + esc(evName) + '</p></div>' +
       (items.length ? items.join('') + (mine.some((n) => /\.(jpe?g|png)$/i.test(n)) ? FULL_TIP : '') + savingTipHtml(null, null, evName) + LATE_JS : '<p class="empty">This photo isn’t here yet. Wait a moment and refresh.</p><script>setTimeout(function(){location.reload()},5000)</script>') + others;
+    res.pbPicture = hasSeen(body);
     return send(res, 200, 'text/html; charset=utf-8', page('Your photos', body + holoFor(mine)));
   }
   let file;
@@ -4179,6 +4189,7 @@ async function handleShare(req, res) {
     const itemTitle = isGif ? 'Your GIF' : isVid ? 'Your video' : isSoloPhoto ? 'Solo photo' : 'Your photo';
     const body = '<div class="one"><h1>' + itemTitle + '</h1><p class="sub">' + esc(evName) + '</p>' + media +
       guestButtonsHtml(m[1], file, isVid, isGif, type, req) + '</div>';
+    res.pbPicture = hasSeen(body);
     return send(res, 200, 'text/html; charset=utf-8', page(itemTitle, body + holoFor([file]) + OWNER_TAG));
   }
   if (m[2] === 't' && thumbFn && /^image\/(jpeg|png|webp)$/.test(type)) {

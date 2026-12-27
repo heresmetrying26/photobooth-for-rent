@@ -47599,7 +47599,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         const filename = filePrefix() + mySession + '_' + safeKey + deviceTag() + '.jpg';
         // Paper, printer, template and filter, for a later reprint. Before the first await: the print can be done before the file is saved.
         const myTarget = (!isPhotoman && typeof rpLiveTarget === 'function') ? rpLiveTarget() : null;
-        if (myTarget) { rpSession = { n: mySession, file: filename }; rpInfoPut(filename, myTarget.s, myTarget.p, rpLiveLook(layoutKey)); }
+        if (myTarget) { rpSessionFile(mySession, filename); rpInfoPut(filename, myTarget.s, myTarget.p, Object.assign(rpLiveLook(layoutKey), { k: myTarget.k })); }
         const redrawSrc = () => { receiptDigitalColour = colourCopy; try { renderCompositeToCanvas(layoutKey, srcCanvas); } finally { receiptDigitalColour = false; } };
         if (pbEnsurePhotos(layoutKey, srcCanvas, redrawSrc, 'save') === 'all') {
           if (srcCanvas !== previewCanvas) pbReleaseCanvas(srcCanvas);
@@ -79509,7 +79509,7 @@ async function encodeMp4(framesObj, opts) {
             if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'printViaHelper ok (' + Math.round(performance.now() - _dgHpT0) + 'ms, queued=' + !!(j && j.queued) + ')', { state: 'end', ms: Math.round(performance.now() - _dgHpT0), queued: !!(j && j.queued) }, true);
             if (lanStationActive()) _pbLastPrintSentAt = Date.now();
             lastHelperPrintQueued = !!(j && j.queued);
-            if (printFirstHolding) {
+            if (printFirstHolding && !(opt && opt.reprint)) {      // a reprint is not the print this guest's QR waits for
               printFirstState.tracks.push({
                 printer: name,
                 trackId: (j && j.trackId) ? String(j.trackId) : '',
@@ -84856,6 +84856,11 @@ function gbPicCss(p) {
 
       async function printCurrentPhoto(auto, copies) {
         const bailPrintFirst = () => { if (auto === true && printFirstHolding) finishPrintFirst(); return false; };
+        if (auto === true && printing && state === 'result' && typeof pbPrintTurn === 'function' && !pbPrintAskedTwice()) {
+          const turn = await pbPrintTurn();      // another print is still going out: this guest's waits for it, it is not skipped
+          if (!turn) return bailPrintFirst();
+          try { return await printCurrentPhoto(auto, copies); } finally { pbKeepEnd(turn); }
+        }
         try { wifiRelink(); wifiSyncForSize(); } catch (e) { }
         try { if (window._syncColorAdjToPrinter) window._syncColorAdjToPrinter(); } catch (e) { }
         if (printing || !printSize || !(state === 'result' && shotCanvases.every(Boolean))) return bailPrintFirst();
@@ -84883,6 +84888,7 @@ function gbPicCss(p) {
         if (needsPrintPreview(auto === true)) { _pbAutoPrintPendingUntil = 0; showPrintPreview(auto, n); return bailPrintFirst(); }        // nothing is counted or sent until the operator has seen the page
         _pbAutoPrintPendingUntil = 0;
         printing = true;
+        pbPrintedShots = shotCanvases;
         const shotsToPrint = shotCanvases, printedSession = sessionNumber || 1, printedSize = printSize;
         const keepPhotos = typeof pbKeepStart === 'function' ? pbKeepStart('print') : null;      // Done waits until the page is drawn
         _pbDupGuardUntil = Date.now() + 10000; _pbDupGuardKey = qrGeneration + ':' + (sessionNumber || 1);
@@ -91937,11 +91943,11 @@ function renderTabletBridgeSetup(info) {
       var PB_KEEP_MAX_MS = 12000;
       var pbKeep = { save: null, print: null, later: false, note: 0, wait: [] };
       function pbKeepLog(msg, data) { try { if (typeof window.pbDiag === 'function') window.pbDiag('KEEP', msg, data || {}, true); } catch (e) { } }
-      function pbKeepStart(what) {
+      function pbKeepStart(what, maxMs) {
         if (!pbKeep || state !== 'result' || window._deskActiveCtx) return null;      // the Photographer desk works on its own copies
         var t = { what: what, at: Date.now(), timer: 0 };
         if (pbKeep[what]) clearTimeout(pbKeep[what].timer);
-        t.timer = setTimeout(function () { pbKeepLog('gave up waiting (' + what + ')', { ms: Date.now() - t.at }); pbKeepEnd(t); }, PB_KEEP_MAX_MS);
+        t.timer = setTimeout(function () { pbKeepLog('gave up waiting (' + what + ')', { ms: Date.now() - t.at }); pbKeepEnd(t); }, maxMs || PB_KEEP_MAX_MS);
         pbKeep[what] = t;
         return t;
       }
@@ -91981,6 +91987,31 @@ function renderTabletBridgeSetup(info) {
         var w = pbKeep.wait; pbKeep.wait = [];
         w.forEach(function (r) { r(); });
         if (_pbNoFilterJob && !_pbNoFilterJob.made) _pbNoFilterJob.dead = true;
+      }
+
+      // ---- A guest's own print waits its turn (2026-12-28) ----
+      // One print is made at a time (`printing`). An automatic print that came while another one was still going out (a reprint from the
+      // owner's phone, the guest before on a slow printer) was skipped without a word. Now it waits, with the photos kept, and a reprint lets
+      // it go first. Returns the hold on the photos, or null when there is nothing to print any more.
+      // Some screens ask for the automatic print twice (Sharing Station hand-over): only the first one counts, also while it waits.
+      var pbPrintedShots = null, pbTurnShots = null;
+      function pbPrintAskedTwice() { return pbPrintedShots === shotCanvases || pbTurnShots === shotCanvases; }
+      var PB_TURN_MAX_MS = 25000;
+      var pbTurnWaiting = 0;
+      function pbGuestPrintNext() { return pbTurnWaiting > 0 || _pbAutoPrintPendingUntil > Date.now(); }
+      async function pbPrintTurn() {
+        var shots = shotCanvases, sess = sessionNumber || 1, t0 = Date.now(), hold = pbKeepStart('print', PB_TURN_MAX_MS + 500);
+        pbKeepLog('a print waits for the one before it', { session: sess });
+        pbTurnWaiting++; pbTurnShots = shots;
+        try { while (printing && state === 'result' && shotCanvases === shots && Date.now() - t0 < PB_TURN_MAX_MS) await wait(60); }
+        finally { pbTurnWaiting--; pbTurnShots = null; }
+        if (!printing && state === 'result' && shotCanvases === shots) return hold || {};
+        pbKeepEnd(hold);
+        if (Date.now() - t0 >= PB_TURN_MAX_MS) {
+          pbKeepLog('a print was not made: the one before it took too long', { session: sess });
+          try { showToast('Session #' + sess + ' was not printed: the printer was still busy with the print before it. Print it from Browse & Reprint.', 9000); } catch (e) { }
+        }
+        return null;
       }
 
       // ---- No empty photo boxes ----
@@ -109094,10 +109125,11 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
       // booth at that moment. Now each session's paper and printer are remembered with its file name, and a reprint uses those. A photo with
       // nothing remembered (made before this version, or on another laptop) is judged by its shape: a narrow strip goes to the strips printer,
       // anything else to the whole-page printer. A 4x6 sheet of two strips looks like a 4R, so for an old one the operator may have to choose.
-      // Also kept, only to be read on the phone: the template's name (t), the filter (f, '' = none), and how many copies the session printed and
+      // k = 1: two strips on one sheet, which a printer that can cuts in two. Also kept, only to be read on the phone: the template's name (t), the filter (f, '' = none), and how many copies the session printed and
       // when (c, at).
       var RP_INFO_KEY = 'pb_reprint_info', RP_INFO_MAX = 600, RP_INFO_EVENTS = 4;
-      var rpSession = null;      // { n: session number, file }: the file of the session on the result screen
+      var rpSessions = [];       // the last sessions' files: { n: session number, file, ev: event }. Several: on a slow printer the next guest is saved before this print is out
+      function rpSessionFile(n, file) { rpSessions = rpSessions.filter(function (x) { return x.n !== n; }).slice(-19); rpSessions.push({ n: n, file: file, ev: rpInfoEvent() }); }
       function rpInfoAll() {
         try { var o = JSON.parse(localStorage.getItem(RP_INFO_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
       }
@@ -109125,7 +109157,10 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
       }
       // The paper and printer a session print goes to right now. Asked at the start of a save, before the guest can tap Done.
       function rpLiveTarget() {
-        try { return (DESKTOP && printSize) ? { s: printSize, p: forcedPrinterName() || printerFor(printSize) || '' } : null; } catch (e) { return null; }
+        try {
+          if (!DESKTOP || !printSize) return null;
+          return { s: printSize, p: forcedPrinterName() || printerFor(printSize) || '', k: isDoubleStripDesign() ? 1 : 0 };
+        } catch (e) { return null; }
       }
       function rpLiveLook(layoutKey) {
         var o = {};
@@ -109140,9 +109175,10 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         return o;
       }
       function rpNotePrinted(sess, size, printer, copies) {
-        if (!rpSession || rpSession.n !== sess) return;
-        var was = rpInfoGet(rpSession.file) || {};
-        rpInfoPut(rpSession.file, size, printer, { c: (Number(was.c) || 0) + (Number(copies) || 1), at: Date.now() });
+        var s = rpSessions.filter(function (x) { return x.n === sess; })[0];
+        if (!s || s.ev !== rpInfoEvent()) return;
+        var was = rpInfoGet(s.file) || {};
+        rpInfoPut(s.file, size, printer, { c: (Number(was.c) || 0) + (Number(copies) || 1), at: Date.now() });
       }
       // The phone asks how the printers are doing: { p: name, w: prints waiting (-1 = not known), e: what is wrong }.
       async function rpPhonePrinters(also) {
@@ -109181,13 +109217,14 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         if (!t) return null;
         var p = t.p || '';
         if (p && helper && helper.ok && Array.isArray(helper.printers) && helper.printers.indexOf(p) < 0) p = '';      // no longer on this laptop
-        return { size: t.s, printer: p ? 'helper:' + p : '' };
+        return { size: t.s, printer: p ? 'helper:' + p : '', cut: !!t.k };
       }
       // Fills in what a print-now job left open (the phone's "Automatic"). A size or printer the operator chose is kept.
       function rpFillOpts(opts, name, w, h, current) {
         var o = Object.assign({}, opts || {});
-        if (o.size && o.printer) return o;
         var r = rpResolve(name, w, h, current);
+        if (r && r.cut && (!o.size || o.size === r.size)) o.cut = true;      // two strips on one sheet: cut again when the printer can
+        if (o.size && o.printer) return o;
         if (!r) return opts || null;
         if (!o.size) o.size = r.size;
         if (!o.printer) {
@@ -109269,7 +109306,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         if (route === 'dialog' && opts.fromExternalTab && !(window.__PBPrint && typeof window.__PBPrint.print === 'function')) {
           return { ok: true, useBrowserPrint: true, paper: { w: paper.w, h: paper.h, name: paper.name }, msg: 'Opening print dialog…' };
         }
-        for (var w = 0; printing && w < 100; w++) await new Promise(function (r) { setTimeout(r, 300); });
+        for (var w = 0; (printing || pbGuestPrintNext()) && w < 100; w++) await new Promise(function (r) { setTimeout(r, 300); });      // a guest's own print goes first
         if (printing) return { ok: false, error: 'The booth is busy printing. Try again.' };
         var wantCopies = opts.copies != null ? opts.copies : (printPrefs && printPrefs.copies) || 1;
         var n = Math.max(1, Math.min(MAX_COPIES, Math.floor(Number(wantCopies) || 1)));
@@ -109278,7 +109315,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
           if (left < 1) { limitReached(); return { ok: false, error: 'No prints left for this event.' }; }
           n = Math.min(left, n);
         }
-        var oldSize = printSize;
+        var oldSize = null, sizeBorrowed = false;
         printing = true; refreshPrintUI();
         try {
           if (hasBoothPrint) {
@@ -109286,6 +109323,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
             if (!res.ok) { limitReached(); return { ok: false, error: 'No prints left for this event.' }; }
             pnSheetsOut = n;
           }
+          oldSize = printSize; sizeBorrowed = true;
           printSize = sizeKey;
           var singleOpt = (typeof opts.singleStrip === 'boolean') ? opts.singleStrip : !!(printPrefs && printPrefs.singleStrip);
           var buildOpt = { singleStrip: singleOpt };
@@ -109311,6 +109349,9 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
           } finally {
             if (typeof window !== 'undefined') window._deskReprintSharpen = prevPmSharp;
           }
+          // The page is made. Sending it can take seconds, and a guest may start or finish a session meanwhile: the booth's own paper size is
+          // put back now (it used to come back only after the print, over the size of the template that was open by then).
+          if (isHelperRoute) { printSize = oldSize; sizeBorrowed = false; }
           if (paper.receipt) paper = Object.assign({}, paper, { h: Math.round(pages[0].height / RECEIPT_DPI * 254) / 10 });
           var label = (n > 1 ? n + ' copies, ' : '') + paper.name;
           var all = []; for (var c = 0; c < n; c++) all.push.apply(all, pages);
@@ -109379,12 +109420,15 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
 
           // 4. Print Helper / Desktop built-in helper / Laptop Print Station (coloured photo printers & USB/spooler thermal printers)
           if (isLanQueueRoute || (isHelperRoute && helperName)) {
+            var targetHelperName = isLanQueueRoute ? '' : helperName;
             var isStripImg = cv && cv.width && cv.height && (cv.width / cv.height < 0.45);
-            var twoUpFlag = !singleOpt && isStripImg && !paper.receipt && paper.w / paper.h >= 0.5;
-            var hOpt = { sizeKey: sizeKey, twoUp: twoUpFlag };
+            var cutSheet = opts.cut === true && !isStripImg && sizeKey === '4x6' && printerCutsStripSheet(targetHelperName, null);      // two strips saved as one sheet
+            var twoUpFlag = cutSheet || (!singleOpt && isStripImg && !paper.receipt && paper.w / paper.h >= 0.5);
+            var hOpt = { sizeKey: sizeKey, twoUp: twoUpFlag, reprint: true };
+            // The same mark as on the session's page, so the driver gets the same cut paper.
+            if (cutSheet) all.forEach(function (c) { if (c) c._pbAutoTwoUp4x6 = true; });
             if (paper.receipt && opts.thermalQuality) hOpt.quality = opts.thermalQuality;
             if (lanStationActive()) hOpt.copies = n;
-            var targetHelperName = isLanQueueRoute ? '' : helperName;
             var sent = await printChunks(lanStationActive() ? pages : all, paper, targetHelperName, hOpt);
             if (sent) {
               var hMsg = lastHelperPrintQueued
@@ -109471,7 +109515,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
           console.error('Print now failed:', e);
           return { ok: false, error: 'Couldn’t print: ' + ((e && e.message) || 'try again') + '.' };
         } finally {
-          printSize = oldSize;
+          if (sizeBorrowed) printSize = oldSize;
           printing = false; refreshPrintUI();
           if (printLimits().ev) setTimeout(refreshPrintCount, 1500);
         }
@@ -110033,6 +110077,8 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
             thermalQuality: RG.qual
           };
           if (!rgEl('rpSingleRow').hidden) opts.singleStrip = !!rgEl('rpSingle').checked;
+          var kept = rgIsCurrentEvent(item) ? rpInfoGet(item.name) : null;
+          if (kept && kept.k && kept.s === sizeKey) opts.cut = true;      // two strips on one sheet: cut again, as in the session
           var r = await printSavedNow(cv, opts);
           RG.busy = false;
           rpUpdateUI();

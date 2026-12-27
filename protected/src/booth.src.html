@@ -46836,7 +46836,7 @@
         const filename = filePrefix() + mySession + '_' + safeKey + deviceTag() + '.jpg';
         // Paper, printer, template and filter, for a later reprint. Before the first await: the print can be done before the file is saved.
         const myTarget = (!isPhotoman && typeof rpLiveTarget === 'function') ? rpLiveTarget() : null;
-        if (myTarget) { rpSession = { n: mySession, file: filename }; rpInfoPut(filename, myTarget.s, myTarget.p, rpLiveLook(layoutKey)); }
+        if (myTarget) { rpSessionFile(mySession, filename); rpInfoPut(filename, myTarget.s, myTarget.p, Object.assign(rpLiveLook(layoutKey), { k: myTarget.k })); }
         const redrawSrc = () => { receiptDigitalColour = colourCopy; try { renderCompositeToCanvas(layoutKey, srcCanvas); } finally { receiptDigitalColour = false; } };
         if (pbEnsurePhotos(layoutKey, srcCanvas, redrawSrc, 'save') === 'all') {
           if (srcCanvas !== previewCanvas) pbReleaseCanvas(srcCanvas);
@@ -71281,7 +71281,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'printViaHelper ok (' + Math.round(performance.now() - _dgHpT0) + 'ms, queued=' + !!(j && j.queued) + ')', { state: 'end', ms: Math.round(performance.now() - _dgHpT0), queued: !!(j && j.queued) }, true);
             if (lanStationActive()) _pbLastPrintSentAt = Date.now();
             lastHelperPrintQueued = !!(j && j.queued);
-            if (printFirstHolding) {
+            if (printFirstHolding && !(opt && opt.reprint)) {      // a reprint is not the print this guest's QR waits for
               printFirstState.tracks.push({
                 printer: name,
                 trackId: (j && j.trackId) ? String(j.trackId) : '',
@@ -76534,6 +76534,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
       async function printCurrentPhoto(auto, copies) {
         const bailPrintFirst = () => { if (auto === true && printFirstHolding) finishPrintFirst(); return false; };
+        if (auto === true && printing && state === 'result' && typeof pbPrintTurn === 'function' && !pbPrintAskedTwice()) {
+          const turn = await pbPrintTurn();      // another print is still going out: this guest's waits for it, it is not skipped
+          if (!turn) return bailPrintFirst();
+          try { return await printCurrentPhoto(auto, copies); } finally { pbKeepEnd(turn); }
+        }
         try { wifiRelink(); wifiSyncForSize(); } catch (e) { }
         try { if (window._syncColorAdjToPrinter) window._syncColorAdjToPrinter(); } catch (e) { }
         if (printing || !printSize || !(state === 'result' && shotCanvases.every(Boolean))) return bailPrintFirst();
@@ -76561,6 +76566,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (needsPrintPreview(auto === true)) { _pbAutoPrintPendingUntil = 0; showPrintPreview(auto, n); return bailPrintFirst(); }        // nothing is counted or sent until the operator has seen the page
         _pbAutoPrintPendingUntil = 0;
         printing = true;
+        pbPrintedShots = shotCanvases;
         const shotsToPrint = shotCanvases, printedSession = sessionNumber || 1, printedSize = printSize;
         const keepPhotos = typeof pbKeepStart === 'function' ? pbKeepStart('print') : null;      // Done waits until the page is drawn
         _pbDupGuardUntil = Date.now() + 10000; _pbDupGuardKey = qrGeneration + ':' + (sessionNumber || 1);
@@ -95939,7 +95945,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (route === 'dialog' && opts.fromExternalTab && !(window.__PBPrint && typeof window.__PBPrint.print === 'function')) {
           return { ok: true, useBrowserPrint: true, paper: { w: paper.w, h: paper.h, name: paper.name }, msg: 'Opening print dialog…' };
         }
-        for (var w = 0; printing && w < 100; w++) await new Promise(function (r) { setTimeout(r, 300); });
+        for (var w = 0; (printing || pbGuestPrintNext()) && w < 100; w++) await new Promise(function (r) { setTimeout(r, 300); });      // a guest's own print goes first
         if (printing) return { ok: false, error: 'The booth is busy printing. Try again.' };
         var wantCopies = opts.copies != null ? opts.copies : (printPrefs && printPrefs.copies) || 1;
         var n = Math.max(1, Math.min(MAX_COPIES, Math.floor(Number(wantCopies) || 1)));
@@ -95948,7 +95954,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (left < 1) { limitReached(); return { ok: false, error: 'No prints left for this event.' }; }
           n = Math.min(left, n);
         }
-        var oldSize = printSize;
+        var oldSize = null, sizeBorrowed = false;
         printing = true; refreshPrintUI();
         try {
           if (hasBoothPrint) {
@@ -95956,6 +95962,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (!res.ok) { limitReached(); return { ok: false, error: 'No prints left for this event.' }; }
             pnSheetsOut = n;
           }
+          oldSize = printSize; sizeBorrowed = true;
           printSize = sizeKey;
           var singleOpt = (typeof opts.singleStrip === 'boolean') ? opts.singleStrip : !!(printPrefs && printPrefs.singleStrip);
           var buildOpt = { singleStrip: singleOpt };
@@ -95981,6 +95988,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           } finally {
             if (typeof window !== 'undefined') window._deskReprintSharpen = prevPmSharp;
           }
+          // The page is made. Sending it can take seconds, and a guest may start or finish a session meanwhile: the booth's own paper size is
+          // put back now (it used to come back only after the print, over the size of the template that was open by then).
+          if (isHelperRoute) { printSize = oldSize; sizeBorrowed = false; }
           if (paper.receipt) paper = Object.assign({}, paper, { h: Math.round(pages[0].height / RECEIPT_DPI * 254) / 10 });
           var label = (n > 1 ? n + ' copies, ' : '') + paper.name;
           var all = []; for (var c = 0; c < n; c++) all.push.apply(all, pages);
@@ -96049,12 +96059,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
           // 4. Print Helper / Desktop built-in helper / Laptop Print Station (coloured photo printers & USB/spooler thermal printers)
           if (isLanQueueRoute || (isHelperRoute && helperName)) {
+            var targetHelperName = isLanQueueRoute ? '' : helperName;
             var isStripImg = cv && cv.width && cv.height && (cv.width / cv.height < 0.45);
-            var twoUpFlag = !singleOpt && isStripImg && !paper.receipt && paper.w / paper.h >= 0.5;
-            var hOpt = { sizeKey: sizeKey, twoUp: twoUpFlag };
+            var cutSheet = opts.cut === true && !isStripImg && sizeKey === '4x6' && printerCutsStripSheet(targetHelperName, null);      // two strips saved as one sheet
+            var twoUpFlag = cutSheet || (!singleOpt && isStripImg && !paper.receipt && paper.w / paper.h >= 0.5);
+            var hOpt = { sizeKey: sizeKey, twoUp: twoUpFlag, reprint: true };
+            // The same mark as on the session's page, so the driver gets the same cut paper.
+            if (cutSheet) all.forEach(function (c) { if (c) c._pbAutoTwoUp4x6 = true; });
             if (paper.receipt && opts.thermalQuality) hOpt.quality = opts.thermalQuality;
             if (lanStationActive()) hOpt.copies = n;
-            var targetHelperName = isLanQueueRoute ? '' : helperName;
             var sent = await printChunks(lanStationActive() ? pages : all, paper, targetHelperName, hOpt);
             if (sent) {
               var hMsg = lastHelperPrintQueued
@@ -96141,7 +96154,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           console.error('Print now failed:', e);
           return { ok: false, error: 'Couldn’t print: ' + ((e && e.message) || 'try again') + '.' };
         } finally {
-          printSize = oldSize;
+          if (sizeBorrowed) printSize = oldSize;
           printing = false; refreshPrintUI();
           if (printLimits().ev) setTimeout(refreshPrintCount, 1500);
         }
@@ -96703,6 +96716,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             thermalQuality: RG.qual
           };
           if (!rgEl('rpSingleRow').hidden) opts.singleStrip = !!rgEl('rpSingle').checked;
+          var kept = rgIsCurrentEvent(item) ? rpInfoGet(item.name) : null;
+          if (kept && kept.k && kept.s === sizeKey) opts.cut = true;      // two strips on one sheet: cut again, as in the session
           var r = await printSavedNow(cv, opts);
           RG.busy = false;
           rpUpdateUI();

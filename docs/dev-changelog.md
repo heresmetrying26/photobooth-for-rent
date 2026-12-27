@@ -14,7 +14,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Where the installer did not do it** (Store app, a policy): `askForMorePhones` in `hotspot.mjs`, just before the booth Wi-Fi starts: one Windows "Yes", once each time the app is open, not after two "No"s, not on a card that reports 8 or fewer, never on the app's own restarts (`hotspotStart({ ask: true })` only from app start and the switch). The button in Setup stays.
 - **Cannot be fixed by software:** Wi-Fi cards that take only 8 (Intel AX201 reports 8). The idle clear below, or a pocket router.
 - **Checked:** `makensis -WX` on both installer files; the PowerShell line run in PowerShell 7 with stand-ins (no key, 8, 8 with a hotspot on, 20, 32); `test-hotspot-capacity`, `test-reprint-phone`, `test-result-keep`; the phone page in Chrome at 390 x 750.
-- **Version:** not bumped, no `NOTES` entry yet. Both parts need a desktop release.
+- **Found by a pretend event (34 guests, four templates, Done at random moments, phone reprints in between), and fixed:**
+  - *A guest's automatic print was skipped without a word when another print was still going out* (a phone reprint, or the guest before on a slow printer): `printCurrentPhoto` returned at `if (printing …)`. Now it waits its turn (`pbPrintTurn`, 25 s at most, photos kept, Done waits), a reprint lets it go first (`pbGuestPrintNext`), and a print that could not be made is told with its session number. Every platform. With a printer that takes 7 s per job: 1.1.207 code 5 prints of 18, now 18 of 18.
+  - *One automatic print per guest* (`pbPrintAskedTwice`): the Sharing Station hand-over asks twice, and the skip above used to hide the second one.
+  - *A reprint borrowed the booth's paper size while it was sending* and put an old one back afterwards. Now only while its page is made.
+  - *A reprint of two strips on one 4x6 sheet was not cut* on a printer that cuts: `k` in `pb_reprint_info` (`isDoubleStripDesign`) and `printerCutsStripSheet`, as for the session's print. The middle-cut allowance of the session's page is not applied to a reprint (as before).
+  - A reprint no longer counts as the print a "print first" QR waits for. The phone's "Printed" line is right also when the next guest was saved before the print was out (`rpSessions`).
+- **Booth Wi-Fi, 40 pretend evenings:** with the owner's phone page left open 1.1.207 never cleared idle phones (the page counted as a guest); fixed in the entry below.
+- **Version:** not bumped, no `NOTES` entry yet. The phone page and the Wi-Fi need a desktop release; the waiting print is in the booth page and reaches the website with the merge.
 
 ---
 

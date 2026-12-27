@@ -4,10 +4,11 @@
       // booth at that moment. Now each session's paper and printer are remembered with its file name, and a reprint uses those. A photo with
       // nothing remembered (made before this version, or on another laptop) is judged by its shape: a narrow strip goes to the strips printer,
       // anything else to the whole-page printer. A 4x6 sheet of two strips looks like a 4R, so for an old one the operator may have to choose.
-      // Also kept, only to be read on the phone: the template's name (t), the filter (f, '' = none), and how many copies the session printed and
+      // k = 1: two strips on one sheet, which a printer that can cuts in two. Also kept, only to be read on the phone: the template's name (t), the filter (f, '' = none), and how many copies the session printed and
       // when (c, at).
       var RP_INFO_KEY = 'pb_reprint_info', RP_INFO_MAX = 600, RP_INFO_EVENTS = 4;
-      var rpSession = null;      // { n: session number, file }: the file of the session on the result screen
+      var rpSessions = [];       // the last sessions' files: { n: session number, file, ev: event }. Several: on a slow printer the next guest is saved before this print is out
+      function rpSessionFile(n, file) { rpSessions = rpSessions.filter(function (x) { return x.n !== n; }).slice(-19); rpSessions.push({ n: n, file: file, ev: rpInfoEvent() }); }
       function rpInfoAll() {
         try { var o = JSON.parse(localStorage.getItem(RP_INFO_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
       }
@@ -35,7 +36,10 @@
       }
       // The paper and printer a session print goes to right now. Asked at the start of a save, before the guest can tap Done.
       function rpLiveTarget() {
-        try { return (DESKTOP && printSize) ? { s: printSize, p: forcedPrinterName() || printerFor(printSize) || '' } : null; } catch (e) { return null; }
+        try {
+          if (!DESKTOP || !printSize) return null;
+          return { s: printSize, p: forcedPrinterName() || printerFor(printSize) || '', k: isDoubleStripDesign() ? 1 : 0 };
+        } catch (e) { return null; }
       }
       function rpLiveLook(layoutKey) {
         var o = {};
@@ -50,9 +54,10 @@
         return o;
       }
       function rpNotePrinted(sess, size, printer, copies) {
-        if (!rpSession || rpSession.n !== sess) return;
-        var was = rpInfoGet(rpSession.file) || {};
-        rpInfoPut(rpSession.file, size, printer, { c: (Number(was.c) || 0) + (Number(copies) || 1), at: Date.now() });
+        var s = rpSessions.filter(function (x) { return x.n === sess; })[0];
+        if (!s || s.ev !== rpInfoEvent()) return;
+        var was = rpInfoGet(s.file) || {};
+        rpInfoPut(s.file, size, printer, { c: (Number(was.c) || 0) + (Number(copies) || 1), at: Date.now() });
       }
       // The phone asks how the printers are doing: { p: name, w: prints waiting (-1 = not known), e: what is wrong }.
       async function rpPhonePrinters(also) {
@@ -91,13 +96,14 @@
         if (!t) return null;
         var p = t.p || '';
         if (p && helper && helper.ok && Array.isArray(helper.printers) && helper.printers.indexOf(p) < 0) p = '';      // no longer on this laptop
-        return { size: t.s, printer: p ? 'helper:' + p : '' };
+        return { size: t.s, printer: p ? 'helper:' + p : '', cut: !!t.k };
       }
       // Fills in what a print-now job left open (the phone's "Automatic"). A size or printer the operator chose is kept.
       function rpFillOpts(opts, name, w, h, current) {
         var o = Object.assign({}, opts || {});
-        if (o.size && o.printer) return o;
         var r = rpResolve(name, w, h, current);
+        if (r && r.cut && (!o.size || o.size === r.size)) o.cut = true;      // two strips on one sheet: cut again when the printer can
+        if (o.size && o.printer) return o;
         if (!r) return opts || null;
         if (!o.size) o.size = r.size;
         if (!o.printer) {

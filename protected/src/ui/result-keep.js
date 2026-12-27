@@ -11,11 +11,11 @@
       var PB_KEEP_MAX_MS = 12000;
       var pbKeep = { save: null, print: null, later: false, note: 0, wait: [] };
       function pbKeepLog(msg, data) { try { if (typeof window.pbDiag === 'function') window.pbDiag('KEEP', msg, data || {}, true); } catch (e) { } }
-      function pbKeepStart(what) {
+      function pbKeepStart(what, maxMs) {
         if (!pbKeep || state !== 'result' || window._deskActiveCtx) return null;      // the Photographer desk works on its own copies
         var t = { what: what, at: Date.now(), timer: 0 };
         if (pbKeep[what]) clearTimeout(pbKeep[what].timer);
-        t.timer = setTimeout(function () { pbKeepLog('gave up waiting (' + what + ')', { ms: Date.now() - t.at }); pbKeepEnd(t); }, PB_KEEP_MAX_MS);
+        t.timer = setTimeout(function () { pbKeepLog('gave up waiting (' + what + ')', { ms: Date.now() - t.at }); pbKeepEnd(t); }, maxMs || PB_KEEP_MAX_MS);
         pbKeep[what] = t;
         return t;
       }
@@ -55,6 +55,31 @@
         var w = pbKeep.wait; pbKeep.wait = [];
         w.forEach(function (r) { r(); });
         if (_pbNoFilterJob && !_pbNoFilterJob.made) _pbNoFilterJob.dead = true;
+      }
+
+      // ---- A guest's own print waits its turn (2026-12-28) ----
+      // One print is made at a time (`printing`). An automatic print that came while another one was still going out (a reprint from the
+      // owner's phone, the guest before on a slow printer) was skipped without a word. Now it waits, with the photos kept, and a reprint lets
+      // it go first. Returns the hold on the photos, or null when there is nothing to print any more.
+      // Some screens ask for the automatic print twice (Sharing Station hand-over): only the first one counts, also while it waits.
+      var pbPrintedShots = null, pbTurnShots = null;
+      function pbPrintAskedTwice() { return pbPrintedShots === shotCanvases || pbTurnShots === shotCanvases; }
+      var PB_TURN_MAX_MS = 25000;
+      var pbTurnWaiting = 0;
+      function pbGuestPrintNext() { return pbTurnWaiting > 0 || _pbAutoPrintPendingUntil > Date.now(); }
+      async function pbPrintTurn() {
+        var shots = shotCanvases, sess = sessionNumber || 1, t0 = Date.now(), hold = pbKeepStart('print', PB_TURN_MAX_MS + 500);
+        pbKeepLog('a print waits for the one before it', { session: sess });
+        pbTurnWaiting++; pbTurnShots = shots;
+        try { while (printing && state === 'result' && shotCanvases === shots && Date.now() - t0 < PB_TURN_MAX_MS) await wait(60); }
+        finally { pbTurnWaiting--; pbTurnShots = null; }
+        if (!printing && state === 'result' && shotCanvases === shots) return hold || {};
+        pbKeepEnd(hold);
+        if (Date.now() - t0 >= PB_TURN_MAX_MS) {
+          pbKeepLog('a print was not made: the one before it took too long', { session: sess });
+          try { showToast('Session #' + sess + ' was not printed: the printer was still busy with the print before it. Print it from Browse & Reprint.', 9000); } catch (e) { }
+        }
+        return null;
       }
 
       // ---- No empty photo boxes ----

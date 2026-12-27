@@ -8,7 +8,7 @@ export function fakeDrive(uploadSecret, opts = {}) {
   let seq = 0; const nodes = new Map();
   const mk = (name, parent, kind, extra = {}) => { const x = { id: 'ID' + String(++seq).padStart(12, '0') + 'abcdefgh', name, parent, kind, kids: [], trashed: false, at: Date.now(), ...extra }; nodes.set(x.id, x); if (parent) parent.kids.push(x); return x; };
   const it = (a) => { let i = 0; return { hasNext: () => i < a.length, next: () => a[i++] }; };
-  const F = (x) => ({ getId: () => x.id, getName: () => x.name, isTrashed: () => x.trashed, getMimeType: () => x.mime, getSize: () => x.bytes.length, getDateCreated: () => new Date(x.at), setSharing: (a) => { x.access = a; } });
+  const F = (x) => ({ getId: () => x.id, getName: () => x.name, isTrashed: () => x.trashed, getMimeType: () => x.mime, getSize: () => x.bytes.length, getDateCreated: () => new Date(x.at), setSharing: (a) => { x.access = a; }, setTrashed: (v) => { x.trashed = !!v; }, getParents: () => it(x.parent ? [D(x.parent)] : []) });
   const D = (x) => ({
     getId: () => x.id, getName: () => x.name, isTrashed: () => x.trashed, getUrl: () => 'https://drive.google.com/drive/folders/' + x.id, setSharing: (a) => { x.access = a; }, getDescription: () => '',
     getParents: () => it(x.parent ? [D(x.parent)] : []), getFolders: () => it(x.kids.filter((k) => k.kind === 'dir').map(D)), getFoldersByName: (m) => it(x.kids.filter((k) => k.kind === 'dir' && k.name === m).map(D)),
@@ -42,7 +42,7 @@ export function fakeDrive(uploadSecret, opts = {}) {
   };
   const gas = {
     console, JSON, Date, Math, parseInt, String, Error, RegExp, Array, Object, Number,
-    DriveApp: { getFolderById: (id) => { const x = nodes.get(id); if (!x || x.kind !== 'dir') throw new Error('No item with the given ID could be found'); return D(x); }, Access: { ANYONE_WITH_LINK: 'link' }, Permission: { VIEW: 'view' } },
+    DriveApp: { getFileById: (id) => { const x = nodes.get(id); if (!x || x.kind !== 'file') throw new Error('No item with the given ID could be found'); return F(x); }, getFolderById: (id) => { const x = nodes.get(id); if (!x || x.kind !== 'dir') throw new Error('No item with the given ID could be found'); return D(x); }, Access: { ANYONE_WITH_LINK: 'link' }, Permission: { VIEW: 'view' } },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k === 'UPLOAD_SECRET' ? uploadSecret : null) }) },
     CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) || null, put: (k, v) => cache.set(k, v) }) },
     UrlFetchApp: { fetch: open }, ScriptApp: { getOAuthToken: () => 'token' },

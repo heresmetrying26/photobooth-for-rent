@@ -1,6 +1,7 @@
 package com.photobooth4u.booth
 
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -165,6 +166,60 @@ class GalleryLinks(private val ctx: Context, private val root: File, private val
             }
             for (x in dirs) File(File(x, ".thumbs"), name).delete()
         } catch (_: Exception) { }
+    }
+
+    /**
+     * The owner deleted this photo in the booth (PBLocal.deletePhotos): its Gallery copy goes too. Android 11 and later: to the Gallery's
+     * bin, where it can be restored for about 30 days. Android 10: deleted. [relPath] and [size] find the copy of a photo from before
+     * links were kept. True when no copy is left in the Gallery.
+     */
+    fun removeCopy(appFile: File, relPath: String, size: Long, video: Boolean): Boolean {
+        dropThumbs(appFile)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return true
+        val rel = relToRoot(appFile) ?: return true
+        checkGalleryVersion()      // after a rebuild the old links mean nothing (they are forgotten here)
+        val address = synchronized(lock) { links[rel] }
+        val uri = if (address != null) Uri.parse(address) else findCopy(appFile.name, relPath, size, video) ?: return true
+        val gone = binOrDelete(uri)
+        if (gone && address != null) {
+            synchronized(lock) { links.remove(rel) }
+            rewrite()
+        }
+        return gone
+    }
+
+    private fun binOrDelete(uri: Uri): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val v = ContentValues()
+                v.put(MediaStore.MediaColumns.IS_TRASHED, 1)
+                if (ctx.contentResolver.update(uri, v, null, null) > 0) return true
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not move the Gallery copy to the bin", e)
+            }
+        }
+        return try {
+            ctx.contentResolver.delete(uri, null, null)      // 0 = it was gone already
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not delete the Gallery copy", e)
+            false
+        }
+    }
+
+    /** This app's own Gallery item with exactly this folder, name and size, or null. */
+    private fun findCopy(name: String, relPath: String, size: Long, video: Boolean): Uri? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val collection = if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        return try {
+            val sel = MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.SIZE + "=?"
+            val args = arrayOf(name, relPath.trimEnd('/') + "/", size.toString())
+            val c = ctx.contentResolver.query(collection, arrayOf(MediaStore.MediaColumns._ID), sel, args, null) ?: return null
+            c.use { if (it.moveToFirst()) ContentUris.withAppendedId(collection, it.getLong(0)) else null }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not look for the Gallery copy", e)
+            null
+        }
     }
 
     /**

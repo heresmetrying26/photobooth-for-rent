@@ -43,7 +43,9 @@ import androidx.core.content.ContextCompat
  */
 class PBLocal(private val ctx: Context) {
 
-    class Folder(val slug: String, val id: String, val name: String, val sub: String, var at: Long)
+    // lastN: the highest session number used before photos were deleted, so a deleted session's number (and file name) never comes back
+    // for another guest: the first guest's old link would open that guest's photo.
+    class Folder(val slug: String, val id: String, val name: String, val sub: String, var at: Long, var lastN: Int = 0)
 
     data class SpinCloudContext(
         val folderKey: String = "",
@@ -135,6 +137,7 @@ class PBLocal(private val ctx: Context) {
         private val ROVE_RE = Regex("\\.(jpe?g|png|webp)$", RegexOption.IGNORE_CASE)
         private val GCODE_RE = Regex("^[A-Za-z0-9_-]{16,40}$")
         private const val ROVE_MAX_REQUESTS = 200
+        private const val DELETE_MAX = 200
         private const val ROVE_RATE_N = 8
         private const val ROVE_RATE_MS = 600000L
 
@@ -600,6 +603,80 @@ class PBLocal(private val ctx: Context) {
         return false
     }
 
+    // ---------- deleting photos (Browse & Reprint, and the gallery page opened on this tablet) ----------
+
+    /**
+     * Deletes these files of one event: the app's copy, its small preview and the Gallery copy this app made.
+     * [namesJson] = ["1_grid.jpg", ...]. Returns {"ok":true,"deleted":[...],"failed":[...]}, with "error" when something was left.
+     */
+    @JavascriptInterface
+    fun deletePhotos(slug: String?, namesJson: String?): String {
+        return try {
+            val arr = JSONArray(namesJson ?: "[]")
+            val names = LinkedHashSet<String>()
+            for (i in 0 until minOf(arr.length(), DELETE_MAX)) names.add(arr.optString(i))
+            deleteFiles(slug ?: "", names)
+        } catch (e: Throwable) {
+            Log.w(TAG, "delete failed", e)
+            err("Could not delete the photos: " + (e.message ?: e.javaClass.simpleName))
+        }
+    }
+
+    private fun deleteFiles(slug: String, names: Set<String>): String {
+        val f = folderBySlug(slug) ?: return err("This event is not on this tablet anymore.")
+        if (names.isEmpty()) return err("No photos were chosen.")
+        val dir = dirOf(f)
+        val pmBase = photomanDirOf(f).absolutePath + File.separator
+        val used = nextSession(dir, f) - 1
+        val gone = LinkedHashSet<String>()
+        val failed = JSONArray()
+        var leftInGallery = 0
+        for (n in names) {
+            if (n.isEmpty() || n != File(n).name || n.startsWith(".") || !IMG_RE.containsMatchIn(n)) { failed.put(n); continue }
+            val file = findFile(dir, n)
+            if (file != null) {
+                val size = file.length()
+                if (!file.delete() && file.exists()) { failed.put(n); continue }
+                val video = VIDEO_RE.containsMatchIn(n)
+                val eventDir = if (file.absolutePath.startsWith(pmBase)) "Photoman/${f.name}" else f.name
+                val relPath = (if (video) Environment.DIRECTORY_MOVIES else "Pictures") + "/photobooth4u/$eventDir/${categoryOf(n)}"
+                val clean = try {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) { galleryLinks.removeCopy(file, relPath, size, video); removeLegacyCopy(file, relPath, size) }
+                    else galleryLinks.removeCopy(file, relPath, size, video)
+                } catch (e: Exception) { Log.w(TAG, "Gallery copy of $n not removed", e); false }
+                if (!clean) leftInGallery++
+            }
+            gone.add(n)
+        }
+        if (gone.isNotEmpty()) {
+            synchronized(lock) {
+                if (used > f.lastN) { f.lastN = used; saveIndex() }
+                var changed = false      // guests' own pages (/o/<code>) forget the files too
+                for (c in codes.values) if (c.slug == slug && c.files.removeAll { gone.contains(it) }) changed = true
+                if (changed) saveCodes()
+                printReqs.removeAll { it.slug == slug && gone.contains(it.file) }
+            }
+        }
+        val o = JSONObject().put("ok", true).put("deleted", JSONArray(gone.toList())).put("failed", failed)
+        if (failed.length() > 0) o.put("error", "Some files could not be deleted. Try again in a moment.")
+        else if (leftInGallery > 0) o.put("error", "$leftInGallery of them could not be removed from the tablet\u2019s Gallery. Delete those in the Gallery app.")
+        return o.toString()
+    }
+
+    /** Android 9 and lower: the copy legacyCopy() made, only when it is the same size as the photo that was just deleted. */
+    private fun removeLegacyCopy(appFile: File, relPath: String, size: Long): Boolean {
+        if (!isLegacyDone(appFile)) return true
+        if (!legacyGalleryAllowed()) return false
+        @Suppress("DEPRECATION")
+        val base = Environment.getExternalStoragePublicDirectory(relPath.substringBefore('/'))
+        val parts = relPath.substringAfter('/').split('/').map { safeName(it) }.filter { it.isNotEmpty() }
+        val copy = File(File(base, parts.joinToString("/")), appFile.name)
+        if (!copy.exists()) return true
+        if (copy.length() != size || !copy.delete()) return false
+        MediaScannerConnection.scanFile(ctx, arrayOf(copy.absolutePath), null, null)
+        return true
+    }
+
     private fun loadCodes() {
         try {
             if (!codesFile.exists()) return
@@ -876,8 +953,8 @@ class PBLocal(private val ctx: Context) {
 
     private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
-    private fun nextSession(dir: File): Int {
-        var max = 0
+    private fun nextSession(dir: File, f: Folder): Int {
+        var max = f.lastN
         for (f in photosIn(dir)) {
             val m = SESSION_RE.find(f.name) ?: continue
             val n = m.groupValues[1].toIntOrNull() ?: continue
@@ -927,7 +1004,7 @@ class PBLocal(private val ctx: Context) {
                 .put("ok", true)
                 .put("folderUrl", folderUrl)
                 .put("folderName", shownName)
-                .put("nextSessionNumber", nextSession(dir))
+                .put("nextSessionNumber", nextSession(dir, f))
                 .put("folderPath", dir.absolutePath)
                 .toString()
         }
@@ -1087,7 +1164,7 @@ class PBLocal(private val ctx: Context) {
             while (keys.hasNext()) {
                 val slug = keys.next()
                 val x = fs.optJSONObject(slug) ?: continue
-                folders[slug] = Folder(slug, x.optString("id", ""), x.optString("name", ""), x.optString("sub", ""), x.optLong("at", 0L))
+                folders[slug] = Folder(slug, x.optString("id", ""), x.optString("name", ""), x.optString("sub", ""), x.optLong("at", 0L), x.optInt("lastN", 0))
             }
         } catch (e: Exception) {
             Log.w(TAG, "Could not read the folder list", e)
@@ -1098,7 +1175,7 @@ class PBLocal(private val ctx: Context) {
         try {
             val fs = JSONObject()
             for (x in folders.values) {
-                fs.put(x.slug, JSONObject().put("id", x.id).put("name", x.name).put("sub", x.sub).put("at", x.at))
+                fs.put(x.slug, JSONObject().put("id", x.id).put("name", x.name).put("sub", x.sub).put("at", x.at).put("lastN", x.lastN))
             }
             val tmp = File(indexFile.path + ".tmp")
             tmp.writeText(JSONObject().put("activeSlug", activeSlug).put("folders", fs).toString())
@@ -1265,7 +1342,7 @@ class PBLocal(private val ctx: Context) {
         val targetDir = File(dir, "360 Videos")
         targetDir.mkdirs()
 
-        val sessionNum = nextSession(dir)
+        val sessionNum = nextSession(dir, f)
         var rawName = safeName(filename).ifEmpty { "${sessionNum}_360_spin.mp4" }
         rawName = File(rawName).name
         if (!VIDEO_RE.containsMatchIn(rawName)) rawName += ".mp4"

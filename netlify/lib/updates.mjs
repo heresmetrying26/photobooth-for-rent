@@ -532,8 +532,13 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-27', title: 'Laptop app 1.1.207: guests can retake a photo while decorating', for: ['app'], app: '1.1.207',
+    date: '2026-12-27', title: 'Laptop app 1.1.207: delete photos, and guests can retake a photo while decorating', for: ['app'], app: '1.1.207',
     items: [
+      '🗑️ New: delete photos you do not want to keep. In Setup, Share, Browse & Reprint, tap Select, tap the photos (or Select all), then Delete. To delete just one, open the photo and tap Delete photo.',
+      '🖼️ You can delete in Open gallery too. The Delete button shows only when you open the gallery on the booth itself. Guests never see it, and it is hidden while the booth is locked.',
+      '☑️ Tick Also delete the other files from the same session to remove its single shots, GIF and video together.',
+      '♻️ Deleted photos go to the Recycle Bin (Trash on a Mac), so you can still get them back. In Online Mode they are also removed from the online gallery. Copies in your own Google Drive or backup folder stay.',
+      '🧪 Deleting has not been tried on a real laptop booth yet. Please try it with a test photo first.',
       '📷 New: guests can still retake a photo on the Decorate your photo screen. They tap Retake, pick the photo and take only that one again. Their stickers, text and drawing stay.',
       '⚙️ It is off until you turn it on: in Setup, Extras, Decorations, Stickers, tick Guests can still retake a photo here. You will see it once Customise stickers, text & photo framing before printing is on.',
       '🖨️ Guests need to retake before they tap Done & Print. After that the photo is already saved.',
@@ -541,8 +546,13 @@ export const NOTES = [
     ]
   },
   {
-    date: '2026-12-27', title: 'Android 1.2.128: guests can retake a photo while decorating', for: ['android'], android: '1.2.128',
+    date: '2026-12-27', title: 'Android 1.2.128: delete photos, and guests can retake a photo while decorating', for: ['android'], android: '1.2.128',
     items: [
+      '🗑️ New: delete photos you do not want to keep. In Setup, Share, Browse & Reprint, tap Select, tap the photos (or Select all), then Delete. To delete just one, open the photo and tap Delete photo.',
+      '🖼️ You can delete in Open gallery too. The Delete button shows only when you open the gallery on the booth itself. Guests never see it, and it is hidden while the booth is locked.',
+      '☑️ Tick Also delete the other files from the same session to remove its single shots, GIF and video together.',
+      '⚠️ The photos are also removed from the tablet’s own Gallery, and you may not be able to get them back. The tablet shows this before it deletes.',
+      '🧪 Deleting has not been tried on a real tablet yet. Please try it with a test photo first.',
       '📷 New: guests can still retake a photo on the Decorate your photo screen. They tap Retake, pick the photo and take only that one again. Their stickers, text and drawing stay.',
       '⚙️ It is off until you turn it on: in Setup, Extras, Decorations, Stickers, tick Guests can still retake a photo here. You will see it once Customise stickers, text & photo framing before printing is on.',
       '🖨️ Guests need to retake before they tap Done & Print. After that the photo is already saved.',
@@ -550,12 +560,27 @@ export const NOTES = [
     ]
   },
   {
-    date: '2026-12-27', title: 'iPad & iPhone 1.1.132: guests can retake a photo while decorating', for: ['ipad'], ipad: '1.1.132',
+    date: '2026-12-27', title: 'iPad & iPhone 1.1.132: delete photos, and guests can retake a photo while decorating', for: ['ipad'], ipad: '1.1.132',
     items: [
+      '🗑️ New: delete photos you do not want to keep. In Setup, Share, Browse & Reprint, tap Select, tap the photos (or Select all), then Delete. To delete just one, open the photo and tap Delete photo.',
+      '🖼️ You can delete in Open gallery too. The Delete button shows only when you open the gallery on the booth itself. Guests never see it, and it is hidden while the booth is locked.',
+      '☑️ Tick Also delete the other files from the same session to remove its single shots, GIF and video together.',
+      '⚠️ Deleted photos cannot be brought back. Copies in the Photos app stay, so delete those there too if you need to.',
+      '🧪 Deleting has not been tried on a real iPad yet. Please try it with a test photo first.',
       '📷 New: guests can still retake a photo on the Decorate your photo screen. They tap Retake, pick the photo and take only that one again. Their stickers, text and drawing stay.',
       '⚙️ It is off until you turn it on: in Setup, Extras, Decorations, Stickers, tick Guests can still retake a photo here. You will see it once Customise stickers, text & photo framing before printing is on.',
       '🖨️ Guests need to retake before they tap Done & Print. After that the photo is already saved.',
       '🧪 This has not been tried on a real iPad yet. Before an event, please do one test session and retake one photo.'
+    ]
+  },
+  {
+    date: '2026-12-27', title: 'Website booth: delete photos you do not want to keep', for: ['website'],
+    items: [
+      '🗑️ New: delete photos you do not want to keep. In Setup, Share, Browse & Reprint, tap Select, tap the photos (or Select all), then Delete. To delete just one, open the photo and tap Delete photo.',
+      '🖼️ You can delete in Open gallery too. Always open it from the booth: that is what shows the Delete button. Guests who scan a QR or get your link never see it.',
+      '☑️ Tick Also delete the other files from the same session to remove its single shots, GIF and video together.',
+      '♻️ Deleted photos leave the online gallery and their QR links stop working. If you need one back, message us within 30 days. Copies in your own Google Drive stay.',
+      '🧪 Deleting has not been tried on a real event yet. Please try it with a test photo first.'
     ]
   },
   {

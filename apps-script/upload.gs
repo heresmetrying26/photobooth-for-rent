@@ -83,6 +83,51 @@ function trashEventFolder_(id) {
     return { ok: false, error: 'Could not ' + step + ': ' + String(err) + ' [script runs as ' + who + '; folder owner ' + owner + '; folder id ' + id + ']' };
   }
 }
+// Delete-photos ticket (Browse & Reprint / the booth's own gallery): signed by the server, valid 2 minutes, used once. It names the
+// event folder the same way an upload ticket does, and up to 25 file ids.
+function verifyTrashFilesTicket_(ticket) {
+  var t = verifySigned_(ticket);
+  if (!t || t.m !== 'trashfiles' || !t.f || !t.ids || !t.ids.length || t.ids.length > 25) return null;
+  for (var i = 0; i < t.ids.length; i++) if (!/^[A-Za-z0-9_-]{10,80}$/.test(String(t.ids[i]))) return null;
+  var cache = CacheService.getScriptCache(), key = 'tfile_' + String(ticket).split('.')[1].slice(0, 60);
+  if (cache.get(key)) return null;
+  cache.put(key, '1', 600);
+  return t;
+}
+// The ticket's event folder, or null. Never makes one (resolveTicketFolder_ does, for uploads).
+function findTicketFolder_(t) {
+  var name = String(t.f || '').trim(), byId = extractFolderId(name), folder = null;
+  if (byId) { try { folder = DriveApp.getFolderById(byId); if (folder.isTrashed()) folder = null; } catch (err) { folder = null; } }
+  if (!folder) folder = findChild_(DriveApp.getFolderById(ROOT_FOLDER_ID), name);
+  if (folder && t.s) folder = findChild_(folder, String(t.s).trim());
+  return folder;
+}
+// Moves single photos to the Drive Trash. Only files inside the ticket's own event folder (or its sub-folders): any other id is refused.
+function trashEventFiles_(t) {
+  var folder = findTicketFolder_(t);
+  if (!folder || folder.getId() === ROOT_FOLDER_ID || !isInsideRoot_(folder)) return { ok: false, error: 'not-found' };
+  var fid = folder.getId(), done = [], failed = [];
+  for (var i = 0; i < t.ids.length; i++) {
+    var id = String(t.ids[i]);
+    try {
+      var file = DriveApp.getFileById(id);
+      if (!isInsideFolder_(file, fid)) { failed.push(id); continue; }
+      if (!file.isTrashed()) file.setTrashed(true);
+      done.push(id);
+    } catch (err) { failed.push(id); }
+  }
+  return { ok: true, folder: fid, done: done, failed: failed };
+}
+function isInsideFolder_(item, fid) {
+  var cur = item;
+  for (var depth = 0; depth < 6; depth++) {
+    var parents = cur.getParents();
+    if (!parents.hasNext()) return false;
+    cur = parents.next();
+    if (cur.getId() === fid) return true;
+  }
+  return false;
+}
 // Backup ticket (weekly backup of all codes, or Admin "Back up now"): signed by the server, valid 2 minutes, used once.
 // It carries the file name and the SHA-256 of the content, so only exactly that content is saved.
 function verifyBackupTicket_(ticket) {
@@ -400,6 +445,11 @@ function doPost(e) {
       var tt = verifyTrashTicket_(data.trash);
       if (!tt) return jsonOut({ ok: false, error: 'Delete not allowed (missing, used or expired ticket).' });
       return jsonOut(trashEventFolder_(String(tt.id)));
+    }
+    if (data.trashFiles) {
+      var tf = verifyTrashFilesTicket_(data.trashFiles);
+      if (!tf) return jsonOut({ ok: false, error: 'Delete not allowed (missing, used or expired ticket).' });
+      return jsonOut(trashEventFiles_(tf));
     }
     var t = verifyTicket_(data.ticket);
     if (!t) return jsonOut({ ok: false, error: 'Upload not allowed (missing or expired ticket). Reload the booth and try again.' });

@@ -113,6 +113,8 @@ contextBridge.exposeInMainWorld('pb4u', {
   studioFolders: (key, sub) => ipcRenderer.invoke('pb4u:studioFolders', String(key || ''), String(sub || '')),
   studioList: (slug) => ipcRenderer.invoke('pb4u:studioList', String(slug || '')),
   studioRead: (slug, name) => ipcRenderer.invoke('pb4u:studioRead', String(slug || ''), String(name || '')),
+  studioFiles: (slug) => ipcRenderer.invoke('pb4u:studioFiles', String(slug || '')),
+  studioDelete: (slug, names) => ipcRenderer.invoke('pb4u:studioDelete', String(slug || ''), (Array.isArray(names) ? names : []).map(String)),
   // Photographer desk folder watching & standalone window
   deskFolder: () => ipcRenderer.invoke('pb4u:deskFolder'),
   deskChoose: () => ipcRenderer.invoke('pb4u:deskChoose'),

@@ -18,7 +18,7 @@ import { initServer, setBoothHtml, syncRecord, handleApi, boothPage } from './li
 import { initSetupSync, handleSetupRequest, syncAllNow } from './lib/setup-sync.mjs';
 import { allowBoothRequest } from './lib/netguard.mjs';
 import { createLanHandler, newPin, validPin } from './lib/lan.mjs';
-import { initPhotos, setLanHandler, driveRequest, startShareServer, stopShareServer, shareBase, lanAddress, sharePortNow, photosRoot, setPhotosRoot, folderPathOf, setSpinDir, spinDirNow, spinEditedDir, spinSendUrl, spinPreviewBase, spinList, spinShare, spinSaveVideo, spinConnectInfo, spinLookOfferSet, spinSendCfgSet, spinClipsSet, spinSendTake, spinArmStateNow, spinArmCmdPush, spinLookPicksTake, spinStatsFor, setWallCue, roveDirNow, roveSendUrl, rovePreviewBase, roveList, roveTake, roveStateSet, roveCmdTake, setRovePreviewHandler, setPayPhoneHandler, payPhoneStateSet, payPhoneForget, payPhoneInfoNow, setGuestPrint, setGuestView, printReqList, printReqDone, printReqRead, printNowTake, printNowDone, setPrintNowConfig, studioFolders, studioList, studioRead, setExternalWifi, getHotspotTrafficState } from './lib/photos.mjs';
+import { initPhotos, setLanHandler, driveRequest, startShareServer, stopShareServer, shareBase, lanAddress, sharePortNow, photosRoot, setPhotosRoot, folderPathOf, setSpinDir, spinDirNow, spinEditedDir, spinSendUrl, spinPreviewBase, spinList, spinShare, spinSaveVideo, spinConnectInfo, spinLookOfferSet, spinSendCfgSet, spinClipsSet, spinSendTake, spinArmStateNow, spinArmCmdPush, spinLookPicksTake, spinStatsFor, setWallCue, roveDirNow, roveSendUrl, rovePreviewBase, roveList, roveTake, roveStateSet, roveCmdTake, setRovePreviewHandler, setPayPhoneHandler, payPhoneStateSet, payPhoneForget, payPhoneInfoNow, setGuestPrint, setGuestView, printReqList, printReqDone, printReqRead, printNowTake, printNowDone, setPrintNowConfig, studioFolders, studioList, studioRead, studioFiles, deleteEventFiles, setTrash, setExternalWifi, getHotspotTrafficState } from './lib/photos.mjs';
 import { initBridge, getBridgeInfo, renewBridgeToken, pushBridgeState, sendBridgeEvent, sendCamCommand } from './lib/guest-bridge.mjs';
 import { initLanStation, getLanStationInfo, rotateLanStationPin, setStationPrinterFilter, setStationTestSizes, setStationMode, getPendingStationJobPages, approvePendingStationJob, dismissPendingStationJob, printAllPendingStationJobs, dismissAllPendingStationJobs, buildStationTestJob, recordStationJob } from './lib/lan-print-station.mjs';
 import { initHelper, handleHelper, stopHelper } from './lib/helper.mjs';
@@ -53,7 +53,7 @@ const VERSION = app.getVersion();
 const IS_WIN_STORE = process.platform === 'win32' && !!process.windowsStore;
 const KEY_A = 'pb4u·desk·7f3c1e9a';
 const DRIVE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxv0WfF9rxFY9QlseCoSjrA7vePwHE-Uc8QTURZYyN6yIzcTj4SIlktEWT6Xnaw6Pv9OA/exec';
-const CLOUD_API_PATHS = new Set(['/api/ticket', '/api/guestview', '/api/events', '/api/printreq', '/api/pay', '/api/gallery', '/api/gdrive']);
+const CLOUD_API_PATHS = new Set(['/api/ticket', '/api/guestview', '/api/events', '/api/printreq', '/api/pay', '/api/gallery', '/api/gallery/delete', '/api/gdrive']);
 
 // Graphics & hang protection (see lib/stability.mjs).
 // On Windows, disable SkiaGraphite (stay on Ganesh + ANGLE D3D11) and never force enable-gpu-rasterization:
@@ -1045,6 +1045,9 @@ function wireIpc() {
   ipcMain.handle('pb4u:studioFolders', (e, key, sub) => studioFolders(String(key || ''), String(sub || '')));
   ipcMain.handle('pb4u:studioList', (e, slug) => studioList(slug));
   ipcMain.handle('pb4u:studioRead', (e, slug, name) => studioRead(slug, name));
+  // Browse & Reprint > Delete: the files go to the Recycle Bin (macOS: Trash)
+  ipcMain.handle('pb4u:studioFiles', (e, slug) => studioFiles(slug));
+  ipcMain.handle('pb4u:studioDelete', (e, slug, names) => deleteEventFiles(slug, names));
   ipcMain.handle('pb4u:spinChoose', async () => {
     const r = await dialog.showOpenDialog(win, { title: 'Folder the 360 videos are saved to', defaultPath: spinDirNow() || photosRoot(), properties: ['openDirectory', 'createDirectory'] });
     if (r.canceled || !r.filePaths[0]) return null;
@@ -1352,6 +1355,7 @@ app.whenReady().then(async () => {
     makeThumb: async (f) => { if (/\.(mp4|m4v|mov|webm)$/i.test(f)) return SPIN.videoPoster(f, 360); const im = nativeImage.createFromPath(f); if (im.isEmpty()) return null; const s = im.getSize(); return im.resize(s.width > s.height ? { height: 360, quality: 'good' } : { width: 360, quality: 'good' }).toJPEG(72); },
     makeView: async (f) => makePhoneView(nativeImage)(await readFile(f))
   });
+  setTrash((f) => shell.trashItem(f));   // deleted photos can be restored from the Recycle Bin
   setSpinDir(settings.spinDir || null);
   const userFxDir = join(dataDir(), 'spin-fx');
   // a copy in the data folder wins over the bundled one; bring its built-in loops up to date when this release has newer ones

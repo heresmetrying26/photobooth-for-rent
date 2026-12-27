@@ -487,6 +487,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
               var res = prompt('__PBLocal_saveImage_sync__', payload);
               return res || '{"ok":false}';
             },
+            deletePhotos: function(slug, namesJson) {
+              var files = []; try { files = JSON.parse(String(namesJson || '[]')); } catch (e) {}
+              return prompt('__PBLocal_deletePhotos_sync__', JSON.stringify({ slug: String(slug || ''), files: files })) || '{}';
+            },
             guestViewSet: function(mode) {
               try { window.webkit.messageHandlers.pbGuestViewSet.postMessage(String(mode || 'all')); } catch (e) {}
             },
@@ -3584,6 +3588,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             completionHandler(PBLocal.shared.roveScan())
         case "__PBLocal_roveTake_sync__":
             completionHandler(PBLocal.shared.roveTake(defaultText ?? ""))
+        case "__PBLocal_deletePhotos_sync__":
+            completionHandler(PBLocal.shared.deletePhotos(json: defaultText ?? "{}"))
         case "__PBLocal_isOnline_sync__":
             completionHandler(PBLocal.shared.isOnline() ? "1" : "0")
         case "__PBLocal_saveImage_sync__":

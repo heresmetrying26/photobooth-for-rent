@@ -52,6 +52,17 @@
     .tile video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
     .tile:focus-visible{outline:3px solid var(--red);outline-offset:2px}
     .tile.new{animation:pop .6s ease}
+    /* The booth owner's own view (Open gallery on the booth): pick photos to delete */
+    .picking .tile{cursor:pointer}
+    .picking .tile::after{content:"";position:absolute;right:8px;top:8px;width:28px;height:28px;border-radius:50%;border:2.5px solid #fff;background:rgba(28,26,30,.45);box-shadow:0 1px 6px rgba(0,0,0,.4)}
+    .picking .tile.picked{outline:4px solid var(--red);outline-offset:-4px}
+    .picking .tile.picked::after{content:"\2713";background:var(--red);color:#fff;font:800 16px/23px sans-serif;text-align:center}
+    .ownbar{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 20px);padding:8px;border-radius:26px;background:var(--ink);color:#fff;box-shadow:0 12px 34px rgba(0,0,0,.35)}
+    .ownbar b{padding:0 8px;font-size:14px;white-space:nowrap}
+    .ownbar .btn:not(.primary){background:rgba(255,255,255,.14);border-color:transparent;color:#fff}
+    .ownbar .btn:disabled{opacity:.45}
+    .qrmodal .delsheet,.qrmodal .delsheet h2,.qrmodal .delsheet p{text-align:left}.delsheet label{display:flex;gap:10px;align-items:flex-start;margin:0 0 16px;font-size:14.5px;line-height:1.45;font-weight:600;cursor:pointer}.delsheet input{width:22px;height:22px;flex:none;margin:0}
+    .delrow{display:flex;gap:8px}.delrow .btn{flex:1}
     @keyframes pop{from{transform:scale(.96);opacity:.3}to{transform:none;opacity:1}}
     .tile .tag{position:absolute;left:8px;top:8px;padding:3px 8px;border-radius:999px;background:rgba(20,18,22,.7);color:#fff;font-size:11px;font-weight:800;letter-spacing:.06em}
     .empty,.state{padding:56px 20px;text-align:center;color:var(--muted);font-size:15px;line-height:1.6}
@@ -162,6 +173,7 @@
         </button>
         <button class="btn" id="qrBtn" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>QR</button>
+        <button class="btn hidden" id="ownDelBtn" type="button">🗑️ Delete photos</button>
         <a class="btn hidden" id="othersBtn" href="#">Show photos with other guests</a>
         <a class="btn hidden" id="mineBtn" href="#">Show only my photos</a>
         <button class="btn hidden" id="emailBtn" type="button">
@@ -214,8 +226,23 @@
     <div class="v-bottom">
       <button class="btn hidden" id="vReq" type="button">Ask for a print at the booth</button>
       <button class="btn" id="vPrint" type="button">Print photo</button>
+      <button class="btn hidden" id="vDelete" type="button">🗑️ Delete</button>
       <a class="btn primary" id="vDownload" href="#" rel="noopener noreferrer">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Download</a>
+    </div>
+  </div>
+  <div class="ownbar hidden" id="ownBar">
+    <b id="ownCount">Tap the photos to delete</b>
+    <button class="btn" id="ownAll" type="button">Select all</button>
+    <button class="btn" id="ownCancel" type="button">Cancel</button>
+    <button class="btn primary" id="ownGo" type="button" disabled>🗑️ Delete</button>
+  </div>
+  <div class="qrmodal hidden" id="delModal" role="dialog" aria-modal="true" aria-labelledby="delTitle">
+    <div class="qrsheet delsheet">
+      <h2 id="delTitle">Delete photos?</h2>
+      <p id="delText">They are removed from this online gallery, and guests’ QR links to them stop working. If you need them back, ask photobooth4u within 30 days. Copies saved on the booth or in your own Google Drive stay.</p>
+      <label id="delMoreRow" class="hidden"><input type="checkbox" id="delMore"><span id="delMoreText"></span></label>
+      <div class="delrow" id="delRow"><button class="btn" id="delNo" type="button">Keep</button><button class="btn primary" id="delYes" type="button">Delete</button></div>
     </div>
   </div>
   <div class="qrmodal hidden" id="mailModal" role="dialog" aria-modal="true" aria-labelledby="mailTitle">
@@ -284,6 +311,18 @@
   // A guest's own QR opens straight to their saved photo: /g/<folder>#<file id>.
   var hm = /^#([A-Za-z0-9_-]{10,80})$/.exec(location.hash || '');
   var WANT = hm ? { id: hm[1] } : null, wantTries = 0;
+
+  // Opened from the booth itself (Open gallery): the link carries the booth's own delete key, good for a day. It is taken out of the
+  // address at once, so a copied address never has it.
+  var OWN = '', GONE = {}, DELV = '';
+  (function(){
+    if(!FOLDER || SESSION) return;
+    var om = /^#own=([A-Za-z0-9_.-]{20,900})$/.exec(location.hash || '');
+    try{
+      if(om){ sessionStorage.setItem('pb_own:' + FOLDER, om[1]); history.replaceState(null, '', location.pathname + location.search); }
+      OWN = sessionStorage.getItem('pb_own:' + FOLDER) || '';
+    }catch(e){ OWN = om ? om[1] : ''; }
+  })();
 
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function fmtDay(ms){ try{ return new Date(ms).toLocaleDateString([], { month: 'long', day: 'numeric' }); }catch(e){ return ''; } }
@@ -393,8 +432,9 @@
     try{
       // A just-taken photo may be newer than the cached list: ask for a fresh one.
       r = await fetch(CODE ? '/api/guestview?c=' + encodeURIComponent(CODE)
-        : '/api/gallery?f=' + encodeURIComponent(FOLDER) + (KEY ? '&k=' + encodeURIComponent(KEY) : '') + (WANT ? '&v=' + encodeURIComponent(WANT.id) + (wantTries ? '-' + wantTries : '') : ''), { cache: 'no-store' });
+        : '/api/gallery?f=' + encodeURIComponent(FOLDER) + (KEY ? '&k=' + encodeURIComponent(KEY) : '') + (WANT ? '&v=' + encodeURIComponent(WANT.id) + (wantTries ? '-' + wantTries : '') : DELV ? '&v=' + DELV : ''), { cache: 'no-store' });
       j = await r.json();
+      if(j && Array.isArray(j.files)) j.files = j.files.filter(function(f){ return !GONE[f.id]; });      // a cached list can still have a photo deleted a moment ago
     }catch(e){
       if(firstLoad){ showState('Can’t load the photos', 'Check your internet and try again.', true); $('sub').textContent = ''; }
       return;
@@ -530,6 +570,7 @@
       grid.classList.add('hidden');
       $('empty').textContent = activeCategory === 'gifs' ? 'No GIFs yet. They show up here after a GIF session.' : activeCategory === 'videos' ? 'No videos yet.' : activeCategory === 'guestbook' ? 'No guestbook messages yet. They show up here after a guest records one.' : activeCategory === 'solo' ? 'No solo photos yet. They show up here after each photo session.' : 'No photos yet. They show up here a few seconds after each photo session.';
       $('empty').classList.remove('hidden');
+      ownDraw();
       return;
     }
     $('empty').classList.add('hidden'); grid.classList.remove('hidden');
@@ -552,12 +593,80 @@
       frag.appendChild(t);
     });
     grid.innerHTML = ''; grid.appendChild(frag);
+    ownDraw();
   }
 
   $('grid').addEventListener('click', function(e){
     var t = e.target.closest('.tile'); if(!t) return;
+    if(picking){ if(PICK[t.dataset.id]) delete PICK[t.dataset.id]; else PICK[t.dataset.id] = 1; ownDraw(); return; }
     for(var i = 0; i < view.length; i++) if(view[i].id === t.dataset.id){ openViewer(i); break; }
   });
+  // ---- Delete photos (only with the booth's own key) ----
+  var picking = false, PICK = {}, delList = [], delBusy = false;
+  function sesOf(f){ var x = /^((?:BONUS_)?\d+)_/.exec(f.name || ''); return x ? x[1] : ''; }
+  function nWords(list){ var pics = list.every(function(f){ return !isVideoFile(f) && !isGif(f); }); return list.length + (pics ? ' photo' : ' file') + (list.length === 1 ? '' : 's'); }
+  function ownDraw(){
+    var on = !!OWN && !CODE;
+    $('ownDelBtn').classList.toggle('hidden', !on || picking || !files.length);
+    $('ownBar').classList.toggle('hidden', !on || !picking);
+    $('vDelete').classList.toggle('hidden', !on);
+    $('grid').classList.toggle('picking', on && picking);
+    document.body.style.paddingBottom = on && picking ? '96px' : '';
+    if(!on || !picking) return;
+    var n = 0;
+    files.forEach(function(f){ if(PICK[f.id]) n++; if(tiles[f.id]) tiles[f.id].classList.toggle('picked', !!PICK[f.id]); });
+    var all = view.length > 0 && view.every(function(f){ return PICK[f.id]; });
+    $('ownCount').textContent = n ? n + ' selected' : 'Tap the photos to delete';
+    $('ownAll').textContent = all ? 'Select none' : 'Select all (' + view.length + ')';
+    $('ownGo').disabled = !n; $('ownGo').textContent = '🗑️ Delete' + (n ? ' (' + n + ')' : '');
+  }
+  function ownStop(){ picking = false; PICK = {}; files.forEach(function(f){ if(tiles[f.id]) tiles[f.id].classList.remove('picked'); }); ownDraw(); }
+  function delMoreList(){
+    var have = {}, ses = {}; delList.forEach(function(f){ have[f.id] = 1; if(sesOf(f)) ses[sesOf(f)] = 1; });
+    return files.filter(function(f){ return !have[f.id] && ses[sesOf(f)]; });
+  }
+  function delAsk(list){
+    if(!list.length || delBusy) return;
+    delList = list;
+    var more = delMoreList();
+    $('delTitle').textContent = 'Delete ' + nWords(list) + '?';
+    $('delMore').checked = false; $('delMoreRow').classList.toggle('hidden', !more.length);
+    $('delMoreText').textContent = 'Also delete the ' + more.length + ' other file' + (more.length === 1 ? '' : 's') + ' from the same session' + (list.length === 1 ? '' : 's') + ' (single shots, GIFs, videos)';
+    $('delYes').textContent = 'Delete ' + nWords(list);
+    $('delYes').disabled = $('delNo').disabled = false;
+    $('delModal').classList.remove('hidden');
+  }
+  async function delRun(){
+    var list = $('delMore').checked ? delList.concat(delMoreList()) : delList.slice(), done = 0, why = '', BATCH = 8;
+    delBusy = true; $('delYes').disabled = $('delNo').disabled = true;
+    for(var i = 0; i < list.length; i += BATCH){
+      var part = list.slice(i, i + BATCH);
+      $('delYes').textContent = 'Deleting ' + done + ' of ' + list.length + '…';
+      try{
+        var r = await fetch('/api/gallery/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ own: OWN, ids: part.map(function(f){ return f.id; }) }) });
+        var j = await r.json().catch(function(){ return {}; });
+        if(!r.ok || !j.ok){ why = j.error || 'Could not delete the photos.'; if(j.expired){ OWN = ''; try{ sessionStorage.removeItem('pb_own:' + FOLDER); }catch(e){} } break; }
+        j.deleted.forEach(function(id){ GONE[id] = 1; done++; });
+        if((j.failed || []).length) why = 'Some files could not be deleted.';
+      }catch(e){ why = 'No internet. Try again.'; break; }
+    }
+    delBusy = false; DELV = 'd' + Date.now();
+    $('delModal').classList.add('hidden');
+    files = files.filter(function(f){ return !GONE[f.id]; });
+    if(!$('viewer').classList.contains('hidden') && curFile && GONE[curFile.id]) closeViewer();
+    ownStop(); refreshCategoryUI(); render(false);
+    toast(done + ' of ' + list.length + ' deleted.' + (why ? ' ' + why : ''));
+    if(done) load();
+  }
+  $('ownDelBtn').addEventListener('click', function(){ picking = true; PICK = {}; ownDraw(); });
+  $('ownCancel').addEventListener('click', ownStop);
+  $('ownAll').addEventListener('click', function(){ var all = view.every(function(f){ return PICK[f.id]; }); view.forEach(function(f){ if(all) delete PICK[f.id]; else PICK[f.id] = 1; }); ownDraw(); });
+  $('ownGo').addEventListener('click', function(){ delAsk(files.filter(function(f){ return PICK[f.id]; })); });
+  $('vDelete').addEventListener('click', function(e){ e.stopPropagation(); if(curFile) delAsk([curFile]); });
+  $('delNo').addEventListener('click', function(){ $('delModal').classList.add('hidden'); });
+  $('delModal').addEventListener('click', function(e){ if(e.target === $('delModal') && !delBusy) $('delModal').classList.add('hidden'); });
+  $('delMore').addEventListener('change', function(){ $('delYes').textContent = 'Delete ' + nWords(this.checked ? delList.concat(delMoreList()) : delList); });
+  $('delYes').addEventListener('click', delRun);
   // Open the guest's own photo from the QR link (retry while Drive finishes saving).
   function openWanted(){
     var f = null;

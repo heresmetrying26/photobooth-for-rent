@@ -11,7 +11,7 @@ import os from 'node:os';
 import cp from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { syncBuiltinESMExports } from 'node:module';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createReadStream, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const { createWifiLog, guestRequest, phoneName, howLong, wifiLog, wifiNowLines, GUEST_LOG_LINE, GUEST_LINES_MAX } = await import('../lib/wifi-log.mjs');
@@ -170,18 +170,21 @@ test('the totals go into the log every 30 minutes, only when something happened,
 });
 
 test('real connections: a photo that is cut off, one that arrives, and the laptop itself', async () => {
-  const { trackGuestPage } = await import('../lib/photos.mjs');
+  const { trackGuestPage, pipeStreamSafe } = await import('../lib/photos.mjs');
   const lines = [];
   wifiLog.setLogger((m) => lines.push(m));
-  const body = Buffer.alloc(40 * 1024 * 1024, 7);
+  // Streamed from a file like serveFile does. (Handed over in one piece, Windows takes all of it at once and nothing looks cut off.)
+  const dir = mkdtempSync(join(os.tmpdir(), 'pb4u-wl-')), file = join(dir, 'a.jpg'), size = 40 * 1024 * 1024;
+  writeFileSync(file, Buffer.alloc(size, 7));
   const server = http.createServer((req, res) => {
     const from = req.headers['x-from'];
     if (from) Object.defineProperty(req.socket, 'remoteAddress', { value: from, configurable: true });
     trackGuestPage(req, res);
     const big = req.url.includes('/f/');
-    if (big) res.pbSize = body.length;   // serveFile does this
-    res.writeHead(req.url.includes('gone') ? 404 : 200, { 'content-type': 'image/jpeg', 'content-length': big ? body.length : 2 });
-    res.end(big ? body : 'ok');
+    res.writeHead(req.url.includes('gone') ? 404 : 200, { 'content-type': 'image/jpeg', 'content-length': big ? size : 2 });
+    if (!big) { res.end('ok'); return; }
+    res.pbSize = size;
+    pipeStreamSafe(createReadStream(file), res);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
@@ -203,7 +206,7 @@ test('real connections: a photo that is cut off, one that arrives, and the lapto
     assert.match(lines[1], /^guest iPhone \(\.32\): photo cut off after 2 s, about \d{1,2}% sent/);
     const now = wifiNowLines();
     assert.match(now.at(-1), /^\S+Z \[hotspot\] guests since the app opened: about 2 phones, 1 page opened, 1 cut off, 1 not on this laptop$/);
-  } finally { server.closeAllConnections(); server.close(); }
+  } finally { server.closeAllConnections(); server.close(); rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('the real booth Wi-Fi watcher on a stand-in for Windows: count, full, off by itself, back on', async () => {

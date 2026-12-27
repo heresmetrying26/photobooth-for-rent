@@ -47,7 +47,7 @@ async function boothFolder(b) {
 // Guests' own pages keep a list of file ids: hide the deleted ones there (guestview.mjs reads this).
 async function hideFromGuests(folderId, ids) {
   if (!ID_RE.test(String(folderId || '')) || !ids.length) return;
-  const s = guestViewStore(), k = 'x:' + folderId;
+  const s = guestViewStore(), k = 'gone/' + folderId;
   const d = (await s.get(k, { type: 'json' })) || {};
   await s.setJSON(k, { ids: [...new Set([...(d.ids || []), ...ids])].slice(-HIDE_MAX), exp: Date.now() + HIDE_MS });
 }

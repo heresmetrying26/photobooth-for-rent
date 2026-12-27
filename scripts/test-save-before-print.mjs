@@ -32,7 +32,7 @@ for (const [label, html] of [['src', src], ['built', built]]) {
   ok(open > 0 && open < qr.indexOf('await '), label + ': the gate opens before the first await (before the 500 ms auto-print timer can run)');
   ok(/Promise\.all\(\[saveP\.catch\(function \(\) \{ \}\), Promise\.resolve\(soloP\)\.catch\(function \(\) \{ \}\)\]\)\.then\(filesGate\.open, filesGate\.open\)/.test(qr), label + ': the gate opens once the finished photo and the single photos are written (or failed)');
   ok(/soloP = saveSoloPhotosAsync\(soloSessionNum/.test(qr), label + ': the single-photo save is part of the gate');
-  ok(/if \(myGeneration !== qrGeneration\) \{ clearTimeout\(slowTimer\); if \(filesGate\) filesGate\.open\(\); return null; \}/.test(qr), label + ': an early return never leaves the gate shut');
+  ok(/if \(myGeneration !== qrGeneration \|\| state !== 'result' \|\| shotCanvases !== soloSourceShots\) \{[^}]*clearTimeout\(slowTimer\); if \(filesGate\) filesGate\.open\(\); return null;/.test(qr), label + ': an early return never leaves the gate shut');
 
   const pr = fnBody(html, 'async function printCurrentPhoto(auto, copies)');
   ok(/_pbGuestFilesGate\.gen === qrGeneration && _pbGuestFilesGate\.session === \(sessionNumber \|\| 1\)/.test(pr), label + ': a print only waits for its own guest\'s files');

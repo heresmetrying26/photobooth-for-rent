@@ -17,7 +17,10 @@
 //   booth -> payPhoneStateSet({ ..., reprint: { on, slug } })
 //   phone -> GET  /pay/<token>/reprints              owner key: the list + today's reprint log
 //   phone -> GET  /pay/<token>/thumb?n=<name>&k=<key>  small picture of one print
-//   phone -> POST /pay/<token>/act { do:'reprint', name, copies }
+//   phone -> POST /pay/<token>/act { do:'reprint', name, copies, size?, printer? }   size / printer left out = "Automatic": the paper and
+//            printer that photo was made for (the booth page remembers them, see protected/src/ui/reprint-auto.js)
+//   phone -> POST /pay/<token>/act { do:'qr', name }  owner key: the guest's own link for that session, shown as a QR on the phone
+//   phone -> GET  /pay/<token>/qrjs                   the QR drawing code
 //   phone -> GET  /pay/<token>/job?id=<id>           how that print went
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -52,10 +55,10 @@ export function initPayPhone(dataDir) {
   try { const l = JSON.parse(readFileSync(logFile, 'utf8')); if (Array.isArray(l)) rlog = l.filter((x) => x && typeof x === 'object').slice(-1000); } catch { rlog = []; }
 }
 export function setPayPhoneProviders(p) { prov = p && typeof p === 'object' ? p : null; }
-// True only for this phone page's own address (/pay/<token>[/state|/act|/reprints|/thumb|/job]). The share server asks this BEFORE the iPad-sharing
+// True only for this phone page's own address (/pay/<token>[/state|/act|/reprints|/thumb|/job|/qrjs]). The share server asks this BEFORE the iPad-sharing
 // handler, which forwards every other /pay/ path (the website's payment pages) and would answer the phone with "locked".
 export function isPayPhonePath(pathname) {
-  const m = /^\/pay\/([A-Za-z0-9]+)(?:\/(state|act|reprints|thumb|job))?\/?$/.exec(String(pathname || ''));
+  const m = /^\/pay\/([A-Za-z0-9]+)(?:\/(state|act|reprints|thumb|job|qrjs))?\/?$/.exec(String(pathname || ''));
   return !!(m && m[1] === token);
 }
 export function setPayPhoneHandler(fn) { handler = typeof fn === 'function' ? fn : null; }
@@ -110,7 +113,22 @@ export function reprintStats() {
   for (const e of rlog) if (e.at >= from && e.st !== 'fail') { count++; copies += e.c || 1; }
   return { count, copies };
 }
+// A phone is in the middle of something: a guest is waiting to pay, or a tap (payment, reprint, QR) came in the last minute. The booth Wi-Fi
+// is not restarted then to clear idle phones (hotspot.mjs).
+let actedAt = 0;
+export function payPhoneBusy(now = Date.now()) { return !!state.waiting || now - actedAt < 60000 || rlog.some((e) => (e.st === 'wait' || e.st === 'taken') && now - e.at < 130000); }
 export function reprintLog() { refreshLog(); return rlog.map((e) => ({ ...e })); }
+// What the booth page last said about its papers and printers (photos.mjs keeps it). Never the computer's print window: nobody is at the laptop.
+function printChoices() {
+  let c = null;
+  try { c = prov && prov.config ? prov.config() : null; } catch { c = null; }
+  c = c || {};
+  return {
+    sizes: (Array.isArray(c.sizes) ? c.sizes : []).map((s) => ({ key: s.key, name: s.name })),
+    printers: (Array.isArray(c.printers) ? c.printers : []).filter((p) => p.kind !== 'dialog').map((p) => ({ id: p.id, label: p.label })),
+    photos: c.photos || {}, auto: c.auto || {}
+  };
+}
 const SESSION_RE = /^(?:BONUS_)?(\d+)_(?!guestbook|360)/;
 function isOwner(req, k) { const key = k != null ? k : String(req.headers['x-pay-key'] || ''); prune(); return !!(key && keys[key] > Date.now() && roles[key] === 'owner'); }
 
@@ -137,7 +155,7 @@ function ask(payload) {
 
 // /pay/<token>[/state|/act]
 export async function handlePayPhoneHttp(req, res, url, send) {
-  const m = /^\/pay\/([A-Za-z0-9]+)(?:\/(state|act|reprints|thumb|job))?\/?$/.exec(url.pathname);
+  const m = /^\/pay\/([A-Za-z0-9]+)(?:\/(state|act|reprints|thumb|job|qrjs))?\/?$/.exec(url.pathname);
   if (!m) return false;
   if (m[1] !== token) { send(res, 404, 'text/plain', 'Not found'); return true; }
   const json = (code, o) => send(res, code, 'application/json', JSON.stringify(o));
@@ -151,6 +169,13 @@ export async function handlePayPhoneHttp(req, res, url, send) {
     if (url.searchParams.get('since') === String(state.updatedAt)) { json(200, { ok: true, same: true, updatedAt: state.updatedAt, role }); return true; }
     const { reprint, ...pub } = state;
     json(200, { ok: true, ...pub, reprintOn: !!(reprint && owner), role });
+    return true;
+  }
+  if (m[2] === 'qrjs') {
+    const code = prov && prov.qrJs ? prov.qrJs() : '';
+    if (req.method !== 'GET' || !code) { send(res, 404, 'text/plain', 'Not found'); return true; }
+    res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'private, max-age=86400' });
+    res.end(code);
     return true;
   }
   if (m[2] === 'reprints' || m[2] === 'thumb' || m[2] === 'job') {
@@ -186,8 +211,11 @@ export async function handlePayPhoneHttp(req, res, url, send) {
       .filter((f) => f && /\.(jpe?g|png|webp)$/i.test(f.name) && !/_solo_\d+|_nofilter/i.test(f.name))
       .sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 80)
       .map((f) => { const sm = SESSION_RE.exec(f.name); return { n: f.name, t: f.t || 0, s: sm ? Number(sm[1]) : 0 }; });
+    // The booth's own paper sizes and printers, so the phone can choose; `to` = what each photo was made for.
+    const cfg = printChoices();
+    for (const it of items) { const to = cfg.photos[it.n]; if (to) it.to = to; }
     const from = dayStart(Date.now());
-    json(200, { ok: true, items, today: reprintStats(), log: reprintLog().filter((e) => e.at >= from).slice(-30).reverse() });
+    json(200, { ok: true, items, sizes: cfg.sizes, printers: cfg.printers, auto: cfg.auto, today: reprintStats(), log: reprintLog().filter((e) => e.at >= from).slice(-30).reverse() });
     return true;
   }
   if (req.method !== 'POST') { send(res, 405, 'text/plain', 'Method not allowed'); return true; }
@@ -204,7 +232,7 @@ export async function handlePayPhoneHttp(req, res, url, send) {
     return true;
   }
   if (!keyOk(req)) { json(401, { ok: false, locked: true }); return true; }
-  seenAt = Date.now();
+  seenAt = actedAt = Date.now();
   if (body.do === 'confirm') {
     const id = txt(body.id, 40);
     if (!id) { json(400, { ok: false, error: 'Bad request' }); return true; }
@@ -220,13 +248,26 @@ export async function handlePayPhoneHttp(req, res, url, send) {
     if (!rp || !prov) { json(200, { ok: false, error: 'Reprint from phone is turned off on the booth.' }); return true; }
     const name = String(body.name || '');
     const copies = int(body.copies, 1, 10) || 1;
-    const q = prov.queue(rp.slug, name, { copies });
+    const opts = { copies }, cfg = printChoices();
+    const size = String(body.size || ''), printer = String(body.printer || '');
+    if (size) { if (!cfg.sizes.some((s) => s.key === size)) { json(200, { ok: false, error: 'That paper size is no longer set up on the booth. Choose again.' }); return true; } opts.size = size; }
+    if (printer) { if (!cfg.printers.some((p) => p.id === printer)) { json(200, { ok: false, error: 'That printer is no longer on the laptop. Choose again.' }); return true; } opts.printer = printer; }
+    const q = prov.queue(rp.slug, name, opts);
     if (!q || !q.ok) { json(200, { ok: false, error: (q && q.error) || 'Could not print that photo.' }); return true; }
     const sm = SESSION_RE.exec(name);
     rlog.push({ id: q.id, n: name, s: sm ? Number(sm[1]) : 0, c: copies, at: Date.now(), st: 'wait' });
     if (rlog.length > 1000) rlog = rlog.slice(-1000);
     saveLog();
     json(200, { ok: true, id: q.id });
+    return true;
+  }
+  if (body.do === 'qr') {
+    if (!isOwner(req)) { json(403, { ok: false, error: 'This needs the Lock booth PIN. Tap Lock, then connect again with that PIN.' }); return true; }
+    if (!state.reprint) { json(200, { ok: false, error: 'Reprint from phone is turned off on the booth.' }); return true; }
+    const r = await ask({ do: 'qr', name: String(body.name || '').slice(0, 200) });
+    json(200, r && r.ok === true && /^https?:\/\//.test(String(r.url || ''))
+      ? { ok: true, url: String(r.url).slice(0, 600), session: int(r.session, 0, 1000000), wifi: txt(r.wifi, 32) }
+      : { ok: false, error: (r && r.error) || 'No QR for that photo yet. Try again in a moment.' });
     return true;
   }
   if (body.do === 'lock') {
@@ -261,10 +302,12 @@ h1{font-size:24px;margin:26px 0 6px;letter-spacing:-.02em}.sub{color:#6B666C;fon
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}.tile{border:0;padding:0;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px rgba(60,40,20,.1);cursor:pointer;font-family:inherit;text-align:left}.tile img{display:block;width:100%;height:150px;object-fit:contain;background:#EDE7DC}.tile span{display:block;padding:7px 9px;font-size:13px;font-weight:700;color:#1C1A1E}
 .sheet{position:fixed;inset:0;background:rgba(28,26,30,.66);display:flex;align-items:flex-end;justify-content:center;z-index:9}.sheet>div{background:#F5F1EA;width:100%;max-width:440px;border-radius:22px 22px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));max-height:94%;overflow:auto}
 .sheet img{display:block;width:100%;max-height:46vh;object-fit:contain;background:#EDE7DC;border-radius:12px}.cp{display:flex;align-items:center;justify-content:center;gap:18px;margin:14px 0 4px}.cp button{width:52px;height:52px;border-radius:14px;border:0;background:#fff;font-family:inherit;font-size:26px;font-weight:800;box-shadow:0 2px 6px rgba(60,40,20,.08);cursor:pointer}.cp b{font-size:30px;min-width:40px;text-align:center}
-.lg{margin-top:18px;font-size:13.5px;color:#4A4549}.lg div{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #E4DCCF}</style></head><body><div class="wrap" id="app"></div>
+.opt{display:block;margin-top:12px;font-size:13px;font-weight:800;color:#6B666C}.opt select{display:block;width:100%;margin-top:5px;padding:13px 12px;border:1px solid #DDD4C6;border-radius:12px;background:#fff;color:#1C1A1E;font-family:inherit;font-size:16px;font-weight:700}
+.alt{display:block;width:100%;margin-top:10px;padding:16px;border:0;border-radius:16px;background:#1C1A1E;color:#fff;font-family:inherit;font-size:17px;font-weight:800;cursor:pointer}.alt:disabled{opacity:.55}
+.sheet img.qr{width:min(76vw,300px);max-height:none;margin:0 auto;background:#fff;padding:10px;image-rendering:pixelated}.lg{margin-top:18px;font-size:13.5px;color:#4A4549}.lg div{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #E4DCCF}</style></head><body><div class="wrap" id="app"></div>
 <script>(function(){
 var T=location.pathname.replace(/\\/(state|act)?\\/?$/,""),K="pb_pay_key_"+T.split("/").pop(),key="";try{key=localStorage.getItem(K)||""}catch(e){}
-var role="",tab="",rp=null,rpSig="",rpSel=-1,rpCopies=1,rpMsg="",rpErr=false,rpBusy=false,rpLoadT=0,rpDone=false;try{role=localStorage.getItem(K+"_r")||""}catch(e){}
+var role="",tab="",rp=null,rpSig="",rpSel=-1,rpCopies=1,rpMsg="",rpErr=false,rpBusy=false,rpLoadT=0,rpDone=false,rpSz="",rpPr="",rpStrip={},rpQr=null,rpQrBusy=false;try{role=localStorage.getItem(K+"_r")||""}catch(e){}
 var app=document.getElementById("app"),buf="",st=null,since="",okLast=0,timer=0,busy=false,flash="",flashErr=false,flashT=0,lastW="",pinFor="",pmsg="";
 function peso(n){return "\\u20B1"+Number(n||0).toLocaleString("en-PH")}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -307,6 +350,16 @@ function render(){
 function timeOf(t){try{return new Date(t).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}catch(e){return""}}
 function thumbUrl(n){return T+"/thumb?n="+encodeURIComponent(n)+"&k="+encodeURIComponent(key)}
 function sessLbl(it){return it.s?"Session #"+it.s:"Photo"}
+function sizeName(k){var s=((rp&&rp.sizes)||[]).filter(function(x){return x.key===k})[0];return s?s.name:k}
+function printerName(id){var p=((rp&&rp.printers)||[]).filter(function(x){return x.id===id})[0];return p?p.label:String(id||"").replace(/^helper:/,"")}
+function autoFor(it){var a=(rp&&rp.auto)||{};return it.to||(rpStrip[it.n]===undefined?null:(rpStrip[it.n]?a.strip:a.whole))||null}
+function choose(id,label,auto,list,cur){return '<label class="opt">'+label+'<select id="'+id+'"'+(rpBusy?" disabled":"")+'><option value="">Automatic'+(auto?" \u00B7 "+esc(auto):"")+'</option>'+list.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]===cur?" selected":"")+'>'+esc(o[1])+'</option>'}).join("")+'</select></label>'}
+function withQr(cb){if(typeof qrcode==="function")return cb();var s=document.createElement("script");s.src=T+"/qrjs";s.onload=cb;s.onerror=function(){rpQrBusy=false;rpErr=true;rpMsg="Could not draw the QR. Try again.";render()};document.head.appendChild(s)}
+function askQr(it){if(rpQrBusy||rpBusy)return;rpQrBusy=true;rpMsg="";rpErr=false;render();
+ act({do:"qr",name:it.n}).then(function(j){if(!j.ok){rpQrBusy=false;rpErr=true;rpMsg=j.error||"No QR yet.";render();return}
+  withQr(function(){rpQrBusy=false;try{var q=qrcode(0,"M");q.addData(j.url);q.make();rpQr={n:it.n,img:q.createDataURL(8,16),wifi:j.wifi||""}}catch(e){rpErr=true;rpMsg="Could not draw the QR. Try again."}render()})})
+ .catch(function(){rpQrBusy=false;rpErr=true;rpMsg="Can\u2019t reach the booth. Try again.";render()})}
+function closeRp(){if(rpBusy)return;rpSel=-1;rpMsg="";rpQr=null;render()}
 function loadRp(force){clearTimeout(rpLoadT);if(!key||role!=="owner")return;
  fetch(T+"/reprints",{cache:"no-store",headers:{"x-pay-key":key}}).then(function(r){if(r.status===401){lockOut();throw 0}return r.json()}).then(function(j){okLast=Date.now();
   var sig=JSON.stringify(j);if(force||sig!==rpSig){rpSig=sig;rp=j;if(!busy&&tab==="rp")render()}}).catch(function(){}).then(function(){if(key&&tab==="rp")rpLoadT=setTimeout(loadRp,10000)})}
@@ -321,15 +374,25 @@ function renderRp(h){var y=window.scrollY||0;
  var lg=rp.log||[];
  if(lg.length)h+='<div class="lg"><b>Sent from this phone today</b>'+lg.map(function(e){var ok=e.st==="ok"||e.st==="taken"||e.st==="wait";return '<div><span>'+esc(e.s?"#"+e.s:"Photo")+' \u00B7 '+e.c+' cop'+(e.c===1?"y":"ies")+'</span><span>'+esc(timeOf(e.at))+' '+(e.st==="fail"?"\u2717":ok?"\u2713":"")+'</span></div>'}).join("")+'</div>';
  var it=rpSel>=0?items[rpSel]:null;
- if(it)h+='<div class="sheet" id="sh"><div><img alt="" src="'+esc(thumbUrl(it.n))+'"><div style="text-align:center;font-weight:800;margin-top:10px">'+esc(sessLbl(it))+' \u00B7 '+esc(timeOf(it.t))+'</div><div class="cp"><button data-cp="-1">\u2212</button><b>'+rpCopies+'</b><button data-cp="1">+</button></div><div style="text-align:center;color:#6B666C;font-size:14px">cop'+(rpCopies===1?"y":"ies")+'</div><button class="go" id="rpGo"'+(rpBusy?" disabled":"")+'>'+(rpBusy?"Sending\u2026":(rpDone?"Print again (":"Print ")+rpCopies+" cop"+(rpCopies===1?"y":"ies")+(rpDone?")":""))+'</button>'+(rpMsg?'<div class="'+(rpErr?"err":"done")+'">'+esc(rpMsg)+'</div>':"")+'<button class="lockb" id="rpX" style="display:block;margin:10px auto 0">Close</button></div></div>';
+ if(it&&rpQr&&rpQr.n===it.n)h+='<div class="sheet" id="sh"><div><img class="qr" alt="Guest QR" src="'+esc(rpQr.img)+'"><div style="text-align:center;font-weight:800;margin-top:12px;font-size:17px">'+esc(sessLbl(it))+' \u00B7 scan to save your photos</div>'+(rpQr.wifi?'<p class="sub" style="text-align:center;margin:8px 0 0">The guest joins the booth Wi-Fi first: <b>'+esc(rpQr.wifi)+'</b></p>':"")+'<button class="alt" id="rpBack">Back to the photo</button><button class="lockb" id="rpX" style="display:block;margin:10px auto 0">Close</button></div></div>';
+ else if(it){var au=autoFor(it),pr=rp.printers||[],sz=rp.sizes||[];
+  h+='<div class="sheet" id="sh"><div><img id="rpBig" alt="" src="'+esc(thumbUrl(it.n))+'"><div style="text-align:center;font-weight:800;margin-top:10px">'+esc(sessLbl(it))+' \u00B7 '+esc(timeOf(it.t))+'</div>'
+  +(sz.length>1?choose("rpSzS","Paper",au?sizeName(au.s):"",sz.map(function(s){return[s.key,s.name]}),rpSz):"")
+  +(pr.length>1?choose("rpPrS","Printer",au&&au.p&&!rpSz?printerName("helper:"+au.p):"",pr.map(function(p){return[p.id,p.label]}),rpPr):"")
+  +'<div class="cp"><button data-cp="-1">\u2212</button><b>'+rpCopies+'</b><button data-cp="1">+</button></div><div style="text-align:center;color:#6B666C;font-size:14px">cop'+(rpCopies===1?"y":"ies")+'</div><button class="go" id="rpGo"'+(rpBusy?" disabled":"")+'>'+(rpBusy?"Sending\u2026":(rpDone?"Print again (":"Print ")+rpCopies+" cop"+(rpCopies===1?"y":"ies")+(rpDone?")":""))+'</button><button class="alt" id="rpQrB"'+(rpBusy||rpQrBusy?" disabled":"")+'>'+(rpQrBusy?"Getting the QR\u2026":"Show guest QR")+'</button>'+(rpMsg?'<div class="'+(rpErr?"err":"done")+'">'+esc(rpMsg)+'</div>':"")+'<button class="lockb" id="rpX" style="display:block;margin:10px auto 0">Close</button></div></div>'}
  app.innerHTML=h;bindCommon();window.scrollTo(0,y);
  var g=document.getElementById("rpGo");if(g)g.onclick=function(){doReprint(it)};
- var x=document.getElementById("rpX");if(x)x.onclick=function(){if(rpBusy)return;rpSel=-1;rpMsg="";render()};
- var sh=document.getElementById("sh");if(sh)sh.onclick=function(e){if(e.target===sh&&!rpBusy){rpSel=-1;rpMsg="";render()}};
+ var x=document.getElementById("rpX");if(x)x.onclick=closeRp;
+ var sh=document.getElementById("sh");if(sh)sh.onclick=function(e){if(e.target===sh)closeRp()};
+ var qb=document.getElementById("rpQrB");if(qb)qb.onclick=function(){askQr(it)};
+ var bk=document.getElementById("rpBack");if(bk)bk.onclick=function(){rpQr=null;render()};
+ var s1=document.getElementById("rpSzS");if(s1)s1.onchange=function(){rpSz=s1.value;rpMsg="";render()};
+ var s2=document.getElementById("rpPrS");if(s2)s2.onchange=function(){rpPr=s2.value;rpMsg="";render()};
+ var bg=document.getElementById("rpBig");if(bg&&rpStrip[it.n]===undefined){var see=function(){var w=bg.naturalWidth,q=bg.naturalHeight;if(!w||!q||rpStrip[it.n]!==undefined)return;rpStrip[it.n]=Math.min(w,q)/Math.max(w,q)<0.45;if(!it.to)render()};if(bg.complete)see();else bg.onload=see}
 }
 function bindCommon(){var l=document.getElementById("lk");if(l)l.onclick=function(){act({do:"lock"}).catch(function(){});lockOut()}}
 function doReprint(it){if(rpBusy||!it)return;rpBusy=true;rpMsg="";render();
- act({do:"reprint",name:it.n,copies:rpCopies}).then(function(j){
+ act({do:"reprint",name:it.n,copies:rpCopies,size:rpSz,printer:rpPr}).then(function(j){
   if(!j.ok){rpBusy=false;rpErr=true;rpMsg=j.error||"Could not print.";render();return}
   rpMsg="Sent to the booth\u2026";rpErr=false;render();var n=0;
   (function chk(){fetch(T+"/job?id="+encodeURIComponent(j.id),{cache:"no-store",headers:{"x-pay-key":key}}).then(function(r){return r.json()}).then(function(s){
@@ -339,7 +402,7 @@ function doReprint(it){if(rpBusy||!it)return;rpBusy=true;rpMsg="";render();
    setTimeout(chk,1200)}).catch(function(){if(++n>60){rpBusy=false;render();return}setTimeout(chk,1500)})})()})
  .catch(function(){rpBusy=false;rpErr=true;rpMsg="Can\u2019t reach the booth. Try again.";render()})}
 app.addEventListener("click",function(e){var t=e.target.closest("[data-tab]");if(t){tab=t.getAttribute("data-tab");window.scrollTo(0,0);render();if(tab==="rp")loadRp(true);return}
- var r=e.target.closest("[data-rp]");if(r&&rp&&rp.items){rpSel=Number(r.getAttribute("data-rp"));rpCopies=1;rpMsg="";rpErr=false;rpDone=false;render();return}
+ var r=e.target.closest("[data-rp]");if(r&&rp&&rp.items){rpSel=Number(r.getAttribute("data-rp"));rpCopies=1;rpMsg="";rpErr=false;rpDone=false;rpSz="";rpPr="";rpQr=null;render();return}
  var c=e.target.closest("[data-cp]");if(c&&!rpBusy){rpCopies=Math.max(1,Math.min(10,rpCopies+Number(c.getAttribute("data-cp"))));rpMsg="";render()}});
 function drawDots(){var d=document.getElementById("dots");if(d)[].forEach.call(d.children,function(x,i){x.classList.toggle("on",i<buf.length)})}
 function confirmWithPin(){var id=pinFor,amt=(st&&st.waiting&&st.waiting.amount)||0,pin=buf;busy=true;

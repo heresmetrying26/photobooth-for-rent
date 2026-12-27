@@ -35777,7 +35777,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
                 <li><b>&ldquo;No internet connection&rdquo; prompt:</b> Tap <b>Stay connected</b> / <b>Keep trying Wi-Fi</b> &mdash; the phone is talking directly to the booth, so no internet is needed.</li>
                 <li><b>Mobile data taking over:</b> Turn <b>Mobile Data OFF</b> briefly (or <b>Airplane Mode ON &rarr; Wi-Fi ON</b>) so the phone opens the booth&rsquo;s local QR instead of cellular data.</li>
                 <li><b>Windows Firewall / Antivirus blocking phones:</b> The laptop app sets up Windows Firewall by itself the first time it opens after an install or update, and again each time you turn the booth Wi-Fi on. Choose <b>Yes</b> if Windows asks. If you run a 3rd-party antivirus (McAfee, Avast, ESET, Norton, Kaspersky), temporarily pause its firewall or allow <b>photobooth4u</b> / port <b>47777</b>.</li>
-                <li><b>Big crowds (8&ndash;20 phones) / weak venue Wi-Fi:</b> Click <b>Allow up to 20 phones</b> once to raise Windows&rsquo; 8-phone limit, keep <b>Auto-clear idle phones when full</b> ON so guests who finished downloading free up slots, and disconnect from weak venue Wi-Fi (or use a pocket router for 20+ phones all at once).</li>
+                <li><b>Big crowds (8&ndash;20 phones) / weak venue Wi-Fi:</b> Click <b>Allow up to 20 phones</b> once to raise Windows&rsquo; 8-phone limit, keep <b>Auto-clear idle phones</b> ON so guests who finished downloading free up slots (when no phone has opened a photo for about 3 minutes, the booth Wi-Fi restarts for about 3 seconds), and disconnect from weak venue Wi-Fi (or use a pocket router for 20+ phones all at once).</li>
               </ul>
               <p class="tb-g-foot"><a href="https://photobooth4u.netlify.app/how-to-offline-qr/" target="_blank" rel="noopener">Open full visual Offline QR &amp; Booth Wi-Fi guide ↗</a></p>
             </div>
@@ -35787,7 +35787,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
                   needed)</span><input type="checkbox" id="deskHotspotOn"></label>
               <label class="switch-row"><span>Turn it on whenever the app opens</span><input type="checkbox"
                   id="deskHotspotAuto"></label>
-              <label class="switch-row" id="deskHotspotAutoRecycleRow" style="display:none;"><span>Auto-clear idle phones when full (prevents 8-phone lockup)</span><input type="checkbox"
+              <label class="switch-row" id="deskHotspotAutoRecycleRow" style="display:none;"><span>Auto-clear idle phones (after about 3 minutes, sooner when full)</span><input type="checkbox"
                   id="deskHotspotAutoRecycle"></label>
               <p class="panel-hint" id="deskHotspotHint" style="margin:6px 0 0;"></p>
               <div class="desk-row" id="deskHotspotSetupRow" style="display:none;"><button type="button"
@@ -47590,6 +47590,15 @@ If you want to offset all timestamps of a track such that the first one is zero,
           receiptDigitalColour = colourCopy;
           try { renderCompositeToCanvas(layoutKey, srcCanvas); } finally { receiptDigitalColour = false; }
         }
+        // Everything below happens after the first await, when the guest may have tapped Done: the template and the number are this guest's.
+        const myFrame = (layoutKey === 'myframe' && typeof activeFrame === 'function') ? activeFrame() : null;
+        const mySession = sessionNumber || 1;
+        const myTarget = (!isPhotoman && typeof rpLiveTarget === 'function') ? rpLiveTarget() : null;      // paper + printer, for a later reprint
+        const redrawSrc = () => { receiptDigitalColour = colourCopy; try { renderCompositeToCanvas(layoutKey, srcCanvas); } finally { receiptDigitalColour = false; } };
+        if (pbEnsurePhotos(layoutKey, srcCanvas, redrawSrc, 'save') === 'all') {
+          if (srcCanvas !== previewCanvas) pbReleaseCanvas(srcCanvas);
+          throw new Error('The photos did not load, so the empty template was not saved.');
+        }
         // High-quality JPEG: preserves fine high-DPI detail while keeping QR generation and download fast on booth Wi-Fi.
         // Flattened onto white first so any transparent edges don't turn black.
         var _flatDoneResolve = null;
@@ -47623,7 +47632,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
           }
           // Online: the uploaded file is a little smaller (same pixels). The laptop copy and the backup folder keep the better one above.
           if (!LOCALSHARE && driveReady()) { try { upBlob = await pbCanvasBlob(flat, 'image/jpeg', upHead ? upHead.q : upJpegQuality()); } catch (e) { upBlob = null; } }
-          const cutFrame = (layoutKey === 'myframe' && typeof activeFrame === 'function') ? activeFrame() : null;
+          const cutFrame = myFrame;
           const hasCutSections = !!(cutFrame && cutFrame.saveCuts && Array.isArray(cutFrame.sections) && cutFrame.sections.length > 1);
           needsFlatAfterBlob = !!((driveReady() || LOCALSHARE) && (masterPngOn() || hasCutSections));
           if (needsFlatAfterBlob) {
@@ -47647,7 +47656,8 @@ If you want to offset all timestamps of a track such that the first one is zero,
         // Bonus sessions: "BONUS_1_strip.jpg", so they stand apart from event-day files.
         // Multi-device codes: "3_strip_cam2.jpg".
         const safeKey = String(layoutKey || 'photo').replace(/[^A-Za-z0-9_-]+/g, '_');
-        const filename = filePrefix() + (sessionNumber || 1) + '_' + safeKey + deviceTag() + '.jpg';
+        const filename = filePrefix() + mySession + '_' + safeKey + deviceTag() + '.jpg';
+        if (myTarget) { rpSession = { n: mySession, file: filename }; rpInfoPut(filename, myTarget.s, myTarget.p); }
         const dest = { folderKey: rawFolderKey(), subfolder: driveSubfolder(), photoman: isPhotoman };
         if (backupDir && backupOk && (plainResult || (isPhotoman && !deskResultActive))) {
           try { await saveToBackupFolder(blob, filename, { photoman: isPhotoman }); } catch (e) { }
@@ -47703,11 +47713,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
           if (!drive) {
             let queued = false;
             try { queued = await queueUpload(sendBlob, filename, dest); } catch (e) { console.error('Could not keep photo for later:', e); }
-            if (layoutKey === 'myframe' && typeof activeFrame === 'function') {
-              var cutF0 = activeFrame();
+            if (myFrame) {
+              var cutF0 = myFrame;
               if (cutF0 && cutF0.saveCuts && Array.isArray(cutF0.sections) && cutF0.sections.length > 1) {
                 retainFlat();
-                try { Promise.resolve(saveSectionCutsAsync(sessionNumber || 1, flat, cutF0, { photoman: isPhotoman })).finally(releaseFlat); } catch (e) { releaseFlat(); }
+                try { Promise.resolve(saveSectionCutsAsync(mySession, flat, cutF0, { photoman: isPhotoman })).finally(releaseFlat); } catch (e) { releaseFlat(); }
               }
             }
             if (flatRefs === 0) pbReleaseCanvas(flat);
@@ -47721,11 +47731,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
           registerEvent(drive.folderUrl || getCachedFolderUrl(), true);
           if (masterPngOn()) retainFlat();
           if (masterPngOn()) saveMasterPng(flat, filename, dest);   // not awaited: the guest's QR never waits for the master
-          if (layoutKey === 'myframe' && typeof activeFrame === 'function') {
-            var cutF = activeFrame();
+          if (myFrame) {
+            var cutF = myFrame;
             if (cutF && cutF.saveCuts && Array.isArray(cutF.sections) && cutF.sections.length > 1) {
               retainFlat();
-              try { Promise.resolve(saveSectionCutsAsync(sessionNumber || 1, flat, cutF, { photoman: isPhotoman })).finally(releaseFlat); } catch (e) { releaseFlat(); }
+              try { Promise.resolve(saveSectionCutsAsync(mySession, flat, cutF, { photoman: isPhotoman })).finally(releaseFlat); } catch (e) { releaseFlat(); }
             }
           }
           if (flatRefs === 0) { flat._pbFlatDone = null; pbReleaseCanvas(flat); }
@@ -48404,48 +48414,19 @@ If you want to offset all timestamps of a track such that the first one is zero,
       }
       // "Also save copies without filters": the finished strip / collage drawn a second time from each shot's unfiltered copy (c._raw)
       // and saved as <n>_<layout>_nofilter.jpg next to the normal one. Only when a filter / look / soft skin is on (a date stamp alone
-      // does not count). Runs after the guest's own file is saved; skipped if the next session has started or a shot is gone.
-      async function saveNoFilterStripAsync(layoutKey, sessNum, shots, gen) {
-        if ((typeof filterKey === 'undefined' || filterKey === 'none') && !softSkin) return;
-        if (!Array.isArray(shots) || !shots.length || !shots.some(function (c) { return c && c._raw; })) return;
+      // does not count). Runs after the guest's own file is saved; a guest who taps Done first still gets it (pbNoFilterFlush).
+      async function saveNoFilterStripAsync(job) {
         await wait(pbLowMemDevice() ? 600 : 120);
-        if (gen !== qrGeneration || shots !== shotCanvases || state !== 'result') return;
-        if (!shots.every(function (c) { return c && c.width > 0 && c.height > 0; })) return;
-        var plain = shots.map(function (c) {
-          var p = (c._raw && c._raw.width > 0) ? c._raw : c;
-          if (p !== c) { p._isShot = c._isShot; p._cq = c._cq; }
-          return p;
-        });
-        var out = document.createElement('canvas'), blob = null;
-        out._hiRes = true;
-        try {
-          composeCanvas(layoutKey, out, plain);
-          stampTrialMark(out);
-          var flat = document.createElement('canvas');
-          try {
-            flat.width = out.width; flat.height = out.height;
-            var fctx = flat.getContext('2d', { alpha: false });
-            fctx.fillStyle = '#ffffff'; fctx.fillRect(0, 0, flat.width, flat.height);
-            fctx.imageSmoothingEnabled = true; fctx.imageSmoothingQuality = 'high';
-            fctx.drawImage(out, 0, 0);
-            pbReleaseCanvas(out); out = null;
-            blob = await pbCanvasBlob(flat, 'image/jpeg', offlineJpegQuality('print'));
-          } finally { pbReleaseCanvas(flat); }
-        } catch (err) {
-          console.warn('No-filter strip not made:', err);
-        } finally {
-          if (out) pbReleaseCanvas(out);
-          plain.forEach(function (p, i) {
-            if (p === shots[i]) return;
-            pbClearShotTileCache(p);
-            delete p._shotIndex; delete p._crop; delete p._cq;
-          });
-        }
+        pbNoFilterMake(job);
+        const flat = job.flat; job.flat = null;
+        if (_pbNoFilterJob === job) _pbNoFilterJob = null;
+        if (!flat) return;
+        let blob = null;
+        try { blob = await pbCanvasBlob(flat, 'image/jpeg', offlineJpegQuality('print')); }
+        catch (err) { console.warn('No-filter strip not made:', err); }
+        finally { pbReleaseCanvas(flat); }
         if (!blob) return;
-        var safeKey = String(layoutKey || 'photo').replace(/[^A-Za-z0-9_-]+/g, '_');
-        var name = filePrefix() + (sessNum || 1) + '_' + safeKey + '_nofilter' + deviceTag() + '.jpg';
-        var dest = { folderKey: rawFolderKey(), subfolder: driveSubfolder(), photoman: false };
-        try { await saveSoloBlob(blob, name, dest, false); } catch (e) { console.warn('No-filter strip not saved:', e); }
+        try { await saveSoloBlob(blob, job.name, job.dest, false); } catch (e) { console.warn('No-filter strip not saved:', e); }
       }
       // A solo shot as a JPEG: the camera's own file when it can be used (see soloOriginal), else the canvas on white.
       // forUpload (online): the shot at its full booth size as a normal JPEG. The untouched camera file is 5 to 14 MB each, too much for
@@ -48705,6 +48686,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         if (!shotCanvases.every(Boolean)) return;
         const isPhotoman = isPhotomanSave();
         const myGeneration = ++qrGeneration;
+        const keepPhotos = pbKeepStart('save');      // Done waits until the file below is drawn from these photos
         const qrT0 = performance.now(); let qrFirstMs = null;   // timing for the camera log ("qr-timing"): how long the guest waited for a QR
         // Laptop app (offline): this guest's print is held until the files below are on the laptop (set before the auto-print timer runs).
         const filesGate = pbOpenGuestFilesGate(myGeneration);
@@ -48737,7 +48719,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
           setTimeout(fin, 40);
           try { requestAnimationFrame(function () { setTimeout(fin, 0); }); } catch (e) { fin(); }
         });
-        if (myGeneration !== qrGeneration) { clearTimeout(slowTimer); if (filesGate) filesGate.open(); return null; }
+        if (myGeneration !== qrGeneration || state !== 'result' || shotCanvases !== soloSourceShots) {
+          // The session is gone (deleted, or cleared after the longest wait): never save the next template as this guest's photo.
+          pbKeepEnd(keepPhotos); clearTimeout(slowTimer); if (filesGate) filesGate.open(); return null;
+        }
         let result = null, lastError = null;
         const onRetry = () => { if (myGeneration !== qrGeneration) return; if (evFolder) setCap('All photos \u00b7 weak internet, still uploading\u2026'); else failQrSlot('photo', 'Weak internet. Trying again\u2026'); };
         let printKept = null; const printKeptP = new Promise(function (r) { printKept = r; });
@@ -48749,6 +48734,8 @@ If you want to offset all timestamps of a track such that the first one is zero,
         if (saveSoloLater && soloSourceShots === shotCanvases && state === 'result') {
           soloP = saveSoloPhotosAsync(soloSessionNum, soloSourceShots, { lazySource: true, waitFor: LOCALSHARE ? saveP : Promise.race([saveP, printKeptP]), photoman: isPhotoman });
         }
+        const plainJob = (saveNoFilterCopy && !isPhotoman) ? pbNoFilterStart(currentLayout, soloSessionNum, soloSourceShots, myGeneration) : null;
+        pbKeepEnd(keepPhotos);      // the file is drawn and the single photos are looked after (saveSoloPhotosAsync): Done may clear the rest
         if (filesGate) {
           // Saved or failed, the print goes on (a failed file is kept in the waiting list; the print is never lost to it).
           Promise.all([saveP.catch(function () { }), Promise.resolve(soloP).catch(function () { })]).then(filesGate.open, filesGate.open);
@@ -48756,9 +48743,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         try { result = await saveP; }
         catch (err) { lastError = err; console.error('Photo upload failed:', err); }
         finally { if (_pbActiveSavePromise === saveP) _pbActiveSavePromise = null; }
-        if (saveNoFilterCopy && !isPhotoman) {
-          try { saveNoFilterStripAsync(currentLayout, soloSessionNum, soloSourceShots, myGeneration); } catch (e) { }
-        }
+        if (plainJob) { try { saveNoFilterStripAsync(plainJob); } catch (e) { } }
         clearTimeout(slowTimer);
         if (myGeneration !== qrGeneration) return null;
         if (!result && lastError && lastError.queued && !isPermanentUploadError(lastError)) {
@@ -67066,6 +67051,7 @@ async function encodeMp4(framesObj, opts) {
           closeRbDeleteModal(false);
           try { sessLogDrop(sessionNumber); } catch (er) { }
           try { qrGeneration++; } catch (er) { }
+          try { pbKeepCancel(); } catch (er) { }
           lastSessionThumbUrl = '';
           try { if (typeof syncWelcomeLastThumb === 'function') syncWelcomeLastThumb(); } catch (er) { }
           try {
@@ -78578,7 +78564,7 @@ async function encodeMp4(framesObj, opts) {
       function renderPrinterPagesForIndices(printerName, paper, indices) {
         if (!indices.length) return [];
         return withPrinterContext(printerName, printSize, () => {
-          const base = printAdjustAll(buildCurrentPrintPages(paper));
+          const base = pbRealPrintRun(() => printAdjustAll(buildCurrentPrintPages(paper)));
           const len = Math.max(1, base.length);
           return indices.map(idx => base[idx % len]);
         });
@@ -78586,7 +78572,18 @@ async function encodeMp4(framesObj, opts) {
       // Sends sheets to Printer 1, or rotates them round-robin across all active 'share' printers (1 -> 2 -> 3...).
       async function printSheets(all, paper, pname, opt) {
         const shareList = [pname].concat(activeExtraPrinters().filter(x => x.mode === 'share').map(x => x.name));
-        if (shareList.length < 2) return printChunks(all, paper, pname, opt);
+        const p1Opt = { sizeKey: (opt && opt.sizeKey) || printSize, twoUp: stripTwoUp((opt && opt.sizeKey) || printSize) && !sizedPhoto() };      // as the pages in `all` were made
+        const drawn = () => { if (opt && typeof opt.drawn === 'function') opt.drawn(); };      // no page is drawn from the photos after this
+        if (shareList.length < 2) { const job = printChunks(all, paper, pname, opt); drawn(); return job; }
+        // A sharing printer with its own settings gets its own page, drawn from the photos on the screen. That happens after the wait below
+        // (up to 1.5 s) and again after a failed print: when the guest had tapped Done by then, it drew the Setup template with empty photo
+        // boxes (client with two HiTi, 2026-12-27). Now only while it is still this guest's session; else Printer 1's page is sent.
+        const sameGuest = () => !(opt && opt.shots) || (state === 'result' && shotCanvases === opt.shots);
+        const ownPages = (name, indices) => {
+          if (!sameGuest()) return null;
+          try { return renderPrinterPagesForIndices(name, paper, indices); }
+          catch (e) { if (e && e.pbBlank) return null; throw e; }
+        };
         const buckets = shareList.map(() => []);
         const idxs = shareList.map(() => []);
         // Each sheet goes to the printer with the fewest prints waiting (laptop app's count, see lapQueueRefresh): a slow or stuck
@@ -78613,11 +78610,13 @@ async function encodeMp4(framesObj, opts) {
 
         const jobs = shareList.map((name, slotIdx) => {
           if (!buckets[slotIdx].length) return Promise.resolve({ slotIdx, ok: true });
-          const custom = slotIdx > 0 && printerDiffersFromP1(pname, name);
-          const pagesToSend = custom ? renderPrinterPagesForIndices(name, paper, idxs[slotIdx]) : buckets[slotIdx];
+          const own = (slotIdx > 0 && printerDiffersFromP1(pname, name)) ? ownPages(name, idxs[slotIdx]) : null;
+          const custom = !!own;
+          const pagesToSend = own || buckets[slotIdx];
           const opt = custom ? { twoUp: withPrinterContext(name, printSize, () => stripTwoUp(printSize) && !sizedPhoto()) } : undefined;
           return printChunks(pagesToSend, paper, name, opt).then(ok => ({ slotIdx, ok }));
         });
+        drawn();
         const results = await Promise.all(jobs);
         const failed = results.filter(r => !r.ok);
         if (!failed.length) return true;
@@ -78626,17 +78625,16 @@ async function encodeMp4(framesObj, opts) {
         if (!healthySlot) return false;
         const fallbackName = shareList[healthySlot.slotIdx];
         const retryIndices = failed.flatMap(r => idxs[r.slotIdx]);
-        const retryPages = (healthySlot.slotIdx > 0 && printerDiffersFromP1(pname, fallbackName))
-          ? renderPrinterPagesForIndices(fallbackName, paper, retryIndices)
-          : retryIndices.map(i => all[i]);
-        const retryOpt = healthySlot.slotIdx > 0 ? { twoUp: withPrinterContext(fallbackName, printSize, () => stripTwoUp(printSize) && !sizedPhoto()) } : undefined;
+        const retryPages = ((healthySlot.slotIdx > 0 && printerDiffersFromP1(pname, fallbackName)) ? ownPages(fallbackName, retryIndices) : null)
+          || retryIndices.map(i => all[i]);
+        const retryOpt = sameGuest() ? (healthySlot.slotIdx > 0 ? { twoUp: withPrinterContext(fallbackName, printSize, () => stripTwoUp(printSize) && !sizedPhoto()) } : undefined) : p1Opt;
         return printChunks(retryPages, paper, fallbackName, retryOpt);
       }
       async function printExtraSheet(sec) {
         try {
           return await withPrinterContext(sec.name, sec.size, async () => {
             let ep = paperFor(sec.size);
-            const c = printAdjust(buildPrintCanvas(sec.size));
+            const c = pbRealPrintRun(() => printAdjust(buildPrintCanvas(sec.size)));
             try {
               if (ep.receipt) ep = Object.assign({}, ep, { h: c._pbKeepColor ? Math.round(ep.w * c.height / Math.max(1, c.width) * 10) / 10 : Math.round(c.height / RECEIPT_DPI * 254) / 10 });
               const ok = await printViaHelper([c], ep, sec.name, { sizeKey: sec.size, twoUp: stripTwoUp(sec.size) && !sizedPhoto() });
@@ -79406,6 +79404,11 @@ async function encodeMp4(framesObj, opts) {
       async function printViaHelper(pages, paper, name, opt) {
         lastHelperPrintQueued = false;
         if (isInstaxPrinter(name)) return printViaInstax(pages, paper, name);
+        // Chosen before the first wait: these depend on the layout on the screen, which is the next guest's once this one taps Done.
+        const autoTwoUp4x6 = Array.isArray(pages) && pages.some(c => c && c._pbAutoTwoUp4x6);
+        const sizeKey = (opt && opt.sizeKey) || printSize;
+        const twoUpFlag = autoTwoUp4x6 ? true : (opt && typeof opt.twoUp === 'boolean' ? opt.twoUp : (typeof stripTwoUp === 'function' && stripTwoUp(sizeKey) && (typeof sizedPhoto !== 'function' || !sizedPhoto())));
+        const explicitPaper = (opt && opt.paperName) || (autoTwoUp4x6 ? driverPaperForCutSheet(name, sizeKey) : driverPaperFor(name, sizeKey, twoUpFlag)) || undefined;
         const allowQueueNoPrinter = !!(lanStationActive() && lanStationCfg.stationMode === 'queue' && !name);
         const needFresh = !(helper && helper.ok && (Date.now() - (helper.checked || 0)) < 60000 && (allowQueueNoPrinter || (Array.isArray(helper.printers) && helper.printers.includes(name))));
         let h = await checkHelper(needFresh);
@@ -79437,10 +79440,6 @@ async function encodeMp4(framesObj, opts) {
           return false;
         }
         try {
-          const autoTwoUp4x6 = Array.isArray(pages) && pages.some(c => c && c._pbAutoTwoUp4x6);
-          const sizeKey = (opt && opt.sizeKey) || printSize;
-          const twoUpFlag = autoTwoUp4x6 ? true : (opt && typeof opt.twoUp === 'boolean' ? opt.twoUp : (typeof stripTwoUp === 'function' && stripTwoUp(sizeKey) && (typeof sizedPhoto !== 'function' || !sizedPhoto())));
-          const explicitPaper = (opt && opt.paperName) || (autoTwoUp4x6 ? driverPaperForCutSheet(name, sizeKey) : driverPaperFor(name, sizeKey, twoUpFlag)) || undefined;
           const mediaType = (opt && opt.mediaType) || helperMediaTypeFor(name) || undefined;
           const sendW = autoTwoUp4x6 ? 101.6 : paper.w;
           const sendH = autoTwoUp4x6 ? 152.4 : paper.h;
@@ -81001,6 +81000,13 @@ async function encodeMp4(framesObj, opts) {
           receiptPrintGrey = !!(paper.receipt && !keepColorReceipt);
           receiptPrint58 = !!(paper.receipt && !keepColorReceipt && paper.w <= 55);
           try { renderCompositeToCanvas(currentLayout, src); } finally { receiptPrintGrey = false; receiptPrint58 = false; }
+        }
+        if (typeof _pbRealPrint !== 'undefined' && _pbRealPrint) {      // a real print: every photo box must have its photo (ui/result-keep.js)
+          const lost = pbEnsurePhotos(currentLayout, src, () => {
+            if (!reusePreview) { receiptPrintGrey = !!(paper.receipt && !keepColorReceipt); receiptPrint58 = !!(paper.receipt && !keepColorReceipt && paper.w <= 55); }
+            try { renderCompositeToCanvas(currentLayout, src); } finally { receiptPrintGrey = false; receiptPrint58 = false; }
+          }, 'print');
+          if (lost) { if (src !== previewCanvas) pbReleaseCanvas(src); throw pbBlankPrintError(); }
         }
         const origSrc = src;
         src = btPrintCanvas(src, paper);          // card booth: front + back on one sheet
@@ -84879,6 +84885,8 @@ function gbPicCss(p) {
         if (needsPrintPreview(auto === true)) { _pbAutoPrintPendingUntil = 0; showPrintPreview(auto, n); return bailPrintFirst(); }        // nothing is counted or sent until the operator has seen the page
         _pbAutoPrintPendingUntil = 0;
         printing = true;
+        const shotsToPrint = shotCanvases, printedSession = sessionNumber || 1, printedSize = printSize;
+        const keepPhotos = typeof pbKeepStart === 'function' ? pbKeepStart('print') : null;      // Done waits until the page is drawn
         _pbDupGuardUntil = Date.now() + 10000; _pbDupGuardKey = qrGeneration + ':' + (sessionNumber || 1);
         refreshPrintUI();
         const _dgPrT0 = performance.now();
@@ -84903,6 +84911,20 @@ function gbPicCss(p) {
             try { await Promise.race([_pbActiveSavePromise.catch(() => { }), wait(3500)]); } catch (e) { }
             await wait(24);
           }
+          if (state !== 'result' || shotCanvases !== shotsToPrint || !shotCanvases.every(Boolean)) {
+            // The photos were cleared during the waits above: say so, never print the template on its own.
+            if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'print stopped: the photos were cleared before the page was drawn', { state: 'error' }, true);
+            showToast('That print was stopped because the session had already ended. Print it from Browse & Reprint.', 6500);
+            return notSent();
+          }
+          // The page is drawn BEFORE the print count is asked for: with an event print limit that asks the server (up to 6 s), and Done in
+          // that gap cleared the photos, so the empty template came out of the printer.
+          let paper = paperFor(printSize);
+          const _dgPg0 = performance.now();
+          pages = pbRealPrintRun(() => pbPagesForHelper(() => printAdjustAll(flipbookResult ? buildFlipbookPages(paper) : keychainMode(printSize) ? buildKeychainSheets(printSize) : stripPagesMode(printSize) ? buildStripPages(printSize) : [buildPrintCanvas(printSize)])));
+          if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'print pages built (' + pages.length + 'p, ' + (pages[0] ? (pages[0].width + 'x' + pages[0].height) : '0x0') + ' in ' + Math.round(performance.now() - _dgPg0) + 'ms' + (paper.receipt && pages[0] ? ', about ' + (Math.round(pages[0].width / RECEIPT_DPI * 254) / 10) + 'x' + (Math.round(pages[0].height / RECEIPT_DPI * 254) / 10) + ' mm on ' + paper.name : ', paper ' + paper.name + ' ' + paper.w + 'x' + paper.h + ' mm') + ')', { state: 'start', pages: pages.length, w: pages[0] ? pages[0].width : 0, h: pages[0] ? pages[0].height : 0, ms: Math.round(performance.now() - _dgPg0), paper: paper.name, paperW: paper.w, paperH: paper.h, receipt: !!paper.receipt }, true);
+          // Receipt rolls: the "page" is as long as the receipt.
+          if (paper.receipt) paper = Object.assign({}, paper, { h: (pages[0] && pages[0]._pbKeepColor) ? Math.round(paper.w * pages[0].height / Math.max(1, pages[0].width) * 10) / 10 : Math.round(pages[0].height / RECEIPT_DPI * 254) / 10 });
           let res = await reservePrints(per * n);
           if (!res.ok) {
             const fit = Math.floor((res.left || 0) / per);
@@ -84921,12 +84943,6 @@ function gbPicCss(p) {
             var _pbIsRc = !!((_pbCurP && _pbCurP.receipt) || (typeof isReceiptLayoutNow === 'function' && isReceiptLayoutNow()));
             if (!printFirstHolding && typeof pbShowPrintBeat === 'function') pbShowPrintBeat(_pbIsRc, printTxt('txtPrinting'));
           } catch (e) { }
-          let paper = paperFor(printSize);
-          const _dgPg0 = performance.now();
-          pages = pbPagesForHelper(() => printAdjustAll(flipbookResult ? buildFlipbookPages(paper) : keychainMode(printSize) ? buildKeychainSheets(printSize) : stripPagesMode(printSize) ? buildStripPages(printSize) : [buildPrintCanvas(printSize)]));
-          if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'print pages built (' + pages.length + 'p, ' + (pages[0] ? (pages[0].width + 'x' + pages[0].height) : '0x0') + ' in ' + Math.round(performance.now() - _dgPg0) + 'ms' + (paper.receipt && pages[0] ? ', about ' + (Math.round(pages[0].width / RECEIPT_DPI * 254) / 10) + 'x' + (Math.round(pages[0].height / RECEIPT_DPI * 254) / 10) + ' mm on ' + paper.name : ', paper ' + paper.name + ' ' + paper.w + 'x' + paper.h + ' mm') + ')', { state: 'start', pages: pages.length, w: pages[0] ? pages[0].width : 0, h: pages[0] ? pages[0].height : 0, ms: Math.round(performance.now() - _dgPg0), paper: paper.name, paperW: paper.w, paperH: paper.h, receipt: !!paper.receipt }, true);
-          // Receipt rolls: the "page" is as long as the receipt.
-          if (paper.receipt) paper = Object.assign({}, paper, { h: (pages[0] && pages[0]._pbKeepColor) ? Math.round(paper.w * pages[0].height / Math.max(1, pages[0].width) * 10) / 10 : Math.round(pages[0].height / RECEIPT_DPI * 254) / 10 });
           if (filesGate && !filesGate.done) {
             // The pages are made, so Done or the next guest cannot stop this print now. Send it once the guest's files are on the
             // laptop: if the page then stops while printing (out of memory), the photos are already saved.
@@ -84938,7 +84954,11 @@ function gbPicCss(p) {
             if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', filesGate.done ? 'guest\'s files saved, printing (' + heldMs + 'ms)' : 'guest\'s files not saved after ' + heldMs + 'ms, printing anyway', { state: 'end', ms: heldMs, saved: filesGate.done }, true);
           }
           const label = (n > 1 ? n + ' copies, ' : '') + paper.name;
+          // Everything this print still needs from the guest's session is drawn and chosen: Done may clear it. (A second printer with its own
+          // settings gets a page of its own, drawn in printSheets, so on the laptop route this is called there.)
+          const photosDone = () => { if (keepPhotos) pbKeepEnd(keepPhotos); };
           if (useStation()) {
+            photosDone();
             try {
               await sendToStation(pages, paper, n);
               const stQueued = station && station.mode === 'queue';
@@ -84967,6 +84987,7 @@ function gbPicCss(p) {
           const fpBt = !!fp && !fpHelper && btThermalOn && fp === btProfileName();
           const fpWifi = (fp && !fpHelper && !fpBt) ? wifiByName(fp) : null;
           if (isBtThermalRoute() && paper.receipt && (!fp || fpBt)) {
+            photosDone();
             try {
               const rollW = (paper.w && paper.w <= 55) ? '58mm' : '80mm';
               const btOpts = { brightness: 0, quality: printPrefs.thermalQuality || 'best' };          // colour already in the page (printAdjust)
@@ -85029,6 +85050,7 @@ function gbPicCss(p) {
 
           const pname = fpHelper ? fp : printerFor(printSize);
           if (pname && isInstaxPrinter(pname) && !helperOn && !fpBt && !fpWifi) {
+            photosDone();
             const sentIx = await printViaInstax(all, paper, pname);
             if (sentIx) {
               showToast((auto === true ? 'Auto-printing on ' : 'Printing on ') + pname.slice(window._instax.VIRTUAL.length) + ' (' + label + ').');
@@ -85068,12 +85090,13 @@ function gbPicCss(p) {
               }
             }
             const useStationCopies = lanStationActive() && !activeExtraPrinters().some(x => x.mode === 'share');
-            sent = useStationCopies ? await printSheets(pages, paper, pname, { copies: n }) : await printSheets(all, paper, pname);
+            sent = useStationCopies ? await printSheets(pages, paper, pname, { copies: n, drawn: photosDone, shots: shotsToPrint }) : await printSheets(all, paper, pname, { drawn: photosDone, shots: shotsToPrint });
             if (extraJob) await extraJob;
             // The app never falls back to the OS print dialog once a laptop/station printer is chosen: a guest session must not stall behind it.
             if (!sent && (LAPTOP_PRINT || lanStationActive())) return notSent();
             if (sent) {
               printSucceeded = true;
+              if (DESKTOP && pname && !window._deskActiveCtx && !flipbookResult && !plainResult) rpNotePrinted(printedSession, printedSize, pname);
               showToast(lastHelperPrintQueued
                 ? ('Queued on Laptop Print Station for review (' + (pname || 'choose printer on laptop') + ' \u00b7 ' + label + ').')
                 : ((auto === true ? 'Auto-printing on ' : 'Printing on ') + allPrintersLabel + ' (' + label + ').'));
@@ -85087,6 +85110,7 @@ function gbPicCss(p) {
             return notSent();
           }
           // Android tablet app with a Wi-Fi printer picked: the app finds it and prints straight to it.
+          photosDone();
           const wf = fpWifi || wifiPrinter;
           if (wf && !wf.dialog && wifiNetAvailable()) {
             try {
@@ -85186,9 +85210,10 @@ function gbPicCss(p) {
         } catch (err) {
           console.error('Print failed:', err);
           if (typeof window.pbDiag === 'function') window.pbDiag('ERR', 'printCurrentPhoto threw: ' + ((err && err.message) || String(err)), { state: 'error' }, true);
-          showToast('Couldn’t print. Try again.', 4500);
+          showToast(err && err.pbBlank ? 'The photos didn’t load, so nothing was printed. Tap Print to try again.' : 'Couldn’t print. Try again.', err && err.pbBlank ? 7000 : 4500);
           return notSent();
         } finally {
+          if (keepPhotos) pbKeepEnd(keepPhotos);
           if (!keepPagesForQueue) releasePages();
           printing = false;
           if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'printCurrentPhoto finished (' + Math.round(performance.now() - _dgPrT0) + 'ms)', { state: 'done', ms: Math.round(performance.now() - _dgPrT0), kept: keepPagesForQueue }, true);
@@ -85472,7 +85497,11 @@ function gbPicCss(p) {
         if (typeof noPrintSession === 'function' && noPrintSession()) return;
         if (!printSettings().includes(printSize) || !sizeFitsLayout(printSize)) return;
         _pbAutoPrintPendingUntil = Date.now() + 850;
-        setTimeout(() => { _pbAutoPrintPendingUntil = 0; printCurrentPhoto(true, defaultSessionPrintCopies()); }, 500);
+        const keepPhotos = typeof pbKeepStart === 'function' ? pbKeepStart('print') : null;      // Done waits for the page of this print
+        setTimeout(async () => {
+          _pbAutoPrintPendingUntil = 0;
+          try { await printCurrentPhoto(true, defaultSessionPrintCopies()); } finally { if (keepPhotos) pbKeepEnd(keepPhotos); }
+        }, 500);
       }
       window.addEventListener('pb-print-change', () => { printCount = null; refreshPrintCount(); });
       setTimeout(refreshPrintCount, 1200);
@@ -91897,6 +91926,213 @@ function renderTabletBridgeSetup(info) {
         void bar.offsetWidth;
         bar.style.transition = 'width ' + sec + 's linear'; bar.style.width = '0%';
       }
+      // ---- A guest's photos stay until they are saved and on their way to the printer (2026-12-27) ----
+      // Client report (laptop app, a new 4R template and strips): now and then a session came out as the empty template, on paper and in the
+      // gallery, with no solo shots. The result screen appears first and the files are made a moment later (40 ms, plus whatever the laptop is
+      // still busy with); the print page is made half a second later. Done, the clicker, Next on the guest screen or the Sharing Station
+      // hand-over inside that gap cleared the photos and put the Setup template back, and the save then drew THAT template with no photos.
+      //   pbKeepStart('save' | 'print')  the guest's photos are still needed for this
+      //   pbKeepEnd(token)               they are drawn (the file or the page has its own copy now)
+      //   pbKeepHolds()                  asked by resetForNextGuest: true = not yet; it runs by itself as soon as nothing needs them
+      // It never waits longer than PB_KEEP_MAX_MS: a printer or a server that does not answer cannot lock the booth. (Low-memory devices wait up
+      // to 3.5 s for the save before they draw the print page, and an event print limit asks the server for up to 6 s.)
+      var PB_KEEP_MAX_MS = 12000;
+      var pbKeep = { save: null, print: null, later: false, note: 0, wait: [] };
+      function pbKeepLog(msg, data) { try { if (typeof window.pbDiag === 'function') window.pbDiag('KEEP', msg, data || {}, true); } catch (e) { } }
+      function pbKeepStart(what) {
+        if (!pbKeep || state !== 'result' || window._deskActiveCtx) return null;      // the Photographer desk works on its own copies
+        var t = { what: what, at: Date.now(), timer: 0 };
+        if (pbKeep[what]) clearTimeout(pbKeep[what].timer);
+        t.timer = setTimeout(function () { pbKeepLog('gave up waiting (' + what + ')', { ms: Date.now() - t.at }); pbKeepEnd(t); }, PB_KEEP_MAX_MS);
+        pbKeep[what] = t;
+        return t;
+      }
+      function pbKeepEnd(t) {
+        if (!t || !pbKeep || pbKeep[t.what] !== t) return;
+        clearTimeout(t.timer);
+        pbKeep[t.what] = null;
+        if (pbKeepActive()) return;
+        clearTimeout(pbKeep.note);
+        var go = pbKeep.later, wait = pbKeep.wait;
+        pbKeep.later = false; pbKeep.wait = [];
+        // A tick later: the code that just finished with the photos carries on first (it still registers the solo shots).
+        setTimeout(function () {
+          if (go && state === 'result') { pbKeepLog('Done carried out now'); resetForNextGuest(); }
+          wait.forEach(function (r) { r(); });
+        }, 0);
+      }
+      function pbKeepActive() { return !!(pbKeep && (pbKeep.save || pbKeep.print)); }
+      function pbKeepHolds() {
+        if (state !== 'result' || !pbKeepActive()) return false;
+        if (!pbKeep.later) {
+          pbKeep.later = true;
+          pbKeepLog('Done is waiting: the photos are still being saved or printed', { save: !!pbKeep.save, print: !!pbKeep.print });
+          clearTimeout(pbKeep.note);
+          pbKeep.note = setTimeout(function () { if (pbKeepActive()) try { showToast('One moment\u2026 keeping your photo.', 2500); } catch (e) { } }, 600);
+        }
+        return true;
+      }
+      // The next guest's start waits here (it is async, so it can simply wait).
+      function pbKeepWait() { return pbKeepActive() ? new Promise(function (r) { pbKeep.wait.push(r); }) : Promise.resolve(); }
+      // "Delete this session": nothing is kept.
+      function pbKeepCancel() {
+        if (!pbKeep) return;
+        ['save', 'print'].forEach(function (k) { if (pbKeep[k]) { clearTimeout(pbKeep[k].timer); pbKeep[k] = null; } });
+        clearTimeout(pbKeep.note);
+        pbKeep.later = false;
+        var w = pbKeep.wait; pbKeep.wait = [];
+        w.forEach(function (r) { r(); });
+        if (_pbNoFilterJob && !_pbNoFilterJob.made) _pbNoFilterJob.dead = true;
+      }
+
+      // ---- No empty photo boxes ----
+      // Looked at right before a save and before a print, on the picture itself: is there a photo in it? One small copy of everything is read
+      // once (about 0.4 MB), so it costs a few milliseconds also with 24-megapixel photos.
+      // empty = photos with nothing in them (freed, never drawn, or their memory was lost: every pixel see-through).
+      // blank = every photo box of a custom template is plain paper (or the "no photo" colour) while the photos themselves are not white.
+      // Returns null when it could not look: a print is never stopped because of that.
+      function pbProbePhotos(shots, comp, spots) {
+        var cv = null;
+        try {
+          var out = { empty: [], blank: false }, i, n = Math.min(shots.length, 20), CELL = 32;
+          cv = document.createElement('canvas'); cv.width = 320; cv.height = 320;
+          var x = cv.getContext('2d');
+          x.imageSmoothingEnabled = true;
+          for (i = 0; i < n; i++) if (pbDrawableReady(shots[i])) x.drawImage(shots[i], (i % 10) * CELL, Math.floor(i / 10) * CELL, CELL, CELL);
+          var box = null;
+          if (comp && comp.width > 0 && comp.height > 0 && spots && spots.length) {
+            var k = Math.min(256 / comp.width, 256 / comp.height);
+            box = { x: 0, y: 64, w: Math.max(1, Math.round(comp.width * k)), h: Math.max(1, Math.round(comp.height * k)) };
+            x.drawImage(comp, box.x, box.y, box.w, box.h);
+          }
+          var d = x.getImageData(0, 0, 320, 320).data, whiteShots = 0;
+          for (i = 0; i < n; i++) {
+            var x0 = (i % 10) * CELL, y0 = Math.floor(i / 10) * CELL, seen = 0, white = 0;
+            for (var py = y0 + 2; py < y0 + CELL - 2; py++) for (var px = x0 + 2; px < x0 + CELL - 2; px++) {
+              var p = (py * 320 + px) * 4;
+              if (d[p + 3] > 8) seen++;
+              if (d[p] >= 250 && d[p + 1] >= 250 && d[p + 2] >= 250) white++;
+            }
+            if (!seen) out.empty.push(i);
+            else if (white > 0.5 * seen) whiteShots++;
+          }
+          if (box && !whiteShots) {
+            out.blank = spots.every(function (sp) {
+              var g = spotPx(sp, box.w, box.h), c = Math.cos(g.a), s = Math.sin(g.a), paper = 0, all = 0;
+              for (var u = -3; u <= 3; u++) for (var v = -3; v <= 3; v++) {
+                var lx = u * g.w * 0.1, ly = v * g.h * 0.1;
+                var sx = Math.round(box.x + g.cx + lx * c - ly * s), sy = Math.round(box.y + g.cy + lx * s + ly * c);
+                if (sx < box.x || sy < box.y || sx >= box.x + box.w || sy >= box.y + box.h) continue;
+                all++;
+                var q = (sy * 320 + sx) * 4, r = d[q], gr = d[q + 1], b = d[q + 2];
+                if ((r >= 254 && gr >= 254 && b >= 254) || (Math.abs(r - 232) <= 3 && Math.abs(gr - 226) <= 3 && Math.abs(b - 216) <= 3)) paper++;
+              }
+              return all > 0 && paper >= all * 0.95;
+            });
+          }
+          return out;
+        } catch (e) { return null; }
+        finally { if (cv) pbReleaseCanvas(cv); }
+      }
+      function pbResultSpots(layoutKey) {
+        if (layoutKey !== 'myframe' || btViewBack) return null;
+        var f = activeFrame();
+        return f && Array.isArray(f.spots) && f.spots.length ? f.spots : null;
+      }
+      // A photo that lost its picture is drawn again from its unfiltered copy, with the same look.
+      function pbReviveShots(shots, idxs) {
+        idxs.forEach(function (i) {
+          try {
+            var c = shots[i], raw = c && c._raw;
+            if (!raw || raw === c || !pbDrawableReady(raw) || typeof c.getContext !== 'function') return;
+            var p = pbProbePhotos([raw]);
+            if (!p || p.empty.length) return;
+            c.width = raw.width; c.height = raw.height;
+            c.getContext('2d').drawImage(raw, 0, 0);
+            applyFilterToCanvas(c);
+            pbClearShotTileCache(c);
+            c._thumb = null;
+          } catch (e) { }
+        });
+      }
+      // '' = the photos are in the picture. 'some' / 'all' = photos still missing after everything was drawn again once.
+      function pbEnsurePhotos(layoutKey, canvas, redraw, where) {
+        if (plainResult || flipbookResult) return '';
+        var shots = shotCanvases;
+        if (!Array.isArray(shots) || !shots.some(Boolean)) { pbKeepLog('no photos to draw (' + where + ')', { layout: layoutKey }); return 'all'; }
+        var p = pbProbePhotos(shots, canvas, pbResultSpots(layoutKey));
+        if (!p || (!p.empty.length && !p.blank)) return '';
+        pbKeepLog('empty photo box found (' + where + '), drawing it again', { layout: layoutKey, frame: activeFrameId || '', empty: p.empty.join(','), blank: p.blank });
+        if (p.empty.length) pbReviveShots(shots, p.empty);
+        try { pbTrimFrameMemory(true); } catch (e) { }        // the template's cut-out windows are made again too
+        try { redraw(); } catch (e) { }
+        p = pbProbePhotos(shots, canvas, pbResultSpots(layoutKey));
+        if (!p) return '';
+        var left = (p.blank || p.empty.length >= shots.length) ? 'all' : (p.empty.length ? 'some' : '');
+        pbKeepLog(left ? 'still empty (' + where + '): stopped' : 'drawn again, photos are back (' + where + ')', { layout: layoutKey, left: left });
+        return left;
+      }
+      // Set while the page of a real print is made (not the small previews in Setup, which have no photos on purpose).
+      var _pbRealPrint = false;
+      function pbRealPrintRun(fn) {
+        var was = _pbRealPrint;
+        _pbRealPrint = true;
+        try { return fn(); } finally { _pbRealPrint = was; }
+      }
+      function pbBlankPrintError() { var e = new Error('The photos did not load, so nothing was printed.'); e.pbBlank = true; return e; }
+
+      // ---- The copy without filters is always finished ----
+      // It is drawn last, after the guest's own file is saved, and was skipped when the guest had already tapped Done. Now, when the photos are
+      // about to be cleared (pbNoFilterFlush, from resetForNextGuest), it is drawn right then; saving it goes on in the background.
+      var _pbNoFilterJob = null;
+      function pbNoFilterStart(layoutKey, sessNum, shots, gen) {
+        if ((typeof filterKey === 'undefined' || filterKey === 'none') && !softSkin) return null;
+        if (!Array.isArray(shots) || !shots.length || !shots.some(function (c) { return c && c._raw; })) return null;
+        var safeKey = String(layoutKey || 'photo').replace(/[^A-Za-z0-9_-]+/g, '_');
+        _pbNoFilterJob = {
+          layoutKey: layoutKey, shots: shots, gen: gen, made: false, dead: false, flat: null,
+          name: filePrefix() + (sessNum || 1) + '_' + safeKey + '_nofilter' + deviceTag() + '.jpg',
+          dest: { folderKey: rawFolderKey(), subfolder: driveSubfolder(), photoman: false }
+        };
+        return _pbNoFilterJob;
+      }
+      function pbNoFilterMake(job) {
+        if (!job || job.made || job.dead) return;
+        var shots = job.shots;
+        if (job.gen !== qrGeneration || shots !== shotCanvases || state !== 'result' || !shots.every(function (c) { return c && c.width > 0 && c.height > 0; })) { job.dead = true; return; }
+        job.made = true;
+        var plain = shots.map(function (c) {
+          var p = (c._raw && c._raw.width > 0) ? c._raw : c;
+          if (p !== c) { p._isShot = c._isShot; p._cq = c._cq; }
+          return p;
+        });
+        var out = document.createElement('canvas'), flat = null;
+        out._hiRes = true;
+        try {
+          composeCanvas(job.layoutKey, out, plain);
+          stampTrialMark(out);
+          flat = document.createElement('canvas');
+          flat.width = out.width; flat.height = out.height;
+          var fctx = flat.getContext('2d', { alpha: false });
+          fctx.fillStyle = '#ffffff'; fctx.fillRect(0, 0, flat.width, flat.height);
+          fctx.imageSmoothingEnabled = true; fctx.imageSmoothingQuality = 'high';
+          fctx.drawImage(out, 0, 0);
+          job.flat = flat; flat = null;
+        } catch (err) {
+          console.warn('No-filter strip not made:', err);
+          if (flat) pbReleaseCanvas(flat);
+        } finally {
+          pbReleaseCanvas(out);
+          plain.forEach(function (p, i) {
+            if (p === shots[i]) return;
+            pbClearShotTileCache(p);
+            delete p._shotIndex; delete p._crop; delete p._cq;
+          });
+        }
+      }
+      function pbNoFilterFlush() {
+        if (_pbNoFilterJob && state === 'result') { try { pbNoFilterMake(_pbNoFilterJob); } catch (e) { console.warn('No-filter strip not made:', e); } }
+      }
       function scheduleResultReset() {
         clearTimeout(resultTimer);
         runResultTimerBar(resultReviewSec || 0);
@@ -96221,6 +96457,8 @@ function renderTabletBridgeSetup(info) {
       }
       var _resetForNextGuest = resetForNextGuest;
       resetForNextGuest = function () {
+        if (pbKeepHolds()) return;      // the photos are still being saved or printed: this runs by itself in a moment (ui/result-keep.js)
+        pbNoFilterFlush();
         var back = deskReturn, wasResult = state === 'result';
         flipbookResult = null; plainResult = null; deskReturn = false; deskResultActive = false;
         _resetForNextGuest();
@@ -108847,8 +109085,108 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
           defaultPrinter: defaultPrinter,
           defaultCopies: defaultCopies,
           singleStrip: !!(printPrefs && printPrefs.singleStrip),
-          thermalQuality: (printPrefs && printPrefs.thermalQuality) || 'best'
+          thermalQuality: (printPrefs && printPrefs.thermalQuality) || 'best',
+          photos: DESKTOP ? rpInfoRecent(120) : null,                                   // the phone's Reprints page: each photo's own paper and printer
+          auto: DESKTOP ? { strip: rpGuess(true), whole: rpGuess(false) } : null        // and what an older photo gets, by its shape
         };
+      }
+      // ---- Reprint on the printer the photo was made for (laptop app, 2026-12-27) ----
+      // Client report (two HiTi: a whole-4R one and a "Secondary" set to 6x4-Split): reprints from the phone all went to one printer, so a 4R
+      // came out cut in half. The phone sent only the photo and the copies, and the booth used the printer of the template that was open on the
+      // booth at that moment. Now each session's paper and printer are remembered with its file name, and a reprint uses those. A photo with
+      // nothing remembered (made before this version, or on another laptop) is judged by its shape: a narrow strip goes to the strips printer,
+      // anything else to the whole-page printer. A 4x6 sheet of two strips looks like a 4R, so for an old one the operator may have to choose.
+      var RP_INFO_KEY = 'pb_reprint_info', RP_INFO_MAX = 600, RP_INFO_EVENTS = 8;
+      var rpSession = null;      // { n: session number, file }: the file of the session on the result screen
+      function rpInfoAll() {
+        try { var o = JSON.parse(localStorage.getItem(RP_INFO_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+      }
+      function rpInfoEvent() { try { return rawFolderKey() || 'default'; } catch (e) { return 'default'; } }
+      function rpInfoPut(file, size, printer) {
+        if (!DESKTOP || !file || !size) return;
+        try {
+          var all = rpInfoAll(), ev = rpInfoEvent(), m = all[ev] || {}, was = m[file];
+          if (was && was.s === size && was.p === (printer || '')) return;
+          delete all[ev]; delete m[file];      // put back last: the oldest are the first to go
+          m[file] = { s: size, p: printer || '' };
+          var ks = Object.keys(m); if (ks.length > RP_INFO_MAX) ks.slice(0, ks.length - RP_INFO_MAX).forEach(function (k) { delete m[k]; });
+          all[ev] = m;
+          var es = Object.keys(all); if (es.length > RP_INFO_EVENTS) es.slice(0, es.length - RP_INFO_EVENTS).forEach(function (k) { delete all[k]; });
+          localStorage.setItem(RP_INFO_KEY, JSON.stringify(all));
+          reprintSyncExternalConfig(false);      // the phone page shows it
+        } catch (e) { }
+      }
+      function rpInfoGet(file) { var m = rpInfoAll()[rpInfoEvent()]; return (m && file && m[file]) || null; }
+      function rpInfoRecent(n) {
+        var m = rpInfoAll()[rpInfoEvent()] || {}, out = {};
+        Object.keys(m).slice(-n).forEach(function (k) { out[k] = m[k]; });
+        return out;
+      }
+      // The paper and printer a session print goes to right now. Asked at the start of a save, before the guest can tap Done.
+      function rpLiveTarget() {
+        try { return (DESKTOP && printSize) ? { s: printSize, p: forcedPrinterName() || printerFor(printSize) || '' } : null; } catch (e) { return null; }
+      }
+      function rpNotePrinted(sess, size, printer) {
+        if (rpSession && rpSession.n === sess) rpInfoPut(rpSession.file, size, printer);
+      }
+      function rpIsStripShape(w, h) { return !!(w > 0 && h > 0 && Math.min(w, h) / Math.max(w, h) < 0.45); }
+      // The whole-page or the strips printer for a paper size, whatever template is open on the booth.
+      function rpPrinterFor(size, strip) {
+        if (!size) return '';
+        return (strip && printerMap['strip:' + size]) || wholePrinterFor(size) || '';
+      }
+      function rpGuess(strip, receipt) {
+        var sizes = printSettings() || [], has = function (k) { return sizes.indexOf(k) >= 0; }, size = '';
+        if (receipt) size = sizes.filter(function (k) { return isReceiptPaper(k); })[0] || '';
+        if (!size && strip) size = (has('4x6') && printerMap['strip:4x6']) ? '4x6' : (has('2x6') && printerMap['2x6']) ? '2x6' : '';
+        if (!size) size = has('4x6') ? '4x6' : (sizes.filter(function (k) { var p = paperFor(k); return p && !p.receipt && (strip || p.w / p.h >= 0.45); })[0] || sizes[0] || '');
+        return size ? { s: size, p: rpPrinterFor(size, strip) } : null;
+      }
+      // { size, printer: 'helper:<name>' or '' } for one saved photo, or null when this device does not print through the laptop's own printers.
+      function rpResolve(name, w, h, current) {
+        if (!DESKTOP || lanStationActive()) return null;
+        var info = current ? rpInfoGet(name) : null, sizes = printSettings() || [];
+        var t = (info && sizes.indexOf(info.s) >= 0) ? info : ((w > 0 && h > 0) ? rpGuess(rpIsStripShape(w, h), /_receipt/i.test(String(name || ''))) : null);
+        if (!t) return null;
+        var p = t.p || '';
+        if (p && helper && helper.ok && Array.isArray(helper.printers) && helper.printers.indexOf(p) < 0) p = '';      // no longer on this laptop
+        return { size: t.s, printer: p ? 'helper:' + p : '' };
+      }
+      // Fills in what a print-now job left open (the phone's "Automatic"). A size or printer the operator chose is kept.
+      function rpFillOpts(opts, name, w, h, current) {
+        var o = Object.assign({}, opts || {});
+        if (o.size && o.printer) return o;
+        var r = rpResolve(name, w, h, current);
+        if (!r) return opts || null;
+        if (!o.size) o.size = r.size;
+        if (!o.printer) {
+          if (o.size === r.size && r.printer) o.printer = r.printer;
+          else { var p = rpPrinterFor(o.size, rpIsStripShape(w, h)); if (p) o.printer = 'helper:' + p; }
+        }
+        return o;
+      }
+      // The Reprint window on the laptop starts on the same choice (until the operator picks another paper or printer).
+      function rpAutoPick() {
+        if (!RG.cfg || RG.busy || RG.userPickedPrinter || RG.userPickedSize) return;
+        var item = RG.view[RG.cur], im = rgEl('rpImg'); if (!item) return;
+        var r = rpResolve(item.name, im.naturalWidth, im.naturalHeight, rgIsCurrentEvent(item)); if (!r) return;
+        if ((RG.cfg.sizes || []).some(function (s) { return s.key === r.size; })) rgEl('rpSize').value = r.size;
+        if (r.printer && (RG.cfg.printers || []).some(function (p) { return p.id === r.printer; })) rgEl('rpPrinter').value = r.printer;
+      }
+
+      // ---- The guest's QR on the owner's phone (Reprint from your phone) ----
+      // Answers the phone page: the same link the session's result screen showed. "Only their own" stays private: no link, no gallery.
+      async function rpPhoneQrAnswer(name) {
+        if (!rpPhoneOn() || !rpPhoneSlug) return { ok: false, error: 'Reprint from phone is turned off on the booth.' };
+        var url = null;
+        try { url = await rgGuestQrUrl({ kind: 'desktop', slug: rpPhoneSlug, name: name, current: true }); } catch (e) { url = null; }
+        if (!url) {
+          return { ok: false, error: !DESKTOP_ONLINE && !lanBaseNow() ? 'The laptop is not on a Wi-Fi yet, so there is no QR. Turn on the booth Wi-Fi first.'
+            : gvPrivate() ? 'This session\u2019s private link isn\u2019t saved on this laptop.' : 'No link for this photo yet. It may still be uploading. Try again in a moment.' };
+        }
+        var w = null;
+        try { w = (!DESKTOP_ONLINE && LOCALSHARE) ? JSON.parse(localStorage.getItem(WIFI_KEY) || 'null') : null; } catch (e) { w = null; }
+        return { ok: true, url: url, session: gvFileNum(name), wifi: w && w.ssid ? String(w.ssid) : '' };
       }
       var pnCfgSyncTimer = null;
       function reprintSyncExternalConfig(refresh) {
@@ -109114,7 +109452,11 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
           var jobs = await api.printNowTake();
           for (var i = 0; i < jobs.length; i++) {
             var j = jobs[i], r;
-            try { r = await printSavedNow(await quickDecode(new Blob([j.bytes])), j.opts || null); } catch (e) { r = { ok: false, error: 'Couldn’t open that photo.' }; }
+            try {
+              var jcv = await quickDecode(new Blob([j.bytes]));
+              // Nothing chosen on the phone ("Automatic"): the paper and printer this photo was made for, not those of the open template.
+              r = await printSavedNow(jcv, rpFillOpts(j.opts, j.file, jcv && jcv.width, jcv && jcv.height, !j.slug || j.slug === rpPhoneSlug));
+            } catch (e) { r = { ok: false, error: 'Couldn’t open that photo.' }; }
             if (!r.ok) showToast(r.error, 5000);
             try { await api.printNowDone(j.id, !!r.ok, r.ok ? (r.msg || 'Printing ✓') : (r.error || 'Could not print.')); } catch (e) { }
           }
@@ -109156,7 +109498,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
       window.addEventListener('pb-print-change', function () { reprintSyncExternalConfig(false); });
 
       // ---- In-booth All Photos Gallery & Prefilled Reprint Pop-up ----
-      var RG = { list: [], view: [], cat: 'prints', folders: [], folder: '', cur: -1, cfg: null, copies: 1, qual: 'best', busy: false, userPickedPrinter: false, urls: [], io: null, seq: 0, previewUrl: '', pick: null, all: [], guest: false, delBusy: false, delList: [], delMore: [] };
+      var RG = { list: [], view: [], cat: 'prints', folders: [], folder: '', cur: -1, cfg: null, copies: 1, qual: 'best', busy: false, userPickedPrinter: false, userPickedSize: false, urls: [], io: null, seq: 0, previewUrl: '', pick: null, all: [], guest: false, delBusy: false, delList: [], delMore: [] };
       var rgOverlay = document.getElementById('rgOverlay'), rpModal = document.getElementById('rpModal');
       function rgEl(id) { return document.getElementById(id); }
       function rgIsSolo(name) { return /_solo_\d+/i.test(String(name || '')); }
@@ -109594,11 +109936,12 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         else if (cfg.defaultPrinter && plist.some(function (p) { return p.id === cfg.defaultPrinter; })) prSel.value = cfg.defaultPrinter;
         else if (plist.length) prSel.value = plist[0].id;
         if (!keepSelection) {
-          RG.userPickedPrinter = false;
+          RG.userPickedPrinter = false; RG.userPickedSize = false;
           RG.copies = cfg.defaultCopies || 1;
           RG.qual = cfg.thermalQuality || 'best';
           rgEl('rpSingle').checked = !!cfg.singleStrip;
         }
+        rpAutoPick();
         rpUpdateUI();
       }
       async function rpShowItem(idx) {
@@ -109609,7 +109952,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         rgEl('rpPrev').disabled = idx <= 0;
         rgEl('rpNext').disabled = idx >= RG.view.length - 1;
         var im = rgEl('rpImg');
-        im.onload = function () { rpUpdateUI(); };
+        im.onload = function () { rpAutoPick(); rpUpdateUI(); };
         if (RG.previewUrl) { try { URL.revokeObjectURL(RG.previewUrl); } catch (e) { } RG.previewUrl = ''; }
         if (item.kind === 'desktop') {
           im.removeAttribute('src');
@@ -109677,7 +110020,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         return GV_CODE_RE.test(c) ? c : '';
       }
       function rgIsCurrentEvent(item) {
-        if (item.kind !== 'desktop') return true;
+        if (item.kind !== 'desktop' || item.current) return true;
         var f = (RG.folders || []).find(function (x) { return x.slug === item.slug; });
         return !!(f && f.current);
       }
@@ -109780,8 +110123,10 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
       rgEl('rpMinus').addEventListener('click', function () { RG.copies = Math.max(1, RG.copies - 1); rpUpdateUI(); });
       rgEl('rpPlus').addEventListener('click', function () { RG.copies = Math.min(MAX_COPIES, RG.copies + 1); rpUpdateUI(); });
       rgEl('rpSize').addEventListener('change', function () {
+        RG.userPickedSize = true;
         if (!RG.userPickedPrinter && RG.cfg && RG.cfg.sizePrinters && RG.cfg.sizePrinters[this.value]) {
-          rgEl('rpPrinter').value = RG.cfg.sizePrinters[this.value];
+          var own = (DESKTOP && !lanStationActive() && !(paperFor(this.value) || {}).receipt) ? rpPrinterFor(this.value, rpIsStripPreview()) : '';
+          rgEl('rpPrinter').value = (own && RG.cfg.printers.some(function (p) { return p.id === 'helper:' + own; })) ? 'helper:' + own : RG.cfg.sizePrinters[this.value];
         }
         rpUpdateUI();
       });
@@ -124691,6 +125036,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         try {
           clearTimeout(resultTimer);
           welcomeOverlay.classList.remove('on');
+          if (pbKeepActive()) await pbKeepWait();      // the last guest's photos are still being saved or printed
           resetForNextGuest(true, { fromBeginFlow: true });   // always clean state before picking/session (keep camera awake while starting)
           // Guest payment (QR or voucher) before anything else; a paid session waits here if the tablet restarted.
           if (!(await payGate())) return;
@@ -126596,6 +126942,8 @@ function gcashMissing() {
                 var w = gcashPinWaitMs();
                 out = r === true ? { ok: true } : { ok: false, error: w > 0 ? 'Too many tries. Wait ' + Math.ceil(w / 1000) + ' s.' : 'Wrong PIN. Try again.' };
               }
+            } else if (p.do === 'qr') {
+              out = await rpPhoneQrAnswer(String(p.name || ''));
             } else if (p.do === 'confirm') {
               var g = payPhoneWaiting();
               if (!g || g.id !== String(p.id || '')) out = { ok: false, error: 'That payment is no longer waiting (the guest may have cancelled).' };

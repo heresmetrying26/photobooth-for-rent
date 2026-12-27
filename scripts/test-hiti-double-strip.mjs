@@ -95,7 +95,7 @@ function makeScope(over = {}) {
     layoutDef: (k) => ({ kind: (k || S.currentLayout) === 'myframe' ? 'frame' : 'strip', shots: 3 }),
     paperFor: (k) => PAPER[k] || null, isReceiptPaper: () => false, isThermalPrintTarget: () => false,
     keychainMode: () => false, cleanEdges: (e) => Object.assign({ t: 0, b: 0, l: 0, r: 0, s: 100, x: 0, y: 0, m: 1.5 }, e || {}),
-    canReusePreviewCanvas: () => false, btPrintCanvas: (c) => c, pbReleaseCanvas: () => {},
+    _pbRealPrint: false, canReusePreviewCanvas: () => false, btPrintCanvas: (c) => c, pbReleaseCanvas: () => {},
     renderCompositeToCanvas: (k, c) => { c.width = 1200; c.height = 1800; c.rendered = k; },
     wifiForSize: () => null, sizedPhoto: () => false, isEpsonL8050: () => false, isSelphyName: (n) => /selphy/i.test(n || ''),
     canonDpiFor: () => 0, l8050DpiFor: () => 0, winL8050DpiFor: () => 0, l3210DpiFor: () => 0, frameManual: () => false,

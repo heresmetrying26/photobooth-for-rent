@@ -21,6 +21,13 @@ export const RECYCLE_MAX_PER_HOUR = 10;      // hard hourly circuit breaker so f
 export const RECYCLE_IDLE_FULL_MS = 30_000;  // wait 30 s after last guest HTTP activity before clearing at cap
 export const RECYCLE_IDLE_NEAR_MS = 120_000; // wait 2 min idle before proactively clearing at cap - 1 (only when cap <= 8)
 export const RECYCLE_JOIN_GRACE_MS = 40_000; // never auto-clear within 40 s of a new phone joining
+// Phones that nobody uses are cleared also when the Wi-Fi is not full (client request 2026-12-27): no guest has opened or saved anything for
+// 2.5 minutes. The count is read every 30 s, so it happens between 2.5 and 3 minutes. Windows cannot drop one phone: the booth Wi-Fi restarts
+// for about 3 seconds with the same name, password and QR.
+export const RECYCLE_IDLE_ANY_MS = 150_000;
+export const RECYCLE_IDLE_ANY_MAX_PER_HOUR = 6;       // of the 10 above, so clears for a FULL Wi-Fi are always left over
+export const RECYCLE_IDLE_REPEAT_MS = 10 * 60_000;    // phones that came back by themselves, with nothing opened since: wait 10 minutes
+export const RECYCLE_AFTER_PHOTO_MS = 60_000;         // a photo was just saved: that guest is about to join and scan the QR
 let log = (m) => console.log('[hotspot] ' + m);
 let cfgStore = { get: () => ({}), save: () => {} };
 const st = { busy: false, recycling: false, error: '', needsSetup: false, started: false, fails: 0,
@@ -76,6 +83,9 @@ export function evaluateAutoRecycle({
   lastRecycleAt = 0,
   recyclesLastHour = 0,
   stationOnHotspot = false,
+  staffBusy = false,
+  staffPhones = 0,
+  lastPhotoAt = 0,
   now = Date.now()
 } = {}) {
   const cap = computeEffectiveCap(maxClients, hwMaxClients);
@@ -84,9 +94,24 @@ export function evaluateAutoRecycle({
   if (!enabled || paused || hadCrash || clients <= 0) {
     return { shouldRecycle: false, reason: hadCrash ? 'crash-guard' : (paused ? 'paused' : 'disabled-or-empty'), blockedByStation: false };
   }
-  if (clients < threshold) return { shouldRecycle: false, reason: 'below-threshold', blockedByStation: false };
+  if (clients < threshold) {
+    // Not full: only when nobody has used it for a while. Everything that protects a guest, a booth tablet or the Wi-Fi driver comes first.
+    const no = (reason) => ({ shouldRecycle: false, reason, blockedByStation: false });
+    const usedAt = Math.max(lastGuestActivityAt || 0, lastClientJoinAt || 0);
+    if (now - usedAt < RECYCLE_IDLE_ANY_MS) return no('below-threshold');
+    if (stationOnHotspot) return no('station-connected');
+    if (activeTransfers > 0) return no('active-transfer');
+    if (staffBusy) return no('staff-busy');
+    if (clients <= staffPhones) return no('only-staff-phones');      // nobody to clear: the owner's own phone page is open
+    if (lastPhotoAt > 0 && now - lastPhotoAt < RECYCLE_AFTER_PHOTO_MS) return no('photo-just-saved');
+    if (recyclesLastHour >= RECYCLE_IDLE_ANY_MAX_PER_HOUR) return no('hourly-limit');
+    if (lastRecycleAt > 0 && now - lastRecycleAt < RECYCLE_COOLDOWN_MS) return no('cooldown');
+    if (lastRecycleAt > 0 && (lastGuestActivityAt || 0) <= lastRecycleAt && now - lastRecycleAt < RECYCLE_IDLE_REPEAT_MS) return no('came-back-by-themselves');
+    return { shouldRecycle: true, reason: 'idle', blockedByStation: false };
+  }
   if (stationOnHotspot) return { shouldRecycle: false, reason: 'station-connected', blockedByStation: true };
   if (activeTransfers > 0) return { shouldRecycle: false, reason: 'active-transfer', blockedByStation: false };
+  if (staffBusy) return { shouldRecycle: false, reason: 'staff-busy', blockedByStation: false };
   if (recyclesLastHour >= RECYCLE_MAX_PER_HOUR) {
     return { shouldRecycle: false, reason: 'hourly-limit', blockedByStation: false };
   }
@@ -924,7 +949,7 @@ export function hotspotStopOnQuit() {
 
 // Windows & Mac keepalive: if the hotspot goes off while wanted, start it again quickly (15 s),
 // poll connected guest count + venue Wi-Fi conflicts (every 15 s under crowd load, else 30 s),
-// and auto-clear stale idle phones when approaching capacity so guests never stall at 8+.
+// and auto-clear idle phones: after about 3 minutes with nobody using it, sooner when approaching capacity so guests never stall at 8+.
 let lastUp = false;
 let statusPolling = false;
 function keepAlive() {
@@ -977,6 +1002,9 @@ function keepAlive() {
             lastRecycleAt: st.lastRecycleAt,
             recyclesLastHour: st.recycleTimestamps.length,
             stationOnHotspot: !!traffic.stationOnHotspot,
+            staffBusy: !!traffic.staffBusy,
+            staffPhones: Number(traffic.staffPhones) || 0,
+            lastPhotoAt: lastSession,
             now
           });
           const changed = nextClients !== st.clients || nextMax !== st.maxClients || nextReg !== st.regMaxClients

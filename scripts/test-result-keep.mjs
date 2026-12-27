@@ -147,6 +147,15 @@ function booth(over = {}) {
   c.helper.printers = ['HiTi Secondary']; assert.equal(c.rpResolve('1_myframe.jpg', 3000, 4500, true).printer, '', 'a printer that is no longer there is not used');
   for (let i = 0; i < 700; i++) c.rpInfoPut('f' + i + '.jpg', '4x6', 'A'); assert.equal(Object.keys(JSON.parse(store.pb_reprint_info).Event).length, 600); assert.equal(Object.keys(c.rpInfoRecent(120)).length, 120);
   assert(/rpFillOpts\(j\.opts, j\.file/.test(fn('async function pnPoll()')));
+  // what the phone shows about a photo
+  Object.assign(c, { filterKey: 'bw', softSkin: true, filterLabel: (k) => ({ bw: 'Black & white' })[k], activeFrame: () => ({ name: 'Christmas' }), layoutDef: () => ({ name: 'Strip' }), lapQ: {}, lapQueueNames: () => [] });
+  assert.deepEqual(plain(c.rpLiveLook('myframe')), { t: 'Christmas', f: 'Black & white + soft skin' }); c.filterKey = 'none'; c.softSkin = false; assert.deepEqual(plain(c.rpLiveLook('strip')), { t: 'Strip', f: '' });
+  c.rpInfoPut('9_myframe.jpg', '4x6', '', c.rpLiveLook('myframe')); c.rpSession = { n: 9, file: '9_myframe.jpg' };
+  c.rpNotePrinted(9, '4x6', 'HiTi P525', 2); c.rpNotePrinted(9, '4x6', 'HiTi P525', 1); c.rpNotePrinted(8, '2x6', 'Other', 5);
+  t = plain(c.rpInfoGet('9_myframe.jpg')); assert(t.at > 0); delete t.at; assert.deepEqual(t, { s: '4x6', p: 'HiTi P525', t: 'Christmas', f: '', c: 3 }, 'copies add up; another session\'s print does not count');
+  c.helper.printers = ['HiTi P525', 'Epson']; c.lapQueueRefresh = async (n) => { c.asked = plain(n); c.lapQ['HiTi P525'] = { waiting: 2, state: 'printing', error: '', at: Date.now() }; c.lapQ.Epson = { waiting: 0, state: 'offline', error: '', at: Date.now() }; };
+  assert.deepEqual(plain(await c.rpPhonePrinters('Epson')), { ok: true, printers: [{ p: 'Epson', w: 0, e: 'Offline' }, { p: 'HiTi P525', w: 2, e: '' }, { p: 'HiTi Secondary', w: -1, e: 'Not found on the laptop' }] });
+  assert.deepEqual(c.asked, ['Epson', 'HiTi P525'], 'only printers that are there are asked'); c.helper = null; assert.equal((await c.rpPhonePrinters('')).printers[0].w, -1, 'no answer = nothing is claimed');
   ok('a reprint goes to the printer the photo was made for, older photos by their shape, and the operator\'s own choice wins');
 }
 console.log('OK: result keep & reprint printer (' + n + ' groups).');

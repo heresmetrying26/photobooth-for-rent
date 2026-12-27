@@ -862,7 +862,7 @@ function wireIpc() {
   // The booth's own Wi-Fi (Windows' Mobile hotspot, see lib/hotspot.mjs)
   ipcMain.handle('pb4u:hotspot', () => hotspotInfo());
   ipcMain.handle('pb4u:hotspotWake', () => { if (!isOnlineMode()) hotspotWake(); return hotspotInfo(); });   // Option 1: UI signals session start
-  ipcMain.handle('pb4u:hotspotSet', (e, on) => (on ? hotspotStart() : hotspotStop()));
+  ipcMain.handle('pb4u:hotspotSet', (e, on) => (on ? hotspotStart({ ask: true }) : hotspotStop()));
   ipcMain.handle('pb4u:hotspotAuto', (e, on) => hotspotSetAuto(!!on));
   ipcMain.handle('pb4u:hotspotAutoRecycle', (e, on) => hotspotSetAutoRecycle(!!on));
   ipcMain.handle('pb4u:hotspotRecycle', async () => hotspotRecycle({ auto: false }));

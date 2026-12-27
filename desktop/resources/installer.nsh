@@ -17,6 +17,10 @@
   ; Windows calls both networks public, so the rule covers every profile but only those addresses.
   nsExec::Exec 'netsh advfirewall firewall delete rule name="photobooth4u GoPro"'
   nsExec::Exec 'netsh advfirewall firewall add rule name="photobooth4u GoPro" dir=in action=allow program="$INSTDIR\photobooth4u.exe" enable=yes profile=any remoteip=172.20.0.0-172.29.255.255,10.5.5.0/24'
+  ; Windows lets only 8 phones join a laptop's own Wi-Fi. Up to 20 from now on, so 15 guests fit next to the owner's phone and a booth tablet
+  ; (never lowered; the app's own fallback for this is askForMorePhones in lib/hotspot.mjs). Windows reads it when its hotspot service starts,
+  ; so that is restarted once, but not while a hotspot is on the air: some Wi-Fi drivers do not take that well.
+  nsExec::Exec `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { $$k='HKLM:\SYSTEM\CurrentControlSet\Services\icssvc\Settings'; if (-not (Test-Path $$k)) { New-Item -Path $$k -Force | Out-Null }; $$n=[int](Get-ItemProperty -Path $$k -Name WifiMaxPeers -ErrorAction SilentlyContinue).WifiMaxPeers; if ($$n -lt 20) { Set-ItemProperty -Path $$k -Name WifiMaxPeers -Value 20 -Type DWord; Set-ItemProperty -Path $$k -Name PeerlessTimeoutEnabled -Value 0 -Type DWord; if ((Get-Service icssvc).Status -eq 'Running' -and -not (Get-NetIPAddress -IPAddress 192.168.137.1 -ErrorAction SilentlyContinue)) { Restart-Service icssvc } } } catch {}"`
 !macroend
 !macro customUnInstall
   nsExec::Exec 'netsh advfirewall firewall delete rule name="photobooth4u guest photos"'

@@ -4,6 +4,20 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-28 - More details on the phone's Reprints page, 15+ phones on the booth Wi-Fi without a tap (NOT tested on a real laptop hotspot or a real booth)
+
+- **Ask (owner):** more details for a reprint on the phone; the booth Wi-Fi should let 15 customers connect by itself.
+- **Phone, one photo:** template, filter, paper, what the session printed (copies, printer, time), copies already reprinted from a phone, file name, and the printer's state under the Printer choice (Ready / N prints waiting / the error Windows reports). The list shows template and paper; "Sent from this phone today" shows printer or the reason it failed. The Print button stays on the first screen, messages are above it.
+- **Where it comes from:** `pb_reprint_info` keeps `t` template, `f` filter, `c` copies, `at` next to `s` / `p` (`rpLiveLook`, `rpNotePrinted`); 4 events instead of 8, the records are longer. The file name is now fixed before the first `await` in `uploadLayoutForQR`, so a print that ends before the save is counted. Printer state: phone act `printers` (owner PIN) -> `rpPhonePrinters` -> `lapQueueRefresh`. Reprint counts come from `reprint-log.json`, per event folder (`e`, new; older lines are not counted). Prints from the laptop's own Reprint window are not in that count. Photos from before this version show only file and reprints.
+- **A photo that stays open keeps being the same photo** when a new session comes in (`keepSel`). Before (1.1.206 too), the open sheet switched to the newer photo within 10 s and Print sent that one: reproduced in Chrome.
+- **15 phones:** `installer.nsh` / `installer-photoman.nsh` raise `icssvc\Settings\WifiMaxPeers` to 20 at every install or update (they already run as admin), only when it is lower. 20 and not 15: the owner's phone and a booth tablet count too. `icssvc` is restarted once then, but not while 192.168.137.1 is up.
+- **Where the installer did not do it** (Store app, a policy): `askForMorePhones` in `hotspot.mjs`, just before the booth Wi-Fi starts: one Windows "Yes", once each time the app is open, not after two "No"s, not on a card that reports 8 or fewer, never on the app's own restarts (`hotspotStart({ ask: true })` only from app start and the switch). The button in Setup stays.
+- **Cannot be fixed by software:** Wi-Fi cards that take only 8 (Intel AX201 reports 8). The idle clear below, or a pocket router.
+- **Checked:** `makensis -WX` on both installer files; the PowerShell line run in PowerShell 7 with stand-ins (no key, 8, 8 with a hotspot on, 20, 32); `test-hotspot-capacity`, `test-reprint-phone`, `test-result-keep`; the phone page in Chrome at 390 x 750.
+- **Version:** not bumped, no `NOTES` entry yet. Both parts need a desktop release.
+
+---
+
 ## 2026-12-27 - Empty template saved / printed, phone reprints on the wrong printer, no-filter copy skipped, guest QR on the phone, idle phones cleared (NOT tested on a real HiTi, a real laptop hotspot or a real booth)
 
 - **Report (Bongalow, laptop app, two HiTi P525, a new template):** (1) some sessions print and save the new template with white photo boxes, 4R and strips, and there are no solo shots for them; (2) reprints from the phone all go to one printer, so a 4R is cut in two on the "Secondary" (6x4-Split); (3) some photos have no copy without the filter; (4) the guest QR should also be on the phone; (5) offline sharing: some phones cannot connect. Owner: clear idle phones by itself after 2 to 3 minutes.

@@ -4,19 +4,22 @@
       // booth at that moment. Now each session's paper and printer are remembered with its file name, and a reprint uses those. A photo with
       // nothing remembered (made before this version, or on another laptop) is judged by its shape: a narrow strip goes to the strips printer,
       // anything else to the whole-page printer. A 4x6 sheet of two strips looks like a 4R, so for an old one the operator may have to choose.
-      var RP_INFO_KEY = 'pb_reprint_info', RP_INFO_MAX = 600, RP_INFO_EVENTS = 8;
+      // Also kept, only to be read on the phone: the template's name (t), the filter (f, '' = none), and how many copies the session printed and
+      // when (c, at).
+      var RP_INFO_KEY = 'pb_reprint_info', RP_INFO_MAX = 600, RP_INFO_EVENTS = 4;
       var rpSession = null;      // { n: session number, file }: the file of the session on the result screen
       function rpInfoAll() {
         try { var o = JSON.parse(localStorage.getItem(RP_INFO_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
       }
       function rpInfoEvent() { try { return rawFolderKey() || 'default'; } catch (e) { return 'default'; } }
-      function rpInfoPut(file, size, printer) {
+      function rpInfoPut(file, size, printer, more) {
         if (!DESKTOP || !file || !size) return;
         try {
           var all = rpInfoAll(), ev = rpInfoEvent(), m = all[ev] || {}, was = m[file];
-          if (was && was.s === size && was.p === (printer || '')) return;
+          var rec = Object.assign({}, was || {}, { s: size, p: printer || '' }, more || {});
+          if (was && JSON.stringify(was) === JSON.stringify(rec)) return;
           delete all[ev]; delete m[file];      // put back last: the oldest are the first to go
-          m[file] = { s: size, p: printer || '' };
+          m[file] = rec;
           var ks = Object.keys(m); if (ks.length > RP_INFO_MAX) ks.slice(0, ks.length - RP_INFO_MAX).forEach(function (k) { delete m[k]; });
           all[ev] = m;
           var es = Object.keys(all); if (es.length > RP_INFO_EVENTS) es.slice(0, es.length - RP_INFO_EVENTS).forEach(function (k) { delete all[k]; });
@@ -34,8 +37,38 @@
       function rpLiveTarget() {
         try { return (DESKTOP && printSize) ? { s: printSize, p: forcedPrinterName() || printerFor(printSize) || '' } : null; } catch (e) { return null; }
       }
-      function rpNotePrinted(sess, size, printer) {
-        if (rpSession && rpSession.n === sess) rpInfoPut(rpSession.file, size, printer);
+      function rpLiveLook(layoutKey) {
+        var o = {};
+        try {
+          var f = layoutKey === 'myframe' ? activeFrame() : null;
+          o.t = String((f && f.name) || (layoutDef(layoutKey) || {}).name || '').slice(0, 40);
+        } catch (e) { }
+        try {
+          var look = (filterKey && filterKey !== 'none') ? String(filterLabel(filterKey) || '') : '';
+          o.f = (look + (softSkin ? (look ? ' + soft skin' : 'Soft skin') : '')).slice(0, 40);
+        } catch (e) { }
+        return o;
+      }
+      function rpNotePrinted(sess, size, printer, copies) {
+        if (!rpSession || rpSession.n !== sess) return;
+        var was = rpInfoGet(rpSession.file) || {};
+        rpInfoPut(rpSession.file, size, printer, { c: (Number(was.c) || 0) + (Number(copies) || 1), at: Date.now() });
+      }
+      // The phone asks how the printers are doing: { p: name, w: prints waiting (-1 = not known), e: what is wrong }.
+      async function rpPhonePrinters(also) {
+        var have = (helper && helper.ok && Array.isArray(helper.printers)) ? helper.printers : null, names = [];
+        [String(also || '')].concat(Object.keys(printerMap || {}).map(function (k) { return printerMap[k]; }), lapQueueNames()).forEach(function (n) {
+          if (n && names.indexOf(n) < 0 && names.length < 6) names.push(n);
+        });
+        if (!have) return { ok: true, printers: names.map(function (n) { return { p: n, w: -1, e: '' }; }) };
+        try { await lapQueueRefresh(names.filter(function (n) { return have.indexOf(n) >= 0; }), 4000); } catch (e) { }
+        return {
+          ok: true, printers: names.map(function (n) {
+            if (have.indexOf(n) < 0) return { p: n, w: -1, e: 'Not found on the laptop' };
+            var q = lapQ[n], fresh = q && Date.now() - q.at < 30000;
+            return { p: n, w: fresh ? q.waiting : -1, e: fresh ? String(q.error || (q.state === 'offline' ? 'Offline' : '')) : '' };
+          })
+        };
       }
       function rpIsStripShape(w, h) { return !!(w > 0 && h > 0 && Math.min(w, h) / Math.max(w, h) < 0.45); }
       // The whole-page or the strips printer for a paper size, whatever template is open on the booth.

@@ -2356,7 +2356,12 @@ export function setPrintNowConfig(cfg) {
   const target = (t) => (t && typeof t === 'object' && cleanStr(t.s, 40)) ? { s: cleanStr(t.s, 40), p: cleanStr(t.p, 180) } : null;
   const photos = {};
   if (cfg.photos && typeof cfg.photos === 'object') {
-    for (const [k, v] of Object.entries(cfg.photos).slice(-200)) { const t = target(v); if (t && k.length <= 160) photos[k] = t; }
+    for (const [k, v] of Object.entries(cfg.photos).slice(-200)) { const t = target(v); if (!t || k.length > 160) continue;
+      if (typeof v.t === 'string') t.t = cleanStr(v.t, 40);            // template
+      if (typeof v.f === 'string') t.f = cleanStr(v.f, 40);            // filter, '' = none
+      if (Number(v.c) > 0) { t.c = Math.min(999, Math.floor(Number(v.c))); t.at = Math.max(0, Math.floor(Number(v.at) || 0)); }      // copies the session printed, and when
+      photos[k] = t;
+    }
   }
   const au = cfg.auto && typeof cfg.auto === 'object' ? cfg.auto : {};
   printNowConfig = {

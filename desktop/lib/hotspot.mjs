@@ -16,6 +16,8 @@ const IS_MAC = platform() === 'darwin';
 const PS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass'];
 export const HOTSPOT_IP = '192.168.137.1';   // where Windows puts the laptop on its hotspot
 export const TARGET_MAX_CLIENTS = 20;        // Windows WifiMaxPeers target (default OS cap is 8)
+export const MIN_GUEST_PHONES = 15;          // the laptop must let at least this many phones join, without the operator doing anything
+const MORE_PHONES_TRIES = 2;                 // "No"s before the app stops asking for that by itself (the button stays)
 export const RECYCLE_COOLDOWN_MS = 180_000;  // never auto-clear more than once per 3 minutes (protects Wi-Fi drivers)
 export const RECYCLE_MAX_PER_HOUR = 10;      // hard hourly circuit breaker so flaky drivers are never hammered
 export const RECYCLE_IDLE_FULL_MS = 30_000;  // wait 30 s after last guest HTTP activity before clearing at cap
@@ -703,7 +705,7 @@ export function initHotspot({ get, save, logger, dir, onChange, skipAuto, isOffl
         st.error = crashMessage(c.crashes);
       } else if (c.auto && !skipAuto) {
         // Option 1: start once at launch, then stay idle until a photo session wakes it.
-        hotspotStart().catch(() => {});
+        hotspotStart({ ask: true }).catch(() => {});
       }
       ping();
     }).catch(() => {});
@@ -787,7 +789,8 @@ function explain(error) {
   return { needsSetup: false, text: 'Couldn’t start the hotspot (' + e.slice(0, 120) + '). Use a pocket Wi-Fi router or a phone hotspot instead.' };
 }
 
-export async function hotspotStart() {
+// ask: a person opened the app or switched the Wi-Fi on, so Windows may ask for a "Yes" (see askForMorePhones). Never on the app's own restarts.
+export async function hotspotStart({ ask = false } = {}) {
   if (!IS_WIN && !IS_MAC) return hotspotInfo();
   if (st.busy) return hotspotInfo();
   const c = cfgStore.get();
@@ -840,6 +843,7 @@ export async function hotspotStart() {
     // The firewall first, so guests' phones can really open their photos: nothing happens when it is fine,
     // one "Yes" the first time. A "No" never stops the booth Wi-Fi from starting; the page says what is missing.
     await ensureFirewall({ reason: 'booth-wifi' }).catch(() => { });
+    if (ask) await askForMorePhones().catch(() => { });
     markStart();
     const preferOffline = !!(typeof offlineCheck === 'function' && offlineCheck());
     const r = await tether('start', c.ssid, c.pass, 70000, preferOffline);
@@ -1127,6 +1131,60 @@ export async function hotspotRecycle({ auto = false } = {}) {
   return { ok: false, error: 'Could not clear idle phones.', info: hotspotInfo() };
 }
 
+// Runs BOOST_LIMIT_PS with admin rights (one Windows "Yes"). { res: its answer or null, err }.
+async function raiseLimitElevated(maxVal) {
+  const dir = mkdtempSync(join(tmpdir(), 'pb4u-boost-'));
+  try {
+    const outFile = join(dir, 'boost.json');
+    const q = (s) => String(s).replace(/'/g, "''");
+    const script = BOOST_LIMIT_PS
+      .replace('@OUT@', () => q(outFile))
+      .replace('@MAX@', () => String(maxVal));
+    const enc = Buffer.from(script, 'utf16le').toString('base64');
+    const cmd = "Start-Process -FilePath powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','" + enc + "'";
+    const r = await runPs([...PS, '-Command', cmd], 90000);
+    let res = null;
+    try { res = JSON.parse(readFileSync(outFile, 'utf8').replace(/^\uFEFF/, '')); } catch { /* not written */ }
+    return { res, err: r.err || '' };
+  } finally { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } }
+}
+function noteLimitRaised(res, maxVal) {
+  st.regMaxClients = Number(res.wifiMaxPeers) || maxVal;
+  hwCache = null;   // refresh cached regMaxClients on next probe
+}
+
+// The installer already lets 20 phones join. This is for a laptop where that did not happen (the Microsoft Store app, a policy that undid it):
+// asked just before the booth Wi-Fi starts, once each time the app is opened, and no more after two "No"s. Never when the Wi-Fi card
+// itself takes no more than 8: raising the Windows number changes nothing there.
+export function mayAskForMorePhones({ reg = 0, hw = 0, tries = 0, asked = false } = {}) {
+  if (asked || (Number(tries) || 0) >= MORE_PHONES_TRIES) return false;
+  if ((Number(reg) || 8) >= MIN_GUEST_PHONES) return false;
+  return !(Number(hw) > 0 && Number(hw) <= 8);
+}
+let morePhonesAsked = false;
+async function askForMorePhones() {
+  if (!IS_WIN || hotspotUp()) return;
+  const c = cfgStore.get();
+  const reg = await readRegWifiMaxPeers();
+  if (reg > 0) st.regMaxClients = reg;
+  if (!mayAskForMorePhones({ reg, hw: st.hwMaxClients, tries: c.moreTries, asked: morePhonesAsked })) return;
+  morePhonesAsked = true;
+  const fwBefore = st.fw;
+  setFw('fixing', 'Letting up to ' + TARGET_MAX_CLIENTS + ' phones join the booth Wi-Fi\u2026 click Yes if Windows asks.', '');
+  try {
+    const { res, err } = await raiseLimitElevated(TARGET_MAX_CLIENTS);
+    if (res && res.ok) {
+      noteLimitRaised(res, TARGET_MAX_CLIENTS);
+      c.moreTries = 0;
+      log('let up to ' + st.regMaxClients + ' phones join (was ' + (reg || 8) + ')');
+    } else {
+      c.moreTries = (c.moreTries || 0) + 1;
+      log('could not let more than ' + (reg || 8) + ' phones join: ' + String((res && res.error) || err || 'no answer').trim().slice(0, 120));
+    }
+    cfgStore.save();
+  } finally { st.fw = fwBefore; ping(); }
+}
+
 // One-time elevated Windows boost: raises icssvc\Settings\WifiMaxPeers from 8 to 20 and restarts icssvc (no reboot needed).
 export async function hotspotRaiseLimit(target = TARGET_MAX_CLIENTS) {
   if (!IS_WIN) return { ok: false, error: 'Raising the 8-phone limit is only needed on Windows.', info: hotspotInfo() };
@@ -1138,7 +1196,6 @@ export async function hotspotRaiseLimit(target = TARGET_MAX_CLIENTS) {
   st.busy = true;
   st.error = '';
   ping();
-  let dir = '';
   let boosted = false;
   let boostErr = '';
   try {
@@ -1149,25 +1206,15 @@ export async function hotspotRaiseLimit(target = TARGET_MAX_CLIENTS) {
         await new Promise((r) => setTimeout(r, 1500));
       } catch { /* proceed */ }
     }
-    dir = mkdtempSync(join(tmpdir(), 'pb4u-boost-'));
-    const outFile = join(dir, 'boost.json');
-    const q = (s) => String(s).replace(/'/g, "''");
-    const script = BOOST_LIMIT_PS
-      .replace('@OUT@', () => q(outFile))
-      .replace('@MAX@', () => String(maxVal));
-    const enc = Buffer.from(script, 'utf16le').toString('base64');
-    const cmd = "Start-Process -FilePath powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','" + enc + "'";
-    const r = await runPs([...PS, '-Command', cmd], 90000);
-    let res = null;
-    try { res = JSON.parse(readFileSync(outFile, 'utf8').replace(/^\uFEFF/, '')); } catch { /* not written */ }
+    const r = await raiseLimitElevated(maxVal);
+    const res = r.res;
     if (!res) {
       const declined = /canceled by the user|cancelled/i.test(r.err || '');
       boostErr = declined ? 'Cancelled. Click Allow up to 20 phones again and choose Yes when Windows asks.' : 'Could not update Windows hotspot limit (' + String(r.err || 'no answer').trim().slice(0, 120) + ').';
     } else if (!res.ok) {
       boostErr = 'Could not update Windows hotspot limit: ' + String(res.error || '').slice(0, 140);
     } else {
-      st.regMaxClients = Number(res.wifiMaxPeers) || maxVal;
-      hwCache = null;   // refresh cached regMaxClients on next probe
+      noteLimitRaised(res, maxVal);
       boosted = true;
       log('raised Windows WifiMaxPeers to ' + st.regMaxClients + ' (serviceRestarted=' + !!res.serviceRestarted + ')');
     }
@@ -1175,7 +1222,6 @@ export async function hotspotRaiseLimit(target = TARGET_MAX_CLIENTS) {
     boostErr = 'Could not update Windows hotspot limit: ' + String(e && e.message || e).slice(0, 140);
   } finally {
     st.busy = false;
-    if (dir) { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } }
     ping();
   }
   if (!boosted) return { ok: false, error: boostErr || 'Could not raise phone limit.', info: hotspotInfo() };

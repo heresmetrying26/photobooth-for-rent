@@ -35296,7 +35296,7 @@
                 <li><b>&ldquo;No internet connection&rdquo; prompt:</b> Tap <b>Stay connected</b> / <b>Keep trying Wi-Fi</b> &mdash; the phone is talking directly to the booth, so no internet is needed.</li>
                 <li><b>Mobile data taking over:</b> Turn <b>Mobile Data OFF</b> briefly (or <b>Airplane Mode ON &rarr; Wi-Fi ON</b>) so the phone opens the booth&rsquo;s local QR instead of cellular data.</li>
                 <li><b>Windows Firewall / Antivirus blocking phones:</b> The laptop app sets up Windows Firewall by itself the first time it opens after an install or update, and again each time you turn the booth Wi-Fi on. Choose <b>Yes</b> if Windows asks. If you run a 3rd-party antivirus (McAfee, Avast, ESET, Norton, Kaspersky), temporarily pause its firewall or allow <b>photobooth4u</b> / port <b>47777</b>.</li>
-                <li><b>Big crowds (8&ndash;20 phones) / weak venue Wi-Fi:</b> Click <b>Allow up to 20 phones</b> once to raise Windows&rsquo; 8-phone limit, keep <b>Auto-clear idle phones</b> ON so guests who finished downloading free up slots (when no phone has opened a photo for about 3 minutes, the booth Wi-Fi restarts for about 3 seconds), and disconnect from weak venue Wi-Fi (or use a pocket router for 20+ phones all at once).</li>
+                <li><b>Big crowds (8&ndash;20 phones) / weak venue Wi-Fi:</b> Installing or updating the laptop app already raises Windows&rsquo; limit from 8 to 20 phones (if <b>Allow up to 20 phones</b> still shows here, tap it once and choose Yes). Some laptop Wi-Fi cards take only 8 at a time: that number shows here while the booth Wi-Fi is on. Keep <b>Auto-clear idle phones</b> ON so guests who finished downloading free up slots (when no phone has opened a photo for about 3 minutes, the booth Wi-Fi restarts for about 3 seconds), and disconnect from weak venue Wi-Fi (or use a pocket router for 20+ phones all at once).</li>
               </ul>
               <p class="tb-g-foot"><a href="https://photobooth4u.netlify.app/how-to-offline-qr/" target="_blank" rel="noopener">Open full visual Offline QR &amp; Booth Wi-Fi guide ↗</a></p>
             </div>
@@ -46830,7 +46830,13 @@
         // Everything below happens after the first await, when the guest may have tapped Done: the template and the number are this guest's.
         const myFrame = (layoutKey === 'myframe' && typeof activeFrame === 'function') ? activeFrame() : null;
         const mySession = sessionNumber || 1;
-        const myTarget = (!isPhotoman && typeof rpLiveTarget === 'function') ? rpLiveTarget() : null;      // paper + printer, for a later reprint
+        // e.g. "1_strip.jpg" / "2_grid.jpg" so files sort cleanly in the folder: only the chosen format is ever saved.
+        // Bonus sessions: "BONUS_1_strip.jpg", so they stand apart from event-day files. Multi-device codes: "3_strip_cam2.jpg".
+        const safeKey = String(layoutKey || 'photo').replace(/[^A-Za-z0-9_-]+/g, '_');
+        const filename = filePrefix() + mySession + '_' + safeKey + deviceTag() + '.jpg';
+        // Paper, printer, template and filter, for a later reprint. Before the first await: the print can be done before the file is saved.
+        const myTarget = (!isPhotoman && typeof rpLiveTarget === 'function') ? rpLiveTarget() : null;
+        if (myTarget) { rpSession = { n: mySession, file: filename }; rpInfoPut(filename, myTarget.s, myTarget.p, rpLiveLook(layoutKey)); }
         const redrawSrc = () => { receiptDigitalColour = colourCopy; try { renderCompositeToCanvas(layoutKey, srcCanvas); } finally { receiptDigitalColour = false; } };
         if (pbEnsurePhotos(layoutKey, srcCanvas, redrawSrc, 'save') === 'all') {
           if (srcCanvas !== previewCanvas) pbReleaseCanvas(srcCanvas);
@@ -46887,14 +46893,6 @@
           _finishFlatBusy();
         }
         const label = layoutDef(layoutKey).name + ' Layout';
-        // e.g. "1_strip.jpg" / "2_grid.jpg" so files sort cleanly in the folder —
-        // only the chosen format is ever uploaded, so the folder only ever
-        // fills up with that one kind of file.
-        // Bonus sessions: "BONUS_1_strip.jpg", so they stand apart from event-day files.
-        // Multi-device codes: "3_strip_cam2.jpg".
-        const safeKey = String(layoutKey || 'photo').replace(/[^A-Za-z0-9_-]+/g, '_');
-        const filename = filePrefix() + mySession + '_' + safeKey + deviceTag() + '.jpg';
-        if (myTarget) { rpSession = { n: mySession, file: filename }; rpInfoPut(filename, myTarget.s, myTarget.p); }
         const dest = { folderKey: rawFolderKey(), subfolder: driveSubfolder(), photoman: isPhotoman };
         if (backupDir && backupOk && (plainResult || (isPhotoman && !deskResultActive))) {
           try { await saveToBackupFolder(blob, filename, { photoman: isPhotoman }); } catch (e) { }
@@ -76774,7 +76772,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (!sent && (LAPTOP_PRINT || lanStationActive())) return notSent();
             if (sent) {
               printSucceeded = true;
-              if (DESKTOP && pname && !window._deskActiveCtx && !flipbookResult && !plainResult) rpNotePrinted(printedSession, printedSize, pname);
+              if (DESKTOP && pname && !window._deskActiveCtx && !flipbookResult && !plainResult) rpNotePrinted(printedSession, printedSize, pname, n);
               showToast(lastHelperPrintQueued
                 ? ('Queued on Laptop Print Station for review (' + (pname || 'choose printer on laptop') + ' \u00b7 ' + label + ').')
                 : ((auto === true ? 'Auto-printing on ' : 'Printing on ') + allPrintersLabel + ' (' + label + ').'));
@@ -113015,6 +113013,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               }
             } else if (p.do === 'qr') {
               out = await rpPhoneQrAnswer(String(p.name || ''));
+            } else if (p.do === 'printers') {
+              out = await rpPhonePrinters(p.printer);
             } else if (p.do === 'confirm') {
               var g = payPhoneWaiting();
               if (!g || g.id !== String(p.id || '')) out = { ok: false, error: 'That payment is no longer waiting (the guest may have cancelled).' };

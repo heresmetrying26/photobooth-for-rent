@@ -39,6 +39,7 @@ mod.setPayPhoneHandler(async (p) => {
   if (p.do === 'unlock') return p.pin === '4321' ? { ok: true, role: 'owner' } : p.pin === '1111' ? { ok: true } : { ok: false, error: 'Wrong PIN. Try again.' };
   asked.push(p);
   if (p.do === 'qr') return p.name === '0003_strip.jpg' ? { ok: true, url: 'http://192.168.137.1:47777/o/abcDEF1234567890', session: 3, wifi: 'Booth <b>Wi-Fi' } : { ok: false, error: 'No link for this photo yet.' };
+  if (p.do === 'printers') return { ok: true, printers: [{ p: 'HiTi P525', w: 2, e: '' }, { p: 'HiTi Secondary', w: 0, e: 'Out of <b>paper' }, { p: 'Epson', w: 'x', e: '' }] };
   return { ok: false };
 });
 const send = (res, status, type, body) => { res.writeHead(status, { 'content-type': type }); res.end(body); };
@@ -146,6 +147,20 @@ try {
   }
   assert.equal(queued.length, before, 'nothing is printed for a printer or paper that is not there');
 
+  // more about each photo: what the booth page kept, how often it went out from a phone, and how the printers are doing
+  boothCfg.photos['0003_strip.jpg'] = { s: '4x6', p: 'HiTi Secondary', t: 'Christmas', f: 'Soft skin', c: 2, at: 5000 };
+  j = await (await get(P + '/reprints', oKey)).json();
+  assert.deepEqual(j.items[0].to, { s: '4x6', p: 'HiTi Secondary', t: 'Christmas', f: 'Soft skin', c: 2, at: 5000 });
+  assert.equal(j.items[0].re, undefined, 'its only reprint failed'); assert.equal(j.items[1].re.c, 4, '2 copies + 1 + 1'); assert(Date.now() - j.items[1].re.at < 60000);
+  assert.equal(j.log.at(-1).m, 'Printing ✓', 'the booth\'s answer stays in the list'); assert(j.log.every((e) => e.e === undefined), 'the folder id is not sent to phones');
+  await post(P + '/act', { do: 'reprint', name: '0003_strip.jpg' }, oKey); jobs.get('job' + queued.length).state = 'fail'; jobs.get('job' + queued.length).msg = 'Out of paper';
+  j = await (await get(P + '/reprints', oKey)).json();
+  assert.deepEqual([j.log[0].t, j.log[0].st, j.log[0].m], ['Christmas', 'fail', 'Out of paper']);
+  assert.equal((await post(P + '/act', { do: 'printers' }, cKey)).status, 403);
+  j = await (await post(P + '/act', { do: 'printers', printer: 'helper:HiTi P525' }, oKey)).json();
+  assert.deepEqual(j.printers, [{ p: 'HiTi P525', w: 2, e: '' }, { p: 'HiTi Secondary', w: 0, e: 'Out of bpaper' }, { p: 'Epson', w: -1, e: '' }]);
+  assert.equal(asked.at(-1).printer, 'HiTi P525');
+
   // the guest's QR: owner only, the link comes from the booth page
   assert.equal((await post(P + '/act', { do: 'qr', name: '0003_strip.jpg' })).status, 401);
   assert.equal((await post(P + '/act', { do: 'qr', name: '0003_strip.jpg' }, cKey)).status, 403);
@@ -168,7 +183,7 @@ try {
   const mod2 = await import('../lib/pay-phone.mjs?rp2');
   mod2.initPayPhone(dir);
   assert.equal(mod2.payPhoneInfo('http://lan:1').owners, 1);
-  assert.equal(mod2.reprintLog().length, 4);
+  assert.equal(mod2.reprintLog().length, 5);
   mod.payPhoneForget();
   assert.equal((await get(P + '/reprints', oKey)).status, 401);
 

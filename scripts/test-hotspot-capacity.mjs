@@ -360,6 +360,26 @@ await check('Embedded Windows PowerShell scripts parse cleanly and avoid heavy W
   }
 });
 
+await check('15 phones without a tap: the installer raises the Windows limit to 20, the app asks only where that did not happen', async () => {
+  assert.ok(hotspot.TARGET_MAX_CLIENTS >= hotspot.MIN_GUEST_PHONES && hotspot.MIN_GUEST_PHONES === 15);
+  for (const f of ['installer.nsh', 'installer-photoman.nsh']) {
+    const nsh = readFileSync(join(ROOT, 'desktop', 'resources', f), 'utf8');
+    const lines = nsh.slice(nsh.indexOf('!macro customInstall'), nsh.indexOf('!macroend')).split(/\r?\n/).filter((l) => l.includes('nsExec') && l.includes('WifiMaxPeers'));
+    assert.equal(lines.length, 1, f + ' raises the limit once, at install');
+    const cmd = lines[0].trim();
+    assert.match(cmd, /if \(\$\$n -lt 20\) \{ Set-ItemProperty -Path \$\$k -Name WifiMaxPeers -Value 20 -Type DWord/, 'only raised, never lowered');
+    assert.match(cmd, /-not \(Get-NetIPAddress -IPAddress 192\.168\.137\.1[^)]*\)\) \{ Restart-Service icssvc \}/, 'the hotspot service is not restarted while a hotspot is on');
+    assert.doesNotMatch(cmd, /(^|[^$])\$[A-Za-z_]/, 'every $ is doubled for NSIS'); assert.ok(cmd.length < 1000, 'fits in one NSIS string');
+  }
+  const may = hotspot.mayAskForMorePhones;
+  assert.equal(may({ reg: 20 }), false, 'the installer did it: no question'); assert.equal(may({ reg: 15 }), false);
+  assert.equal(may({ reg: 0 }), true, 'nothing set = the Windows limit of 8'); assert.equal(may({ reg: 8, hw: 32 }), true);
+  assert.equal(may({ reg: 8, hw: 8 }), false, 'a Wi-Fi card that takes only 8: Windows is not the limit');
+  assert.equal(may({ reg: 8, asked: true }), false, 'once each time the app is open'); assert.equal(may({ reg: 8, tries: 1 }), true); assert.equal(may({ reg: 8, tries: 2 }), false, 'two No answers: never by itself again');
+  assert.match(mainSrc, /hotspotStart\(\{ ask: true \}\)/);
+  assert.equal(hotspotSrc.match(/hotspotStart\(\{ ask: true \}\)/g).length, 1, 'only when the app opens; the app\'s own restarts never ask');
+});
+
 await check('Firewall repair result formatter handles block rules, Public/Private block-all profiles, and 3rd-party firewalls', async () => {
   const clean = hotspot.formatFirewallFixResult({ removedBlocks: 0, unblockedProfiles: [], stillBlockedProfiles: [], thirdPartyFirewalls: [] });
   assert.equal(clean.ok, true);

@@ -8212,6 +8212,43 @@
       flex-wrap: wrap;
     }
 
+    /* Video guestbook only (a special activation, set per code in Admin). gbOnlyApply() in ui/guestbook-only.js puts body.gb-only on.
+       Everything that belongs to photos is out of the way; the elements stay, so other code can still fill them. */
+    body.gb-only .gbo-hide,
+    body.gb-only #btSwitch,
+    body.gb-only #startPrevBtn,
+    body.gb-only #previewSection,
+    body.gb-only #previewFab,
+    body.gb-only #step4 > .step-nav .back-btn,
+    body.gb-only #welcomeSampleCardRow,
+    body.gb-only #welcomeFloatSampleWrap,
+    body.gb-only #welcomeShortcutsRow,
+    body.gb-only #welHideExtraBtnsBar,
+    body.gb-only #welcomeConsentRow,
+    body.gb-only #welcomeConsentChip,
+    body.gb-only #sessLogRow,
+    body.gb-only #printFab,
+    body.gb-only #pstatFab,
+    body.gb-only #printQuickBtn,
+    body.gb-only #reqFab,
+    body.gb-only #studioFab,
+    body.gb-only #roveBridgeFab,
+    body.gb-only #printStationFab,
+    body.gb-only #menuPrintStation,
+    body.gb-only [data-setup-tool="reqFab"],
+    body.gb-only [data-setup-tool="studioFab"],
+    body.gb-only [data-setup-tool="roveBridgeFab"] {
+      display: none !important;
+    }
+    /* No photo preview beside Setup, so on a wide screen the one column sits in the middle. */
+    @media (min-width: 900px) {
+      body.gb-only:not(.setup-welcome-pv):not(.setup-after-pv) .setup-shell { grid-template-columns: minmax(0, 760px); }
+    }
+    /* Locked booth: guests have no Close button. The small lock stays in reach above the guestbook, so the owner can still get out with the PIN. */
+    body.gb-only.booth-locked #vgClose { visibility: hidden; }
+    body.gb-only.booth-locked #vgOverlay .qs-top { padding-right: 52px; }
+    body.gb-only.booth-locked #lockIcon { z-index: 9720; }
+    body.gb-only #pinModal { z-index: 9730; }
     /* Video guestbook: guests record a short message */
     .vg-ov {
       z-index: 9710;
@@ -35587,9 +35624,9 @@ If you want to offset all timestamps of a track such that the first one is zero,
               </div>
               <p class="panel-hint" style="margin:6px 0 0;">Messages appear in your online gallery under
                 <b>Guestbook</b>.</p>
-              <label class="switch-row" style="margin-top:8px;"><span>Show shortcut on Welcome screen</span><input
+              <label class="switch-row gbo-hide" style="margin-top:8px;"><span>Show shortcut on Welcome screen</span><input
                   type="checkbox" id="gbWelcomeShortcutToggle"></label>
-              <p class="panel-hint" style="margin:3px 0 0;">Adds a direct Video Message button next to Start on the
+              <p class="panel-hint gbo-hide" style="margin:3px 0 0;">Adds a direct Video Message button next to Start on the
                 welcome screen (synced with Step 7 · Welcome).</p>
             </div>
           </div>
@@ -37873,12 +37910,12 @@ If you want to offset all timestamps of a track such that the first one is zero,
                   <span>Extra shortcut buttons (e.g. Video / 360) are still showing over your poster.</span>
                   <button type="button" id="welHideExtraBtnsBtn">Hide all buttons</button>
                 </div>
-                <label class="switch-row" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--line);">
+                <label class="switch-row gbo-hide" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--line);">
                   <span>Show last session thumbnail in bottom-left corner</span>
                   <input type="checkbox" id="welcomeLastThumbToggle">
                 </label>
-                <p class="panel-hint" style="margin:3px 0 0; font-size:11.5px;">Tap the corner thumbnail on the Welcome screen to open the gallery and reprint past sessions.</p>
-                <label class="switch-row" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--line);">
+                <p class="panel-hint gbo-hide" style="margin:3px 0 0; font-size:11.5px;">Tap the corner thumbnail on the Welcome screen to open the gallery and reprint past sessions.</p>
+                <label class="switch-row gbo-hide" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--line);">
                   <span>Ask guests: OK to post my photos on social media?</span>
                   <input type="checkbox" id="welcomeConsentToggle">
                 </label>
@@ -37886,11 +37923,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
                   <input type="text" class="label-input" id="welcomeConsentText" maxlength="60" placeholder="OK to post my photos on social media">
                   <p class="panel-hint" style="margin:4px 0 0; font-size:11.5px;">Shows a small tick button on the Welcome screen. Guests who tick it get <b>_OK-TO-POST</b> added to every file name of that session. Everyone else gets <b>_PRIVATE</b>. Search your Drive or laptop folder for those words to sort photos. Guests who just tap to start count as private.</p>
                 </div>
-                <label class="switch-row" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--line);">
+                <label class="switch-row gbo-hide" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--line);">
                   <span>Ask guests for a 1–5 rating on the photo-ready screen</span>
                   <input type="checkbox" id="resultRatingToggle">
                 </label>
-                <p class="panel-hint" style="margin:3px 0 0; font-size:11.5px;">One tap, optional: guests can ignore it and press Done as usual.</p>
+                <p class="panel-hint gbo-hide" style="margin:3px 0 0; font-size:11.5px;">One tap, optional: guests can ignore it and press Done as usual.</p>
                 <div id="sessLogRow" style="margin-top:8px;">
                   <p class="panel-hint" id="sessLogSummary" style="margin:0 0 6px; font-size:12px;"></p>
                   <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -86616,7 +86653,7 @@ function gbPicCss(p) {
                 applyGuestCta(!!camPrePromptOn, (camPrePromptText || '').trim() || 'Tap anywhere to start', 'bottom');
               } else if (!posterCardG) {
                 const hfModeG = typeof fx !== 'undefined' ? fx.hands : 'off';
-                applyGuestCta(!!welcomeBtnOn, welcomeMsg || (hfModeG === 'wave' ? 'Wave to start' : hfModeG === 'smile' ? 'Smile to start' : 'Tap to start'), welcomeBtnPos);
+                applyGuestCta(!!welcomeBtnOn, welcomeMsg || gbOnlyCta() || (hfModeG === 'wave' ? 'Wave to start' : hfModeG === 'smile' ? 'Smile to start' : 'Tap to start'), welcomeBtnPos);
               }
             } else if (preActive && curSlide) {
               try { if (typeof applyCamWinGuest === 'function') applyCamWinGuest(G, false); } catch (e) { }
@@ -89107,6 +89144,7 @@ function renderTabletBridgeSetup(info) {
       var VINTAGE_KEYS = ['film', 'faded', 'retro', 'instant', 'noir'];
       // Extras every package includes (admin can switch one off per client); spin360 is opt-in (off by default unless Admin turns it on).
       function extraOn(name) {
+        if (gbOnly()) { if (name === 'video') return true; if (name === 'roving' || name === 'spin360') return false; }      // ui/guestbook-only.js
         if (name === 'spin360') return !!(window.__PB && window.__PB.extras && window.__PB.extras.spin360 === true);
         return !(window.__PB && window.__PB.extras && window.__PB.extras[name] === false);
       }
@@ -108282,14 +108320,19 @@ async function gbAudioChain(raw, p, wantMeter) {
       vgEl('vgLookBtn').addEventListener('click', function () { if (vg.state !== 'idle') return; vg.lookOpen = !vg.lookOpen; vgLooksUi(); });
       vgEl('vgFlip').addEventListener('click', vgFlip);
 
-      vgEl('vgFab').addEventListener('click', openVg);
+      vgEl('vgFab').addEventListener('click', function () { if (gbOnly()) gbOnlyStart(); else openVg(); });
       vgEl('vgClose').addEventListener('click', closeVg);
       vgEl('vgMain').addEventListener('click', vgMainClick);
       vgEl('vgSecond').addEventListener('click', vgRetake);
       vgEl('vgQNext').addEventListener('click', function () { if (vg.state === 'idle') { vg.qi++; vgQUi(); } });
 
       // ---- Video guestbook words and length, in Setup -> Extras ----
-      function gbChanged() { gbPrefs = cleanGbPrefs(gbPrefs); try { vgRefresh(); } catch (e) { } if (typeof scheduleSetupSave === 'function') scheduleSetupSave(); }
+      function gbChanged() {
+        gbPrefs = cleanGbPrefs(gbPrefs);
+        try { vgRefresh(); } catch (e) { }
+        if (gbOnly()) scheduleWelcomeRender();      // the event name and the QR choice are on the Welcome screen too
+        if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+      }
       // ---- Picture, sound and exposure: Setup > Camera > Settings > Video guestbook. "Record a test video" moves the same controls beside the picture ----
       var GB_PIC_IDS = { bright: 'gbPicBright', contrast: 'gbPicContrast', color: 'gbPicColor', warm: 'gbPicWarm', sharp: 'gbPicSharp' };
       function gbSlider(id, v, txt) { var e = vgEl(id); if (document.activeElement !== e || Number(e.value) !== v) e.value = String(v); e.parentNode.querySelector('output').textContent = txt; }
@@ -108379,6 +108422,109 @@ async function gbAudioChain(raw, p, wantMeter) {
       [['gbEvent', 'event'], ['gbTitle', 'title'], ['gbThanks', 'thanks']].forEach(function (k) {
         vgEl(k[0]).addEventListener('input', function () { gbPrefs[k[1]] = this.value.replace(/[<>]/g, ''); gbChanged(); });
       });
+// ---- Video guestbook only: a special activation, set per code in Admin ("Make video guestbook only") ----
+// The booth is a video guestbook and nothing else. Every way to start a photo session (the Welcome screen, Start, the keyboard, a
+// clicker, a guest screen) ends in beginGuestFlow, and there it opens the guestbook instead. Setup keeps Camera, Guestbook, Share
+// and Session. The client's designs and photo settings are not touched, so they are all back when Admin turns it off.
+//
+// Pasted into the middle of the booth script: top-level names are var or function only (see CLAUDE.md, "Editing the booth page").
+var gboLic = '', gboLicOn = false;
+
+// The website and the laptop app say so in window.__PB. The Android and iPad apps pass on the signed licence, which has it too (so
+// an iPad that only gets the new booth page, and not a new app, still follows it).
+function gbOnly() {
+  var pb = window.__PB;
+  if (!pb) return false;
+  if (typeof pb.guestbookOnly === 'boolean') return pb.guestbookOnly;
+  var lic = (pb.appAuth && pb.appAuth.licence) || '';
+  if (!lic) return false;
+  if (lic !== gboLic) { gboLic = lic; gboLicOn = gboInLicence(lic); }
+  return gboLicOn === true;
+}
+function gboInLicence(lic) {
+  try {
+    var b = String(lic).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    while (b.length % 4) b += '=';
+    var p = JSON.parse(atob(b));
+    return !!(p && p.feat && p.feat.guestbookOnly === true);
+  } catch (e) { return false; }
+}
+
+// ---- Words on the Welcome screen when the client typed none of their own ----
+function gbOnlyCta() { return gbOnly() ? 'Tap to leave a video message' : ''; }
+function gbOnlySteps() { return ['Tap the screen', 'Record your message', gbPrefs.qr === false ? 'Tap Save when you are happy' : 'Scan the QR to keep it']; }
+// "Photobooth" is the booth's own stand-in title, not something the client typed.
+function gbOnlyTitle(t) { return gbOnly() && (!t || t === 'Photobooth') ? gbPrefs.event || 'Our Video Guestbook' : t; }
+function gbOnlyTileCap(t) { return gbOnly() && t === 'TAP TO TAKE PHOTOS' ? 'TAP TO LEAVE A MESSAGE' : t; }
+
+// ---- Opening it, and putting the screen back for the next guest ----
+var gboOpening = false, gboTimer = null, gboWatch = { st: '', at: 0 };
+var GBO_IDLE_S = 60, GBO_QR_S = 45, GBO_THANKS_S = 8;
+async function gbOnlyStart() {
+  if (gboOpening || vgIsOpen()) return;          // a clicker or a second tap while it opens, or is open: nothing more to do
+  if (!rawFolderKey()) {
+    showToast('Type a folder name in Setup → Share first.', 4000);
+    switchTab('setup'); goStep(6); showDriveFolderError('Type a folder name first.');
+    return;
+  }
+  gboOpening = true;
+  try { await camOpeningNote(openVg()); }
+  catch (e) { console.error('Video guestbook only: could not open', e); }
+  finally { gboOpening = false; }
+  if (!vgIsOpen()) return;                       // openVg has said why (no camera, nowhere to save)
+  gboWatch = { st: '', at: Date.now() };
+  clearInterval(gboTimer); gboTimer = setInterval(gboTick, 1000);
+}
+// Nobody is there to tap Close, so the screen goes back to Welcome by itself. A touch starts the wait again. A recorded message that a
+// guest walked away from is saved, never thrown away. "Could not save it" stays on screen: the message is still there to be saved.
+function gboTick() {
+  if (!vgIsOpen() || !gbOnly()) { clearInterval(gboTimer); gboTimer = null; return; }
+  if (vg.tune) return;                           // the owner is adjusting the picture
+  if (vg.state !== gboWatch.st) { gboWatch.st = vg.state; gboWatch.at = Date.now(); return; }
+  var s = (Date.now() - gboWatch.at) / 1000;
+  if (vg.state === 'idle') { if (!vg.busy && s >= GBO_IDLE_S) closeVg(); }
+  else if (vg.state === 'done') { if (s >= (vgEl('vgQr').hidden ? GBO_THANKS_S : GBO_QR_S)) { vg.qi++; closeVg(); } }      // the next guest gets the next question
+  else if (vg.state === 'review') { if (s >= Math.max(GBO_IDLE_S, vgMaxS() * 2)) vgSave(); }
+  else if (vg.state === 'dslr-fallback') { if (s >= GBO_IDLE_S * 2) closeVg(); }
+}
+vgOverlay.addEventListener('pointerdown', function () { gboWatch.at = Date.now(); }, true);
+
+// ---- Setup: Camera, Guestbook, Share, Session ----
+var GBO_STEPS = [4, 5, 6, 7], gboOn = null;
+function gbOnlyStep(n) { return gbOnly() && GBO_STEPS.indexOf(n) < 0 ? 5 : n; }
+function gboWords(sel, on, html) {
+  var el = document.querySelector(sel); if (!el) return;
+  if (on) { if (el.dataset.gboWas == null) el.dataset.gboWas = el.innerHTML; el.innerHTML = html; }
+  else if (el.dataset.gboWas != null) { el.innerHTML = el.dataset.gboWas; delete el.dataset.gboWas; }
+}
+function gbOnlyApply() {
+  var on = gbOnly();
+  if (on === gboOn) return;
+  if (state === 'capturing') { setTimeout(gbOnlyApply, 5000); return; }      // switched in Admin during a session: let that guest finish
+  var first = gboOn === null;
+  gboOn = on;
+  document.body.classList.toggle('gb-only', on);
+  if (first && !on) return;                                                  // a normal booth: nothing to change
+  var n = 0;
+  stepTabs.forEach(function (t) {
+    var show = !on || GBO_STEPS.indexOf(Number(t.dataset.step)) >= 0, sn = t.querySelector('.sn');
+    t.style.display = show ? '' : 'none';
+    if (show && sn) sn.textContent = String(++n);
+  });
+  gboWords('#stepBar .step-tab[data-step="5"] b', on, 'Guestbook');
+  gboWords('#step4 > .step-nav .next-btn', on, 'Next: Guestbook →');
+  gboWords('#goToSessionBtn', on, 'Start video guestbook →');
+  gboWords('#startBarBtn > span', on, 'Start guestbook →');
+  gboWords('#tabBtnSession', on, '<span class="tab-num">2</span> Video Guestbook');
+  document.querySelector('#step4 > .step-nav .next-btn').dataset.go = on ? '5' : '8';
+  document.querySelector('#step5 > .step-nav .back-btn').dataset.go = on ? '4' : '8';
+  welcomeOverlay.setAttribute('aria-label', gbOnlyCta() || 'Tap to start');
+  [function () { goStep(curStep, { noScroll: true }); }, refreshExtrasTabs, refreshDeskBtn, syncWelcomeShortcutsUI, refreshPayBadge, function () { scheduleWelcomeRender(); }, refreshWelcome]
+    .forEach(function (f) { try { f(); } catch (e) { console.error('Video guestbook only:', e); } });
+}
+window.addEventListener('pb-guestbook-only-change', gbOnlyApply);
+window.addEventListener('pb-extras-change', gbOnlyApply);                    // Android and iPad: a new licence arrived
+document.body.classList.toggle('gb-only', gbOnly());                         // from the start, so photo settings never flash up
       try { gbCardRefresh(); } catch (e) { }
 
       // ---- Guests ask for a print from their phone (off until switched on in Setup -> Print) ----
@@ -114419,6 +114565,10 @@ async function gbAudioChain(raw, p, wantMeter) {
         var items = [];
         var hfMode = typeof fx !== 'undefined' ? fx.hands : 'off';
         var customLbl = (welcomeMsg || '').trim();
+        if (gbOnly()) {
+          if (welcomeBtnOn) items.push({ id: 'start', kind: 'vg', primary: true, shortLabel: customLbl ? (customLbl.length > 16 ? customLbl.slice(0, 15) + '…' : customLbl) : 'Record', pillLabel: customLbl || gbOnlyCta(), ariaLabel: customLbl || gbOnlyCta() });
+          return items;
+        }
         var isIconLabel = welcomeBtnStyle === 'icon-label';
         var hasGif = typeof isGifAllowed === 'function' && isGifAllowed();
         var hasFlip = typeof extraOn === 'function' && extraOn('flipbook');
@@ -114461,6 +114611,7 @@ async function gbAudioChain(raw, p, wantMeter) {
         return items;
       }
       function hasAnyActiveWelcomeShortcut(forPreview) {
+        if (gbOnly()) return false;      // one button only: the guestbook
         if (welcomeVgBtn && (forPreview ? (typeof extraOn === 'function' && extraOn('video')) : welcomeCanVgLive())) return true;
         if (welcome360Btn && welcomeCan360Live(forPreview)) return true;
         if (welcomeOutPick) return true;
@@ -114831,7 +114982,7 @@ async function gbAudioChain(raw, p, wantMeter) {
             var tEl = edWrap.querySelector('.welcome-editorial-title');
             var sEl = edWrap.querySelector('.welcome-editorial-sub');
             var kTxt = (welcomeCustomOn && welcomeGreeting) ? welcomeGreeting.trim() : '';
-            var tTxt = customTitle || fallbackLabel || 'Photobooth';
+            var tTxt = gbOnlyTitle(customTitle || fallbackLabel || 'Photobooth');
             var sTxt = (welcomeCustomOn && welcomeSub) ? welcomeSub.trim() : 'Tap an icon on the right to begin.';
             if (kEl) { kEl.textContent = kTxt; kEl.hidden = !kTxt; }
             if (tEl) {
@@ -114843,7 +114994,7 @@ async function gbAudioChain(raw, p, wantMeter) {
         }
 
         var useCardPillRows = useCardSlot && isPill && items.length >= 2;
-        var wtSig = isTile ? [welTile.startCap, (welTile.startIcon || '').length, welTile.gifCap, (welTile.gifIcon || '').length].join(',') : '';
+        var wtSig = isTile ? [gbOnlyTileCap(welTile.startCap), (welTile.startIcon || '').length, welTile.gifCap, (welTile.gifIcon || '').length].join(',') : '';
         var sig = [welcomeBtnStyle, welcomeBtnPos, attractMode, attractPosterCardOn ? 1 : 0, useCardPillRows ? 1 : 0, bCol, lightSurface ? 1 : 0, isPreview ? 1 : 0, wtSig, items.map(function (it) { return it.id + ':' + it.kind + ':' + it.shortLabel + ':' + it.pillLabel; }).join('|')].join('~');
         if (dockEl.dataset.sig !== sig) {
           dockEl.dataset.sig = sig;
@@ -114857,7 +115008,7 @@ async function gbAudioChain(raw, p, wantMeter) {
               btn.className = 'wt-btn' + (it.primary ? ' is-primary' : '');
               var isStartPhoto = (it.id === 'start' || it.id === 'photo');
               var customIc = isStartPhoto ? welTile.startIcon : (it.kind === 'gif' ? welTile.gifIcon : '');
-              var capTxt = isStartPhoto ? (welTile.startCap || '') : (it.kind === 'gif' ? (welTile.gifCap || '') : '');
+              var capTxt = isStartPhoto ? gbOnlyTileCap(welTile.startCap || '') : (it.kind === 'gif' ? (welTile.gifCap || '') : '');
               var headTxt = it.shortLabel || it.pillLabel || 'START';
               var innerIc = /^data:image\//.test(customIc || '') ? ('<img alt="" src="' + customIc + '">') : welcomeIconSvg(it.kind);
               btn.innerHTML = '<span class="wt-h">' + escHtml(headTxt) + '</span><span class="wt-tile">' + innerIc + '</span>' + (capTxt ? '<span class="wt-c">' + escHtml(capTxt) + '</span>' : '');
@@ -115078,7 +115229,7 @@ async function gbAudioChain(raw, p, wantMeter) {
           gL.addColorStop(1, 'rgba(14,12,18,0)');
           ctx.fillStyle = gL;
           ctx.fillRect(0, 0, W, H);
-          var edTitle = (welcomeTitle || '').trim() || ((typeof labelInput !== 'undefined' && labelInput && labelInput.value) ? labelInput.value.trim() : '') || 'Photobooth';
+          var edTitle = gbOnlyTitle((welcomeTitle || '').trim() || ((typeof labelInput !== 'undefined' && labelInput && labelInput.value) ? labelInput.value.trim() : '') || 'Photobooth');
           var edSub = (welcomeCustomOn && welcomeSub) ? welcomeSub.trim() : 'Tap an option to begin';
           var tx = Math.round(W * 0.065), ty = Math.round(H * 0.44);
           ctx.fillStyle = '#ffffff';
@@ -115134,7 +115285,7 @@ async function gbAudioChain(raw, p, wantMeter) {
               ctx.strokeStyle = wtC.ink; ctx.fillStyle = wtC.ink;
               drawWelcomeCanvasIconGlyph(ctx, it.kind, bx + tSzC / 2, tyT + tSzC / 2, tSzC * 0.62);
             }
-            var capT = isStartPhotoT ? (welTile.startCap || '') : (it.kind === 'gif' ? (welTile.gifCap || '') : '');
+            var capT = isStartPhotoT ? gbOnlyTileCap(welTile.startCap || '') : (it.kind === 'gif' ? (welTile.gifCap || '') : '');
             if (capT) {
               ctx.fillStyle = wtC.lblInk;
               ctx.font = '600 ' + Math.max(11, Math.round(tSzC * 0.115)) + 'px ' + fT;
@@ -120616,7 +120767,7 @@ async function gbAudioChain(raw, p, wantMeter) {
           }
           if (!previewOnly && !fastDrag) syncWelcomeFitUI();
           var hfMode = typeof fx !== 'undefined' ? fx.hands : 'off';
-          var btnText = welcomeMsg || (hfMode === 'wave' ? 'Wave to start' : hfMode === 'smile' ? 'Smile to start' : 'Tap to start');
+          var btnText = welcomeMsg || gbOnlyCta() || (hfMode === 'wave' ? 'Wave to start' : hfMode === 'smile' ? 'Smile to start' : 'Tap to start');
           var localCta = null, localBaseUrl = '', localLogoRect = null, localGeo = { W: W, H: H, mid: 0.5 }, outWa = Number((W / H).toFixed(4));
 
           var domDockLive = shouldUseWelcomeIconDock(false);
@@ -120904,7 +121055,7 @@ async function gbAudioChain(raw, p, wantMeter) {
           var decoAccent = bgTok.decoAccent;
 
           // Sample print of their layout (drawn people, never a real guest's photo)
-          var showSample = welcomeSampleOn !== false;
+          var showSample = welcomeSampleOn !== false && !gbOnly();      // no photo strip on a video guestbook
           var sample = null;
           if (showSample) {
             if (fastDrag && _wpvSampleCache && _wpvSampleCache.width > 0) {
@@ -120967,12 +121118,13 @@ async function gbAudioChain(raw, p, wantMeter) {
           var defCardTitle = isCardCharm ? 'Charm Up' : 'Photobooth';
           var cardTitle = (welcomeTitle || '').trim() || defCardTitle;
           if (!isCardCharm && (cardTitle === 'Charm Up' || cardTitle === 'Charm Up PH')) cardTitle = 'Photobooth';
+          cardTitle = gbOnlyTitle(cardTitle);
           var cardFont = isCustom && welcomeFont ? welcomeFont : (welcomeFont ? welcomeFont : "'Dancing Script', cursive");
           var cardSub = (welcomeSub || '').trim();
           var cardSubFont = isCustom && welcomeFont ? welcomeFont : currentDateFont;
           var showSteps = welcomeStepsOn !== false && welcomeStepStyle !== 'none';
 
-          var defaultSteps = [hfMode === 'wave' ? 'Wave at the camera' : hfMode === 'smile' ? 'Smile at the camera' : 'Tap the screen', 'Strike a pose', 'Scan the QR for your photos'];
+          var defaultSteps = gbOnly() ? gbOnlySteps() : [hfMode === 'wave' ? 'Wave at the camera' : hfMode === 'smile' ? 'Smile at the camera' : 'Tap the screen', 'Strike a pose', 'Scan the QR for your photos'];
           var steps = [];
           if (showSteps) {
             steps = [
@@ -122315,7 +122467,7 @@ async function gbAudioChain(raw, p, wantMeter) {
         }
         if (welcomeBtnOn) {
           var hfMode = typeof fx !== 'undefined' ? fx.hands : 'off';
-          var btnText = welcomeMsg || (hfMode === 'wave' ? 'Wave to start' : hfMode === 'smile' ? 'Smile to start' : 'Tap to start');
+          var btnText = welcomeMsg || gbOnlyCta() || (hfMode === 'wave' ? 'Wave to start' : hfMode === 'smile' ? 'Smile to start' : 'Tap to start');
           welcomeCtaOverlay.style.display = 'flex';
           welcomeCtaOverlay.style.bottom = welcomeBtnPos === 'center' ? '50%' : (welcomeBtnPos === 'lower' ? '20%' : '72px');
           welcomeCtaOverlay.style.transform = welcomeBtnPos === 'center' ? 'translateY(50%)' : 'none';
@@ -122408,6 +122560,7 @@ async function gbAudioChain(raw, p, wantMeter) {
         if (e) { e.preventDefault(); e.stopPropagation(); }
         if (welcomeDismissing) return;
         if (Date.now() < camPreTransitionUntil) return;
+        if (gbOnly()) { gbOnlyStart(); return; }      // Welcome stays up behind it while the camera opens
         if (typeof isPreWelcomeActive === 'function' && isPreWelcomeActive()) {
           enterLiveCamWelcomeFromPre();
           return;
@@ -123217,6 +123370,7 @@ async function gbAudioChain(raw, p, wantMeter) {
       // "Let guests choose layout" with every card unticked. setupLayout still holds the layout in the preview, but it is not offered
       // and no session can start (stopIfNothingTicked). Any new tick ends it. With 2+ Ready designs each design keeps its own layout.
       function nothingTicked() {
+        if (gbOnly()) return false;      // no layouts in a video guestbook
         return !!guestNoneTicked && guestPickOn && boothType === 'photo' && guestDesigns.length < 2 && !chooseIds.length && !guestLayoutSet.length;
       }
       // Every way to start a session asks this first. True = stopped, and the operator is on Setup > Layout with the reason.
@@ -124453,6 +124607,7 @@ async function gbAudioChain(raw, p, wantMeter) {
       var flowBusy = false;
       var flowStartedAt = 0;
       async function beginGuestFlow(skipReady) {
+        if (gbOnly()) return gbOnlyStart();      // video guestbook only: never a photo session
         if (pickPreviewOn) closeLayoutEditor({ skipReturn: true, silent: true });   // a guest starts while the operator looks at the choices
         var waitingGuestUi = (typeof paySheet !== 'undefined' && paySheet && !paySheet.hidden) || (typeof pickOpen !== 'undefined' && pickOpen) || (typeof btdOpen !== 'undefined' && btdOpen);
         if (flowBusy && state === 'idle' && !waitingGuestUi && Date.now() - flowStartedAt > 20000) {
@@ -125457,7 +125612,7 @@ function gcashMissing() {
       var payAcct = (function () { try { return JSON.parse(localStorage.getItem('pb_pay_acct') || 'null'); } catch (e) { return null; } })();
       var payPrintAllow = 0;
       var payState = { resolve: null, view: '', qrId: null, exp: 0, timer: null, poll: null, idle: null, code: '', busy: false, test: false, tier: 'all', label: '' };
-      function payOn() { return !!(window.__PB && window.__PB.payOpt); }
+      function payOn() { return !!(window.__PB && window.__PB.payOpt) && !gbOnly(); }
       function cleanPay(p) {
         p = p && typeof p === 'object' ? p : {};
         var price = Math.floor(Number(p.price));
@@ -136170,6 +136325,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
       }
       function hfWanted() {
         if (fx.hands === 'off' || document.hidden || !streamActive || !camVideoSize().w) return false;
+        if (gbOnly()) return false;      // guests tap to open the guestbook; somebody walking past must not
         if (typeof vgIsOpen === 'function' && vgIsOpen()) return false;     // the video guestbook is open: no wave / smile detection (it would also start a photo session by mistake)
         if (hfMeterOn()) return true;
         if (document.body.classList.contains('in-session') && readyOverlay.classList.contains('ready-active') && readyOverlay.classList.contains('hands'))
@@ -150318,6 +150474,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         var toText = n === 2;   // the old Text step: Design, Text sub-tab
         if (toText) n = 1;
         if (STEP_IDS.indexOf(n) < 0) n = 1;
+        n = gbOnlyStep(n);
         curStep = n;
         STEP_IDS.forEach(function (i) { var el = document.getElementById('step' + i); if (el) el.classList.toggle('on', i === n); });
         stepTabs.forEach(function (t) {
@@ -150423,11 +150580,12 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         var folderOk = !!rawFolderKey();
         setStepSum(6, folderOk ? 'Ready' : 'Folder needed', !folderOk);
         setStepSum(7, fmtSec(timerSec) + ' s countdown' + (advanceMode === 'tap' ? ', tap for next' : advanceMode === 'halves' ? ', tap between halves' : ''));
+        if (gbOnly()) { setStepSum(5, vgMaxS() + ' s messages'); setStepSum(7, 'Welcome screen'); }
         stepTab(1).classList.toggle('done', !!nm);
         stepTab(6).classList.toggle('done', folderOk);
         stepTab(7).classList.remove('done');
         var st = document.getElementById('startStatus');
-        st.textContent = noLay ? 'Tick a layout or frame (step 2)' : folderOk ? 'Ready to start' : 'Add a folder name (step 6)';
+        st.textContent = noLay ? 'Tick a layout or frame (step 2)' : folderOk ? 'Ready to start' : gbOnly() ? 'Add a folder name (Share)' : 'Add a folder name (step 6)';
         st.classList.toggle('warn', noLay || !folderOk);
         // Backdrop & colours summary
         var bs = PRESET_NAMES[backdropPreset] || 'Background';
@@ -151495,11 +151653,11 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         var panes = [].slice.call(document.querySelectorAll('#step5 .ex-pane'));
         var tabs = [].slice.call(bar.querySelectorAll('button'));
         tabs.forEach(function (b) {
-          b.hidden = !panes.some(function (x) { return x.dataset.ex === b.dataset.pane && !x.classList.contains('hidden') && x.style.display !== 'none'; });
+          b.hidden = (gbOnly() && b.dataset.pane !== 'guestbook') || !panes.some(function (x) { return x.dataset.ex === b.dataset.pane && !x.classList.contains('hidden') && x.style.display !== 'none'; });
         });
         var shown = tabs.filter(function (b) { return !b.hidden; });
         var cur = tabs.filter(function (b) { return b.dataset.pane === exPane && !b.hidden; })[0] || shown[0];
-        var p = cur ? cur.dataset.pane : 'output';
+        var p = cur ? cur.dataset.pane : gbOnly() ? 'guestbook' : 'output';
         tabs.forEach(function (b) { var on = b.dataset.pane === p; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
         panes.forEach(function (x) { x.classList.toggle('on', x.dataset.ex === p); });
         bar.style.display = shown.length > 1 ? '' : 'none';      // a single tab is not worth a bar
@@ -151645,6 +151803,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           D7_HINT.screen = hasLock ? 'Screen size, orientation, guest monitor and PIN lock.' : 'Screen size, orientation and second monitor.';
         }
         var hasPane = function (name) {
+          if (gbOnly() && name !== 'welcome' && name !== 'screen') return false;
           return panes.some(function (x) { return x.dataset.d7 === name && !x.classList.contains('hidden') && x.style.display !== 'none'; });
         };
         topTabs.forEach(function (b) { b.hidden = !hasPane(b.dataset.pane); });
@@ -152593,7 +152752,8 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
             b.disabled = false; b.textContent = 'Check for changes';
             var payChanged = !!(r.licence && r.licence.feat && (!!r.licence.feat.vouchers !== !!(window.__PB && window.__PB.payOpt)));
             var arrangeChanged = !!(r.licence && r.licence.feat && (!!r.licence.feat.arrangePrintOpt !== !!(window.__PB && window.__PB.arrangePrintOpt)));
-            if ((r.licence && !r.licence.ok) || r.modeChanged || payChanged || arrangeChanged || (r.appMode && r.appMode !== DESKTOP_APP_MODE)) {
+            var gboChanged = !!(r.licence && r.licence.feat && (r.licence.feat.guestbookOnly === true) !== gbOnly());
+            if ((r.licence && !r.licence.ok) || r.modeChanged || payChanged || arrangeChanged || gboChanged || (r.appMode && r.appMode !== DESKTOP_APP_MODE)) {
               showToast('Updated from photobooth4u — reloading…', 2500);
               setTimeout(function () { location.reload(); }, 600);
               return;
@@ -152799,6 +152959,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
       document.addEventListener('visibilitychange', function () { try { if (!document.hidden) nativeCam.lastLayoutSig = ''; if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (e) { } });
 
       // ---- First step to show ----
+      gbOnlyApply();      // video guestbook only: before the first step shows
       (function () {
         var saved = 0; try { saved = Number(sessionStorage.getItem('pb_step')) || 0; } catch (e) { }
         goStep(saved === 2 || STEP_IDS.indexOf(saved) >= 0 ? saved : 1, { noScroll: true });

@@ -18,7 +18,7 @@
 // / "Mac app"), so removing that device in Admin or My Events cancels it at the
 // laptop's next check-in.
 import { createPrivateKey, createPublicKey, sign as edSign, verify as edVerify, randomBytes } from 'node:crypto';
-import { meta, licenses, normPrint, normExtras, extrasOf, LIFETIME_EXP, FINAL_EXP, maxDevicesOf, devicesOf, addDevice, setDevices, displayCode, cleanDeviceLabel, ALL_TEST_PRINT_SIZES } from './core.mjs';
+import { meta, licenses, normPrint, normExtras, extrasOf, isGuestbookOnly, LIFETIME_EXP, FINAL_EXP, maxDevicesOf, devicesOf, addDevice, setDevices, displayCode, cleanDeviceLabel, ALL_TEST_PRINT_SIZES } from './core.mjs';
 
 export const LIC_PREFIX = 'PB4U-LIC1';
 export const CHECK_DAYS = 75;          // a lifetime laptop checks in this often (when it has internet)
@@ -116,6 +116,7 @@ export function featuresOf(rec, deviceNo, dev) {
     ipadOpt: !!rec.ipadOpt,                      // an iPad may use this laptop's camera over Wi-Fi (off by default unless Admin turns it on)
     printStationOpt: !!rec.printStationOpt,      // built-in Tools -> Print Station in Desktop App (off by default unless Admin turns it on)
     arrangePrintOpt: !!rec.arrangePrintOpt,      // Arrange & Print tool in Setup ⋯ & Photo Session Tools (off by default unless Admin turns it on)
+    guestbookOnly: isGuestbookOnly(rec),         // special activation: the app is a video guestbook only, no photo sessions
     extras: extrasOf(rec),
     vouchers: !!rec.payOpt,                       // offline: vouchers only; online mode also enables PayMongo QR
     folderKey: rec.lifetime ? null : ((rec.folderName || rec.label || '').trim() || null),

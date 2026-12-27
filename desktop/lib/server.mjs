@@ -66,6 +66,7 @@ export async function syncRecord(p, deviceId, ok) {
     gifOpt: feat.gifOpt !== false,
     printStationOpt: !!feat.printStationOpt,
     arrangePrintOpt: !!feat.arrangePrintOpt,
+    guestbookOnly: feat.guestbookOnly === true,
     extras: feat.extras || old.extras,
     pinResetAt: feat.pinResetAt || 0, defaultTheme: feat.defaultTheme || null,
     maxDevices: feat.multiDevice ? 10 : 1,

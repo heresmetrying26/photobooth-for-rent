@@ -4,6 +4,21 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-27 - "Video guestbook only": a special activation per code (NOT tested on a real booth, DSLR, Android tablet or iPad)
+
+- **Ask (owner):** the app as a video guestbook only, not bundled with photos, switched on per client.
+- **Admin:** "Make video guestbook only" on a code (action `guestbookonly`), or a tick when a code is made. Stored as `rec.guestbookOnly`. `rec.extras` is never changed by it: `extrasOf(rec)` answers `video: true, roving: false, spin360: false` while it is on, so turning it off brings the same extras back. Rush ID, Photoman and the 360 app are refused meanwhile. The code's email and handout list it as "Video guestbook only".
+- **How the booth learns it:** website and laptop app: `window.__PB.guestbookOnly` (`app.mjs`, `/api/verify` every 5 minutes, `pb-guestbook-only-change`; laptop: `feat.guestbookOnly` -> `syncRecord`). Android and iPad: no native change. `gbOnly()` reads it from the signed licence in `__PB.appAuth.licence`, again on `pb-extras-change`.
+- **Booth page (`protected/src/ui/guestbook-only.js` + `.css`):** `beginGuestFlow` is the only way into `startSession`, and there it opens the guestbook. Also off: guest payments, wave / smile start. Setup shows steps 4, 5, 6, 7 (`goStep` sends the others to 5). Welcome gets its own words unless the client typed some.
+- **By itself:** idle 60 s, QR 45 s (8 s without a QR), then back to Welcome. A recording left at "Happy with it?" is saved after 60 s, or twice the message length if that is longer. "Could not save it" stays. A touch starts the wait again.
+- **Locked booth:** no Close button; the lock icon and PIN pad sit above the guestbook.
+- **Online gallery:** an event with only guestbook messages opens on them, without the empty photo and GIF tabs.
+- **Not done:** the second guest screen of a laptop still shows Welcome while the guestbook is on the laptop's own screen (as before). A renewal paid on the same code keeps it guestbook only until Admin turns it off.
+- **Checked:** `scripts/test-guestbook-only.mjs` (real server functions on a temporary store, and the real booth code); the built page in Chrome with a pretend camera, laptop and portrait tablet size: tap, clicker, record, save, QR, walk away, lock and PIN, on and off while open, and a normal code unchanged.
+- **Version:** the website has it after the merge. The laptop and Android apps need a release. The iPad app gets the new booth page from Setup > App & device > App updates, without a new app.
+
+---
+
 ## 2026-12-27 - New page /ipad-camera-check/: camera not found through a USB hub (NOT tested on a real iPad, camera or hub)
 
 - **Report (client, iPad A16, app 1.1.131, Canon R50, UGREEN CM511 P/N 15596):** a flash drive works in the hub, the camera doesn't. Log: `save-mode` 02:33:49 with `ipadCharging: false`, `drop` 02:34:53, then `open-fail` with `ipadCharging: true, seen: []` from 02:35:10 to 02:39:11 (60 tries). So camera, permission and app work; left are the USB-A cable, the hub with this camera, or our search. The hub has three USB-A ports and one USB-C port for charging only, so the USB-C to USB-C cable that works straight in can't be used on it.

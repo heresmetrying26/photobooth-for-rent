@@ -344,6 +344,10 @@
   function refreshCategoryUI(){
     var photos = categoryFiles('photos'), solos = categoryFiles('solo'), gifs = categoryFiles('gifs'), videos = categoryFiles('videos'), gbooks = categoryFiles('guestbook');
     var kindsCount = (photos.length ? 1 : 0) + (solos.length ? 1 : 0) + (gifs.length ? 1 : 0) + (videos.length ? 1 : 0) + (gbooks.length ? 1 : 0);
+    // Nothing but guestbook messages (a video-guestbook-only booth): show them straight away, without empty photo tabs.
+    var onlyGbooks = gbooks.length > 0 && gbooks.length === files.length;
+    if(onlyGbooks) activeCategory = 'guestbook';
+    $('photosTab').classList.toggle('hidden', onlyGbooks); $('gifsTab').classList.toggle('hidden', onlyGbooks);
     $('allTabCount').textContent = files.length; $('photoTabCount').textContent = photos.length; $('soloTabCount').textContent = solos.length; $('gifTabCount').textContent = gifs.length; $('videoTabCount').textContent = videos.length; $('guestbookTabCount').textContent = gbooks.length;
     $('allTab').classList.toggle('hidden', kindsCount <= 1);
     $('soloTab').classList.toggle('hidden', !solos.length);

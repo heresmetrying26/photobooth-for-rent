@@ -4,6 +4,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-27 - New page /ipad-camera-check/: camera not found through a USB hub (NOT tested on a real iPad, camera or hub)
+
+- **Report (client, iPad A16, app 1.1.131, Canon R50, UGREEN CM511 P/N 15596):** a flash drive works in the hub, the camera doesn't. Log: `save-mode` 02:33:49 with `ipadCharging: false`, `drop` 02:34:53, then `open-fail` with `ipadCharging: true, seen: []` from 02:35:10 to 02:39:11 (60 tries). So camera, permission and app work; left are the USB-A cable, the hub with this camera, or our search. The hub has three USB-A ports and one USB-C port for charging only, so the USB-C to USB-C cable that works straight in can't be used on it.
+- **Guided check:** does Apple's Photos app list the camera straight in and through the hub, flash drive, same cable on a laptop, other ports, no charger. Answers are kept in `localStorage`, because the client switches to Photos in the middle.
+- **Read a log:** paste a "Send diagnostics log" email or "Copy camera log" text. Nothing is sent anywhere.
+- **Live check:** in the page, but only shown when the iPad app opens it (`window.parent.__pbCamCheck`). The button for that is a separate change.
+- **Checked:** `scripts/test-ipad-camera-check.mjs`; both of the client's logs; phone width in Chrome.
+
+---
+
 ## 2026-12-27 - Delete photos in Browse & Reprint and Open gallery, one or many (NOT tested on a real booth, tablet, iPad or the live Drive)
 
 - **Ask (owner):** delete in Browse & Reprint, one or in bulk, and in Open gallery.

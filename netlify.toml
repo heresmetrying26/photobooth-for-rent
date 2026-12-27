@@ -362,6 +362,20 @@
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-store"
 
+# iPad camera check (camera not found through a USB hub). The iPad app loads this page from its own address (http://localhost:17321),
+# so it must be readable from anywhere. It holds no data.
+[[redirects]]
+  from = "/ipad-camera-check"
+  to = "/ipad-camera-check/"
+  status = 301
+
+[[headers]]
+  for = "/ipad-camera-check/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
+    Access-Control-Allow-Origin = "*"
+
 # AI Support Chatbot (/support/ and shortcut /help)
 [[redirects]]
   from = "/support"

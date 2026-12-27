@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>iPad camera check</title>
+<meta name="claude:search" content="A step-by-step check for a photo booth iPad that finds its USB camera when plugged straight in but not through a USB hub. It asks one question at a time, marks the faulty part on a picture of the connection, reads a pasted diagnostics log, and gives a result to copy. Also known as a USB hub camera troubleshooter.">
+<style>
+  :root{color-scheme:light;--bg:#f6f3ee;--card:#fff;--ink:#1d1a1f;--dim:#5f5961;--line:#e3dcd0;--accent:#c93d27;--green:#15803d;--red:#b91c1c;--amber:#92400e;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,'Segoe UI',Roboto,sans-serif;overflow-x:clip}
+  .wrap{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+  h1{font-size:26px;line-height:1.15;margin:0 0 6px;letter-spacing:-.02em}
+  h2{font-size:20px;line-height:1.25;margin:0 0 8px}
+  p{margin:0 0 10px}
+  .dim{color:var(--dim)} .small{font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:14px}
+  .btn{font:inherit;font-weight:700;min-height:48px;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+  .btn.main{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.link{border-color:transparent;background:none;color:var(--dim);padding:10px 6px}
+  .btn:focus-visible,textarea:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
+  .btn:disabled{opacity:.5;cursor:default}
+  .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+  ol{margin:0 0 10px;padding-left:22px} li{margin:5px 0}
+  [hidden]{display:none!important}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>iPad camera check</h1>
+  <p class="dim">For a camera that works plugged straight into the iPad but not through a USB hub. It finds which part is at fault: the cable, the hub or our app.</p>
+
+  <style>
+    .chain{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:16px 0 0;padding:0;list-style:none}
+    .chain li{margin:0;text-align:center;font-size:14px;font-weight:700;position:relative;color:var(--dim)}
+    .chain li+li::before{content:"";position:absolute;top:27px;right:50%;width:100%;height:4px;background:var(--line)}
+    .chain li.ok+li.ok::before{background:var(--green)}
+    .chain span{position:relative;z-index:1;display:grid;place-items:center;width:58px;height:58px;margin:0 auto 4px;border-radius:50%;background:#fff;border:3px solid var(--line)}
+    .chain svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    .chain b{display:block;font-size:13px;font-weight:600;min-height:20px}
+    .chain .ok{color:var(--green)} .chain .ok span{border-color:var(--green);background:#f0fdf4}
+    .chain .bad{color:var(--red)} .chain .bad span{border-color:var(--red);background:#fef2f2}
+    .chain .maybe{color:var(--amber)} .chain .maybe span{border-color:#f59e0b;background:#fffbeb}
+  </style>
+  <ul class="chain" id="chain" aria-label="Parts of the connection">
+    <li data-p="camera"><span><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></span>Camera<b></b></li>
+    <li data-p="cable"><span><svg viewBox="0 0 24 24"><path d="M9 3h6v5H9zM7 8h10v5a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4zM12 17v4"/></svg></span>Cable<b></b></li>
+    <li data-p="hub"><span><svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="7" rx="2"/><path d="M7 12.500h2M11 12.500h2M15 12.500h2M12 9V4"/></svg></span>Hub<b></b></li>
+    <li data-p="ipad"><span><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/></svg></span>iPad<b></b></li>
+    <li data-p="app"><span><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="1.5"/><path d="M7 8.800h10M7 15.200h10"/></svg></span>Our app<b></b></li>
+  </ul>
+
+  <style>
+    .tabs{display:flex;gap:6px;margin-top:18px;background:#ebe5db;border-radius:14px;padding:4px}
+    .tabs button{flex:1;font:inherit;font-weight:700;min-height:44px;border:0;border-radius:11px;background:none;color:var(--dim);cursor:pointer}
+    .tabs button[aria-selected=true]{background:#fff;color:var(--ink)}
+    .note{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0 0}
+    .note.bad{background:#fef2f2;border-color:#fca5a5}.note.ok{background:#f0fdf4;border-color:#86efac}.note.warn{background:#fffbeb;border-color:#fcd34d}
+    .big{font-size:22px;line-height:1.2;font-weight:800;margin:0 0 6px}
+    .wait{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+    .bar{height:8px;border-radius:4px;background:#ebe5db;overflow:hidden;margin:10px 0}
+    .bar i{display:block;height:100%;width:0;background:var(--accent)}
+    textarea{width:100%;min-height:150px;font:16px/1.4 var(--mono);border:1px solid var(--line);border-radius:12px;padding:10px;background:#fcfbf8;color:var(--ink)}
+    pre{margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 var(--mono);background:#f1ece4;border-radius:10px;padding:12px;max-height:280px;overflow:auto}
+    .tl{list-style:none;padding:0;margin:14px 0 0}.tl li{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid var(--line);margin:0}
+    .tl time{font-variant-numeric:tabular-nums;font-weight:700}.tl .good{color:var(--green);font-weight:700}.tl .none{color:var(--red);font-weight:700}
+  </style>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabCheck" aria-controls="check" aria-selected="true">Find the fault</button>
+    <button role="tab" id="tabLog" aria-controls="logs" aria-selected="false">Read a log</button>
+  </div>
+
+  <section id="check" role="tabpanel" aria-labelledby="tabCheck"><div class="card" id="step" aria-live="polite"></div></section>
+
+  <section id="logs" role="tabpanel" aria-labelledby="tabLog" hidden>
+    <div class="card">
+      <h2>Paste the diagnostics log</h2>
+      <p class="dim">Open the diagnostics email, select all the text, copy it and paste it here. Nothing is sent anywhere.</p>
+      <textarea id="log" aria-label="Diagnostics log" placeholder="Paste the whole email here"></textarea>
+      <div class="row"><button class="btn main" id="readBtn">Read the log</button><button class="btn link" id="clearBtn">Clear</button></div>
+      <div id="logOut" aria-live="polite"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+// ---------- The decisions, kept apart from the page so scripts/test-ipad-camera-check.mjs can test them ----------
+var PBCheck = (function () {
+  'use strict';
+  var STEPS = {
+    direct: { h: 'Plug the camera straight into the iPad', list: ['Swipe photobooth4u closed, so it lets go of the camera.', 'Plug the camera straight into the iPad, with the cable that works. Switch it on.',
+      'Open the iPad\u2019s Photos app. Tap Collections and scroll down to Devices. On some versions there is an Import button instead.'], ask: 'Is the camera listed in Photos?', yes: 'Yes, it\u2019s there', no: 'No' },
+    hub: { h: 'Now do the same through the hub', list: ['Unplug the camera from the iPad.', 'Connect in this order: charger to the hub, hub to the iPad, then the camera to the hub\u2019s USB-A port. Use the cable you normally use with the hub.',
+      'Switch the camera off and on, then wait 30 seconds with the iPad unlocked.', 'Open Photos again and look in the same place.'], ask: 'Is the camera listed now?', yes: 'Yes, it\u2019s there', no: 'No' },
+    flash: { h: 'Try a flash drive in the same hub port', list: ['Unplug the camera from the hub.', 'Put a USB flash drive in that same USB-A port.', 'Open the Files app and look under Locations.'], ask: 'Does the flash drive show up?', yes: 'Yes, it shows', no: 'No' },
+    laptop: { h: 'Try the hub\u2019s camera cable on a laptop', list: ['Take the USB-A cable you use with the hub.', 'Plug the camera into any laptop with it, and switch the camera on.', 'Windows: look in This PC. Mac: open Image Capture or Photos.'],
+      ask: 'Does the laptop show the camera?', yes: 'Yes, it shows', no: 'No', skip: 'No laptop here' },
+    port: { h: 'Try the other hub ports', list: ['Put the camera back on the hub, in a different USB-A port. Don\u2019t use the USB-C port marked PD or with a lightning symbol: it is usually for charging only.', 'Switch the camera off and on, wait 30 seconds, and look in Photos.', 'Repeat for each USB-A port.'],
+      ask: 'Did any port work?', yes: 'Yes, one works', no: 'No, none' },
+    power: { h: 'Try the hub without its charger', list: ['Leave the camera on the hub and pull the charger out of the hub.', 'Switch the camera off and on, wait 30 seconds, and look in Photos.'], ask: 'Is the camera listed now?', yes: 'Yes, it\u2019s there', no: 'No' }
+  };
+  var V = {
+    app: { part: 'app', tone: 'bad', t: 'The fault is in our app', why: 'The iPad sees the camera through the hub, so the cable and the hub both work. Our app isn\u2019t picking it up.',
+      todo: ['Copy this result and send it to photobooth4u.', 'Until it is fixed, plug the camera straight into the iPad.'] },
+    cable: { part: 'cable', tone: 'bad', t: 'The fault is the cable', why: 'The hub passes data, and the camera works with its other cable. This cable doesn\u2019t carry data to the laptop either, so it is probably charge-only or damaged.',
+      todo: ['Buy a USB-A to USB-C cable that says \u201cdata\u201d or \u201c5 Gbps\u201d on the pack.', 'Charge-only cables look the same, so test it on a laptop first.'] },
+    cableMaybe: { part: 'cable', tone: 'warn', t: 'Most likely the cable', why: 'The hub passes data and the camera works with its other cable. The hub\u2019s camera cable is the one part not proven yet.',
+      todo: ['Borrow or buy a USB-A to USB-C data cable and try it on the same hub port.', 'No spare cable? A USB-A to USB-C data adapter lets you plug the cable that works into the hub.', 'If a cable that copies files from a phone to a laptop still fails here, change the hub.'] },
+    hub: { part: 'hub', tone: 'bad', t: 'The fault is the hub', why: 'A flash drive doesn\u2019t show through that port either, so the port or the hub isn\u2019t passing data. Charging can still work, because power uses separate wires.',
+      todo: ['Try the flash drive in the hub\u2019s other USB-A ports.', 'If none work, use another USB-C hub that has a USB-A data port and a PD charging port.'] },
+    port: { part: 'hub', tone: 'warn', t: 'One hub port is the problem', why: 'The camera works through the hub, but not in every port.', todo: ['Mark the port that works and always use it for the camera.', 'Now open photobooth4u and check that it connects.'] },
+    power: { part: 'hub', tone: 'bad', t: 'The hub and charger are the problem', why: 'The camera appears when the charger is out of the hub, so charging is interrupting its data connection.',
+      todo: ['Try another charger, 30 W or more.', 'Connect in this order: charger to the hub, hub to the iPad, then the camera.', 'If it still drops, use another hub.'] },
+    combo: { part: 'hub', tone: 'bad', t: 'This hub doesn\u2019t work with this camera', why: 'The cable carries data and the hub reads a flash drive, but the iPad never lists the camera through the hub. Our app can\u2019t open a camera the iPad doesn\u2019t list.',
+      todo: ['Try a different USB-C hub with a USB-A data port and a PD charging port.', 'Until then, plug the camera straight in and charge the iPad between sessions.'] },
+    noref: { part: 'camera', tone: 'warn', t: 'Photos can\u2019t see the camera even when plugged straight in', why: 'That means Photos can\u2019t be used to judge the hub yet.',
+      todo: ['On a Canon, open the menu, find \u201cChoose USB connection app\u201d and pick \u201cPhoto Import/Remote Control\u201d.', 'Turn the camera\u2019s Wi-Fi off, put in a memory card, then switch it off and on.', 'Try this step again.'], retry: 'direct' },
+    // live check, inside the iPad app
+    livePerm: { part: 'ipad', tone: 'bad', t: 'The iPad is blocking the camera', why: 'photobooth4u isn\u2019t allowed to use USB cameras on this iPad.', todo: ['Open the iPad\u2019s Settings, search for photobooth4u and turn on camera access.', 'Close and reopen photobooth4u, then run this again.'] },
+    liveNone: { part: 'camera', tone: 'warn', t: 'The camera wasn\u2019t found either way', why: 'It didn\u2019t show up plugged straight in, so this run says nothing about the hub.',
+      todo: ['Check the camera is on, charged and set to \u201cPhoto Import/Remote Control\u201d, with its Wi-Fi off.', 'Run the check again with the cable that works.'] },
+    liveHub: { part: 'cable', also: 'hub', tone: 'bad', t: 'The camera never reaches the iPad through the hub', why: 'The app watched for a full minute without restarting its search, and the iPad listed no camera. Plugged straight in, the same camera appeared. So the app isn\u2019t missing it: the cable or the hub is at fault.',
+      todo: ['Try another USB-A to USB-C data cable first.', 'No spare cable? A USB-A to USB-C data adapter lets you plug the cable that works into the hub.', 'If that fails too, try another hub.'] },
+    liveHubOnly: { part: 'cable', also: 'hub', tone: 'warn', t: 'The iPad lists no camera through the hub', why: 'The app watched for a full minute without restarting its search. The straight-in test was skipped, so the camera itself isn\u2019t ruled out.',
+      todo: ['Run this again and do the straight-in test too.'] },
+    liveApp: { part: 'app', tone: 'bad', t: 'The fault is in our app', why: 'The iPad does list the camera through the hub, but the app misses it when it searches its usual way, because it restarts the search too soon.',
+      todo: ['Send the diagnostics log to photobooth4u: this result is in it.', 'Until it is fixed, plug the camera straight into the iPad.'] },
+    liveOpen: { part: 'app', tone: 'bad', t: 'The app sees the camera but can\u2019t open it', why: 'The camera gets through the hub, so the cable and hub carry data. Opening it failed.',
+      todo: ['Send the diagnostics log to photobooth4u: the exact error is in it.', 'Try the camera switched off and on, with its Wi-Fi off.'] },
+    liveFlaky: { part: 'cable', also: 'hub', tone: 'warn', t: 'The camera came through once, then not again', why: 'The hub and cable can work, but the camera didn\u2019t come back after it was unplugged. The app isn\u2019t to blame: it wasn\u2019t listed when left alone either.',
+      todo: ['Run the check again, and plug the camera in as soon as it asks.', 'If it happens again, try another cable first, then another hub.'] },
+    liveOk: { part: '', tone: 'ok', t: 'The camera works through the hub', why: 'The app found it and got a live picture, both when watching quietly and when searching its usual way.',
+      todo: ['Keep this exact cable and hub port for events.', 'Connect in the same order each time: charger, hub, iPad, then camera.'] }
+  };
+  // a = { direct, hub, flash, laptop, port, power } each 'yes' | 'no' | 'skip'. Answers the next step, or a verdict.
+  function next(a) {
+    if (!a.direct) return { step: 'direct' };
+    if (a.direct === 'no') return { verdict: 'noref' };
+    if (!a.hub) return { step: 'hub' };
+    if (a.hub === 'yes') return { verdict: 'app' };
+    if (!a.flash) return { step: 'flash' };
+    if (a.flash === 'no') return { verdict: 'hub' };
+    if (!a.laptop) return { step: 'laptop' };
+    if (a.laptop === 'no') return { verdict: 'cable' };
+    if (a.laptop === 'skip') return { verdict: 'cableMaybe' };
+    if (!a.port) return { step: 'port' };
+    if (a.port === 'yes') return { verdict: 'port' };
+    if (!a.power) return { step: 'power' };
+    return { verdict: a.power === 'yes' ? 'power' : 'combo' };
+  }
+  // r = { direct: {found}|null (skipped), hub: {found, open, code, frameKb}, retry: {found, after}|null, access }
+  function live(r) {
+    if (r.access === 'denied' || r.access === 'restricted') return 'livePerm';
+    if (r.hub && r.hub.found) {
+      if (!r.hub.open) return 'liveOpen';
+      if (r.retry && !r.retry.found) return r.retry.after ? 'liveApp' : 'liveFlaky';   // after: still listed when left alone, so it was plugged in
+      return 'liveOk';
+    }
+    if (!r.direct) return 'liveHubOnly';
+    return r.direct.found ? 'liveHub' : 'liveNone';
+  }
+  // Parts of the picture: what each answer proves.
+  function parts(a) {
+    var p = {};
+    if (a.direct === 'yes') { p.camera = 'ok'; p.ipad = 'ok'; }
+    if (a.hub === 'yes') { p.cable = p.hub = 'ok'; }
+    if (a.flash === 'yes') p.hub = 'ok';
+    if (a.laptop === 'yes') p.cable = 'ok';
+    return p;
+  }
+  // Reads "Send diagnostics log" / "Copy camera log" text. PDFs and emails break lines anywhere, so nothing here relies on whole JSON.
+  function readLog(text) {
+    var s = String(text || '').replace(/\u00a0/g, ' ').replace(/\r/g, ''), ev = [], m;
+    var flat = s.replace(/\n\s*/g, ' ');
+    var re = /(?:cam (\d\d:\d\d:\d\d) |"t":"([^"]+)","kind":")(open-fail|save-mode|drop|cam-check)(?![\w-])"?/g;
+    while ((m = re.exec(flat))) {
+      var body = flat.slice(m.index, m.index + 700), end = body.slice(20).search(/ cam \d\d:\d\d:\d\d |"t":"/);
+      if (end > 0) body = body.slice(0, end + 20);
+      var seen = /"seen": ?\[([^\]]*)\]/.exec(body), chg = /"ipadCharging": ?(true|false)/.exec(body), g = function (k) { var x = new RegExp('"' + k + '": ?"([^"]*)"').exec(body); return x ? x[1] : ''; };
+      var tries = /"tries": ?(\d+)/.exec(body), when = m[1] || (function (t) { var d = new Date(t); return isNaN(d) ? '' : d.toTimeString().slice(0, 8); })(m[2]);
+      ev.push({ at: when, kind: m[3], charging: chg ? chg[1] === 'true' : null, seen: seen ? seen[1].replace(/"/g, '').trim() : null, access: g('access'), camera: g('camera'), code: g('code'), tries: tries ? Number(tries[1]) : 0, verdict: g('verdict') });
+    }
+    var rows = [], last = null;
+    ev.forEach(function (e) {
+      if (e.kind === 'open-fail') {
+        var key = e.charging + '|' + e.seen + '|' + e.code;
+        // "tries" starts again at 1 after a connection or a restart of the app
+        if (last && last.key === key && e.tries > last.tries) { last.tries = e.tries; last.to = e.at; return; }
+        last = { kind: 'fail', key: key, at: e.at, to: e.at, charging: e.charging, seen: e.seen, tries: e.tries, code: e.code }; rows.push(last);
+      } else { last = null; rows.push({ kind: e.kind, at: e.at, charging: e.charging, camera: e.camera, verdict: e.verdict }); }
+    });
+    var fails = ev.filter(function (e) { return e.kind === 'open-fail'; }), oks = ev.filter(function (e) { return e.kind === 'save-mode'; });
+    var chk = ev.filter(function (e) { return e.kind === 'cam-check' && V[e.verdict]; }).pop();
+    var app = /App version: ?([\d.]+)/.exec(flat), model = /Model: ?([^\n]*?)(?: ·|$)/m.exec(s);
+    var out = { rows: rows, app: app ? app[1] : '', model: model ? model[1].trim() : '', key: '', title: '', text: '' };
+    var hubFail = fails.some(function (e) { return e.charging === true && e.seen === ''; }), hubOk = oks.some(function (e) { return e.charging === true; }), directOk = oks.some(function (e) { return e.charging === false; });
+    if (chk) { out.key = 'check'; out.verdict = chk.verdict; out.title = V[chk.verdict].t; out.text = 'From the live check run in the app at ' + chk.at + '. ' + V[chk.verdict].why; }
+    else if (!fails.length && !oks.length) { out.key = 'nothing'; out.title = 'No camera connections in this log'; out.text = 'Try the camera through the hub for a minute, then send a new log. The iPad app needs version 1.1.131 or newer.'; }
+    else if (fails.some(function (e) { return /denied|restricted/.test(e.access); })) { out.key = 'access'; out.title = V.livePerm.t; out.text = V.livePerm.why; }
+    else if (fails.some(function (e) { return e.seen; })) { out.key = 'open'; out.title = V.liveOpen.t; out.text = 'The iPad listed the camera, but opening it failed.'; }
+    else if (hubOk) { out.key = 'hubok'; out.title = 'The camera has worked while charging'; out.text = 'It connected at least once with the iPad on power, so this hub and cable can work. A loose plug, the port or the order of plugging in is more likely.'; }
+    else if (hubFail) {
+      out.key = directOk ? 'hub-direct' : 'hub';
+      out.title = 'The iPad lists no camera through the hub';
+      out.text = (directOk ? 'The same camera connected while the iPad was not charging, so the camera, the permission and the app work. ' : '') +
+        'On power, the app asked again and again and the iPad\u2019s list was empty. A log can\u2019t tell a bad cable from a search that restarts too soon. The steps under \u201cFind the fault\u201d can.';
+    } else if (fails.length) { out.key = 'off'; out.title = 'No camera found, and the iPad wasn\u2019t charging'; out.text = 'The camera was off or unplugged, or the hub had no charger. Test again with the charger in the hub.'; }
+    else { out.key = 'fine'; out.title = 'The camera connected with no failures'; out.text = 'This log shows no problem finding the camera.'; }
+    return out;
+  }
+  return { STEPS: STEPS, V: V, next: next, live: live, parts: parts, readLog: readLog };
+})();
+</script>
+<script>
+{
+  'use strict';
+  const $ = id => document.getElementById(id), C = PBCheck;
+  const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); kids.flat().forEach(k => k != null && n.append(k)); return n; };
+  const btn = (text, cls, fn) => el('button', { type: 'button', className: 'btn ' + (cls || ''), textContent: text, onclick: fn });
+  const row = (...b) => el('div', { className: 'row' }, b);
+  const KEEP = 'pb_ipad_camera_check';
+  let a = {}, order = [], tab = 'check';
+
+  // The iPad app opens this page over the booth and hands over { log, close }: only there can it reach the app's camera part.
+  let host = null;
+  try { host = window.parent !== window && window.parent.__pbCamCheck || null; } catch (e) { }
+
+  const save = () => { try { localStorage.setItem(KEEP, JSON.stringify({ a, order })); } catch (e) { } };
+  const load = () => { try { const k = JSON.parse(localStorage.getItem(KEEP) || 'null'); if (k && k.a && Array.isArray(k.order)) { a = k.a; order = k.order; } } catch (e) { } };
+
+  function paint(p, bad, tone, also) {
+    document.querySelectorAll('#chain li').forEach(li => {
+      const k = li.dataset.p, st = k === bad || k === also ? (tone === 'bad' && !also ? 'bad' : 'maybe') : p[k] || '';
+      li.className = st;
+      li.querySelector('b').textContent = { ok: 'Works', bad: 'Fault', maybe: 'Suspect' }[st] || '';
+    });
+  }
+  function copyBtn(text, label) {
+    const b = btn(label || 'Copy result', 'main', async () => {
+      let ok = false;
+      try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+        const t = el('textarea', { value: text }); document.body.append(t); t.select();
+        try { ok = document.execCommand('copy'); } catch (e2) { }
+        t.remove();
+      }
+      b.textContent = ok ? 'Copied' : 'Select the text below and copy it';
+      setTimeout(() => { b.textContent = label || 'Copy result'; }, 2500);
+    });
+    return b;
+  }
+  const verdictBox = v => [
+    el('div', { className: 'note ' + v.tone }, el('p', { className: 'big', textContent: v.t }), el('p', { textContent: v.why, style: 'margin:0' })),
+    el('h2', { textContent: 'What to do', style: 'margin-top:18px' }), el('ol', {}, v.todo.map(t => el('li', { textContent: t })))];
+
+  // ---------- Guided check ----------
+  const NAMES = { direct: 'Photos sees it plugged straight in', hub: 'Photos sees it through the hub', flash: 'Flash drive works in that port', laptop: 'Laptop sees it with the hub\u2019s cable', port: 'Another port works', power: 'Works without the charger' };
+  function report(v) {
+    return ['photobooth4u iPad camera check', new Date().toLocaleString(), 'Result: ' + v.t, ''].concat(order.map(k => NAMES[k] + ': ' + ({ yes: 'yes', no: 'no', skip: 'not tested' })[a[k]])).join('\n');
+  }
+  function guided() {
+    const box = $('step'), n = C.next(a);
+    box.replaceChildren();
+    if (n.verdict) {
+      const v = C.V[n.verdict], p = C.parts(a);
+      paint(p, v.part, v.tone);
+      const text = report(v);
+      box.append(...verdictBox(v), row(copyBtn(text), v.retry ? btn('Try that step again', '', () => { delete a[v.retry]; order = order.filter(k => k !== v.retry); save(); guided(); }) : null, btn('Start again', 'link', restart)), el('pre', { textContent: text }));
+      return;
+    }
+    paint(C.parts(a));
+    const s = C.STEPS[n.step], pick = val => () => { a[n.step] = val; order.push(n.step); save(); guided(); box.scrollIntoView({ block: 'nearest' }); };
+    box.append(el('h2', { textContent: s.h }), el('ol', {}, s.list.map(t => el('li', { textContent: t }))), el('p', { textContent: s.ask, style: 'font-weight:700;margin:14px 0 0' }),
+      row(btn(s.yes, 'main', pick('yes')), btn(s.no, 'main', pick('no')), s.skip ? btn(s.skip, '', pick('skip')) : null),
+      order.length ? row(btn('Back', 'link', () => { delete a[order.pop()]; save(); guided(); })) : '');
+  }
+  function restart() { a = {}; order = []; save(); guided(); }
+
+  // ---------- Live check, inside the iPad app ----------
+  // GET /camera only reads the app's list. POST /camera/open restarts the iPad's camera search every time the list is empty,
+  // which is what the booth does every few seconds. Watching quietly and then searching the booth's way tells the two apart.
+  const HELPER = 'http://localhost:17321', sleep = ms => new Promise(r => setTimeout(r, ms));
+  const cfg = Object.assign({ direct: 40, hub: 60, retries: 12, gap: 2500 }, host && host.times);
+  async function call(path, opt, ms) {
+    try {
+      const r = await fetch(HELPER + path, Object.assign({ cache: 'no-store', signal: AbortSignal.timeout(ms || 8000) }, opt || {}));
+      const type = r.headers.get('content-type') || '';
+      return { status: r.status, json: /json/.test(type) ? await r.json() : null, blob: /image/.test(type) && r.status === 200 ? await r.blob() : null };
+    } catch (e) { return { status: 0, json: null, error: e.name }; }
+  }
+  const listed = async () => { const r = await call('/camera'); return ((r.json && r.json.devices) || []).filter(d => d.camera).map(d => d.name); };
+  let lines = [];
+  const note = t => lines.push(new Date().toTimeString().slice(0, 8) + ' ' + t);
+
+  // Waits until the iPad lists a camera (want = true) or lists none. The clock starts when the operator says it is plugged in.
+  function watch(o) {
+    return new Promise(done => {
+      const box = $('step'), num = el('div', { className: 'wait', textContent: '' }), fill = el('i'), says = el('p', { className: 'dim', textContent: 'The iPad lists: checking\u2026' });
+      let t0 = 0, over = false;
+      const finish = r => { if (!over) { over = true; done(r); } };
+      const go = btn(o.go, 'main', () => { t0 = Date.now(); go.hidden = true; bar.hidden = false; });
+      const bar = el('div', { hidden: true }, num, el('div', { className: 'bar' }, fill));
+      box.replaceChildren(el('h2', { textContent: o.h }), el('ol', {}, o.list.map(t => el('li', { textContent: t }))), bar, says, row(go, o.skip ? btn(o.skip, 'link', () => finish(null)) : null));
+      (async () => {
+        while (!over) {
+          const names = await listed();
+          if (over) return;
+          says.textContent = 'The iPad lists: ' + (names.length ? names.join(', ') : 'no camera');
+          const ms = t0 ? Date.now() - t0 : 0;
+          if (!!names.length === o.want) return finish({ found: o.want, name: names[0] || '', ms: t0 ? ms : -1 });
+          if (t0) {
+            num.textContent = Math.max(0, Math.ceil(o.secs - ms / 1000)) + ' s';
+            fill.style.width = Math.min(100, ms / o.secs / 10) + '%';
+            if (ms > o.secs * 1000) return finish({ found: !o.want, name: names[0] || '', ms });
+          }
+          await sleep(o.poll || 500);
+        }
+      })();
+    });
+  }
+  const busy = t => $('step').replaceChildren(el('h2', { textContent: t }), el('p', { className: 'dim', textContent: 'Keep the cable still.' }));
+  async function open() {
+    const r = await call('/camera/open', { method: 'POST' }, 60000), j = r.json || {};
+    return { ok: r.status === 200, code: j.code || (r.status ? '' : r.error), error: j.error || '', charging: j.charging, access: j.access || '', name: j.name || '' };
+  }
+  async function frame() {
+    await call('/camera/live?on=1', { method: 'POST' }, 25000);
+    let kb = 0;
+    for (let i = 0; i < 12 && !kb; i++) { const f = await call('/camera/frame', null, 12000); if (f.blob) kb = Math.round(f.blob.size / 1024); else await sleep(400); }
+    await call('/camera/live?on=0', { method: 'POST' }, 25000);
+    return kb;
+  }
+  const close = () => call('/camera/close', { method: 'POST' }, 12000);
+  const ms = r => r.ms < 0 ? 'at once' : r.ms;
+  const took = r => r.ms < 0 ? 'before you tapped' : 'after ' + (r.ms / 1000).toFixed(1) + ' s';
+
+  async function runLive() {
+    lines = []; paint({});
+    const res = { direct: null, hub: null, retry: null, access: '' };
+    const s = await call('/status');
+    if (s.status !== 200) {
+      $('step').replaceChildren(...verdictBox({ tone: 'bad', t: 'The app\u2019s camera part isn\u2019t answering', why: 'Nothing can find a camera until it does.', todo: ['Swipe photobooth4u closed, open it again and run this once more.'] }), row(btn('Try again', 'main', runLive)));
+      if (host) host.log({ verdict: 'nohelper' });
+      return;
+    }
+    note('App ' + (s.json && s.json.version || '?'));
+    const empty = { h: 'Unplug the camera', list: ['Take the camera\u2019s cable out of the iPad or the hub.'], go: 'It\u2019s unplugged', want: false, secs: 20 };
+    await close();
+    let e = await watch(empty);
+    if (!e.found && e.name) note('Still listed after unplugging: ' + e.name);
+    res.direct = await watch({ h: 'Plug the camera straight into the iPad', list: ['Use the cable that works.', 'Switch the camera on and keep the iPad unlocked.', 'Tap Allow if the iPad asks.'], go: 'It\u2019s plugged in', skip: 'Skip this test', want: true, secs: cfg.direct });
+    if (res.direct) {
+      note('Straight in: ' + (res.direct.found ? res.direct.name + ' listed ' + took(res.direct) : 'no camera in ' + cfg.direct + ' s'));
+      if (res.direct.found) { busy('Found it. Opening the camera\u2026'); const o = await open(); note('Straight in, open: ' + (o.ok ? 'OK' : o.code + ' ' + o.error)); res.access = o.access; await close(); paint({ camera: 'ok', ipad: 'ok' }); }
+      await watch(empty);
+    }
+    const plug = ['Charger into the hub\u2019s charging port (marked PD or with a lightning symbol), hub into the iPad.', 'Camera into the hub\u2019s USB-A port, with the cable you normally use there.', 'Switch the camera off and on.'];
+    const h = await watch({ h: 'Now connect it through the hub', list: plug, go: 'It\u2019s plugged in', want: true, secs: cfg.hub });
+    note('Through the hub, watching quietly: ' + (h.found ? h.name + ' listed ' + took(h) : 'no camera in ' + cfg.hub + ' s'));
+    busy(h.found ? 'Found it. Opening the camera\u2026' : 'Asking the app one more time\u2026');
+    const o = await open();
+    res.access = o.access || res.access;
+    res.hub = { found: h.found || o.ok, open: o.ok, code: o.code, ms: h.ms };
+    note('Through the hub, open: ' + (o.ok ? 'OK' : o.code + ' ' + o.error) + (typeof o.charging === 'boolean' ? ' (iPad ' + (o.charging ? 'charging)' : 'not charging)') : ''));
+    if (o.ok) {
+      res.hub.frameKb = await frame(); note('Live picture: ' + (res.hub.frameKb ? res.hub.frameKb + ' KB' : 'none'));
+      if (!res.hub.frameKb) res.hub.open = false;
+      await close();
+      if (res.hub.open) {
+        await watch(empty);
+        // The booth's own way: ask to open, wait, ask again. Each ask restarts the search.
+        await new Promise(go => $('step').replaceChildren(el('h2', { textContent: 'Last test: search the way the booth does' }), el('ol', {}, ['Tap Start first.', 'Then plug the camera back into the hub.'].map(t => el('li', { textContent: t }))), row(btn('Start', 'main', go))));
+        const n = el('p', { className: 'big' }); $('step').replaceChildren(el('h2', { textContent: 'Plug the camera back into the hub now' }), n);
+        res.retry = { found: false, tries: 0 };
+        for (let i = 1; i <= cfg.retries && !res.retry.found; i++) { n.textContent = 'Search ' + i + ' of ' + cfg.retries; res.retry.tries = i; res.retry.found = (await open()).ok; if (!res.retry.found) await sleep(cfg.gap); }
+        note('Through the hub, the booth\u2019s way: ' + (res.retry.found ? 'connected on try ' + res.retry.tries : 'missed it ' + res.retry.tries + ' times'));
+        if (!res.retry.found) {   // was it plugged in at all? Leave the search alone and look once more
+          n.textContent = 'Checking once more\u2026';
+          for (let i = 0; i < 40 && !res.retry.after; i++) { res.retry.after = (await listed()).length > 0; if (!res.retry.after) await sleep(500); }
+          note('Then left alone: ' + (res.retry.after ? 'listed' : 'not listed'));
+        }
+        await close();
+      }
+    }
+    const key = C.live(res), v = C.V[key], d = await call('/camera/diag'), p = {};
+    if (res.direct && res.direct.found) p.camera = p.ipad = 'ok';
+    if (res.hub.found) p.camera = p.ipad = p.cable = p.hub = 'ok';
+    if (key === 'liveOk') p.app = 'ok';
+    paint(p, v.part, v.tone, v.also);
+    if (host) host.log({ verdict: key, direct: res.direct ? (res.direct.found ? ms(res.direct) : 'none') : 'skipped', hub: res.hub.found ? ms(res.hub) : 'none', open: res.hub.open ? 'ok' : res.hub.code || 'fail', boothWay: res.retry ? (res.retry.found ? res.retry.tries : res.retry.after ? 'missed' : 'gone') : '-', charging: o.charging, access: res.access });
+    const text = ['photobooth4u iPad camera check (live)', new Date().toLocaleString(), 'Result: ' + v.t, ''].concat(lines, ['', 'App\u2019s own notes:'], ((d.json && d.json.lines) || []).slice(-25)).join('\n');
+    $('step').replaceChildren(...verdictBox(v), row(copyBtn(text), btn('Run again', '', runLive)), el('p', { className: 'dim small', style: 'margin-top:12px', textContent: 'This result is also saved in the camera log, so \u201cSend diagnostics log\u201d includes it.' }), el('pre', { textContent: text }));
+  }
+  function liveIntro() {
+    paint({});
+    $('step').replaceChildren(el('h2', { textContent: 'Live check' }), el('p', { textContent: 'This tests the camera with our app, first plugged straight in, then through the hub. It takes about 3 minutes.' }),
+      el('ol', {}, ['Have both cables, the hub and its charger ready.', 'Switch the camera on. Turn its Wi-Fi off.'].map(t => el('li', { textContent: t }))), row(btn('Start', 'main', runLive)));
+  }
+
+  // ---------- Read a log ----------
+  function showLog() {
+    const r = C.readLog($('log').value), tone = { fine: 'ok', nothing: 'warn', off: 'warn', hubok: 'warn' }[r.key] || (r.key === 'check' ? C.V[r.verdict].tone : 'bad');
+    const power = c => c === true ? 'iPad charging, so through the hub' : c === false ? 'iPad not charging' : '';
+    const item = x => {
+      const t = el('div');
+      if (x.kind === 'fail') t.append(el('span', { className: 'none', textContent: x.seen ? 'Listed, but didn\u2019t open' : 'No camera' }), ' \u00b7 ' + power(x.charging), el('div', { className: 'dim small', textContent: (x.tries > 1 ? 'At least ' + x.tries + ' tries' + (x.to !== x.at ? ', until ' + x.to : '') : '1 try or more') + (x.seen ? '. iPad listed: ' + x.seen : '') }));
+      else if (x.kind === 'save-mode') t.append(el('span', { className: 'good', textContent: 'Connected' }), ' \u00b7 ' + [x.camera, power(x.charging)].filter(Boolean).join(', '));
+      else if (x.kind === 'cam-check') t.append(el('b', { textContent: 'Live check' }), ' \u00b7 ' + ((C.V[x.verdict] || {}).t || x.verdict));
+      else t.append(el('b', { textContent: 'Disconnected' }), x.camera ? ' \u00b7 ' + x.camera : '');
+      return el('li', {}, el('time', { textContent: x.at }), t);
+    };
+    $('logOut').replaceChildren(el('div', { className: 'note ' + tone }, el('p', { className: 'big', textContent: r.title }), el('p', { textContent: r.text, style: 'margin:0' })),
+      r.app || r.model ? el('p', { className: 'dim small', style: 'margin:12px 0 0', textContent: [r.model, r.app && 'app ' + r.app].filter(Boolean).join(' \u00b7 ') }) : '', el('ul', { className: 'tl' }, r.rows.map(item)));
+  }
+  function show(t) {
+    tab = t;
+    $('check').hidden = t !== 'check'; $('logs').hidden = t !== 'log';
+    $('tabCheck').setAttribute('aria-selected', t === 'check'); $('tabLog').setAttribute('aria-selected', t === 'log');
+  }
+  $('tabCheck').onclick = () => show('check');
+  $('tabLog').onclick = () => show('log');
+  $('readBtn').onclick = showLog;
+  $('clearBtn').onclick = () => { $('log').value = ''; $('logOut').replaceChildren(); $('log').focus(); };
+
+  const hot = window.claude && window.claude.hot;
+  function start(d) {
+    load();
+    if (d && d.log) { $('log').value = d.log; show(d.tab); }
+    if (host) { document.querySelector('.tabs').hidden = true; liveIntro(); } else guided();
+  }
+  if (hot && hot.snapshot) hot.snapshot(() => ({ tab, log: $('log').value }));
+  if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+}
+</script>
+</body>
+</html>

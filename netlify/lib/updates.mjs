@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.208', date: '2026-12-28' },
   { version: '1.1.207', date: '2026-12-28' },
   { version: '1.1.206', date: '2026-12-26' },
   { version: '1.1.205', date: '2026-12-26' },
@@ -315,6 +316,7 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
+  { version: '1.1.208', date: '2026-12-28', tag: 'desktop-v1.1.208' },
   { version: '1.1.207', date: '2026-12-28', tag: 'desktop-v1.1.207' },
   { version: '1.1.206', date: '2026-12-26', tag: 'desktop-v1.1.206' },
   { version: '1.1.205', date: '2026-12-26', tag: 'desktop-v1.1.205' },
@@ -531,6 +533,35 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-28', title: 'Laptop app 1.1.208: Video guestbook only is now in Extras', for: ['app'], app: '1.1.208',
+    items: [
+      '🎥 Changed: Video guestbook only is now in one place. Open Setup, 5 Extras, Video guestbook and tick Video guestbook only (no photos). The two buttons at the top of Setup are gone.',
+      '↩️ A message now tells you how to go back: to show the photo booth again, open Setup, Guestbook and untick it. Your designs and settings are kept.',
+      '✅ A device that is already a video guestbook only stays that way after the update.',
+      '🍎 On a Mac, this version also brings everything new in 1.1.207.',
+      '🧪 This has not been tried on a real laptop booth yet. Before an event, please turn it on and off once and record one test message.'
+    ]
+  },
+  {
+    date: '2026-12-28', title: 'Android 1.2.129: Video guestbook only is now in Extras', for: ['android'], android: '1.2.129',
+    items: [
+      '🎥 Changed: Video guestbook only is now in one place. Open Setup, 5 Extras, Video guestbook and tick Video guestbook only (no photos). The two buttons at the top of Setup are gone.',
+      '↩️ A message now tells you how to go back: to show the photo booth again, open Setup, Guestbook and untick it. Your designs and settings are kept.',
+      '✅ A device that is already a video guestbook only stays that way after the update.',
+      '🧪 This has not been tried on a real tablet yet. Before an event, please turn it on and off once and record one test message.'
+    ]
+  },
+  {
+    date: '2026-12-28', title: 'iPad & iPhone 1.1.133: Video guestbook only is now in Extras', for: ['ipad'], ipad: '1.1.133',
+    items: [
+      '🎥 Changed: Video guestbook only is now in one place. Open Setup, 5 Extras, Video guestbook and tick Video guestbook only (no photos). The two buttons at the top of Setup are gone.',
+      '↩️ A message now tells you how to go back: to show the photo booth again, open Setup, Guestbook and untick it. Your designs and settings are kept.',
+      '✅ A device that is already a video guestbook only stays that way after the update.',
+      '📱 This version also brings everything new in 1.1.132.',
+      '🧪 This has not been tried on a real iPad yet. Before an event, please turn it on and off once and record one test message.'
+    ]
+  },
   {
     date: '2026-12-28', title: 'Website booth: Video guestbook only is now in Extras', for: ['website'],
     items: [

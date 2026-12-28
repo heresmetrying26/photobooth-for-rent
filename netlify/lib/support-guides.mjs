@@ -2675,6 +2675,7 @@ export const LIVE_UI_SECTIONS = [
     "tabs": [],
     "labels": [
       "Countdown & retakes",
+      "How each photo is taken",
       "1st photo countdown",
       "Next photos countdown (2nd, 3rd…)",
       "Countdown position",
@@ -2690,6 +2691,9 @@ export const LIVE_UI_SECTIONS = [
       "Show animated \"Are you ready?\" screen"
     ],
     "buttons": [
+      "Countdown 3, 2, 1",
+      "No countdown: tap or clicker",
+      "No countdown: camera's button",
       "10s",
       "15s",
       "30s",

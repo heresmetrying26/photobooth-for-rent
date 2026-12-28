@@ -1296,6 +1296,13 @@ const serverCfg = {
           const r = await camCall('capture', classic, 45000);
           return send(r, () => { log('Photo taken (' + Math.round(r.body.length / 1024) + ' KB, ' + (Date.now() - t0) + ' ms)'); return jpeg(r.body); });
         }
+        // The camera's own shutter button (the booth's "No countdown" choice): ?start=1 = begin waiting (older photos are forgotten),
+        // ?stop=1 = done, neither = the next photo taken with the button on the camera, or 204.
+        if (req.method === 'POST' && url.pathname === '/camera/pressed') {
+          const r = await camCall('pressed', url.searchParams.get('start') === '1' ? 'start' : url.searchParams.get('stop') === '1' ? 'stop' : '', 30000);
+          return send(r, () => r.kind === 'J' ? json({ ok: true, ...JSON.parse(r.body.toString('utf8')) }, 200, origin)
+            : r.kind === 'B' ? jpeg(r.body) : new Response(null, { status: 204, headers: cors(origin) }));
+        }
         if (req.method === 'GET' && url.pathname === '/camera/battery') {
           const r = await camCall('battery', '', 10000);
           return send(r, () => json({ ok: true, ...JSON.parse(r.body.toString('utf8')) }, 200, origin));

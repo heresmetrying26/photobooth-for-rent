@@ -58,7 +58,7 @@ assert.ok(ctx2.get().prev === loneGuest, 'only the last session counts');
 console.log('ok   previous-session photo is refused, new epoch per session');
 
 // Wiring.
-const cap = grab(src, 'async function captureShot(index)');
+const cap = grab(src, 'async function captureShot(index, camFile)');
 assert.match(cap, /await webcamFreshFrame\(\d+\);[\s\S]*const live = grabFrameCanvas\(\);/, 'wait for a fresh frame before grabbing');
 assert.ok(cap.includes('tabletStillEligible() || maxViaStill) liveSig = shotSceneSig(live'), 'sign the live frame for the max-photo path');
 assert.match(cap, /if \(maxViaStill\) return webcamMaxShot\(index, liveSig\);/, 'pass the signature on');

@@ -60,7 +60,7 @@ check('flat picture cannot be judged', match(lone, flat), 'same');
 assert.equal(match(lone, { w: 16, h: 9, g: new Float32Array(144) }), 1, 'different sizes count as a match (no judgement)');
 
 // Wiring: the shot path takes the signature before the frame is filtered/rotated and hands it to the upgrade, which checks it.
-const cap = grab(src, 'async function captureShot(index)');
+const cap = grab(src, 'async function captureShot(index, camFile)');
 assert.match(cap, /const live = grabFrameCanvas\(\);[\s\S]*shotSceneSig\(live,[\s\S]*finalizeShotCanvas\(live, index(, epoch)?\);[\s\S]*tabletStillStart\(index, liveSig\)/, 'captureShot must sign the live frame before finalize and pass it on');
 const up = grab(src, 'async function tabletStillUpgrade(index, inst, shots, liveSig)');
 assert.match(up, /shotSceneMatch\(liveSig, shotSceneSig\(bmp, sx, sy, sw, sh, mirStill, liveSig\.w, liveSig\.h\)\)[\s\S]*SHOT_SCENE_MIN[\s\S]*throw/, 'upgrade must reject a different scene');

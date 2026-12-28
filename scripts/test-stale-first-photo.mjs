@@ -136,7 +136,7 @@ await test('a camera that never answers does not hold the guest for more than ab
 
 // ---- the shot path and both retake loops use them ----
 await test('captureShot only takes a recent live picture as the stand-in photo', async () => {
-  const cap = grab(src, 'async function captureShot(index)');
+  const cap = grab(src, 'async function captureShot(index, camFile)');
   assert.match(cap, /if \(usbLiveFrameFresh\(\)\) standIn = grabFrameCanvas\(\);/);
   assert.ok(!/try \{ standIn = grabFrameCanvas\(\); \} catch/.test(cap), 'no unconditional grab left');
 });

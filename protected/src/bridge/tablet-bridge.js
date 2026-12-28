@@ -1183,7 +1183,7 @@ async function buildAndPushTabletState() {
     warm,
     retakeShow: ed || !!(sess && !retakeBtn.hidden),
     retakeText: ed ? '\u21BA Retake photo 1' : (retakeBtn.textContent || 'Retake'),
-    doneShow: ed || !!(sess && !doneBtn.hidden),
+    doneShow: ed || !!(sess && !doneBtn.hidden && sess.shotWait !== 'camera'),   // the photographer presses the camera: no button for guests
     doneText: ed ? '\u2713 Done \u2014 save my photo' : (doneBtn.textContent || 'Done'),
     ui: uiVars,
     editPreview: ed,
@@ -1313,7 +1313,7 @@ function tabletBridgePushEvent(what, a, b, c, d) {
   if (!tabletGuestOpen() || !api) return;
   try {
     if (what === 'tick') {
-      api.sendEvent({ type: 'tick', num: a, word: !!b, progress: c, chip: d || 'Smile!' });
+      api.sendEvent({ type: 'tick', num: a, word: !!b, progress: c, chip: d || 'Smile!', wait: !!(sess && sess.shotWait) });
     } else if (what === 'flash') {
       api.sendEvent({ type: 'flash' });
     } else if (what === 'screenflash') {

@@ -35969,6 +35969,14 @@ If you want to offset all timestamps of a track such that the first one is zero,
           <p class="panel-label">Countdown &amp; retakes</p>
           <p class="panel-hint step-lead">How each guest's photo countdown runs: 1st photo timer, next photos timer,
             pause between shots and retakes.</p>
+          <p class="sub-label" style="margin-top:16px;">How each photo is taken</p>
+          <div class="chip-row" id="shotTriggerChips" role="group" aria-label="How each photo is taken" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));">
+            <button type="button" class="chip active" data-trigger="timer" aria-pressed="true">Countdown 3, 2, 1</button>
+            <button type="button" class="chip" data-trigger="tap" aria-pressed="false">No countdown: tap or clicker</button>
+            <button type="button" class="chip" data-trigger="camera" aria-pressed="false">No countdown: camera&rsquo;s button</button>
+          </div>
+          <p class="panel-hint" id="shotTriggerHint" style="margin:6px 0 0;"></p>
+          <div id="shotTimerBox">
           <p class="sub-label" style="margin-top:16px;">1st photo countdown</p>
           <div class="chip-row chip-row-6" id="firstTimerChips">
             <button type="button" class="chip" data-sec="3">3s</button>
@@ -36025,14 +36033,15 @@ If you want to offset all timestamps of a track such that the first one is zero,
           </div>
           <p class="panel-hint" style="margin:4px 0 6px;">Move the countdown to Top, Center, or Bottom, and lower opacity so guests stay clearly visible behind it.</p>
           <button type="button" class="after-welcome-jump" id="cdLivePreviewBtn" style="margin:0 0 10px;">Preview &amp; adjust live on camera &rarr;</button>
-          <div class="fb-card" style="margin:0 0 12px;">
+          </div>
+          <div class="fb-card" style="margin:12px 0 12px;">
             <label class="switch-row" style="margin-top:0;">
               <span>Keep shot strip [1] [2] [3] visible below live view</span>
               <input type="checkbox" id="filmAlwaysOnToggle">
             </label>
             <p class="panel-hint" style="margin:4px 0 0;">Shows numbered slots 1, 2, 3 beneath the live camera and fills each thumbnail as photos are taken.</p>
           </div>
-          <div class="fb-card" style="margin:0 0 12px;">
+          <div class="fb-card" id="lookUpCueCard" style="margin:0 0 12px;">
             <label class="switch-row" style="margin-top:0;">
               <span>Show animated &ldquo;Look Up ▲▲&rdquo; camera cue</span>
               <input type="checkbox" id="lookUpCueToggle" checked>
@@ -36071,7 +36080,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
           </div>
           <details class="more" open>
             <summary>Timer &amp; retake options</summary>
-            <div class="opt-row">
+            <div class="opt-row" id="advanceRow">
               <span class="lbl">Between photos</span>
               <select class="mini-select pillify" id="advanceSelect">
                 <option value="auto" selected>Continue by itself</option>
@@ -55691,7 +55700,7 @@ async function encodeMp4(framesObj, opts) {
           } catch (e) { }
           // Live view brightness (Setup > Camera): tell the camera part what the operator chose, so live view is bright from the first picture.
           try {
-            const li = typeof liveAssistIso === 'function' ? liveAssistIso() : 0;
+            const li = typeof liveAssistIso === 'function' && !(typeof camBtn === 'object' && camBtn && camBtn.on) ? liveAssistIso() : 0;   // not while the photographer presses the camera's own button
             if (li > 0) { const la = await this.liveAssist({ iso: li }); usbLog('live-assist', { camera: this.name, wantedIso: li, answer: la ? { supported: la.supported, boosted: la.boosted, boostIso: la.boostIso, shotIso: la.shotIso, fault: la.fault } : 'no answer (older camera part)' }); }
           } catch (e) { if (e instanceof HelperGone) throw e; }
           try { localStorage.setItem(CAM_HELPER_SEEN_KEY, '1'); } catch (e) { }
@@ -55743,6 +55752,19 @@ async function encodeMp4(framesObj, opts) {
           if (o && o.release) q.push('release=1');
           try { return await (await this.req('/camera/liveassist' + (q.length ? '?' + q.join('&') : ''), { method: 'POST' }, 15000)).json(); }
           catch (e) { if (e instanceof HelperGone && e.code !== 'TIMEOUT') throw e; return null; }
+        }
+        // The camera's own shutter button (session/shot-trigger.js). buttonStart: begin listening, older photos are forgotten; false when this
+        // camera, or an older camera program, can't. buttonPhoto: the next photo taken with the button on the camera, or null.
+        async buttonStart() {
+          try { const j = await (await this.req('/camera/pressed?start=1', { method: 'POST' }, 30000)).json(); return !!(j && j.supported === true); }
+          catch (e) { if (e instanceof HelperGone && e.code !== 'TIMEOUT') throw e; return false; }
+        }
+        async buttonStop() { try { await this.req('/camera/pressed?stop=1', { method: 'POST' }, 15000); } catch (e) { if (e instanceof HelperGone && e.code !== 'TIMEOUT') throw e; } }
+        async buttonPhoto() {
+          const r = await this.req('/camera/pressed', { method: 'POST' }, 35000);
+          if (r.status === 204) return null;
+          const b = await r.blob();
+          return b.size > 100 ? new File([b], 'photo.jpg', { type: 'image/jpeg' }) : null;
         }
         async live(on) {
           return await (await this.req('/camera/live?on=' + (on ? '1' : '0'), { method: 'POST' }, 20000)).json();
@@ -62566,12 +62588,13 @@ async function encodeMp4(framesObj, opts) {
         }
       }
       webcamBindStaticProUI();
-      async function captureShot(index) {
+      // camFile: a photo the photographer took with the button on the camera (session/shot-trigger.js): already here, nothing to fire.
+      async function captureShot(index, camFile) {
         if (typeof window.pbDiag === 'function') window.pbDiag('CAM', 'captureShot #' + ((index || 0) + 1) + (nativeCam && nativeCam.active ? ' (native)' : ' (web)'), { state: 'start', idx: index, native: !!(nativeCam && nativeCam.active), bypassed: typeof nativeCamBypassed === 'function' ? !!nativeCamBypassed() : false, bg: (typeof bgRep !== 'undefined' && bgRep && bgRep.mode) ? bgRep.mode : 'off' }, true);
         const epoch = pbShotEpoch;   // the session this photo is for
-        await usbEnsureLive();
+        if (!camFile) await usbEnsureLive();
         if (epoch !== pbShotEpoch) return;
-        if (nativeCam.active && currentDeviceId !== USB_CAM_ID) {
+        if (!camFile && nativeCam.active && currentDeviceId !== USB_CAM_ID) {
           const shots0 = shotCanvases;
           try {
             const shot = await Promise.race([
@@ -62621,7 +62644,7 @@ async function encodeMp4(framesObj, opts) {
         }
         // Auto shot timing: a webcam frame shows the scene as it was a moment ago (camera + tablet delay). Wait that long so
         // the photo shows the "Pose" moment, not the one before it. Only when the photo is this live frame and the delay is known.
-        if (webcamRes.leadMs === 'auto' && currentDeviceId !== USB_CAM_ID && !(webcamRes.photo === 'max' && isMaxWebcamShotEligible())) {
+        if (!camFile && webcamRes.leadMs === 'auto' && currentDeviceId !== USB_CAM_ID && !(webcamRes.photo === 'max' && isMaxWebcamShotEligible())) {
           const d = Math.min(400, camDelayMs());
           if (d > 0) {
             const shots0 = shotCanvases;
@@ -62629,8 +62652,8 @@ async function encodeMp4(framesObj, opts) {
             if (shotCanvases !== shots0 || (sess && sess.cancelled)) return;
           }
         }
-        if (typeof TABLET_CAM_ID !== 'undefined' && currentDeviceId === TABLET_CAM_ID) return captureTabletShot(index);
-        const viaCam = !!(usbCam.active && usbCam.camera && currentDeviceId === USB_CAM_ID);
+        if (!camFile && typeof TABLET_CAM_ID !== 'undefined' && currentDeviceId === TABLET_CAM_ID) return captureTabletShot(index);
+        const viaCam = !!camFile || !!(usbCam.active && usbCam.camera && currentDeviceId === USB_CAM_ID);
         const shots = shotCanvases;
         let standIn = null, committed = false;
         if (viaCam) {
@@ -62638,7 +62661,8 @@ async function encodeMp4(framesObj, opts) {
           // The live picture stands in for the photo until the camera's own arrives (and replaces it if that fails). Only a recent one:
           // an old one is the previous guest's (or the previous photo's) last frame and must never end up in the strip.
           try {
-            if (usbLiveFrameFresh()) standIn = grabFrameCanvas();
+            if (camFile) standIn = null;   // the photo itself is already here
+            else if (usbLiveFrameFresh()) standIn = grabFrameCanvas();
             else usbLog('standin-skipped', { index: index + 1, ageMs: usbCam.frameAt ? Date.now() - usbCam.frameAt : -1 });
           } catch (e) { }
         } else {
@@ -62662,7 +62686,7 @@ async function encodeMp4(framesObj, opts) {
           // Start the camera transfer first. Show Canon's already-captured Live View frame now,
           // then replace it with the full-resolution still when the camera finishes sending it.
           const shotCam = usbCam.camera;
-          const captureRequest = gifExpPending() ? gifExpBack().then(function () { return shotCam.captureImageAsFile(); }) : shotCam.captureImageAsFile();   // never a photo with the video settings
+          const captureRequest = camFile ? Promise.resolve(camFile) : gifExpPending() ? gifExpBack().then(function () { return shotCam.captureImageAsFile(); }) : shotCam.captureImageAsFile();   // never a photo with the video settings
           if (standIn && (usbCam.canonDslr || camIsCanon())) {
             const preview = rotateCameraShotCanvas(standIn);
             if (preview !== standIn) pbReleaseCanvas(standIn);
@@ -62773,6 +62797,7 @@ async function encodeMp4(framesObj, opts) {
       let advanceMode = 'auto';
       // Does the booth wait for a tap after photo `index` (0-based) of `n`?
       function tapAfterShot(index, n) {
+        if (shotNoCountdown()) return false;   // every photo waits for its own tap or press anyway
         if (advanceMode === 'tap') return true;
         return advanceMode === 'halves' && n >= 2 && index === Math.ceil(n / 2) - 1;
       }
@@ -62807,7 +62832,7 @@ async function encodeMp4(framesObj, opts) {
         var n = shotsNeeded(), parts = [n + (n === 1 ? ' photo' : ' photos')];
         if (typeof mallPickOn === 'function' && mallPickOn()) parts = [(n * mallRoundsNow()) + ' photos, you pick ' + n];
         if (typeof mallTimeLimitSec !== 'undefined' && mallTimeLimitSec > 0) parts.push(fmtSec(mallTimeLimitSec / 60) + ' min limit');
-        parts.push(n === 1 || firstTimerSec === timerSec ? fmtSec(firstTimerSec) + 's countdown' : '1st ' + fmtSec(firstTimerSec) + 's \u00b7 next ' + fmtSec(timerSec) + 's');
+        parts.push(shotNoCountdown() ? (shotTrigger === 'camera' ? 'no countdown' : 'no countdown, you tap') : n === 1 || firstTimerSec === timerSec ? fmtSec(firstTimerSec) + 's countdown' : '1st ' + fmtSec(firstTimerSec) + 's \u00b7 next ' + fmtSec(timerSec) + 's');
         if (n > 1 && typeof advanceMode !== 'undefined' && advanceMode === 'tap') parts.push('tap for next');
         else if (n > 1 && typeof advanceMode !== 'undefined' && advanceMode === 'halves') parts.push(n === 2 ? 'tap for next' : 'tap after photo ' + Math.ceil(n / 2));
         readySub.textContent = parts.join(' \u00b7 ');
@@ -64087,7 +64112,7 @@ async function encodeMp4(framesObj, opts) {
       // "Between halves" still uses the pause for every other photo, so the row stays.
       function refreshAdvanceUI() {
         document.getElementById('betweenRow').style.display = (advanceMode === 'tap' && lastPhotoMode !== 'preview') ? 'none' : '';
-        var ah = document.getElementById('advanceHint'); if (ah) ah.hidden = advanceMode !== 'halves';
+        var ah = document.getElementById('advanceHint'); if (ah) ah.hidden = shotNoCountdown() || advanceMode !== 'halves';
       }
       document.getElementById('advanceSelect').addEventListener('change', (e) => {
         advanceMode = (e.target.value === 'tap' || e.target.value === 'halves') ? e.target.value : 'auto'; refreshAdvanceUI(); updateReadySub();
@@ -64113,6 +64138,210 @@ async function encodeMp4(framesObj, opts) {
       // shows more than the whole seconds chosen (5.5 s starts at "5").
       // Timestamps, not frame counts, so it stays accurate even if the window
       // is in the background (guest screen in front).
+// ---- How each photo is taken (Setup > Session > Countdown) ----
+// shotTrigger:
+//   'timer'  (default, how it always worked): 3, 2, 1, Pose, photo.
+//   'tap'    no countdown: live view stays on and the photo is taken at once when someone taps the screen, presses a clicker or hits Space.
+//   'camera' no countdown: live view stays on and the photographer presses the shutter button on the camera itself. The booth fetches that
+//            photo from the camera and puts it in the layout. Canon and Nikon through the camera part of the laptop, Android or iPad app;
+//            with any other camera (a webcam, a Sony, an older app) the booth waits for a tap or a clicker instead and says so once.
+// Flip books keep their own countdown: they record a clip, not photos.
+// Everything here is `var` / function: code earlier in the script asks shotNoCountdown() while the page starts.
+var shotTrigger = 'timer';
+function shotTriggerClean(v) { return v === 'tap' || v === 'camera' ? v : 'timer'; }
+function shotNoCountdown() { return shotTrigger === 'tap' || shotTrigger === 'camera'; }
+var SHOT_TAP_GUARD_MS = 450;     // the tap that started the session (or a double tap) must not take the first photo too
+var CAM_BTN_POLL_MS = 220;       // how often the camera is asked "did the photographer press?", between live view pictures
+var CAM_BTN_GRACE_MS = 12000;    // the camera leaves live view when it takes a photo by itself: not a lost camera, so no "Reconnecting"
+
+// The camera's own button while a session waits for photos. files: photos that came in and are not in the layout yet, in order.
+var camBtn = { run: 0, on: false, ok: null, okCam: '', files: [], onPhoto: null, told: '', errAt: 0 };
+function camBtnUsable() {
+  return shotTrigger === 'camera' && usbIsHelper() && !!usbCam.active && !!usbCam.camera && currentDeviceId === USB_CAM_ID && typeof usbCam.camera.buttonPhoto === 'function';
+}
+// Is the photographer's button what this session waits for right now? false = a tap or the clicker.
+function camBtnLive() { return camBtn.on && camBtn.ok === true; }
+function camBtnTell(msg) {
+  if (camBtn.told === msg) return;
+  camBtn.told = msg;
+  try { showToast(msg, 9000); } catch (e) { }
+}
+function camBtnCantText() {
+  if (!(currentDeviceId === USB_CAM_ID && usbCam.active)) return 'The camera\u2019s own button needs a Canon or Nikon connected by USB. For now: tap the screen or press the clicker to take each photo.';
+  if (!(camIsCanon() || camIsNikon())) return 'This camera can\u2019t send photos from its own button to the booth. Tap the screen or press the clicker to take each photo.';
+  return 'Update the booth app to use the camera\u2019s own button. For now: tap the screen or press the clicker to take each photo.';
+}
+// Starts listening. Photos taken before this moment are never used. Answers true when the camera's button works here.
+async function camBtnStart() {
+  if (camBtn.on) return camBtnLive();
+  if (!camBtnUsable()) { camBtnTell(camBtnCantText()); return false; }
+  var run = ++camBtn.run, mine = sess;
+  camBtn.on = true; camBtn.files = []; camBtn.ok = null;
+  var ok = false;
+  try {
+    // "Brighter live view" raises the camera's ISO while guests look at the picture. The booth normally puts the photo's ISO back before
+    // its own shot; here the photographer can press at any moment, so it stays off until the photos are done.
+    if (liveAssistIso() > 0 && typeof usbCam.camera.liveAssist === 'function') await usbCam.camera.liveAssist({ iso: 0 });
+    ok = await usbCam.camera.buttonStart();
+  } catch (e) { usbLog('cam-button-start', usbErrInfo(e)); }
+  if (run !== camBtn.run) return false;
+  camBtn.ok = ok;
+  usbLog('cam-button', { camera: usbCam.name, supported: ok });
+  if (!ok) { camBtnStop(); camBtnTell(camBtnCantText()); return false; }
+  camBtnLoop(run, mine);
+  return true;
+}
+function camBtnStop() {
+  if (!camBtn.on) return;
+  camBtn.run++; camBtn.on = false; camBtn.ok = null; camBtn.files = []; camBtn.onPhoto = null;
+  try {
+    var cam = usbCam.camera;
+    if (!(usbCam.active && cam && typeof cam.buttonStop === 'function')) return;
+    Promise.resolve(cam.buttonStop()).catch(function () { }).then(function () {
+      if (!camBtn.on && liveAssistIso() > 0 && typeof cam.liveAssist === 'function') return cam.liveAssist({ iso: liveAssistIso() });
+    }).catch(function () { });
+  } catch (e) { }
+}
+async function camBtnLoop(run, mine) {
+  while (run === camBtn.run) {
+    if (!sess || sess !== mine || sess.cancelled || state !== 'capturing') { camBtnStop(); return; }
+    // Not while the booth's own photo is on its way, and not while the camera is being connected again.
+    if (!usbCam.shooting && camBtnUsable()) {
+      try {
+        var file = await usbCam.camera.buttonPhoto();
+        if (run !== camBtn.run) return;
+        usbCam.graceUntil = Math.max(usbCam.graceUntil || 0, Date.now() + CAM_BTN_GRACE_MS);
+        if (file) {
+          usbLog('cam-button-photo', { kb: Math.round(file.size / 1024) });
+          camBtn.files.push(file);
+          if (camBtn.onPhoto) camBtn.onPhoto();                    // a photo spot is waiting for it
+          else if (sess && sess.pauseEnd) sess.pauseEnd();         // the last photo is still on the screen: go on, this one is the next
+          continue;                                                // a second quick press may be waiting already
+        }
+      } catch (e) {
+        if (run !== camBtn.run) return;
+        // A RAW photo, a full card...: the camera part says what to change. A camera that is gone is noticed by the live view loop.
+        if (Date.now() - camBtn.errAt > 4000) {
+          camBtn.errAt = Date.now();
+          usbLog('cam-button-fail', usbErrInfo(e));
+          if (e && e.helperMsg && !(e instanceof HelperGone)) { try { showToast(e.helperMsg, 7000); } catch (e2) { } }
+        }
+        await wait(700);
+      }
+    }
+    await wait(CAM_BTN_POLL_MS);
+  }
+}
+
+// The words over the live picture while the booth waits.
+function shotWaitCue(index, total, byCamera) {
+  if (byCamera) return total > 1 ? 'Photo ' + (index + 1) + ' of ' + total + ' \u00b7 look at the camera' : 'Look at the camera';
+  return total > 1 ? 'Tap for photo ' + (index + 1) + ' of ' + total : 'Tap to take the photo';
+}
+// Waits with live view on until photo `index` is asked for. Answers { file } (file = the photo from the camera's own button, null = take
+// one now), or null when the session was cancelled. It uses sess.pauseEnd, the same hook the pause between photos has, so the clicker,
+// Space, the guest screen, the tablet guest screen and Cancel all reach it.
+async function shotWaitForGo(index, total) {
+  var byCamera = shotTrigger === 'camera' ? await camBtnStart() : false;
+  if (!sess || sess.cancelled) return null;
+  var mine = sess, from = Date.now(), cue = shotWaitCue(index, total, byCamera);
+  popNum('', true);
+  countdownOverlay.classList.add('pausing');        // no countdown ring: only the words
+  document.body.classList.add('shot-wait');
+  mine.shotWait = byCamera ? 'camera' : 'tap';
+  shotWaitSay(cue);
+  doneBtn.textContent = '\ud83d\udcf8 Take photo'; doneBtn.hidden = false;
+  try { guestRender(); } catch (e) { }
+  try { return await new Promise(function (resolve) {
+    var over = false;
+    function finish(v) { if (over) return; over = true; clearInterval(tick); resolve(v); }
+    function fromCamera() { if (camBtn.files.length && !mine.cancelAskOpen) finish({ file: camBtn.files.shift() }); }
+    mine.pauseEnd = function (fromGuest) {
+      if (mine.cancelled) { finish(null); return; }
+      if (mine.cancelAskOpen || Date.now() - from < SHOT_TAP_GUARD_MS) return;
+      if (fromGuest === true && mine.shotWait === 'camera') return;      // the photographer decides, not a guest touching the screen
+      finish({ file: null });
+    };
+    camBtn.onPhoto = fromCamera;
+    var timeUpAt = 0;
+    var tick = setInterval(function () {
+      if (mine.cancelled || sess !== mine) { finish(null); return; }
+      if (mine.cancelAskOpen) return;
+      fromCamera();
+      // Mall mode's session time limit: nobody pressed in time, so say it and take this photo (any photo after it gets the usual countdown).
+      if (mallTimeUp()) {
+        if (!timeUpAt) { timeUpAt = Date.now(); shotWaitSay('Time\u2019s up \u00b7 smile!'); }
+        else if (Date.now() - timeUpAt >= 3000) finish({ file: null });
+        return;
+      }
+      // The camera's button stopped being usable (its cable was pulled and the booth went on with the laptop's own webcam): a tap works from
+      // here. While the same camera is only being connected again, the wait goes on.
+      if (mine.shotWait === 'camera' && camBtn.on && streamActive && currentDeviceId !== USB_CAM_ID) { camBtnStop(); camBtnTell(camBtnCantText()); }
+      if (mine.shotWait === 'camera' && !camBtn.on) { mine.shotWait = 'tap'; shotWaitSay(shotWaitCue(index, total, false)); try { guestRender(); } catch (e) { } }
+    }, 250);
+    fromCamera();                                      // pressed during the pause: already here
+  }); } finally {
+    shotWaitSay('');
+    mine.pauseEnd = null; mine.shotWait = null; camBtn.onPhoto = null;
+    document.body.classList.remove('shot-wait');
+    doneBtn.hidden = true;
+  }
+}
+// The words on the booth, the guest screen and the tablet guest screen. The guests keep the full live picture: the photos so far stay hidden,
+// as they are during a countdown (they show in the pause after each photo).
+function shotWaitSay(text) {
+  cdShot.textContent = text;
+  guestCall('tick', '', true, 1, text || '\u00a0');
+  try { if (localGuestOpen() && G.d && G.d.body) G.d.body.classList.remove('in-pause'); } catch (e) { }
+}
+// All photos of this round are taken: nothing of the waiting state stays behind for the preview or the next session.
+function shotWaitOver() {
+  camBtnStop();
+  if (!shotNoCountdown()) return;
+  countdownOverlay.classList.remove('pausing');
+  countdownOverlay.style.display = 'none';
+}
+
+// ---- Setup > Session > Countdown ----
+function refreshShotTriggerUi() {
+  var none = shotNoCountdown();
+  document.querySelectorAll('#shotTriggerChips .chip').forEach(function (c) {
+    var on = c.dataset.trigger === shotTrigger; c.classList.toggle('active', on); c.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  ['shotTimerBox', 'lookUpCueCard', 'advanceRow'].forEach(function (id) { var el = document.getElementById(id); if (el) el.style.display = none ? 'none' : ''; });
+  var ah = document.getElementById('advanceHint'); if (ah) ah.hidden = none || advanceMode !== 'halves';
+  var h = document.getElementById('shotTriggerHint'); if (!h) return;
+  if (shotTrigger === 'tap') h.innerHTML = '<b>No 3, 2, 1.</b> The live view stays on, and the photo is taken the moment someone taps the screen, presses a Bluetooth clicker or hits Space. Works with every camera.';
+  else if (shotTrigger === 'camera') {
+    var seen = currentDeviceId === USB_CAM_ID && usbCam.active && usbCam.name ? usbCam.name : '';
+    h.innerHTML = '<b>No 3, 2, 1.</b> The live view stays on, and the photographer presses the shutter button on the camera itself. Each press fills the next photo. For a <b>Canon or Nikon on a USB cable</b>, in the laptop, Android or iPad app. Set the camera to JPEG, or RAW + JPEG. The clicker and Space still work.<br><span id="shotTriggerNow"></span>';
+    document.getElementById('shotTriggerNow').textContent = !seen ? 'No Canon or Nikon is connected right now. Without one, the booth waits for a tap or the clicker.'
+      : (camIsCanon() || camIsNikon()) ? 'Connected now: ' + seen + '. Take one test session before your event.'
+        : 'Connected now: ' + seen + '. This camera can\u2019t do it, so the booth waits for a tap or the clicker.';
+  } else h.innerHTML = 'The booth counts down and takes each photo by itself. Choose <b>No countdown</b> when a photographer or the guests decide the moment.';
+}
+function setShotTrigger(v) {
+  shotTrigger = shotTriggerClean(v);
+  try { refreshShotTriggerUi(); updateReadySub(); } catch (e) { }
+  try { if (typeof scheduleSetupNav === 'function') scheduleSetupNav(); } catch (e) { }
+}
+(function () {
+  var box = document.getElementById('shotTriggerChips');
+  if (box) box.addEventListener('click', function (e) {
+    var c = e.target.closest('.chip'); if (!c) return;
+    setShotTrigger(c.dataset.trigger);
+    if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+  });
+  // The connected camera can change while Setup is open.
+  var tab = document.querySelector('#sessionTabs [data-pane="flow"]'); if (tab) tab.addEventListener('click', refreshShotTriggerUi);
+  // One screen for everything (a tablet, a kiosk): a tap on the live picture, or on the black around it, takes the photo.
+  var stage = document.getElementById('tabSession');
+  if (stage) stage.addEventListener('click', function (e) {
+    if (!sess || !sess.shotWait || !sess.pauseEnd) return;
+    if (e.target && e.target.closest && e.target.closest('button,a,input,select,label')) return;
+    sess.pauseEnd(true);
+  });
+})();
       function runCountdown(totalSec, index, earlyMs, onEarly, onHold, voicePlan) {
         const total = totalSec * 1000;
         const cap = Math.max(1, Math.floor(totalSec));
@@ -64179,11 +64408,13 @@ async function encodeMp4(framesObj, opts) {
 
       async function countdownThenCapture(index, noPause) {
         document.body.classList.remove('stage-pause');
+        countdownOverlay.classList.remove('pausing');
         stageShot = index;
         await usbEnsureLive();   // a retake after the camera went to sleep waits for the picture
         applyStageAspect();   // frame this shot's box
         try { if (typeof liveAutoTick === 'function') liveAutoTick(true); } catch (e) { }
         const shotSec = index === 0 ? firstTimerSec : timerSec;
+        const onDemand = shotNoCountdown() && !mallTimeUp();   // no countdown: a tap, the clicker or the camera's own button takes the photo (session/shot-trigger.js)
         var isRetake = !!noPause || !!(sess && sess._retakeNext);
         if (sess && sess._retakeNext) sess._retakeNext = false;
         // The photo is wanted 0.6 s after "Pose". A camera that needs `lead` ms between the shutter command and the exposure
@@ -64198,18 +64429,44 @@ async function encodeMp4(framesObj, opts) {
         var prevVoiceLeftMs = typeof voiceRemainingMs === 'function' ? voiceRemainingMs() : 0;
         var isTightAfter = !noPause && index < plannedShots - 1 && betweenSec <= 0 && !tapAfterShot(index, plannedShots);
         var voicePlan = null;
-        try { voiceTestClear(); voicePlan = voiceReady(index, isRetake, shotSec, plannedShots, prevVoiceLeftMs, isTightAfter); } catch (e) { }
+        if (!onDemand) try { voiceTestClear(); voicePlan = voiceReady(index, isRetake, shotSec, plannedShots, prevVoiceLeftMs, isTightAfter); } catch (e) { }
         // Slideshow skips motion capture on multi-shot sessions (stills only), but keeps capturing on 1-shot layouts so Solo never fails or stays still.
         if (isGif && gifMotionStyle !== 'session' && !(gifMotionStyle === 'slideshow' && plannedShots > 1)) {
           startShotMotionCapture(index);
         }
         // A Nikon / Canon over USB focuses once during the countdown, so the real shutter at the end only has to fire.
-        const preFocusTimer = usbPreFocusOk()
+        const preFocusTimer = !onDemand && usbPreFocusOk()
           ? setTimeout(function () { if (!(sess && sess.cancelled) && !(sess && sess.cancelAskOpen) && usbPreFocusOk()) usbPreFocus(); }, Math.max(0, shotSec * 1000 + 600 - USB_PREFOCUS_MS))
           : null;
         let flashAt = Date.now();
-        const gifRun = gifExpStart(shotSec * 1000 + 600 - lead, isGif, plannedShots);   // moving GIF on the video settings; the photo settings go back before the shutter
+        const gifRun = onDemand ? null : gifExpStart(shotSec * 1000 + 600 - lead, isGif, plannedShots);   // moving GIF on the video settings; the photo settings go back before the shutter
         try {
+          if (onDemand) {
+            const go = await shotWaitForGo(index, plannedShots);
+            // A USB camera's moving GIF stops here: what follows is the mirror and the photo, not the guests.
+            stopShotMotionCapture(index);
+            if (!go || (sess && sess.cancelled)) return;
+            const fromCam = !!go.file, litNow = fx.flash && !fromCam;
+            if (litNow) { screenFlashOn(); await wait(350); if (sess && sess.cancelled) { screenFlashOff(); return; } }
+            if (!fromCam) {                    // the camera's own button: its click and flash were a moment ago already
+              try { fxShutter(); } catch (e) { }
+              flashOverlay.classList.add('flash-active');
+              if (typeof cashSend === 'function') { try { cashSend('shutter_flash'); } catch (e) { } }
+              guestCall('flash');
+            }
+            flashAt = Date.now();
+            shot = captureShot(index, go.file);
+            if (!fromCam) { await wait(180); flashOverlay.classList.remove('flash-active'); }
+            const slow = fromCam || (usbCam.active && currentDeviceId === USB_CAM_ID) || (webcamRes.photo === 'max' && isMaxWebcamShotEligible());
+            if (litNow) setTimeout(screenFlashOff, (usbCam.active && currentDeviceId === USB_CAM_ID) ? 550 : 120);
+            if (slow) {
+              countdownOverlay.classList.remove('pausing');
+              cdBar.style.strokeDashoffset = '100';
+              popNum('Saving', true);
+              guestCall('tick', 'Saving', true, 0, '');
+            }
+            await shot;
+          } else {
           await runCountdown(shotSec, index, lead > 600 ? lead - 600 : 0, fireNow, holdCam, voicePlan);
           clearTimeout(preFocusTimer);
           if (sess && sess.cancelled) { stopShotMotionCapture(index); return; }
@@ -64256,6 +64513,7 @@ async function encodeMp4(framesObj, opts) {
             guestCall('tick', 'Saving', true, 0, cdShot.textContent);
           }
           await shot;
+          }
         } finally {
           clearTimeout(preFocusTimer);
           gifExpEnd(gifRun);
@@ -64293,9 +64551,9 @@ async function encodeMp4(framesObj, opts) {
           // and pass only the remaining pause time so the between-shot line never gets cut off when the next shot starts.
           var afterSmileDelay = Math.max(240, typeof voiceRemainingMs === 'function' ? voiceRemainingMs() : 0);
           var remainPauseMs = tapMode ? 0 : Math.max(0, pauseMs - afterSmileDelay);
-          var betweenVoiceTimer = (tapMode || remainPauseMs >= 920) ? setTimeout(function () {
+          var betweenVoiceTimer = shotTrigger !== 'camera' && (tapMode || remainPauseMs >= 920) ? setTimeout(function () {
             if (sess && !sess.cancelled && !sess.retake && !sess.cancelAskOpen) {
-              try { voiceBetween(index, plannedShots, timerSec, remainPauseMs, tapMode); } catch (e) { }
+              try { voiceBetween(index, plannedShots, timerSec, remainPauseMs, tapMode || onDemand); } catch (e) { }
             }
           }, afterSmileDelay) : null;
           try {
@@ -65113,6 +65371,7 @@ async function encodeMp4(framesObj, opts) {
           await countdownThenCapture(pick, true);
         }
         if (!sess.cancelled) await tabletStillSettle();
+        shotWaitOver();
         usbCam.shotsDone = true; usbSleepNow();
       }
       async function reviewPhase() {
@@ -66844,6 +67103,7 @@ async function encodeMp4(framesObj, opts) {
         if (!sess.cancelled && mallPool.length) {
           shotCanvases.forEach(function (cv, j) { if (cv) mallPool.push({ cv: cv, spot: j, clip: (Array.isArray(shotMotionClips) && shotMotionClips[j]) ? shotMotionClips[j].slice() : [] }); });
         }
+        shotWaitOver();            // a press of the camera's button during the final preview is not a photo
         usbCam.shotsDone = true;   // all photos taken: live view may switch off while the guest reviews and decorates
         completedGifCapture = await stopGifSessionCapture(!sess.cancelled);
         usbSleepNow();
@@ -86293,7 +86553,7 @@ function gbPicCss(p) {
           return;
         }
         try {
-          const r = !!sess && !retakeBtn.hidden, dn = !!sess && !doneBtn.hidden;
+          const r = !!sess && !retakeBtn.hidden, dn = !!sess && !doneBtn.hidden && sess.shotWait !== 'camera';   // the photographer takes it: no button for guests
           G.gRetake.textContent = retakeBtn.textContent; G.gRetake.classList.toggle('hide', !r);
           G.gDone.textContent = doneBtn.textContent; G.gDone.classList.toggle('hide', !dn);
           G.gb.classList.toggle('hide', !r && !dn);
@@ -88062,7 +88322,7 @@ async function buildAndPushTabletState() {
     warm,
     retakeShow: ed || !!(sess && !retakeBtn.hidden),
     retakeText: ed ? '\u21BA Retake photo 1' : (retakeBtn.textContent || 'Retake'),
-    doneShow: ed || !!(sess && !doneBtn.hidden),
+    doneShow: ed || !!(sess && !doneBtn.hidden && sess.shotWait !== 'camera'),   // the photographer presses the camera: no button for guests
     doneText: ed ? '\u2713 Done \u2014 save my photo' : (doneBtn.textContent || 'Done'),
     ui: uiVars,
     editPreview: ed,
@@ -88192,7 +88452,7 @@ function tabletBridgePushEvent(what, a, b, c, d) {
   if (!tabletGuestOpen() || !api) return;
   try {
     if (what === 'tick') {
-      api.sendEvent({ type: 'tick', num: a, word: !!b, progress: c, chip: d || 'Smile!' });
+      api.sendEvent({ type: 'tick', num: a, word: !!b, progress: c, chip: d || 'Smile!', wait: !!(sess && sess.shotWait) });
     } else if (what === 'flash') {
       api.sendEvent({ type: 'flash' });
     } else if (what === 'screenflash') {
@@ -88676,7 +88936,7 @@ function renderTabletBridgeSetup(info) {
         if (typeof pbChoiceOpen === 'function' && pbChoiceOpen()) return;
         if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive) return;
         if (sess && sess.reviewEnd) { sess.reviewEnd('done'); return; }
-        if (sess && sess.pauseEnd) { sess.pauseEnd(); return; }   // Space / clicker: next photo now (skips the wait)
+        if (sess && sess.pauseEnd) { sess.pauseEnd(!!fromGuest); return; }   // Space / clicker: next photo now (skips the wait), or "take it" with no countdown
         if (!startScreen.classList.contains('gone')) {
           leaveStartScreen();
           if (!fromGuest) return;
@@ -88731,6 +88991,7 @@ function renderTabletBridgeSetup(info) {
         if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') return;
         if (tag === 'BUTTON' && !pickOpen) return;
         e.preventDefault();
+        if (e.repeat && sess && sess.shotWait) return;   // a key held down is one press, not a row of photos
         boothTrigger(false);
       }
       document.addEventListener('keydown', onTriggerKey);
@@ -137852,7 +138113,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           guestPick: guestPickOn, guestLayouts: guestLayoutSet.slice(), guestNone: nothingTicked() || undefined,   // only saved when true, so older profiles don't show as changed
           guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, framesOnly: !!guestFramesOnly, choiceDir: guestChoiceDir !== 'auto' ? guestChoiceDir : undefined, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
-          firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
+          firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, shotTrigger: shotNoCountdown() ? shotTrigger : undefined, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
           reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, mallExtra: mallExtraRounds, mallTime: mallTimeLimitSec, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, sessUi: sessUiAuto ? 'auto' : sessUiPct, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrWifiStep: qrWifiStepOn || undefined, qrNoteOn: qrNoteOn || undefined, qrNote: qrNoteText || undefined, qrCard: qrCardSize === 'l' ? 'l' : undefined, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
           shareStation: shareStationOn, shareStationHandoff: shareStationHandoff, shareStationPrivacy: shareStationPrivacy,
           outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifThemeId: gifThemeId, gifCustomFrame: (typeof cleanGifCustomFrame === 'function' ? cleanGifCustomFrame(gifCustomFrame) : null), gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSplit: gifSplit, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifPic: gifPic, gifCam: gifCam, gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
@@ -138065,6 +138326,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           else if (typeof s.firstExtraSec === 'number') setFirstTimer((typeof s.timerSec === 'number' ? s.timerSec : timerSec) + s.firstExtraSec);
           else if (typeof s.timerSec === 'number') setFirstTimer(s.timerSec);
           if (typeof s.betweenSec === 'number') { betweenSec = s.betweenSec; setSelectValue('betweenSelect', s.betweenSec); }
+          if (typeof s.timerSec === 'number' || s.shotTrigger) setShotTrigger(s.shotTrigger);   // only saved when it is not the countdown
           if (s.advanceMode === 'tap' || s.advanceMode === 'auto' || s.advanceMode === 'halves') { advanceMode = s.advanceMode; setSelectValue('advanceSelect', s.advanceMode); refreshAdvanceUI(); }
           // lastPhotoMode is the real setting; reviewWaitSave is what Desktop 1.1.147 / Android 1.2.60 / iPad 1.1.69 saved (true = wait for Save Photo).
           if (s.lastPhotoMode === 'preview' || s.lastPhotoMode === 'now' || s.lastPhotoMode === 'save') { lastPhotoMode = s.lastPhotoMode; setSelectValue('lastAdvanceSelect', lastPhotoMode); refreshAdvanceUI(); }
@@ -151395,7 +151657,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         setStepSum(5, ex.length ? ex.join(', ') : 'None');
         var folderOk = !!rawFolderKey();
         setStepSum(6, folderOk ? 'Ready' : 'Folder needed', !folderOk);
-        setStepSum(7, fmtSec(timerSec) + ' s countdown' + (advanceMode === 'tap' ? ', tap for next' : advanceMode === 'halves' ? ', tap between halves' : ''));
+        setStepSum(7, shotNoCountdown() ? (shotTrigger === 'camera' ? 'No countdown, camera\u2019s button' : 'No countdown, tap or clicker') : fmtSec(timerSec) + ' s countdown' + (advanceMode === 'tap' ? ', tap for next' : advanceMode === 'halves' ? ', tap between halves' : ''));
         if (gbOnly()) { setStepSum(5, vgMaxS() + ' s messages'); setStepSum(7, 'Welcome screen'); }
         stepTab(1).classList.toggle('done', !!nm);
         stepTab(6).classList.toggle('done', folderOk);
@@ -152314,7 +152576,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
       var ltCache = { sig: '', urls: {} }, ltQueue = [], ltDirty = true, ltTimer = null, ltBusy = false;
       function layoutDesignSig() {
         var s = snapshotSetup({ skipDesignSync: true });
-        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestNone', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'guestStickerRetake', 'mallExtra', 'mallTime', 'guestRestart', 'guestReadyBack', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'cdPos', 'cdOpacity', 'qrPop', 'qrPopDelay', 'qrWifiStep', 'qrNoteOn', 'qrNote', 'qrCard', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'attractPosterCardOn', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
+        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestNone', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'shotTrigger', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'guestStickerRetake', 'mallExtra', 'mallTime', 'guestRestart', 'guestReadyBack', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'cdPos', 'cdOpacity', 'qrPop', 'qrPopDelay', 'qrWifiStep', 'qrNoteOn', 'qrNote', 'qrCard', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'attractPosterCardOn', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
         var liveDay = (typeof myFrames !== 'undefined' && Array.isArray(myFrames) && myFrames.some(function (fr) { return fr && Array.isArray(fr.fields) && fr.fields.some(function (fd) { return fd && /\{date\}/i.test(fd.t || ''); }); })) ? ('|' + todayISO()) : '';
         return JSON.stringify(s) + '|' + (backgroundImg ? backgroundImg.src.length : 0) + '|' + labelInput.value + liveDay + '|slotNo';
       }

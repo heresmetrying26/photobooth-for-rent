@@ -4,6 +4,22 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-28 - No countdown: tap or clicker, or the shutter button on the camera itself (NOT tested on a real camera)
+
+- **Ask (owner, for a client):** live view stays on, no 3-2-1; the photographer clicks when the guests are ready, best with the button on the camera itself.
+- **Setup > Session > Countdown > How each photo is taken:** Countdown 3, 2, 1 (default) / No countdown: tap or clicker / No countdown: camera's button. Saved as `shotTrigger` (`tap` / `camera`), only when it is not the countdown; a setup without it is the countdown. Timers, position, opacity, Look Up and Between photos are hidden without a countdown.
+- **`protected/src/session/shot-trigger.js` (new):** `shotWaitForGo()` waits with live view on through `sess.pauseEnd`, so the clicker, Space, volume keys, guest window, tablet guest screen and Cancel reach it with no new wiring. Taps in the first 450 ms are ignored (a double tap on Start), a key held down is one photo. With the camera's button a guest touching the guest screen takes nothing and sees no Take photo button; the clicker, Space and the booth's own button still work.
+- **New camera command `pressed`** (`POST /camera/pressed`, `?start=1`, `?stop=1`): Windows worker, `camera-mac.mjs` + `cam-nikon.mjs`, Print Helper, `UsbCameraHelper.kt`, `IccCameraHelper.swift`. Canon and Nikon; others answer `supported:false`. `start` forgets older photos (and frees them in the camera's memory). JPEG only: the RAW half of RAW + JPEG is never a photo, RAW alone says what to change. Computer + card mode announces each photo twice: counted once. A photo the booth took itself is never counted as a press. Nikon: `0x90C2` 0 keeps the body's controls unlocked. Android and iPad reuse the roving app's collecting code.
+- **Speed:** a live view request that gets no picture looks for a new photo at once and returns, instead of waiting for live view (up to 3 s) before the photo is noticed.
+- **Falls back to a tap, and says so once:** webcam, Sony, Lumix, an older app or Print Helper, or a pulled cable when a webcam takes over. While the same camera is being connected again the wait goes on.
+- **"Brighter live view"** (raised ISO) is off while the photographer can press, back after the photos.
+- **Mall mode time limit:** says "Time's up", takes the photo after 3 s, then uses the countdown for the photos that are left. **Flip books** keep their countdown.
+- **Checked:** `test-no-countdown`, `desktop/test/test-camera-button`, `test-camera-worker-button.ps1` (compiled as C# 5), the real `UsbCameraHelper.kt` on a desktop JVM with pretend Canon and Nikon cameras, and whole guest sessions in Chrome with a pretend Canon (3 photos, press during the pause, retake, cancel, cable pulled and back, guest window, older helper).
+- **To test on real cameras:** whether each body lets its own button fire while live view runs over USB. Expected on Canon; least sure on older Nikon DSLRs. Sony is not included.
+- **Version:** goes out with laptop 1.1.207, Android 1.2.128, iPad 1.1.132 and Print Helper 1.1.40 (none released yet); client notes added there and to the website note. The camera's button needs those releases; tap or clicker works as soon as the booth page is updated.
+
+---
+
 ## 2026-12-28 - Canon 1500D / 2000D: SD card backup "Off" now sends photos straight to the laptop (NOT tested on a real 2000D)
 
 - **Report (diagnostics log, Canon EOS 2000D, app 1.1.204):** both photos in the log ended in `shot-fail` "The camera took too long to send the photo" after 25 s, with `save-mode` `saveTo: card`. The prints were made from the live view frame (704x1056).

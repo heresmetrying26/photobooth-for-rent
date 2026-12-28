@@ -807,6 +807,7 @@ namespace Pb4uCam
             canonExpSimChanged = false; canonExpSimOrig = 0;
             CanonIsoReset();
             canonMovieRec = false; canonMovieRestoredHost = false; nikonMovieRec = false; nikonPrevMedia = null; nikonPrevLvSel = null;
+            pressOn = false; pressFiles.Clear(); pressJpegSw.Reset(); pressSkipCard = 0; pressSkipHost = 0;
         }
 
         static string Open()
@@ -1457,6 +1458,7 @@ namespace Pb4uCam
                         return o;
                     }
                 }
+                else if (pressOn && NikonJustPressed()) return null;   // the photographer just took a photo: hand that over first ("pressed"), live view comes back after it
                 else if (r == 0xA00B && restarts < 2)   // not in live view (it stops after a photo on some models)
                 {
                     restarts++; live = false; StartLive(); continue;
@@ -1704,7 +1706,206 @@ namespace Pb4uCam
             // Live view resumes by itself on most models; Frame() restarts it if not.
             return img;
         }
-        static void DrainEvents() { try { Events(); } catch (GoneException) { throw; } catch { } }
+        static void DrainEvents() { try { KeepPressed(Events()); } catch (GoneException) { throw; } catch { } }
+
+        // ---------- the camera's own shutter button ----------
+        // Command "pressed", for the booth's "No countdown: the camera's shutter button" (Setup > Session > Countdown). While the booth waits for a
+        // photo it asks a few times a second between live view pictures: "start" forgets everything taken before, "stop" ends it, and
+        // without an argument the next photo taken with the button on the camera is handed over (or nothing). The booth never presses the
+        // shutter itself here. Canon and Nikon only: a Sony gives remote control priority over its own buttons, a Lumix was never checked.
+        class PressFile { public uint Handle, Type, Size; public int Fmt; public Stopwatch Age = Stopwatch.StartNew(); }   // Fmt -1 = not asked yet
+        const uint SDRAM_PHOTO = 0xFFFF0001;     // Nikon: the photo in the camera's memory (not on its card)
+        const int PRESS_RAW_WAIT_MS = 2500;      // RAW + JPEG: the RAW can be announced this long before its JPEG
+        static bool pressOn;
+        static List<PressFile> pressFiles = new List<PressFile>();
+        static Stopwatch pressJpegSw = new Stopwatch();     // since the last JPEG that came through (a photo of the booth's own, too)
+        // Canon, computer + card: every photo is announced twice (the copy for the computer and the one on the card). One press = one photo.
+        static int pressSkipCard, pressSkipHost;
+
+        static void KeepPressed(List<uint> l)
+        {
+            if (!pressOn) return;
+            foreach (uint h in l) pressFiles.Add(new PressFile { Handle = h == 0 ? SDRAM_PHOTO : h, Fmt = -1 });
+        }
+        static bool PressIsRam(PressFile f) { return f.Type == 0xC186 || f.Type == 0xC1A9 || f.Type == 0xC1B8; }
+        static bool PressIsRaw(int fmt) { return fmt == 0x3000 || fmt == 0xB101 || fmt == 0xB103 || fmt == 0xB108; }
+        static bool PressIsJpeg(int fmt) { return fmt == 0x3801 || fmt == 0x3808; }
+        // The RAW half of a photo whose JPEG is already here (or was just taken by the booth): not a photo of its own.
+        static bool PressLateRaw(PressFile f) { return pressJpegSw.IsRunning && pressJpegSw.ElapsedMilliseconds - f.Age.ElapsedMilliseconds < 6000; }
+
+        // Canon photos waiting in the camera's memory: TransferComplete / CancelTransfer, so it frees them.
+        static void PressFree(IEnumerable<PressFile> files, bool got)
+        {
+            foreach (var f in files)
+            {
+                if (!PressIsRam(f)) continue;
+                try { OpRetry(!got && Has(0x9118) ? (ushort)0x9118 : (ushort)0x9117, f.Handle); } catch (GoneException) { throw; } catch { }
+            }
+        }
+        static void PressTakeCanon()
+        {
+            foreach (var o in canonNew)
+            {
+                if (o[2] == 0x3001) continue;   // a folder
+                pressFiles.Add(new PressFile { Handle = o[0], Type = o[1], Fmt = o[2] == 0 ? -1 : (int)o[2], Size = o[3] });
+            }
+            canonNew.Clear();
+        }
+        static void PressStart()
+        {
+            pressOn = false; pressSkipCard = 0; pressSkipHost = 0;
+            if (canon)
+            {
+                if (canonToHost) CanonSendCapacity();   // a camera that thinks the computer is full refuses its own button too
+                CanonPoll();
+                PressTakeCanon();
+                PressFree(pressFiles, false);
+            }
+            else
+            {
+                // 0x90C2 = 0: the camera's own controls work while it is connected (1 would lock them).
+                if (Has(0x90C2)) { try { ptp.Op(0x90C2, 0); } catch (GoneException) { throw; } catch { } }
+                DrainEvents();
+            }
+            pressFiles.Clear();                         // photos from before the booth asked are not for this guest
+            pressOn = true;
+        }
+        // A photo the booth took itself while it also waits for the camera's button (a tap or the clicker): its second copy, announced a
+        // little later (computer + card), is not a press.
+        static void PressOwnShot(List<uint[]> files)
+        {
+            bool host = false, card = false;
+            foreach (var o in files)
+            {
+                if (o[2] != 0x3801) continue;
+                if (o[1] == 0xC186 || o[1] == 0xC1A9 || o[1] == 0xC1B8) host = true; else card = true;
+            }
+            if (host && !card) pressSkipCard++;
+            else if (card && !host) pressSkipHost++;
+        }
+        static void PressStop()
+        {
+            if (pressOn && canon) PressFree(pressFiles, false);
+            pressOn = false; pressFiles.Clear();
+        }
+        static bool NikonJustPressed() { DrainEvents(); return pressFiles.Count > 0; }
+        static bool CanonJustPressed()
+        {
+            CanonPoll();
+            foreach (var o in canonNew) if (o[2] != 0x3001) return true;
+            return false;
+        }
+        // The formats the events did not say.
+        static void PressFormats()
+        {
+            foreach (var f in pressFiles)
+            {
+                if (f.Fmt > 0 || PressIsRam(f) || (nikon && f.Handle == SDRAM_PHOTO)) continue;
+                try
+                {
+                    byte[] oi; uint r = ptp.OpRead(0x1008, out oi, f.Handle);
+                    if (r == Ptp.OK && oi != null && oi.Length >= 12) { f.Fmt = oi[4] | (oi[5] << 8); if (f.Size == 0) f.Size = SaneSize(U32(oi, 8)); }
+                }
+                catch (GoneException) { throw; }
+                catch { }
+            }
+            pressFiles.RemoveAll(f => f.Fmt == 0x3001);
+        }
+        static byte[] Pressed()
+        {
+            if (canon)
+            {
+                uint av = 0;
+                if (canonToHost && (!eosVals.TryGetValue(EOS_AVAIL_SHOTS, out av) || av < 100)) CanonSendCapacity();
+                CanonKeep(); CanonPoll();
+                PressTakeCanon();
+            }
+            else KeepPressed(Events());
+            if (pressFiles.Count == 0) return null;
+            PressFormats();
+            if (canon && canonSaveBoth)
+            {
+                // The second copy of a photo that was already handed over.
+                pressFiles.RemoveAll(f =>
+                {
+                    if (!PressIsJpeg(f.Fmt)) return false;
+                    if (!PressIsRam(f) && pressSkipCard > 0) { pressSkipCard--; return true; }
+                    if (PressIsRam(f) && pressSkipHost > 0) { pressSkipHost--; PressFree(new PressFile[] { f }, false); return true; }
+                    return false;
+                });
+            }
+            PressFile photo = null;
+            foreach (var f in pressFiles)
+            {
+                bool ram = PressIsRam(f);
+                if (!(PressIsJpeg(f.Fmt) || (ram && !PressIsRaw(f.Fmt)) || (nikon && f.Handle == SDRAM_PHOTO))) continue;
+                // Computer + card: give the computer's own copy a moment to arrive before the card copy is used.
+                if (canon && canonSaveBoth && !ram && f.Age.ElapsedMilliseconds < 1500) { if (photo == null) continue; }
+                if (photo == null || (canon && canonSaveBoth && ram && !PressIsRam(photo))) photo = f;
+            }
+            if (photo == null)
+            {
+                if (pressFiles.Count == 0) return null;
+                PressFile first = pressFiles[0];
+                if (first.Age.ElapsedMilliseconds < PRESS_RAW_WAIT_MS) return null;
+                foreach (var f in pressFiles) if (f.Fmt <= 0) { photo = f; break; }   // the camera never said what it is: try it
+                if (photo == null)
+                {
+                    bool late = PressLateRaw(first);
+                    if (canon) PressFree(pressFiles, false);
+                    pressFiles.Clear();
+                    if (late) return null;
+                    throw new CamException("CAPTURE The camera saved a RAW photo. Set Image quality to JPEG on the camera (RAW + JPEG also works).");
+                }
+            }
+            pressFiles.Remove(photo);
+            bool isRam = PressIsRam(photo);
+            var raws = pressFiles.FindAll(f => PressIsRaw(f.Fmt));
+            pressFiles.RemoveAll(f => PressIsRaw(f.Fmt));   // RAW + JPEG: only the JPEG counts, the RAW stays on the card
+            if (canon) PressFree(raws, false);
+            if (canon && canonSaveBoth)
+            {
+                int twin = pressFiles.FindIndex(f => PressIsJpeg(f.Fmt) && PressIsRam(f) != isRam);
+                if (twin >= 0) { var t = pressFiles[twin]; pressFiles.RemoveAt(twin); PressFree(new PressFile[] { t }, false); }
+                else if (isRam) pressSkipCard++;
+                else pressSkipHost++;
+            }
+            var sw = Stopwatch.StartNew();
+            string cd = "camera button: file " + photo.Handle.ToString("X") + "/" + (photo.Fmt > 0 ? photo.Fmt.ToString("X") : "?");
+            byte[] img = new byte[0];
+            bool ok = false;
+            try
+            {
+                img = CanonDownload(photo.Handle, photo.Size, isRam, ref cd);   // plain GetObject first, then in pieces: right for a Nikon too
+                ok = img.Length > 4 && img[0] == 0xFF && img[1] == 0xD8;
+            }
+            finally { if (canon) PressFree(new PressFile[] { photo }, ok); }
+            Log("Photo download: " + cd);
+            if (canon) { live = false; canonShotEnd.Restart(); canonLiveBackPending = true; }   // a Canon often leaves live view after a photo: the next frame request starts it again
+            if (img.Length < 4) throw new CamException("CAPTURE The photo didn't come through from the camera (" + cd + ").");
+            if (!ok) throw new CamException("CAPTURE The camera saved a RAW photo. Set Image quality to JPEG on the camera.");
+            if (isRam && canonToHost) canonHostWorked = true;
+            pressJpegSw.Restart();
+            Log("Photo from the camera's own button: " + (img.Length / 1024) + " KB in " + sw.ElapsedMilliseconds + " ms");
+            return img;
+        }
+        // Answers for the "pressed" command: kind "J" (start / stop / not supported), "B" (a photo) or "N" (nothing yet).
+        static byte[] PressedCmd(string arg, out string kind)
+        {
+            bool can = canon || nikon;
+            kind = "J";
+            if (arg == "stop") { PressStop(); return Encoding.UTF8.GetBytes("{\"supported\":" + (can ? "true" : "false") + ",\"watching\":false}"); }
+            if (!can) return Encoding.UTF8.GetBytes("{\"supported\":false,\"watching\":false}");
+            if (arg == "start") { PressStart(); Log("Waiting for the camera's own shutter button"); return Encoding.UTF8.GetBytes("{\"supported\":true,\"watching\":true}"); }
+            kind = "N";
+            // Asked without a "start" (the camera was reconnected in the middle of a session): start now, so nothing older is handed over.
+            if (!pressOn) { PressStart(); return new byte[0]; }
+            byte[] img = Pressed();
+            if (img == null) return new byte[0];
+            kind = "B";
+            return img;
+        }
+
         // New photo handles from Nikon's event queue (ObjectAdded 0x4002 / 0xC101).
         static List<uint> Events()
         {
@@ -2580,6 +2781,7 @@ namespace Pb4uCam
                         return j;
                     }
                 }
+                else if (pressOn && CanonJustPressed()) return null;   // the photographer just took a photo: hand that over first ("pressed"), live view comes back after it
                 else if (r != Ptp.BUSY && r != NOTREADY)
                 {
                     // The camera ended live view by itself (heat, its time limit, a photo from its own button): switch it back on once.
@@ -2892,6 +3094,7 @@ namespace Pb4uCam
             // Where the camera put it: 0xC186 / 0xC1A9 / 0xC1B8 = waiting in its memory for us; 0xC181 / 0xC1A7 = already on the card.
             bool ramPhoto = false, cardPhoto = false;
             foreach (var o in files) { if (o[1] == 0xC186 || o[1] == 0xC1A9 || o[1] == 0xC1B8) ramPhoto = true; else cardPhoto = true; }
+            if (pressOn && canonSaveBoth) PressOwnShot(files);
             if (canonToHost && !ramPhoto && cardPhoto)
             {
                 // Set to "computer" but the camera still wrote to the card: it ignores the setting. Put it back, don't try again.
@@ -4277,6 +4480,7 @@ namespace Pb4uCam
                         case "battery": Need(); kind = "J"; body = Encoding.UTF8.GetBytes("{\"battery\":" + Battery() + "}"); break;
                         case "props": Need(); kind = "J"; body = Encoding.UTF8.GetBytes(ExposureJson()); break;
                         case "setprops": Need(); kind = "J"; body = Encoding.UTF8.GetBytes(SetExposure(arg)); break;
+                        case "pressed": Need(); body = PressedCmd(arg.Trim(), out kind); break;
                         case "liveassist": Need(); kind = "J"; body = Encoding.UTF8.GetBytes(CanonLiveAssist(arg)); break;
                         case "af":
                             Need();
@@ -4340,7 +4544,12 @@ namespace Pb4uCam
                             Need(); kind = "B";
                             // A Canon often leaves live view after a photo: the next frame request starts it again right away.
                             if (canon) { try { body = CanonCapture(); } finally { live = false; canonShotEnd.Restart(); canonLiveBackPending = true; } }
-                            else body = sony ? SonyCapture() : pana ? PanaCapture() : Capture();
+                            else
+                            {
+                                body = sony ? SonyCapture() : pana ? PanaCapture() : Capture();
+                                if (nikon && pressOn) { try { Events(); } catch (GoneException) { throw; } catch { } }   // late news about this photo is not a press
+                            }
+                            pressJpegSw.Restart();
                             break;
                         case "moviestart":
                             Need(); kind = "J";

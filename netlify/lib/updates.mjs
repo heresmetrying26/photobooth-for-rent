@@ -11,7 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
-  { version: '1.1.207', date: '2026-12-27' },
+  { version: '1.1.207', date: '2026-12-28' },
   { version: '1.1.206', date: '2026-12-26' },
   { version: '1.1.205', date: '2026-12-26' },
   { version: '1.1.203', date: '2026-12-23' },
@@ -315,14 +315,14 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
-  { version: '1.1.207', date: '2026-12-27', tag: 'desktop-v1.1.207' },
+  { version: '1.1.207', date: '2026-12-28', tag: 'desktop-v1.1.207' },
   { version: '1.1.206', date: '2026-12-26', tag: 'desktop-v1.1.206' },
   { version: '1.1.205', date: '2026-12-26', tag: 'desktop-v1.1.205' },
   { version: '1.1.204', date: '2026-12-24', tag: 'desktop-v1.1.204' },
   { version: '1.1.203', date: '2026-12-23', tag: 'desktop-v1.1.203' },
   { version: '1.1.133', date: '2026-11-30', tag: 'desktop-v1.1.133' }
 ];
-export const HELPER = { version: '1.1.39', date: '2026-12-23' };
+export const HELPER = { version: '1.1.40', date: '2026-12-28' };
 // The newest Android tablet app (tag android-v<version> on GitHub). Tablets ask /api/updates at launch and
 // offer to download it when theirs is older. Hosted directly on Netlify CDN for fast, reliable delivery.
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
@@ -532,7 +532,7 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-27', title: 'Laptop app 1.1.207: delete photos, and guests can retake a photo while decorating', for: ['app'], app: '1.1.207',
+    date: '2026-12-28', title: 'Laptop app 1.1.207: strip and keychain on one sheet, delete photos, and guest prints that wait their turn', for: ['app'], app: '1.1.207',
     items: [
       '🎥 New: use a device as a video guestbook only, without photos. At the top of Setup, find Use this device as and tap Video guestbook only. Guests tap the screen, record a message, and the screen goes back to Welcome for the next guest.',
       '↩️ To take photos again, tap Photo booth in the same place. Your designs and settings are kept. The choice is for that device only, so another device can stay a photo booth.',
@@ -545,13 +545,26 @@ export const NOTES = [
       '⚙️ It is off until you turn it on: in Setup, Extras, Decorations, Stickers, tick Guests can still retake a photo here. You will see it once Customise stickers, text & photo framing before printing is on.',
       '🖨️ Guests need to retake before they tap Done & Print. After that the photo is already saved.',
       '🧪 This has not been tried on a real booth camera yet. Before an event, please do one test session with your own camera and retake one photo.',
+      '🔑 New: print a strip and a keychain on one 4x6 sheet. In Setup, Layout, Frame collage, tick one or two strip templates, then tap Strip + keychain or Strip + 2 keychains.',
+      '✂️ Cut into 2 strips sends the sheet to your strip printer. A printer that does not cut prints a dotted line, so you can cut it by hand.',
+      '📏 Set Keychain size to fit your acrylic, then print one and try it before the event.',
+      '📱 Reprint from your phone now shows the template, paper and printer state, and lets you choose the printer. Tap Show guest QR and the guest can scan it from your phone.',
+      '📶 Booth Wi-Fi can now take up to 20 phones. This update raises the Windows limit of 8 for you. Some laptop Wi-Fi cards still take only 8.',
+      '🧹 Auto-clear idle phones now also works before the booth Wi-Fi is full. When no phone has opened a photo for about 3 minutes, the Wi-Fi restarts for about 3 seconds to make room for new guests.',
+      '🖼️ Fixed: a photo could be saved or printed as an empty template when a session ended very quickly. The booth now keeps each guest’s photos until they are saved and printed.',
+      '🖨️ Fixed: a guest’s print could be skipped while another print was still going out. It now waits for its turn.',
+      '🔁 Fixed: reprints from your phone now use the same paper and printer as the first print, and a sheet of two strips is cut again. For photos taken before this update, please choose the printer yourself.',
+      '👀 Fixed: a photo you have open on your phone no longer changes to a newer one while you are looking at it.',
+      '🧩 Fixed: a changed collage arrangement now stays for every guest, not only the first one.',
+      '🎨 Fixed: the copy without the filter could be missing when a guest finished quickly.',
+      '🧪 The strip and keychain sheet, the reprints and the print fixes have not been tried on a real booth yet. Before an event, please print one 4x6 and one strip on each printer, and reprint one of each from your phone.',
       '📷 Canon 1500D, 2000D, Rebel T7 and Kiss X90: you can now choose where photos are saved. In Setup, Camera, Canon photo options, SD card backup, choose Off to send photos straight to the laptop without waiting for the SD card. Auto and On still save to the SD card first, as before.',
       '💾 Important: if one of these cameras is already set to Off, photos will now go to the laptop only, with no copy on the SD card. Choose On if you want to keep a copy on the card.',
       '🧪 Off has not been tried on a real Canon 2000D yet. Before an event, please take about 10 test photos with your flash on.'
     ]
   },
   {
-    date: '2026-12-27', title: 'Android 1.2.128: delete photos, and guests can retake a photo while decorating', for: ['android'], android: '1.2.128',
+    date: '2026-12-28', title: 'Android 1.2.128: strip and keychain on one sheet, delete photos, and guest prints that wait their turn', for: ['android'], android: '1.2.128',
     items: [
       '🎥 New: use a device as a video guestbook only, without photos. At the top of Setup, find Use this device as and tap Video guestbook only. Guests tap the screen, record a message, and the screen goes back to Welcome for the next guest.',
       '↩️ To take photos again, tap Photo booth in the same place. Your designs and settings are kept. The choice is for that device only, so another device can stay a photo booth.',
@@ -563,11 +576,19 @@ export const NOTES = [
       '📷 New: guests can still retake a photo on the Decorate your photo screen. They tap Retake, pick the photo and take only that one again. Their stickers, text and drawing stay.',
       '⚙️ It is off until you turn it on: in Setup, Extras, Decorations, Stickers, tick Guests can still retake a photo here. You will see it once Customise stickers, text & photo framing before printing is on.',
       '🖨️ Guests need to retake before they tap Done & Print. After that the photo is already saved.',
-      '🧪 This has not been tried on a real tablet yet. Before an event, please do one test session and retake one photo.'
+      '🧪 This has not been tried on a real tablet yet. Before an event, please do one test session and retake one photo.',
+      '🔑 New: print a strip and a keychain on one 4x6 sheet. In Setup, Layout, Frame collage, tick one or two strip templates, then tap Strip + keychain or Strip + 2 keychains.',
+      '✂️ Cut into 2 strips sends the sheet to your strip printer. A printer that does not cut prints a dotted line, so you can cut it by hand.',
+      '📏 Set Keychain size to fit your acrylic, then print one and try it before the event.',
+      '🖼️ Fixed: a photo could be saved or printed as an empty template when a session ended very quickly. The booth now keeps each guest’s photos until they are saved and printed.',
+      '🖨️ Fixed: a guest’s print could be skipped while another print was still going out. It now waits for its turn.',
+      '🧩 Fixed: a changed collage arrangement now stays for every guest, not only the first one.',
+      '🎨 Fixed: the copy without the filter could be missing when a guest finished quickly.',
+      '🧪 The strip and keychain sheet and the print fixes have not been tried on a real tablet yet. Before an event, please print one 4x6 and one strip.'
     ]
   },
   {
-    date: '2026-12-27', title: 'iPad & iPhone 1.1.132: delete photos, and guests can retake a photo while decorating', for: ['ipad'], ipad: '1.1.132',
+    date: '2026-12-28', title: 'iPad & iPhone 1.1.132: strip and keychain on one sheet, delete photos, and guest prints that wait their turn', for: ['ipad'], ipad: '1.1.132',
     items: [
       '🎥 New: use a device as a video guestbook only, without photos. At the top of Setup, find Use this device as and tap Video guestbook only. Guests tap the screen, record a message, and the screen goes back to Welcome for the next guest.',
       '↩️ To take photos again, tap Photo booth in the same place. Your designs and settings are kept. The choice is for that device only, so another device can stay a photo booth.',
@@ -579,7 +600,37 @@ export const NOTES = [
       '📷 New: guests can still retake a photo on the Decorate your photo screen. They tap Retake, pick the photo and take only that one again. Their stickers, text and drawing stay.',
       '⚙️ It is off until you turn it on: in Setup, Extras, Decorations, Stickers, tick Guests can still retake a photo here. You will see it once Customise stickers, text & photo framing before printing is on.',
       '🖨️ Guests need to retake before they tap Done & Print. After that the photo is already saved.',
-      '🧪 This has not been tried on a real iPad yet. Before an event, please do one test session and retake one photo.'
+      '🧪 This has not been tried on a real iPad yet. Before an event, please do one test session and retake one photo.',
+      '🔑 New: print a strip and a keychain on one 4x6 sheet. In Setup, Layout, Frame collage, tick one or two strip templates, then tap Strip + keychain or Strip + 2 keychains.',
+      '✂️ Cut into 2 strips sends the sheet to your strip printer. A printer that does not cut prints a dotted line, so you can cut it by hand.',
+      '📏 Set Keychain size to fit your acrylic, then print one and try it before the event.',
+      '🖼️ Fixed: a photo could be saved or printed as an empty template when a session ended very quickly. The booth now keeps each guest’s photos until they are saved and printed.',
+      '🖨️ Fixed: a guest’s print could be skipped while another print was still going out. It now waits for its turn.',
+      '🧩 Fixed: a changed collage arrangement now stays for every guest, not only the first one.',
+      '🎨 Fixed: the copy without the filter could be missing when a guest finished quickly.',
+      '🧪 The strip and keychain sheet and the print fixes have not been tried on a real iPad yet. Before an event, please print one 4x6 and one strip.'
+    ]
+  },
+  {
+    date: '2026-12-28', title: 'Print Helper 1.1.40: choose where your Canon 2000D saves photos', for: ['helper'], helper: '1.1.40',
+    items: [
+      '📷 Canon 1500D, 2000D, Rebel T7 and Kiss X90 on the website booth: SD card backup now works on Off too. In Setup, Camera, Canon photo options, choose Off to send photos straight to the laptop without waiting for the SD card. Auto and On still save to the SD card first, as before.',
+      '💾 Important: if one of these cameras is already set to Off, photos will now go to the laptop only, with no copy on the SD card. Choose On if you want to keep a copy on the card.',
+      '📥 To get it, download the new Print Helper from the Downloads page, close the old one and open the new one.',
+      '🧪 Off has not been tried on a real Canon 2000D yet. Before an event, please take about 10 test photos with your flash on.'
+    ]
+  },
+  {
+    date: '2026-12-28', title: 'Website booth: strip and keychain on one sheet, and guest prints that wait their turn', for: ['website'],
+    items: [
+      '🔑 New: print a strip and a keychain on one 4x6 sheet. In Setup, Layout, Frame collage, tick one or two strip templates, then tap Strip + keychain or Strip + 2 keychains.',
+      '✂️ Cut into 2 strips sends the sheet to your strip printer. A printer that does not cut prints a dotted line, so you can cut it by hand.',
+      '📏 Set Keychain size to fit your acrylic, then print one and try it before the event.',
+      '🖼️ Fixed: a photo could be saved or printed as an empty template when a session ended very quickly. The booth now keeps each guest’s photos until they are saved and printed.',
+      '🖨️ Fixed: a guest’s print could be skipped while another print was still going out. It now waits for its turn.',
+      '🧩 Fixed: a changed collage arrangement now stays for every guest, not only the first one.',
+      '🎨 Fixed: the copy without the filter could be missing when a guest finished quickly.',
+      '🧪 These have not been tried on a real booth yet. Before an event, please print one 4x6 and one strip.'
     ]
   },
   {

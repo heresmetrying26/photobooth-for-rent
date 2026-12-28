@@ -1477,6 +1477,9 @@ namespace Pb4uCam
         // The booth's SD card backup switch on Auto (sent with open as "cardAuto"): keep a card copy too, but only where the camera can do
         // that without making the photo wait for the card (Canon "computer + card" mode, Sony "PC + Camera"). Otherwise laptop only.
         static bool cardAuto;
+        // The booth's SD card backup switch on Off (sent with open as "cardOff"): the operator asked for the computer alone. It only matters
+        // for the cameras that otherwise always stay on the card (CanonKeepCardAndLcd); an open that says nothing leaves those on the card.
+        static bool cardOff;
         // Nikon live view autofocus: start it and wait until the camera says it is ready again (not a fixed 1.2 s: a D5300 in
         // dim light needs longer), but never more than ~2 s in all (the booth fires the shutter earlier by the camera's whole
         // delay, and that has a limit). One more try if it reported no focus and there is time. true = focused (or not reported).
@@ -1908,7 +1911,7 @@ namespace Pb4uCam
         static void CanonToHost()
         {
             canonToHost = false; canonSaveBoth = false;
-            if (CanonKeepCardAndLcd())
+            if (CanonKeepCardAndLcd() && !cardOff)
             {
                 uint curCard;
                 if (eosVals.TryGetValue(EOS_SAVETO, out curCard) && curCard == SAVETO_HOST)
@@ -2080,7 +2083,7 @@ namespace Pb4uCam
 
         // The booth's SD card backup on Auto: the computer AND the card at once where this camera offers it; otherwise the computer
         // alone. Never the card first: that is the slow path (the photo waits while the camera writes the whole file to the card).
-        // Cameras that always stay on the card (CanonKeepCardAndLcd) are left exactly as they were.
+        // Cameras that stay on the card unless the operator picks Off (CanonKeepCardAndLcd) are left exactly as they were.
         static void CanonSaveAuto()
         {
             bool hadGivenUp = canonHostGaveUp;
@@ -2622,7 +2625,8 @@ namespace Pb4uCam
             return !Regex.IsMatch(m, @"\bEOS (R\d*|RP|RA|M\d*)\b");
         }
 
-        // Canon EOS 1500D / 2000D / Rebel T7 / Kiss X90: keep SD card backup (SaveTo=Card), keep Live View on both
+        // Canon EOS 1500D / 2000D / Rebel T7 / Kiss X90: keep SD card backup (SaveTo=Card, unless the booth's SD card backup is Off:
+        // see cardOff), keep Live View on both
         // camera rear LCD and PC (0xD1B0=3 TFT+PC), and do not drop Live View before each shot — restoring pre-1.1.90
         // behavior without affecting Canon 60D / 6D / other EOS bodies.
         static bool CanonKeepCardAndLcd()
@@ -4268,7 +4272,7 @@ namespace Pb4uCam
                     {
                         case "ping": kind = "J"; body = Encoding.UTF8.GetBytes("{\"ok\":true}"); break;
                         case "list": kind = "J"; body = Encoding.UTF8.GetBytes(ListJson()); break;
-                        case "open": recoverNext = arg.IndexOf("recover") >= 0; saveToCard = arg.IndexOf("saveToCard") >= 0; cardAuto = !saveToCard && arg.IndexOf("cardAuto") >= 0; kind = "J"; body = Encoding.UTF8.GetBytes(Open()); break;
+                        case "open": recoverNext = arg.IndexOf("recover") >= 0; saveToCard = arg.IndexOf("saveToCard") >= 0; cardAuto = !saveToCard && arg.IndexOf("cardAuto") >= 0; cardOff = !saveToCard && !cardAuto && arg.IndexOf("cardOff") >= 0; kind = "J"; body = Encoding.UTF8.GetBytes(Open()); break;
                         case "info": Need(); kind = "J"; body = Encoding.UTF8.GetBytes(InfoJson()); break;
                         case "battery": Need(); kind = "J"; body = Encoding.UTF8.GetBytes("{\"battery\":" + Battery() + "}"); break;
                         case "props": Need(); kind = "J"; body = Encoding.UTF8.GetBytes(ExposureJson()); break;

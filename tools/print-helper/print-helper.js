@@ -1270,8 +1270,9 @@ const serverCfg = {
         }
         if (req.method === 'POST' && url.pathname === '/camera/open') {
           // saveToCard=1 -> SD card backup forced on; saveToCard=auto -> the camera program keeps the card copy only where it costs no speed
+          // saveToCard=0 -> the operator chose Off: the computer alone, also for a Canon 1500D / 2000D (which otherwise stays on its card)
           const saveCardQ = url.searchParams.get('saveToCard');
-          const saveCard = saveCardQ === '1' ? 'saveToCard' : saveCardQ === 'auto' ? 'cardAuto' : '';
+          const saveCard = saveCardQ === '1' ? 'saveToCard' : saveCardQ === 'auto' ? 'cardAuto' : saveCardQ === '0' ? 'cardOff' : '';
           const openArg = [url.searchParams.get('fresh') === '1' ? 'recover' : '', classic, saveCard].filter(Boolean).join(' ');
           const r = await camCall('open', openArg, 60000);
           return send(r, () => { cam.open = JSON.parse(r.body.toString('utf8')); log('Camera connected: ' + cam.open.name); return json({ ok: true, ...cam.open }, 200, origin); });

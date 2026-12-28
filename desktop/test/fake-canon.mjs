@@ -149,6 +149,8 @@ const cases = [
   { tag: '[Canon EOS 1300D DSLR 16:9->3:2] ', model: 'Canon EOS 1300D', newer: true, dslr: true, hostMode: true, aspectRatio: 3 },
   { tag: '[Canon EOS 1300D DSLR 16:9 refused] ', model: 'Canon EOS 1300D', newer: true, dslr: true, hostMode: true, aspectRatio: 3, refuseAspect: true },
   { tag: '[Canon EOS 1500D DSLR card+LCD] ', model: 'Canon EOS 1500D', newer: true, dslr: true, hostMode: true, keepCardLcd: true },
+  { tag: '[Canon EOS 2000D DSLR, SD card backup Auto] ', model: 'Canon EOS 2000D', newer: true, dslr: true, hostMode: true, keepCardLcd: true, openArg: 'cardAuto' },
+  { tag: '[Canon EOS 2000D DSLR, SD card backup Off] ', model: 'Canon EOS 2000D', newer: true, dslr: true, hostMode: true, keepCardLcd: true, openArg: 'cardOff' },
   { tag: '[Canon EOS R50 Mirrorless host+0x9128] ', model: 'Canon EOS R50', newer: true, dslr: false, hostMode: true },
   { tag: '[Older Canon EOS 550D DSLR card+0x910F] ', model: 'Canon EOS 550D', newer: false, dslr: true, hostMode: false }
 ];
@@ -163,10 +165,10 @@ for (const tc of cases) {
   const tag = tc.tag;
   const l = JSON.parse((await cam.call('list')).body.toString());
   check(tag + 'list: one Canon camera', l.devices.filter((d) => d.camera).length === 1);
-  const o = await cam.call('open', '');
+  const o = await cam.call('open', tc.openArg || '');
   check(tag + 'open', o.status === 'OK', o.body.toString().slice(0, 120));
   const info = JSON.parse(o.body.toString());
-  const expectHost = tc.hostMode && !tc.keepCardLcd;
+  const expectHost = tc.hostMode && (!tc.keepCardLcd || tc.openArg === 'cardOff');   // a 1500D / 2000D leaves its card only when SD card backup is Off
   check(tag + 'name & canonDslr & saveTo', info.name === tc.model && info.canonDslr === tc.dslr && info.canonKeepLive === !!tc.keepCardLcd && info.saveTo === (expectHost ? 'host' : 'card'), JSON.stringify({ name: info.name, dslr: info.canonDslr, keepLive: info.canonKeepLive, saveTo: info.saveTo }));
   if (tc.aspectRatio) {
     if (tc.refuseAspect) {
@@ -176,7 +178,7 @@ for (const tc of cases) {
     }
   }
   if (expectHost) check(tag + 'called 0x911A PCHDDCapacity on host open', fake.sawCap === true && fake.saveTo === 4);
-  if (tc.keepCardLcd) check(tag + 'kept SD card (SaveTo=2) and skipped host switch', fake.sawCap === false && fake.saveTo === 2 && info.toCard === false);
+  if (tc.keepCardLcd && !expectHost) check(tag + 'kept SD card (SaveTo=2) and skipped host switch', fake.sawCap === false && fake.saveTo === 2 && info.toCard === false);
   const lv = await cam.call('live', 'on');
   check(tag + 'live on', lv.status === 'OK' && fake.live === true && fake.liveOut === (tc.keepCardLcd ? 3 : 2), 'liveOut=' + fake.liveOut);
   const f = await cam.call('frame', '');

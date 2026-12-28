@@ -544,7 +544,10 @@ export const NOTES = [
       '📷 New: guests can still retake a photo on the Decorate your photo screen. They tap Retake, pick the photo and take only that one again. Their stickers, text and drawing stay.',
       '⚙️ It is off until you turn it on: in Setup, Extras, Decorations, Stickers, tick Guests can still retake a photo here. You will see it once Customise stickers, text & photo framing before printing is on.',
       '🖨️ Guests need to retake before they tap Done & Print. After that the photo is already saved.',
-      '🧪 This has not been tried on a real booth camera yet. Before an event, please do one test session with your own camera and retake one photo.'
+      '🧪 This has not been tried on a real booth camera yet. Before an event, please do one test session with your own camera and retake one photo.',
+      '📷 Canon 1500D, 2000D, Rebel T7 and Kiss X90: you can now choose where photos are saved. In Setup, Camera, Canon photo options, SD card backup, choose Off to send photos straight to the laptop without waiting for the SD card. Auto and On still save to the SD card first, as before.',
+      '💾 Important: if one of these cameras is already set to Off, photos will now go to the laptop only, with no copy on the SD card. Choose On if you want to keep a copy on the card.',
+      '🧪 Off has not been tried on a real Canon 2000D yet. Before an event, please take about 10 test photos with your flash on.'
     ]
   },
   {

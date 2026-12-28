@@ -2533,8 +2533,9 @@ export async function handleHelper(req, path, search) {
       if (method === 'POST' && path === '/camera/open') {
         if (search.get('fresh') === '1') cam.recover = true;   // the booth lost the picture: start a clean camera session
         // saveToCard=1 -> SD card backup forced on; saveToCard=auto -> the camera program keeps the card copy only where it costs no speed
+        // saveToCard=0 -> the operator chose Off: the computer alone, also for a Canon 1500D / 2000D (which otherwise stays on its card)
         const saveCardQ = search.get('saveToCard');
-        const saveCard = saveCardQ === '1' ? 'saveToCard' : saveCardQ === 'auto' ? 'cardAuto' : '';
+        const saveCard = saveCardQ === '1' ? 'saveToCard' : saveCardQ === 'auto' ? 'cardAuto' : saveCardQ === '0' ? 'cardOff' : '';
         const r = await camCall('open', [cam.recover ? 'recover' : '', classic, saveCard].filter(Boolean).join(' '), 60000);
         cam.recover = false;
         return send(r, () => { cam.open = JSON.parse(r.body.toString('utf8')); log('Camera connected: ' + cam.open.name); return json({ ok: true, ...cam.open }); });

@@ -1,4 +1,4 @@
-// ---- Video guestbook only: the client's own choice at the top of Setup ("Use this device as"), or fixed per code in Admin ----
+// ---- Video guestbook only: the client's own choice in Setup > Extras > Video guestbook, or fixed per code in Admin ----
 // The booth is a video guestbook and nothing else, so photos and video messages never mix. Every way to start a photo session (the Welcome screen, Start, the keyboard, a
 // clicker, a guest screen) ends in beginGuestFlow, and there it opens the guestbook instead. Setup keeps Camera, Guestbook, Share
 // and Session. The client's designs and photo settings are not touched, so they are all back with Photo booth.
@@ -88,7 +88,7 @@ function gboWords(sel, on, html) {
 }
 function gbOnlyApply() {
   var on = gbOnly();
-  gboSwitchRefresh();
+  gboCardRefresh();
   if (on === gboOn) return;
   if (state === 'capturing') { setTimeout(gbOnlyApply, 5000); return; }      // switched in Admin during a session: let that guest finish
   var first = gboOn === null;
@@ -113,31 +113,26 @@ function gbOnlyApply() {
     .forEach(function (f) { try { f(); } catch (e) { console.error('Video guestbook only:', e); } });
 }
 
-// ---- "Use this device as": Photo booth or Video guestbook only ----
-function gboSwitchRefresh() {
-  var box = document.getElementById('gboSwitch'), on = gbOnly();
-  var canRec = !!(window.MediaRecorder || (typeof hasNativeCamBridge === 'function' && hasNativeCamBridge()));
-  box.hidden = gboByCode() || !gboAllowed() || (!canRec && !on);              // fixed in Admin, or nothing to choose
-  [].forEach.call(box.querySelectorAll('button[data-gbo]'), function (b) {
-    var me = (b.dataset.gbo === 'guestbook') === on;
-    b.classList.toggle('on', me); b.setAttribute('aria-checked', me ? 'true' : 'false');
-  });
-  document.getElementById('gboSwitchHint').hidden = box.hidden || !on;
+// ---- The switch, on the Video guestbook card in Extras (nowhere else: the owner did not want it above the steps) ----
+function gboCardRefresh() {
+  var on = gbOnly();
+  document.getElementById('gboCard').hidden = gboByCode() || !gboAllowed();   // fixed in Admin, or nothing to choose
+  document.getElementById('gboToggle').checked = on;
+  document.getElementById('gboOffHint').hidden = on;
+  document.getElementById('gboOnHint').hidden = !on;
 }
 function gboSetDevice(on) {
   if (on === gboByDevice()) return;
-  if (state === 'capturing' || vgIsOpen()) { showToast('Finish the open session first.', 3500); return; }
+  if (state === 'capturing' || vgIsOpen()) { showToast('Finish the open session first.', 3500); gboCardRefresh(); return; }
   gboDev = !!on;
   try { if (on) localStorage.setItem('pb_gb_only', '1'); else localStorage.removeItem('pb_gb_only'); } catch (e) { }
+  exPane = 'guestbook';                                                      // stay on this card, so the switch does not move away from the finger
+  try { sessionStorage.setItem('pb_ex', exPane); } catch (e) { }
   gbOnlyApply();
-  goStep(on ? 5 : 1);
+  goStep(5, { noScroll: true });
   showToast(on ? 'This device is now a video guestbook only. Your photo booth designs and settings are kept.' : 'This device is a photo booth again.', 5000);
 }
-document.getElementById('gboSwitch').addEventListener('click', function (e) {
-  var b = e.target.closest('button[data-gbo]');
-  if (b) gboSetDevice(b.dataset.gbo === 'guestbook');
-});
-document.getElementById('gboCardBtn').addEventListener('click', function () { gboSetDevice(true); });
+document.getElementById('gboToggle').addEventListener('change', function () { gboSetDevice(this.checked); });
 
 window.addEventListener('pb-guestbook-only-change', gbOnlyApply);
 window.addEventListener('pb-extras-change', gbOnlyApply);                    // Android and iPad: a new licence arrived

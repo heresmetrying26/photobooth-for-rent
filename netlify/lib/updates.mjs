@@ -532,6 +532,13 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-28', title: 'Website booth: Video guestbook only is now in Extras', for: ['website'],
+    items: [
+      '🎥 Changed: the two buttons at the top of Setup (Photo booth and Video guestbook only) are gone. To use a device for video messages only, open Setup, 5 Extras, Video guestbook and turn on Video guestbook only (no photos).',
+      '↩️ To take photos again, open Setup, Guestbook and turn it off. Your designs and settings are kept. A device that is already a video guestbook only stays that way.'
+    ]
+  },
+  {
     date: '2026-12-28', title: 'Laptop app 1.1.207: photos without a countdown, strip and keychain on one sheet, delete photos, and guest prints that wait their turn', for: ['app'], app: '1.1.207',
     items: [
       '📸 New: take photos without the 3, 2, 1. In Setup, Session, Countdown, find How each photo is taken and choose No countdown: tap or clicker. The live view stays on, and the photo is taken when someone taps the screen, presses a Bluetooth clicker or hits Space. It works with every camera.',
@@ -658,8 +665,8 @@ export const NOTES = [
   {
     date: '2026-12-27', title: 'Website booth: use it as a video guestbook only', for: ['website'],
     items: [
-      '🎥 New: use a device as a video guestbook only, without photos. At the top of Setup, find Use this device as and tap Video guestbook only. Guests tap the screen, record a message, and the screen goes back to Welcome for the next guest.',
-      '↩️ To take photos again, tap Photo booth in the same place. Your designs and settings are kept. The choice is for that device only, so another device can stay a photo booth.',
+      '🎥 New: use a device as a video guestbook only, without photos. In Setup, 5 Extras, Video guestbook, turn on Video guestbook only (no photos). Guests tap the screen, record a message, and the screen goes back to Welcome for the next guest.',
+      '↩️ To take photos again, open Setup, Guestbook and turn it off. Your designs and settings are kept. The choice is for that device only, so another device can stay a photo booth.',
       '🔒 Tap Lock before the event. Guests then have no Close button, so they stay in the guestbook.',
       '🧪 This has not been tried at a real event yet. Please record one test message with your own camera first.'
     ]

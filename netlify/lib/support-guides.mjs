@@ -1784,7 +1784,7 @@ export const GUIDE_SECTIONS = [
     "pageUrl": "/how-to-video-guestbook/",
     "guide": "Video guestbook guide",
     "heading": "What guests do",
-    "text": "Part 5 · At the event\nWhat guests do\nYou open the guestbook and hand the device over. Guests do the rest.\n1 Open it\nTap Video guestbook in the Extras menu in the bottom bar (during Photo Session, not while a photo session is running). You can also open it from the ⋯ More menu in Setup, or guests can tap the Welcome screen button if you switched it on.\n2 The guest sees themselves\nThe screen shows your heading and event name, Up to 30 seconds (or the length you chose) and a question if you added any. A small badge at the top shows the quality, for example 1080p HD or DSLR · 1080p HD . On a phone or tablet there is a Flip camera button for the front and back camera, and a Look button if guests may choose a look.\n3 Record\nThe guest taps Record a message , sees 3, 2, 1, then talks. A big REC counter shows the seconds left. They tap Stop when done; it also stops by itself at the limit.\n4 Watch, save or retake\nWhat appears here depends on your After recording switches. With the defaults the guest watches the message, then taps Save my message or Retake .\n5 Scan the QR\nAfter \"Saving your message…\" the guest sees your thank-you message and a QR code: Scan to watch and keep your message . Next guest clears the screen, and the next guest gets the next question.\nGood to know\nThe Close button at the top left leaves the guestbook, and the booth goes back to its own camera. While the guestbook is open the booth pauses its green screen and wave or smile start, so nothing slows the recording and a wave can't start a photo session by accident. If you open it during a running photo session, the booth asks you to finish the session first.\nVideo guestbook only, without photos\nAt the top of Setup , find Use this device as and tap Video guestbook only . Guests can then only record video messages on this device, and no photo session can start. To take photos again, tap Photo booth in the same place. Your designs and settings are kept.\nThe choice is for this device only. With the same code, one device can be the guestbook while another stays the photo booth. For a separate gallery, type a different folder name in Share on the guestbook device.\nSetup then has four steps: Camera , Guestbook , Share and Session . Guests tap anywhere on the Welcome screen to start. When nobody touches the screen, it goes back to Welcome by itself: after 1 minute if no message was recorded, or 45 seconds after the QR code appears. If a guest walks away without tapping Save, the message is saved for you.\nTap Lock before the event. Guests then have no Close button. To get out, tap the small lock at the top right and enter your PIN.\nOn a laptop with a second guest screen, the guestbook shows on the laptop's own screen. If you don't see Use this device as , update your app first, or ask photobooth4u…"
+    "text": "Part 5 · At the event\nWhat guests do\nYou open the guestbook and hand the device over. Guests do the rest.\n1 Open it\nTap Video guestbook in the Extras menu in the bottom bar (during Photo Session, not while a photo session is running). You can also open it from the ⋯ More menu in Setup, or guests can tap the Welcome screen button if you switched it on.\n2 The guest sees themselves\nThe screen shows your heading and event name, Up to 30 seconds (or the length you chose) and a question if you added any. A small badge at the top shows the quality, for example 1080p HD or DSLR · 1080p HD . On a phone or tablet there is a Flip camera button for the front and back camera, and a Look button if guests may choose a look.\n3 Record\nThe guest taps Record a message , sees 3, 2, 1, then talks. A big REC counter shows the seconds left. They tap Stop when done; it also stops by itself at the limit.\n4 Watch, save or retake\nWhat appears here depends on your After recording switches. With the defaults the guest watches the message, then taps Save my message or Retake .\n5 Scan the QR\nAfter \"Saving your message…\" the guest sees your thank-you message and a QR code: Scan to watch and keep your message . Next guest clears the screen, and the next guest gets the next question.\nGood to know\nThe Close button at the top left leaves the guestbook, and the booth goes back to its own camera. While the guestbook is open the booth pauses its green screen and wave or smile start, so nothing slows the recording and a wave can't start a photo session by accident. If you open it during a running photo session, the booth asks you to finish the session first.\nVideo guestbook only, without photos\nOpen Setup → 5 Extras → Video guestbook and turn on Video guestbook only (no photos) . Guests can then only record video messages on this device, and no photo session can start. To take photos again, open Setup → Guestbook and turn it off. Your designs and settings are kept.\nIn laptop app 1.1.207, Android 1.2.128 and iPad 1.1.132 this choice is at the top of Setup instead: under Use this device as , tap Video guestbook only , or Photo booth to go back.\nThe choice is for this device only. With the same code, one device can be the guestbook while another stays the photo booth. For a separate gallery, type a different folder name in Share on the guestbook device.\nSetup then has four steps: Camera , Guestbook , Share and Session . Guests tap anywhere on the Welcome screen to start. When nobody touches the screen, it goes back to Welcome by itself: after 1 minute if no message was recorded, or 45 seconds after the QR code appears. If a guest walks away without tapping Save, the message is saved for you.\nTap Lock before the event. Guests then have no Close button. To get out, tap the small lock at the top…"
   },
   {
     "url": "/how-to-video-guestbook/#gallery",
@@ -2298,7 +2298,6 @@ export const LIVE_UI_SECTIONS = [
       "Buttons on the \"Are you ready?\" screen",
       "Looks offered to guests",
       "🎥 Video guestbook",
-      "Guestbook only, without photos?",
       "1 · Prompts",
       "2 · Recording & look",
       "3 · Picture, sound and camera",
@@ -2322,6 +2321,7 @@ export const LIVE_UI_SECTIONS = [
       "Show the Mirror button",
       "Show filters",
       "Keep filters open (guests don't need to tap Filters)",
+      "Video guestbook only (no photos)",
       "Use laptop microphone for DSLR video",
       "Let guests choose a look",
       "Save video mirrored like the preview",
@@ -2375,8 +2375,7 @@ export const LIVE_UI_SECTIONS = [
       "Noir",
       "+ Add LUT (.cube)",
       "Rename LUT",
-      "Remove LUT",
-      "Use this device as video guestbook only"
+      "Remove LUT"
     ]
   },
   {

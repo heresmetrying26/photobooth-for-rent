@@ -1,4 +1,4 @@
-// "Video guestbook only": the client's own choice at the top of Setup ("Use this device as"), or fixed per code in Admin.
+// "Video guestbook only": the client's own choice in Setup > Extras > Video guestbook, or fixed per code in Admin.
 // Runs the REAL server functions on a temporary Blobs store, and the REAL booth code from protected/booth.html in a mocked page.
 //
 //   node scripts/test-guestbook-only.mjs      exit 1 on a problem
@@ -114,7 +114,7 @@ function makeBooth(pb, opt = {}) {
   let now = 1000000; const timers = [];
   const el = () => ({ hidden: false, dataset: {}, style: {}, classList: { toggle() { } }, addEventListener(t, f) { this['on' + t] = f; }, setAttribute() { }, querySelectorAll: () => [], querySelector: () => null });
   const qr = el(), c = {
-    console, JSON, atob, Math, state: opt.state || 'idle', DESK_STANDALONE: !!opt.desk, PHOTOMAN_APP: false, location: { pathname: opt.path || '/' }, curStep: 1,
+    console, JSON, atob, Math, state: opt.state || 'idle', DESK_STANDALONE: !!opt.desk, PHOTOMAN_APP: false, location: { pathname: opt.path || '/' }, curStep: 1, exPane: 'output', sessionStorage: { setItem() { } },
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } },
     window: { __PB: pb, MediaRecorder: function () { }, addEventListener() { } }, document: { body: el(), querySelector: () => el(), getElementById: (i) => els[i] || (els[i] = el()) },
     stepTabs: [], welcomeOverlay: el(), refreshExtrasTabs() { }, refreshDeskBtn() { }, syncWelcomeShortcutsUI() { }, refreshPayBadge() { }, scheduleWelcomeRender() { }, refreshWelcome() { },
@@ -147,17 +147,25 @@ pass('the booth knows it from the page or from the licence');
 // The client's own choice in Setup
 {
   const b = makeBooth({ guestbookOnly: false, extras: { video: true } });
-  b.c.gbOnlyApply(); assert.equal(b.c.gbOnly(), false); assert.equal(b.els.gboSwitch.hidden, false, 'the choice is offered');
-  b.c.gboSetDevice(true); assert.equal(b.c.gbOnly(), true); assert.equal(b.store.pb_gb_only, '1'); assert.equal(b.log.tabs.at(-1), 5, 'goes to Guestbook'); assert.equal(b.els.gboSwitch.hidden, false, 'the way back stays');
+  b.c.gbOnlyApply(); assert.equal(b.c.gbOnly(), false); assert.equal(b.els.gboCard.hidden, false, 'the choice is offered'); assert.equal(b.els.gboToggle.checked, false);
+  b.c.gboSetDevice(true); assert.equal(b.c.gbOnly(), true); assert.equal(b.store.pb_gb_only, '1'); assert.equal(b.log.tabs.at(-1), 5, 'stays on the Extras step'); assert.equal(b.c.exPane, 'guestbook', 'and on its Video guestbook card');
+  assert.equal(b.els.gboCard.hidden, false, 'the way back stays'); assert.equal(b.els.gboToggle.checked, true); assert.deepEqual([b.els.gboOffHint.hidden, b.els.gboOnHint.hidden], [true, false]);
   const again = makeBooth({ guestbookOnly: false, extras: { video: true } }, { store: b.store });
   assert.equal(again.c.gbOnly(), true, 'remembered after a restart');
   assert.equal(makeBooth({ guestbookOnly: false }, { store: b.store, path: '/rush/' }).c.gbOnly(), false, 'never the Rush ID station');
   assert.equal(makeBooth({ guestbookOnly: false }, { store: b.store, desk: true }).c.gbOnly(), false, 'never the photographer desk window');
   const hid = makeBooth({ guestbookOnly: false, extras: { video: false } }, { store: b.store }); hid.c.gbOnlyApply();
-  assert.equal(hid.c.gbOnly(), false, 'a code without the video guestbook'); assert.equal(hid.els.gboSwitch.hidden, true);
-  again.c.gboSetDevice(false); assert.equal(again.c.gbOnly(), false); assert.ok(!('pb_gb_only' in again.store));
-  const busy = makeBooth({ guestbookOnly: false }, { state: 'capturing' }); busy.c.gboSetDevice(true); assert.equal(busy.c.gbOnly(), false, 'not in the middle of a session');
-  const fixed = makeBooth({ guestbookOnly: true }); fixed.c.gbOnlyApply(); assert.equal(fixed.els.gboSwitch.hidden, true, 'fixed in Admin: nothing to choose');
+  assert.equal(hid.c.gbOnly(), false, 'a code without the video guestbook'); assert.equal(hid.els.gboCard.hidden, true);
+  again.c.gboSetDevice(false); assert.equal(again.c.gbOnly(), false); assert.equal(again.log.tabs.at(-1), 5, 'off again: still on Extras'); assert.equal(again.els.gboToggle.checked, false); assert.ok(!('pb_gb_only' in again.store));
+  const busy = makeBooth({ guestbookOnly: false }, { state: 'capturing' }); busy.els.gboToggle.checked = true; busy.c.gboSetDevice(true);
+  assert.equal(busy.c.gbOnly(), false, 'not in the middle of a session'); assert.equal(busy.els.gboToggle.checked, false, 'the switch goes back by itself');
+  const fixed = makeBooth({ guestbookOnly: true }); fixed.c.gbOnlyApply(); assert.equal(fixed.els.gboCard.hidden, true, 'fixed in Admin: nothing to choose');
+}
+{
+  const page = read('protected/src/booth.src.html'), card = page.indexOf('id="gboToggle"');
+  assert.doesNotMatch(page, /Use this device as|id="gboSwitch"/, 'no choice above the Setup steps');
+  assert.ok(card > page.indexOf('id="gbSetupCard"') && card < page.indexOf('id="step6"'), 'the switch is on the Video guestbook card in Extras');
+  assert.doesNotMatch(page, /class="[^"]*gbo-hide[^"]*" id="gboCard"/, 'and stays there while it is on: it is the only way back');
 }
 assert.doesNotMatch(read('protected/src/booth.src.html'), /pb_gb_only/, 'the choice stays out of the saved setup and event profiles');
 pass('the client can choose it in Setup, for that device only');

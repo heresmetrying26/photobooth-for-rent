@@ -30,7 +30,8 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Real reason in the log:** on the card the worker tries 3 x 8 s, so its own answer ("didn't take a photo...") comes about 25.0 s after the shutter, just after the page's 25 s limit. The page now logs that answer as `shot-late` (`arrived`, `ms`, `error`). Guests do not wait longer.
 - **Not changed:** Android and iPad (`canonKeepCardAndLcd()` there still ignores Off). To do once a real 2000D has passed on a laptop.
 - **Checked:** `test-camera-worker-saveto.ps1` and `test-camera-worker-canon-capture.ps1` (simulated 2000D, PowerShell 7 on Linux), `desktop/test/fake-canon.mjs` (Mac part), `desktop/test/test-sd-card-raw.mjs`, and end to end: the built page in Chrome -> the laptop app's `helper.mjs`, and the Print Helper under Bun -> the real `camera-worker.ps1` code (through `PB_CAMERA_WORKER`) -> a simulated 2000D. Auto, On, Off, reload, a locked card, a camera that never fires, a camera that refuses, a change during the countdown, and the card setting put back at the end. A locked card on On gives the client's own log line, then `shot-late` at 25.2 s. `test-live-assist.mjs` has 1 failure ("camera power") that was there before.
-- **Before a release:** a real 2000D on Windows with SD card backup Off: 10 photos, flash on, card in and card out. Then release the laptop app and Print Helper (its `VERSION` is not bumped yet). Client note: added to laptop 1.1.207, which was not released yet.
+- **Downloads page:** its Print Helper links were still 1.1.36. Now 1.1.39, and they follow `/api/updates` once all three files of a newer helper are on GitHub (`applyHelper`).
+- **Before a release:** a real 2000D on Windows with SD card backup Off: 10 photos, flash on, card in and card out. Then release the laptop app and Print Helper (`VERSION` 1.1.40). Client notes: laptop 1.1.207 and Print Helper 1.1.40.
 
 ---
 
@@ -44,7 +45,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Reprints:** a session printed as keychains is printed as keychains again (`kc`, `kw`, `kh` in `pb_reprint_info`), from the phone and the laptop's Reprint window.
 - **Bug found and fixed (1.1.206 too):** `resetForNextGuest` loaded the STORED collage preset over the sheet, so an arrangement changed without pressing Update was gone from the second guest on (reproduced in Chrome). Now the arranged sheet stays; it is put aside only while a guest uses another preset (`setupSheetKeep`, `setupSheetBack`, `presetNow`).
 - **Checked:** `test-strip-keychain`; in Chrome with pretend printers: 6 kinds of sheets, clicks in Setup, save and reopen, 3 guests in a row, two presets with guests switching, phone reprints. Seven existing layouts (collages, keychain layouts, strips) printed before and after with a still camera: 0 pixels different.
-- **Version:** not bumped, no `NOTES` entry yet.
+- **Version:** `NOTES` added on 2026-12-28 for laptop 1.1.207, Android 1.2.128, iPad 1.1.132 and the website.
 
 ---
 
@@ -65,7 +66,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
   - *A reprint of two strips on one 4x6 sheet was not cut* on a printer that cuts: `k` in `pb_reprint_info` (`isDoubleStripDesign`) and `printerCutsStripSheet`, as for the session's print. The middle-cut allowance of the session's page is not applied to a reprint (as before).
   - A reprint no longer counts as the print a "print first" QR waits for. The phone's "Printed" line is right also when the next guest was saved before the print was out (`rpSessions`).
 - **Booth Wi-Fi, 40 pretend evenings:** with the owner's phone page left open 1.1.207 never cleared idle phones (the page counted as a guest); fixed in the entry below.
-- **Version:** not bumped, no `NOTES` entry yet. The phone page and the Wi-Fi need a desktop release; the waiting print is in the booth page and reaches the website with the merge.
+- **Version:** `NOTES` added on 2026-12-28 for laptop 1.1.207, Android 1.2.128, iPad 1.1.132 and the website. The phone page and the Wi-Fi need a desktop release; the waiting print is in the booth page and reaches the website with the merge.
 
 ---
 
@@ -83,7 +84,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Does not fix by itself:** a Wi-Fi card that takes only 8 phones, or a phone that refuses a Wi-Fi without internet. The client's diagnostics are still needed for that.
 - **Checked:** `scripts/test-result-keep.mjs` (new), `test-hotspot-capacity`, `test-reprint-phone`; all 227 older test files give the same result as before. The real page in Chrome (pretend camera and printers) before and after: Done at once, two sharing printers, print limit on slow internet, filter + quick Done, lost canvas memory, white photos, low-memory laptop, next guest at once, and the phone page with a real QR read back.
 - **To check on a real booth:** one 4R and one strip on each HiTi (Bongalow's alignment code is not touched, `test-print-alignment` passes), Done at every moment after the last photo, one reprint of each from the phone, and the idle clear on a real Windows hotspot.
-- **Version:** not bumped, no `NOTES` entry yet. A merge puts the booth page part of (1) and (3) on the website; (2), (4), (5) and the laptop app itself need a desktop release.
+- **Version:** `NOTES` added on 2026-12-28 for laptop 1.1.207, Android 1.2.128, iPad 1.1.132 and the website. A merge puts the booth page part of (1) and (3) on the website; (2), (4), (5) and the laptop app itself need a desktop release.
 
 ---
 

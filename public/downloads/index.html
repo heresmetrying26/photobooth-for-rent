@@ -780,8 +780,8 @@
                 app release v1.1.132</a><span class="digest wait">Loading published asset digests…</span></li>
             <li><a href="https://github.com/heresmetrying26/photobooth-for-rent/releases/tag/ios-v1.1.56">iPad &amp;
                 iPhone app release v1.1.56</a><span class="digest wait">Loading published asset digests…</span></li>
-            <li><a href="https://github.com/heresmetrying26/photobooth-for-rent/releases/tag/print-helper-v1.1.36">Print
-                Helper release v1.1.36</a><span class="digest wait">Loading published asset digests…</span></li>
+            <li><a href="https://github.com/heresmetrying26/photobooth-for-rent/releases/tag/print-helper-v1.1.39">Print
+                Helper release v1.1.39</a><span class="digest wait">Loading published asset digests…</span></li>
             <li><a href="https://github.com/heresmetrying26/photobooth-for-rent/releases/tag/rushid-v1.0.7">Rush ID
                 Station release v1.0.7</a><span class="digest wait">Loading published asset digests…</span></li>
             <li><a href="https://github.com/heresmetrying26/photobooth-for-rent/releases/tag/roving-v1.1.14">Roving DSLR
@@ -805,7 +805,7 @@
         <p>Optional companion for this computer.</p>
       </div>
       <div class="helper">
-        <div><span class="tag">Version 1.1.36</span>
+        <div><span class="tag" id="helperTag">Version 1.1.39</span>
           <h3>Print directly to the right printer</h3>
           <p>The helper lets the booth send prints to a selected installed printer without a print dialog. Configure
             paper, quality, media type, and cutting in the printer’s own driver settings. Also acts as an <b>Offline
@@ -818,20 +818,20 @@
       <div class="platforms" id="helper-builds" style="margin-top:14px">
         <article class="platform"><span class="tag">M1, M2, M3, M4</span>
           <h3>Mac · Apple Silicon</h3>
-          <p>For Macs with an Apple M-series chip · version 1.1.36</p><a class="download"
-            href="https://github.com/heresmetrying26/photobooth-for-rent/releases/download/print-helper-v1.1.36/photobooth4u-print-helper-mac-apple-silicon.zip">Download
+          <p>For Macs with an Apple M-series chip · version 1.1.39</p><a class="download"
+            href="https://github.com/heresmetrying26/photobooth-for-rent/releases/download/print-helper-v1.1.39/photobooth4u-print-helper-mac-apple-silicon.zip">Download
             helper</a>
         </article>
         <article class="platform"><span class="tag">Intel processor</span>
           <h3>Mac · Intel</h3>
-          <p>For Intel-based Macs · version 1.1.36</p><a class="download"
-            href="https://github.com/heresmetrying26/photobooth-for-rent/releases/download/print-helper-v1.1.36/photobooth4u-print-helper-mac-intel.zip">Download
+          <p>For Intel-based Macs · version 1.1.39</p><a class="download"
+            href="https://github.com/heresmetrying26/photobooth-for-rent/releases/download/print-helper-v1.1.39/photobooth4u-print-helper-mac-intel.zip">Download
             helper</a>
         </article>
         <article class="platform"><span class="tag">Windows 10 / 11</span>
           <h3>Windows</h3>
-          <p>Direct printing, Offline iPad Print Station &amp; camera connection · version 1.1.36</p><a class="download"
-            href="https://github.com/heresmetrying26/photobooth-for-rent/releases/download/print-helper-v1.1.36/photobooth4u-print-helper-windows.zip">Download
+          <p>Direct printing, Offline iPad Print Station &amp; camera connection · version 1.1.39</p><a class="download"
+            href="https://github.com/heresmetrying26/photobooth-for-rent/releases/download/print-helper-v1.1.39/photobooth4u-print-helper-windows.zip">Download
             helper</a>
         </article>
       </div>
@@ -1384,6 +1384,20 @@
           if (/Android/.test(t.textContent)) t.textContent = t.textContent.replace(/\d+\.\d+\.\d+/, a.version);
         });
       }
+      // The Print Helper follows the live feed too, but only once all of its downloads are really on GitHub (this page stayed on 1.1.36 until 1.1.39).
+      let curH = '1.1.39';
+      async function applyHelper(h) {
+        if (!h || !h.version || h.version === curH) return;
+        try {
+          const r = await fetch('https://api.github.com/repos/heresmetrying26/photobooth-for-rent/releases/tags/print-helper-v' + h.version, { headers: { Accept: 'application/vnd.github+json' } });
+          if (!r.ok) return;
+          const names = ((await r.json()).assets || []).map(a => a.name), links = Array.from(document.querySelectorAll('#helper-builds a.download'));
+          if (!links.length || !links.every(l => names.includes(l.href.split('/').pop()))) return;
+          links.forEach(l => { l.href = l.href.replace(/print-helper-v[\d.]+/, 'print-helper-v' + h.version); });
+          document.querySelectorAll('#helper-builds .platform p, #helperTag').forEach(t => { t.textContent = t.textContent.replace(/(version )\d+\.\d+\.\d+/i, '$1' + h.version); });
+          curH = h.version;
+        } catch (e) { }
+      }
       let curI = '1.1.56';
       function applyIos(ios) {
         if (!ios || !ios.version || !ios.url) return;
@@ -1398,6 +1412,7 @@
       fetch('/api/updates').then(r => r.json()).then(j => {
         if (j && j.app && j.app.version) applyMacVersion(j.app.version);
         if (j && j.windowsApp) applyWindowsApp(j.windowsApp);
+        if (j && j.helper) applyHelper(j.helper);
         else if (j && j.app && j.app.version) applyWindowsApp({ version: j.app.version });
         if (j) applyAndroid(j.android); if (j) applyIos(j.ios);
       }).catch(() => { });
@@ -1487,7 +1502,7 @@
           { tag: 'android-v' + curA, label: 'Android Tablet Kiosk v' + curA },
           { tag: 'desktop-v' + curV, label: 'Desktop app v' + curV },
           { tag: 'ios-v' + curI, label: 'iPad & iPhone app v' + curI },
-          { tag: 'print-helper-v1.1.36', label: 'Print Helper v1.1.36' },
+          { tag: 'print-helper-v' + curH, label: 'Print Helper v' + curH },
           { tag: 'rushid-v' + curRush, label: 'Rush ID Station v' + curRush },
           { tag: 'roving-v' + curRov, label: 'Roving DSLR Bridge (Android) v' + curRov },
           { tag: 'roving-ios-v' + curRovIos, label: 'Roving DSLR Bridge (iOS) v' + curRovIos },

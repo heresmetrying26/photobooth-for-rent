@@ -4,6 +4,18 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-28 - Website guides: 360 Arm Cam in the 360 guide, and the features since 1.0.9 (guides only, no app change)
+
+- **Ask (owner):** the 360 Arm Cam must be in `/how-to-360/`, and the guides must have the new features.
+- **`/how-to-360/`:** never named the standalone app. New first section `#arm-cam` (app only or with the laptop, five steps), links to the app and GoPro guides, and the "New in v1.1.94" banner is now only the simulations.
+- **`/how-to-360-app/`:** added 8 speed styles, 30 looks, laptop sync, Original Mic, time buttons and Follow / Quick, Show QR, clean preview, Event videos (`#after`), updating the app, and a table of features with the version each needs (`#new`). Update that table and the two version numbers above it with each 360 Arm Cam release.
+- **GoPro on iPhone / iPad:** `/how-to-360-gopro-android/` said the standalone app does not have it. It does since `spinarm-ios-v1.0.17` (checked in the code at the tags; 1.0.15 and 1.0.16 do not). Still not tried with a real GoPro.
+- **Fallback downloads:** the links used when GitHub does not answer were 1.0.4 / 1.0.3 in the app guide and 1.0.15 / 1.0.13 on `/downloads/`. Now 1.0.19 / 1.0.22 in both. Change them with each release.
+- **Not updated:** `photobooth4u-360-guide.pdf` is still the laptop guide only.
+- **Phoebe:** `support-guides.mjs` rebuilt.
+
+---
+
 ## 2026-12-28 - One Cancel button in the session: Cancel photos is now a choice inside it (goes out with laptop 1.1.207, Android 1.2.128, iPad 1.1.132)
 
 - **Ask (owner):** Cancel and Cancel photos sat side by side while photos are taken. Merge them.

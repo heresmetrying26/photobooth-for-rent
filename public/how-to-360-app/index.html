@@ -253,6 +253,7 @@
   .hud-pill.red{background:var(--red);}
   .hud-item b{display:block; font-size:14.5px; margin-bottom:2px;}
   .hud-item span{display:block; color:var(--dim); font-size:13.5px; line-height:1.45;}
+  .hud-item span b{display:inline; font-size:inherit; margin:0;}
 
   /* Tables */
   table{width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; font-size:14.5px;}
@@ -287,6 +288,8 @@
     .app-icon-svg{width:72px; height:72px; border-radius:17px; margin:0; flex-shrink:0;}
     .grid3{grid-template-columns:1fr;}
   }
+  .newtbl td:not(:first-child), .newtbl th:not(:first-child){white-space:nowrap; width:1%;}
+  .newtbl td:first-child{width:auto;} .newtbl td a{font-weight:600; font-size:13.5px;}
   @media (max-width:680px){
     nav.toc{grid-template-columns:repeat(2,1fr);}
     .grid2, .hud-grid, .checklist, .shots, .empty-grid{grid-template-columns:1fr;}
@@ -320,8 +323,8 @@
         <h1>How to Use the <em>360 Arm Cam</em> Standalone App</h1>
         <p class="lead">Everything you need to install, activate with your normal code (the phone uses <b>1 device slot</b>), add transparent PNG overlays &amp; music, auto-record spins with gyro detection, and deliver videos to guests via QR scan or typing.</p>
         <div class="hero-actions">
-          <a class="btn" id="iosIpaBtn" href="https://github.com/heresmetrying26/photobooth-for-rent/releases/download/spinarm-ios-v1.0.4/photobooth4u-360-arm-cam-ios.ipa">Download iPhone / iPad (.ipa) &middot; <span id="iosIpaVer">v1.0.4</span></a>
-          <a class="btn android" id="androidApkBtn" href="https://github.com/heresmetrying26/photobooth-for-rent/releases/download/spinarm-android-v1.0.3/photobooth4u-360-arm-cam-android.apk">Download Android (.apk) &middot; <span id="androidApkVer">v1.0.3</span></a>
+          <a class="btn" id="iosIpaBtn" href="https://github.com/heresmetrying26/photobooth-for-rent/releases/download/spinarm-ios-v1.0.19/photobooth4u-360-arm-cam-ios.ipa">Download iPhone / iPad (.ipa) &middot; <span id="iosIpaVer">v1.0.19</span></a>
+          <a class="btn android" id="androidApkBtn" href="https://github.com/heresmetrying26/photobooth-for-rent/releases/download/spinarm-android-v1.0.22/photobooth4u-360-arm-cam-android.apk">Download Android (.apk) &middot; <span id="androidApkVer">v1.0.22</span></a>
           <a class="btn alt" href="https://sideloadly.io/" target="_blank" rel="noopener">Get Sideloadly (iOS)</a>
         </div>
       </div>
@@ -359,10 +362,13 @@
     <a href="#modes"><b>Step 1</b><span>2 Ways to Run</span></a>
     <a href="#install"><b>Step 2</b><span>Install App</span></a>
     <a href="#activate"><b>Step 3</b><span>Activate (1 Slot)</span></a>
-    <a href="#studio"><b>Step 4</b><span>Overlay &amp; Studio</span></a>
+    <a href="#studio"><b>Step 4</b><span>Look, length &amp; spin</span></a>
     <a href="#qr"><b>Step 5</b><span>Guest QR: Online or Offline</span></a>
     <a href="#sharing"><b>Step 6</b><span>Sharing Station</span></a>
+    <a href="#after"><b>After</b><span>Send all videos</span></a>
     <a href="#laptop"><b>Optional</b><span>Laptop Desk</span></a>
+    <a href="#new"><b>New</b><span>What&rsquo;s new</span></a>
+    <a href="#checklist"><b>Test</b><span>Before your event</span></a>
     <a href="#fix"><b>Help</b><span>Quick Fixes</span></a>
   </nav>
 
@@ -470,6 +476,11 @@
         </div></li>
       </ol>
     </div>
+
+    <div class="callout blue">
+      <h3>Updating later</h3>
+      <p>In the app open <b>&#9881;&#65039; Settings</b> and tap <b>&#128260; Check for Update</b>. <b>Android:</b> tap <b>Install</b> and it updates over the old one. <b>iPhone / iPad:</b> download the new .ipa and install it over the old app with Sideloadly and the <b>same Apple ID</b>. Don&rsquo;t delete the app first: your code, frames, music and settings stay.</p>
+    </div>
   </section>
 
   <!-- ====================================================== 3. ACTIVATE (1 SLOT) -->
@@ -514,8 +525,8 @@
 
     <div class="hud-grid">
       <div class="hud-item">
-        <div class="hud-pill">0.5&times; / 1&times;</div>
-        <div><b>Ultra-Wide &amp; Wide Lens</b><span>Use <b>0.5&times;</b> on tight 360 platforms to capture guests head-to-toe, or <b>1&times;</b> in dim venues for cleaner low-light video.</span></div>
+        <div class="hud-pill">0.5&times; / 1&times; / Front / GoPro</div>
+        <div><b>Choose the camera</b><span>Use <b>0.5&times;</b> on tight 360 platforms to capture guests head-to-toe, or <b>1&times;</b> in dim venues for cleaner low-light video. <b>GoPro</b> needs its own setup: see the <a href="/how-to-360-gopro-android/">GoPro guide</a>.</span></div>
       </div>
       <div class="hud-item">
         <div class="hud-pill">&#128275; AE / &#128274; AE</div>
@@ -537,9 +548,17 @@
         <div class="hud-pill">&#128247; Pair QR</div>
         <div><b>Laptop Desk Pairing</b><span>Shown in Laptop Desk mode — tap to scan your laptop&rsquo;s 360 Desk QR code or type/paste the laptop URL manually.</span></div>
       </div>
+      <div class="hud-item">
+        <div class="hud-pill">&#128065;</div>
+        <div><b>Clean preview</b><span>Hides every button so you can check the frame and text. Tap anywhere to bring the buttons back.</span></div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-pill">&#10003; Show QR</div>
+        <div><b>Video ready &mdash; Show QR</b><span>Appears when a guest&rsquo;s video is finished while the next guest is already spinning. Tap it between spins to show that guest their QR.</span></div>
+      </div>
     </div>
 
-    <h3 style="margin:22px 0 10px; font:700 20px 'Fraunces',Georgia,serif;">Adding a Transparent PNG Frame Overlay &amp; Music</h3>
+    <h3 style="margin:22px 0 10px; font:700 20px 'Fraunces',Georgia,serif;">Adding Your Frame, Look &amp; Music</h3>
     <ol class="steps">
       <li><span class="n">1</span><div>
         <h3>Prepare a transparent PNG matching your aspect ratio</h3>
@@ -562,11 +581,13 @@
       </div></li>
 
       <li><span class="n">4</span><div>
-        <h3>Choose Motion Effect, Color Look &amp; Music</h3>
+        <h3>Choose a ready-made look, speed style &amp; music</h3>
         <ul>
-          <li><b>Motion:</b> <code>Slow-Mo</code>, <code>Super Slow</code>, <code>Speed Ramp</code> (fast &rarr; slow &rarr; fast), <code>Boomerang</code>, or <code>Original</code>.</li>
-          <li><b>Color Look:</b> Clean natural or stylized looks applied on-device during hardware rendering.</li>
-          <li><b>Music:</b> Tap <b>&#127925; Choose Music</b> to select an MP3 or M4A audio file from Files/Storage.</li>
+          <li><b>&#10024; Presets:</b> 30 ready-made looks for weddings, debuts, birthdays, corporate events and parties. Change anything you like, then save it as your own.</li>
+          <li><b>&#127916; Motion:</b> 8 speed styles: Slow-Mo, Super Slow, Speed Ramp, Fast-Slow-Fast, Fast &rarr; Slow, Slow-Mo Roller, Boomerang and Original. For smooth slow motion set <b>60 FPS</b> in Settings, or <b>120 FPS</b> for Super Slow.</li>
+          <li><b>Effects &amp; colour:</b> 40 animated effects and 6 colour looks.</li>
+          <li><b>&#127925; Music:</b> Tap <b>Choose Music</b> to pick an MP3 or M4A file from Files/Storage. You can also keep the sound the phone hears (<b>Original Mic</b>), or mute the video.</li>
+          <li><b>Made it on your laptop?</b> In the laptop&rsquo;s 360 desk click <b>&#128241; Sync to 360 Arm Cam</b>. The look loads on the phone the next time it is online.</li>
           <li><b>Intro &amp; outro (iPhone / iPad, version 1.0.15 or newer):</b> Open the 360 Studio and tap <b>&#127925; Music</b>. Under <b>Intro &amp; Outro</b>, tap <b>Photos</b> or <b>Files</b> and choose a short video for the start, the end, or both. 2 to 5 seconds works best (only the first 5 seconds are used). For tall videos make it 1080 &times; 1920. If your clip has its own sound, your music plays only during the spin. If it is silent, your music plays over it too. Do one test spin before the event.</li>
           <li><b>Intro &amp; outro (Android, version 1.0.18 or newer, or photobooth4u 1.2.121 or newer):</b> Open the 360 Studio and tap <b>&#127925; Music</b>. Under <b>Intro &amp; Outro</b>, tap <b>Choose intro video</b> or <b>Choose outro video</b>. The same clip lengths and music rules as on the iPhone apply.</li>
         </ul>
@@ -576,6 +597,17 @@
         <h3>Calibrate Gyro Spin Auto-Start (OFF by default until calibrated)</h3>
         <p>On first open, <b>Auto-Spin is OFF</b> and the trigger threshold stays <b>Not set</b> so carrying or testing the phone in your hand never starts an accidental recording. A welcome card over the live camera explains the 5-second calibration with two choices: <b>&#127919; Start Calibration</b> (once clamped on the 360 arm) or <b>Start in Manual Mode</b> (tap <b>&#9679; Record</b> manually and calibrate anytime later).</p>
         <p>When you run <b>&#127919; Calibrate</b> (from the bottom bar or <b>&#9881;&#65039; Settings</b>): <b>Step 1 (Hold Still)</b> measures resting vibration, and <b>Step 2 (Spin Arm)</b> measures your arm&rsquo;s real speed, saves the trigger threshold, and switches <b>Auto-Spin ON</b> automatically!</p>
+      </div></li>
+
+      <li><span class="n">6</span><div>
+        <h3>Choose how long each video is</h3>
+        <p>Open <b>&#9881;&#65039; Settings</b> and look for the time buttons:</p>
+        <ul>
+          <li><b>8s, 12s, 15s, 20s, 25s, 30s or 45s:</b> the recording and the finished video are both that long. Your intro and outro are added on top.</li>
+          <li><b>Follow:</b> recording stops when the arm stops.</li>
+          <li><b>Busy event?</b> With Follow on, choose <b>Quick (0.5 s)</b> instead of <b>Normal (1.5 s)</b>. Guests can then follow each other about 2 seconds apart.</li>
+        </ul>
+        <p>Videos come out shorter than the button you tapped? Update the app: this needs iPhone / iPad 1.0.17, Android 1.0.19, or newer.</p>
       </div></li>
     </ol>
   </section>
@@ -716,7 +748,7 @@
           <li><b>Tappable / Copyable Link</b> right below the QR</li>
           <li><b>WhatsApp</b> &amp; <b>Email</b> inputs + AirDrop / native Share</li>
         </ul>
-        <p><b>Running a separate Sharing Station?</b> Turn ON <b>Send straight to Sharing Station (skip phone QR)</b> in <b>&#9881;&#65039; Settings</b> so the arm phone resets immediately for the next guest!</p>
+        <p><b>Running a separate Sharing Station?</b> Turn ON <b>Send straight to Sharing Station</b> (Android: <b>Skip Quick Share popup</b>) in <b>&#9881;&#65039; Settings</b> so the arm phone resets immediately for the next guest!</p>
       </div>
 
       <div class="card">
@@ -752,6 +784,30 @@
   </section>
 
   <!-- ====================================================== 7. LAPTOP 360 DESK -->
+  <section class="part" id="after">
+    <p class="kicker green">After the event</p>
+    <h2>Send all the videos to your client</h2>
+    <p class="why">Every video of the event is on the phone, in one list. This works without internet, and earlier events are there too.</p>
+    <ol class="steps green">
+      <li><span class="n">1</span><div>
+        <h3>Open Event videos</h3>
+        <p>Open <b>&#9881;&#65039; Settings</b> and tap <b>&#128193; Event videos: share or save a whole event</b>.</p>
+      </div></li>
+      <li><span class="n">2</span><div>
+        <h3>Tap Select all</h3>
+        <p>Or tap only the videos you want.</p>
+      </div></li>
+      <li><span class="n">3</span><div>
+        <h3>Share or save them</h3>
+        <p><b>Share</b> sends them all in one go, for example with AirDrop, Google Drive, WhatsApp or Messenger. <b>Save to Photos</b> (Android: <b>Save to Gallery</b>) puts them all on the phone. On iPhone the event folders are also in the <b>Files</b> app, under <b>On My iPhone &rarr; 360 Arm Cam</b>.</p>
+      </div></li>
+    </ol>
+    <div class="callout blue">
+      <h3>Want one QR for the whole event?</h3>
+      <p>In <b>&#9881;&#65039; Settings</b> set <b>Guest QR</b> to the whole event. One QR then opens every video, which is handy for the client. Everyone who scans it can see every video, so leave it on one per video if guests want theirs private.</p>
+    </div>
+  </section>
+
   <section class="part" id="laptop">
     <p class="kicker blue">Optional · Connected to Laptop Mode</p>
     <h2>Pair with Laptop 360 Desk (Free Companion)</h2>
@@ -785,6 +841,28 @@
   </section>
 
   <!-- ====================================================== 8. QUICK TEST CHECKLIST -->
+  <section class="part" id="new">
+    <p class="kicker">What&rsquo;s new</p>
+    <h2>New features and the version you need</h2>
+    <p class="why">The newest versions are <b>iPhone / iPad 1.0.19</b> and <b>Android 1.0.22</b> (26 December 2026). Your version is in <b>&#9881;&#65039; Settings</b>, beside <b>Check for Update</b>.</p>
+    <table class="newtbl">
+      <tr><th>Feature</th><th>iPhone / iPad</th><th>Android</th></tr>
+      <tr><td>Tell your phones apart: device number and model<br><a href="#activate">Step 3</a></td><td>1.0.19</td><td>1.0.22</td></tr>
+      <tr><td>A longer slow-motion part you can clearly see<br><a href="#studio">Step 4</a></td><td>Not yet</td><td>1.0.21</td></tr>
+      <tr><td>Online mode: guests scan with their own data<br><a href="#qr-online">Step 5</a></td><td>1.0.18</td><td>1.0.20</td></tr>
+      <tr><td>Video as long as the time button, up to 45 seconds<br><a href="#studio">Step 4</a></td><td>1.0.17</td><td>1.0.19</td></tr>
+      <tr><td>GoPro as the 360 camera<br><a href="/how-to-360-gopro-android/">GoPro guide</a></td><td>1.0.17</td><td>1.0.14</td></tr>
+      <tr><td>Your own intro and outro<br><a href="#studio">Step 4</a></td><td>1.0.15</td><td>1.0.18</td></tr>
+      <tr><td>One QR for the whole event<br><a href="#after">After the event</a></td><td>1.0.13</td><td>1.0.12</td></tr>
+      <tr><td>Event videos: send them all at once<br><a href="#after">After the event</a></td><td>1.0.11</td><td>1.0.10</td></tr>
+      <tr><td>Show QR button, and Quick stop for busy events<br><a href="#studio">Step 4</a></td><td>1.0.10</td><td>1.0.9</td></tr>
+    </table>
+    <div class="callout warn">
+      <h3>Test new features before an event</h3>
+      <p>Do a few spins on your own phone after every update, and scan one with a guest&rsquo;s phone. A GoPro with an iPhone or iPad has not been tried with a real GoPro yet.</p>
+    </div>
+  </section>
+
   <section class="part" id="checklist">
     <p class="kicker green">Before Your Event</p>
     <h2>2-Minute Test Checklist</h2>
@@ -822,6 +900,18 @@
       <tr>
         <td>A guest&rsquo;s phone says the site can&rsquo;t be reached after scanning the QR</td>
         <td>That QR only works on the booth Wi-Fi, and the guest&rsquo;s phone is on mobile data. Have them join the booth Wi-Fi and turn mobile data off, or use <a href="#qr-online"><b>Online mode</b></a> so guests scan with their own data.</td>
+      </tr>
+      <tr>
+        <td>Online mode is on, but one video still shows the booth Wi-Fi QR</td>
+        <td>That video is too big to send online (the limit is 29 MB). Choose a shorter time or <b>720p</b> for the next spins. The guest can still get this one on the booth Wi-Fi.</td>
+      </tr>
+      <tr>
+        <td>The videos have the wrong names or date on them</td>
+        <td>Open <a href="/fix-360-text/">photobooth4u.netlify.app/fix-360-text</a>, add the videos, and type the right names. It changes all of them at once.</td>
+      </tr>
+      <tr>
+        <td>The GoPro is not found, or its picture is lying on its side</td>
+        <td>See <b>Not working?</b> in the <a href="/how-to-360-gopro-android/">GoPro guide</a>. On Android, <b>&#9881;&#65039; Settings &rarr; &#129658; Diagnostics</b> checks the GoPro and can send us a report.</td>
       </tr>
       <tr>
         <td>Sharing Station page won&rsquo;t open on the second tablet</td>

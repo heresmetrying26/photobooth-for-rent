@@ -383,10 +383,13 @@ assert(swiftVc.includes('Save Backup + RAW on Camera SD Card') && swiftVc.includ
 const ps1 = readFileSync('tools/print-helper/camera-worker.ps1', 'utf8');
 assert(ps1.includes('saveToCard = arg.IndexOf("saveToCard") >= 0;') && ps1.includes('HasStorageCard()') && ps1.includes('checkedFmt'), 'Windows camera-worker.ps1 supports saveToCard, HasStorageCard, and cached 0x1008');
 assert(ps1.includes('cardAuto = !saveToCard && arg.IndexOf("cardAuto") >= 0;') && ps1.includes('CanonSaveAuto()') && ps1.includes('CanonAutoDropBoth()'), 'Windows camera-worker.ps1 supports the Auto SD card backup (cardAuto, CanonSaveAuto, CanonAutoDropBoth)');
+// Off is said out loud (cardOff), so a Canon 1500D / 2000D leaves its card only when the operator chose that
+assert(ps1.includes('cardOff = !saveToCard && !cardAuto && arg.IndexOf("cardOff") >= 0;') && ps1.includes('if (CanonKeepCardAndLcd() && !cardOff)'), 'Windows camera-worker.ps1: Off sends a 1500D / 2000D to the computer alone');
+assert(readFileSync('protected/src/booth.src.html', 'utf8').includes("return sep + 'saveToCard=' + (m === '1' ? '1' : m === 'auto' ? 'auto' : '0');"), 'the booth page sends the SD card backup choice in all three positions');
 // The Auto switch reaches the camera program from both helpers as "cardAuto" (and "saveToCard=1" still means On); tablets ignore "auto".
 const helperMjs = readFileSync('desktop/lib/helper.mjs', 'utf8'), helperJs = readFileSync('tools/print-helper/print-helper.js', 'utf8');
 for (const [name, src] of [['desktop helper', helperMjs], ['Print Helper', helperJs]]) {
-  assert(src.includes("saveCardQ === '1' ? 'saveToCard' : saveCardQ === 'auto' ? 'cardAuto' : ''"), name + ' maps saveToCard=1 -> saveToCard and saveToCard=auto -> cardAuto');
+  assert(src.includes("saveCardQ === '1' ? 'saveToCard' : saveCardQ === 'auto' ? 'cardAuto' : saveCardQ === '0' ? 'cardOff' : ''"), name + ' maps saveToCard=1 -> saveToCard, auto -> cardAuto and 0 -> cardOff');
 }
 assert(ktHelper.includes('query.contains("saveToCard=1")') && swiftHelper.includes('query.contains("saveToCard=1")'), 'Android / iPad read only saveToCard=1, so saveToCard=auto leaves them on tablet-only saving as before');
 assert(ktHelper.includes('rovingSaveToCard = false') && ktAct.includes('getBoolean(KEY_SAVE_TO_CARD, false)'), 'Android Roving Bridge defaults SD card backup to OFF');

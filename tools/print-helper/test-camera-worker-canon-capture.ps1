@@ -532,6 +532,48 @@ Check '1500D transient BUSY on 0xD1B0=3 does not downgrade to PC-only (0xD1B0=2)
     $cam1500Busy.LiveOut -eq 0 -and -not ($cam1500Busy.LogOps -contains 'SET_D1B0=2')
 ) ("out=$($cam1500Busy.LiveOut) ops=$($cam1500Busy.LogOps -join ' ')")
 
+# --- 15b. SD card backup on Off (cardOff): a 2000D sends its photos to the laptop alone, live view stays on both screens, card again at the end ---
+$cam2000Off = New-Object PbCanonTest.RealisticEos
+$cam2000Off.IsDslr = $true
+Reset-Worker $cam2000Off 'Canon EOS 2000D' $eos60Ops 2 3
+$W.GetField('cardOff', $flags).SetValue($null, $true)
+[void]$mToHost.Invoke($null, $null)
+Check '2000D + Off: photos go to the laptop (SaveTo=4 + capacity message)' (
+    ($W.GetField('canonToHost', $flags).GetValue($null) -eq $true) -and $cam2000Off.SaveTo -eq 4 -and $cam2000Off.CapCalls -ge 1
+) ("saveTo=$($cam2000Off.SaveTo) capCalls=$($cam2000Off.CapCalls)")
+[void]$mLiveOn.Invoke($null, $null)
+$img2000Off = $mCapture.Invoke($null, $null)
+Check '2000D + Off: the photo comes from the camera memory, live view stays on both screens' (
+    $img2000Off.Length -eq $cam2000Off.PhotoBytes.Length -and $cam2000Off.Saw101B -and -not $cam2000Off.Saw1009OnRam -and $cam2000Off.LiveOut -eq 3 -and $cam2000Off.LiveWhenShot -eq $true -and -not $cam2000Off.SawParam3
+) ("len=$($img2000Off.Length) 101B=$($cam2000Off.Saw101B) out=$($cam2000Off.LiveOut) liveWhenShot=$($cam2000Off.LiveWhenShot)")
+$inf2000Off = ($mInfoJson.Invoke($null, $null) | ConvertFrom-Json)
+Check '2000D + Off: InfoJson says saveTo="host"' ($inf2000Off.saveTo -eq 'host' -and $inf2000Off.canonKeepLive -eq $true) ($inf2000Off | ConvertTo-Json -Compress)
+[void]$mToCard.Invoke($null, @($false))
+Check '2000D + Off: the camera is put back on its card when it is let go of' ($cam2000Off.SaveTo -eq 2) ("saveTo=$($cam2000Off.SaveTo)")
+
+# A body that takes the setting but never has room for a photo: back on the card at once, before any guest
+$cam2000Zero = New-Object PbCanonTest.RealisticEos
+$cam2000Zero.IsDslr = $true; $cam2000Zero.ZeroAvailForever = $true
+Reset-Worker $cam2000Zero 'Canon EOS 2000D' $eos60Ops 2 3
+$W.GetField('cardOff', $flags).SetValue($null, $true)
+[void]$mToHost.Invoke($null, $null)
+Check '2000D + Off: a camera that cannot do it stays on the card and still takes photos' (
+    $cam2000Zero.SaveTo -eq 2 -and ($W.GetField('canonToHost', $flags).GetValue($null) -eq $false) -and ($mCapture.Invoke($null, $null)).Length -eq $cam2000Zero.PhotoBytes.Length
+) ("saveTo=$($cam2000Zero.SaveTo)")
+
+# No photo at all in laptop-only: the camera part answers before the booth stops waiting (25 s), and goes back to the card for the next one
+$cam2000None = New-Object PbCanonTest.RealisticEos
+$cam2000None.IsDslr = $true; $cam2000None.Ignore9128 = $true
+Reset-Worker $cam2000None 'Canon EOS 2000D' ([uint16[]]@($eos60Ops | Where-Object { $_ -ne 0x910F })) 2 1
+$W.GetField('cardOff', $flags).SetValue($null, $true)
+[void]$mToHost.Invoke($null, $null)
+$swNone = [Diagnostics.Stopwatch]::StartNew(); $errNone = ''
+try { [void]$mCapture.Invoke($null, $null) } catch { $errNone = $_.Exception.GetBaseException().Message }
+Check '2000D + Off: no photo -> the real reason comes within 25 s, and the next photo uses the card' (
+    $errNone -like 'FOCUS*' -and $swNone.ElapsedMilliseconds -lt 25000 -and $cam2000None.SaveTo -eq 2
+) ("$($swNone.ElapsedMilliseconds) ms saveTo=$($cam2000None.SaveTo) $errNone")
+$W.GetField('cardOff', $flags).SetValue($null, $false)
+
 # --- 16. Canon EOS Exposure simulation (0xD1B7=1) disabled for bright live view and restored on CloseCamera() ---
 $camExp = New-Object PbCanonTest.RealisticEos
 $camExp.IsDslr = $true

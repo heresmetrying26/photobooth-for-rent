@@ -186,6 +186,28 @@ Check 'on (not auto): the combined mode is never swapped for the computer alone'
 foreach ($n in 'cardAuto', 'canonSaveBoth', 'canonAutoDropped', 'canonToHost', 'canonHostGaveUp') { $W.GetField($n, $flags).SetValue($null, $false) }
 $W.GetField('setupNote', $flags).SetValue($null, '')
 
+# --- a Canon 2000D: on its card unless the switch is Off (cardOff) ---
+$W.GetField('canon', $flags).SetValue($null, $true)
+$W.GetField('camName', $flags).SetValue($null, 'Canon EOS 2000D')
+$e = New-AutoEos 2 ([uint32[]]@(2, 4, 6))
+[void]$saveAuto.Invoke($null, $null)
+Check '2000D on Auto: stays on the card, nothing written' (-not (Get-Flag 'canonToHost') -and $e.Sets.Count -eq 0) ($e.Sets -join ' ')
+$W.GetField('cardAuto', $flags).SetValue($null, $false)
+$e = New-Eos 2 ([uint32[]]@(2, 4, 6)) 4
+[void]$toHost.Invoke($null, $null)
+Check '2000D, a caller that says nothing about the card: stays on the card' (-not (Get-Flag 'canonToHost') -and $e.Sets.Count -eq 0) ($e.Sets -join ' ')
+$W.GetField('cardOff', $flags).SetValue($null, $true)
+$e = New-Eos 2 ([uint32[]]@(2, 4, 6)) 4
+[void]$toHost.Invoke($null, $null)
+Check '2000D on Off: the computer alone' ((Get-Flag 'canonToHost') -and ($e.Sets -join ' ') -eq 'D11C=4') ($e.Sets -join ' ')
+$e = New-Eos 2 ([uint32[]]@(2, 4, 6)) 4; $e.Refuse = 0x2002
+[void]$toHost.Invoke($null, $null)
+Check '2000D on Off, the camera refuses: stays on the card, no crash' (-not (Get-Flag 'canonToHost') -and $vals[[uint16]0xD11C] -eq 2) ($e.Sets -join ' ')
+$W.GetField('cardOff', $flags).SetValue($null, $false)
+$W.GetField('canon', $flags).SetValue($null, $false)
+$W.GetField('camName', $flags).SetValue($null, '')
+$W.GetField('canonToHost', $flags).SetValue($null, $false)
+
 # --- the three Canon statuses the booth's Canon guide reads from the camera list (ListJson) ---
 $listJson = $W.GetMethod('ListJson', $flags)
 $W.GetField('ListDevs', [Reflection.BindingFlags]'Public,NonPublic,Static').SetValue($null, [Func[System.Collections.Generic.List[Pb4uCam.DevInfo]]]{ return , (New-Object 'System.Collections.Generic.List[Pb4uCam.DevInfo]') })

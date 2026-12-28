@@ -34171,7 +34171,7 @@
                   <option value="1">On: always keep a card copy</option>
                   <option value="0">Off: laptop only</option>
                 </select>
-                <span class="panel-hint" style="margin:0; font-size:11px; flex-basis:100%;">Auto backs up to the camera SD card when supported without slowing shots. On always saves a card copy (may slow &ldquo;Saving&rdquo;).</span>
+                <span class="panel-hint" style="margin:0; font-size:11px; flex-basis:100%;">Auto backs up to the camera SD card when supported without slowing shots. On always saves a card copy (may slow &ldquo;Saving&rdquo;). Off sends photos straight to the laptop, with no card copy.</span>
                 <span class="panel-hint pb-save-card-status" style="margin:0; font-size:11px; flex-basis:100%; font-weight:700;"></span>
               </div>
             </details>
@@ -54229,7 +54229,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         classicQ(sep) { try { return localStorage.getItem('pb_nikon_classic') === '1' ? sep + 'classic=1' : ''; } catch (e) { return ''; } }
         // saveToCard=1 forces the card copy, saveToCard=auto lets the camera program keep it only where it costs no speed, nothing = off.
         // (A camera program or tablet app that doesn't know "auto" ignores it: laptop / tablet only, as before.)
-        saveCardQ(sep) { const m = pbSaveCardMode(); return m === '1' ? sep + 'saveToCard=1' : m === 'auto' ? sep + 'saveToCard=auto' : ''; }
+        saveCardQ(sep) { const m = pbSaveCardMode(); return sep + 'saveToCard=' + (m === '1' ? '1' : m === 'auto' ? 'auto' : '0'); }
         async autoFocus() {
           const cq = this.classicQ('&');
           await this.req('/camera/af?pre=1' + cq, { method: 'POST' }, 20000);
@@ -57347,6 +57347,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (j && typeof j.canonKeepLive === 'boolean') usbCam.canonKeepLive = j.canonKeepLive;
             if (j && j.aspectCrop) usbCam.aspectCrop = true;
             canonGuideUpdate(j);   // a Canon that is late or not taking photos: tips for the operator (brand-canon.js)
+            const ci = usbCam.camera && usbCam.camera.info;   // the camera part can change where photos go by itself (laptop only gave no photo: back to the card)
+            if (j && j.saveTo && ci && ci.saveTo && ci.saveTo !== j.saveTo) {
+              usbLog('save-mode-changed', { camera: usbCam.name, from: ci.saveTo, to: j.saveTo });
+              ci.saveTo = j.saveTo;
+              try { if (typeof window.pbSyncSaveCardUi === 'function') window.pbSyncSaveCardUi(); } catch (e) { }
+            }
             const ms = Number(j && j.shutterMs) || 0;
             if (ms > 0) {
               // Fast drop (e.g. operator flipped lens from AF to MF): snap to the new lag immediately instead of taking 3 shots to decay.
@@ -57896,10 +57902,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }
           }
           // Never wait forever: a camera that stops answering must not freeze the whole session.
-          let capTimer;
+          let capTimer, gaveUp = false;
+          // The camera part's own answer often comes just after we stop waiting (three tries of 8 s on the SD card). Only logged: it says whether
+          // the photo was never taken (and why) or was only slow. The session has already gone on with the live view frame.
+          const askedAt = Date.now();
+          captureRequest.then(function (f) { if (gaveUp) usbLog('shot-late', { index: index + 1, ms: Date.now() - askedAt, arrived: true, kb: Math.round(((f && f.size) || 0) / 1024) }); },
+            function (e) { if (gaveUp) usbLog('shot-late', Object.assign({ index: index + 1, ms: Date.now() - askedAt, arrived: false }, usbErrInfo(e))); });
           const file = await Promise.race([
             captureRequest,
-            new Promise((_, rej) => { capTimer = setTimeout(() => { const e = new Error('The camera took too long to send the photo'); e.helperMsg = 'The camera took too long to send the photo.'; rej(e); }, USB_CAPTURE_MAX_MS); })
+            new Promise((_, rej) => { capTimer = setTimeout(() => { gaveUp = true; const e = new Error('The camera took too long to send the photo'); e.helperMsg = 'The camera took too long to send the photo.'; rej(e); }, USB_CAPTURE_MAX_MS); })
           ]).finally(() => { clearTimeout(capTimer); finishUsb(); });
           const [bmp, exif] = await Promise.all([createImageBitmap(file), pbReadExif(file).catch(() => null)]);
           try { camGuideSetExif(exif); } catch (e) { }   // the Camera check table follows the latest photo
@@ -87610,11 +87621,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var hc = (typeof usbCam !== 'undefined' && usbCam && usbCam.camera && typeof HelperCamera !== 'undefined' && usbCam.camera instanceof HelperCamera) ? usbCam.camera : null;
         if (!hc || !hc.info || !usbCam.name) return '';
         var i = hc.info, sv = String(i.saveTo || ''), note = String(i.note || ''), mode = pbSaveCardMode();
-        if (mode === '0') return 'Now: photos go to this laptop only.';
+        if (mode === '0') return sv === 'card' ? 'Now: still SD card first (slower). This camera or app version did not switch to laptop only.' : 'Now: photos go to this laptop only. No copy is kept on the SD card.';
         if (sv === 'both' || /PC \+ Camera/i.test(note)) return 'Now: laptop + SD card at the same time (fast).';
         if (sv === 'card' || /Backup \+ RAW saved to camera SD card/i.test(note)) return mode === 'auto'
-          ? 'Now: this camera saves on its SD card first, then sends the photo to the laptop (slower).'
-          : 'Now: SD card first, then sent to the laptop (slower).';
+          ? 'Now: this camera saves on its SD card first, then sends the photo to the laptop (slower).' + (i.canonKeepLive ? ' For faster photos, choose Off.' : '')
+          : 'Now: SD card first, then sent to the laptop (slower). For faster photos, choose Off.';
         return mode === 'auto' ? 'Now: laptop only. This camera can’t also keep the card copy without making each photo wait.' : 'Now: photos go to this laptop only.';
       }
       function pbSyncSaveCardUi() {
@@ -87630,7 +87641,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try { localStorage.setItem('pb_cam_save_card', mode); } catch (e) { }
         pbSyncSaveCardUi();
         var hc = (typeof usbCam !== 'undefined' && usbCam && usbCam.camera && typeof HelperCamera !== 'undefined' && usbCam.camera instanceof HelperCamera) ? usbCam.camera : null;
-        var said = { auto: 'SD card backup on Auto: the card copy is kept where the camera can do it without slowing photos.', '1': 'Backup + RAW to camera SD card enabled.', '0': 'Returned to fast laptop-only capture.' };
+        var said = { auto: 'SD card backup on Auto: the card copy is kept where the camera can do it without slowing photos.', '1': 'Backup + RAW to camera SD card enabled.', '0': 'Returned to fast laptop-only capture.', stillCard: 'This camera still saves on its SD card first. It did not switch to laptop only.' };
         if (hc && usbCam.name) {
           if (typeof state !== 'undefined' && (state === 'countdown' || state === 'capturing')) {
             showToast('SD card backup saved. It applies when the camera next connects (after this session).', 3600);
@@ -87641,7 +87652,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             await hc.connect();
             if (typeof camQUiSync === 'function') camQUiSync();
             pbSyncSaveCardUi();
-            showToast(said[mode], 3600);
+            showToast(mode === '0' && hc.info && hc.info.saveTo === 'card' ? said.stillCard : said[mode], 3600);
           } catch (e) {
             showToast('SD card backup saved. Reconnect the camera to apply it.', 3200);
           }

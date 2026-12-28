@@ -4,6 +4,20 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-28 - Canon 1500D / 2000D: SD card backup "Off" now sends photos straight to the laptop (NOT tested on a real 2000D)
+
+- **Report (diagnostics log, Canon EOS 2000D, app 1.1.204):** both photos in the log ended in `shot-fail` "The camera took too long to send the photo" after 25 s, with `save-mode` `saveTo: card`. The prints were made from the live view frame (704x1056).
+- **Why card first:** `CanonKeepCardAndLcd()` kept these models on the card whatever SD card backup said, so clients could not choose.
+- **Now:** Auto and On are unchanged (card first on these models). Off sends `saveToCard=0` -> worker arg `cardOff` -> `CanonToHost()` goes ahead (0xD11C = 4 + 0x911A). Live view on both screens (0xD1B0 = 3) and no live view drop before the shot stay as they were. A caller that sends nothing still leaves these models on the card.
+- **If the camera can't do it:** refused, or no room reported: back on the card at connect. No photo at all: back on the card for the next one (`CanonToCard(true)`), but only while no photo has come through that way since the camera connected (`canonHostWorked`), as for other Canons. After one has, a missed shot (focus) stays on laptop only.
+- **Setup line:** "Now: ..." says when Off did not take (older laptop app / Print Helper, tablets, a camera that refuses), and points to Off for faster photos. It follows the camera part when it goes back to the card mid-event (`save-mode-changed` in the camera log).
+- **Real reason in the log:** on the card the worker tries 3 x 8 s, so its own answer ("didn't take a photo...") comes about 25.0 s after the shutter, just after the page's 25 s limit. The page now logs that answer as `shot-late` (`arrived`, `ms`, `error`). Guests do not wait longer.
+- **Not changed:** Android and iPad (`canonKeepCardAndLcd()` there still ignores Off). To do once a real 2000D has passed on a laptop.
+- **Checked:** `test-camera-worker-saveto.ps1` and `test-camera-worker-canon-capture.ps1` (simulated 2000D, PowerShell 7 on Linux), `desktop/test/fake-canon.mjs` (Mac part), `desktop/test/test-sd-card-raw.mjs`, and end to end: the built page in Chrome -> the laptop app's `helper.mjs`, and the Print Helper under Bun -> the real `camera-worker.ps1` code (through `PB_CAMERA_WORKER`) -> a simulated 2000D. Auto, On, Off, reload, a locked card, a camera that never fires, a camera that refuses, a change during the countdown, and the card setting put back at the end. A locked card on On gives the client's own log line, then `shot-late` at 25.2 s. `test-live-assist.mjs` has 1 failure ("camera power") that was there before.
+- **Before a release:** a real 2000D on Windows with SD card backup Off: 10 photos, flash on, card in and card out. Then release the laptop app and Print Helper (its `VERSION` is not bumped yet). Client note: added to laptop 1.1.207, which was not released yet.
+
+---
+
 ## 2026-12-28 - Strip + keychain on one 4x6, any strip template at keychain size; an arranged collage was lost after the first guest (NOT tested on a real HiTi)
 
 - **Ask (owner, for a client):** strips with two different templates and poses on one sheet; a keychain on the second strip; an option to make a chosen strip template (Ready design or uploaded) follow keychain size; cut in two by the printer.

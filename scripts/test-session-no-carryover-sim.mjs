@@ -115,7 +115,7 @@ function makeWorld(src, hasEpoch) {
     grab(src, 'function shotSceneMatch(a, b)'),
     grab(src, 'function finalizeShotCanvas(c, index' + (hasEpoch ? ', epoch' : '') + ')'),
     grab(src, 'async function webcamMaxShot(index' + (hasEpoch ? ', liveSig' : '') + ')'),
-    grab(src, 'async function captureShot(index)'),
+    grab(src, 'async function captureShot(index'),   // (index) in the frozen original, (index, camFile) now
   ];
   if (hasEpoch) {
     pieces.unshift(

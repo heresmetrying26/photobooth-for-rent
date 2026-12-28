@@ -8211,7 +8211,7 @@
       flex-wrap: wrap;
     }
 
-    /* Video guestbook only (chosen at the top of Setup, or fixed per code in Admin). gbOnlyApply() in ui/guestbook-only.js puts body.gb-only on.
+    /* Video guestbook only (chosen in Setup > Extras > Video guestbook, or fixed per code in Admin). gbOnlyApply() in ui/guestbook-only.js puts body.gb-only on.
        Everything that belongs to photos is out of the way; the elements stay, so other code can still fill them. */
     body.gb-only .gbo-hide,
     body.gb-only #btSwitch,
@@ -8239,8 +8239,7 @@
     body.gb-only [data-setup-tool="roveBridgeFab"] {
       display: none !important;
     }
-    #gboSwitch[hidden], #gboSwitchHint[hidden] { display: none; }
-    #gboSwitchHint { margin: -6px 0 14px; }
+    #gboCard[hidden], #gboCard .panel-hint[hidden] { display: none; }
     /* No photo preview beside Setup, so on a wide screen the one column sits in the middle. */
     @media (min-width: 900px) {
       body.gb-only:not(.setup-welcome-pv):not(.setup-after-pv) .setup-shell { grid-template-columns: minmax(0, 760px); }
@@ -33369,16 +33368,6 @@ If you want to offset all timestamps of a track such that the first one is zero,
     <div class="desk-upd" id="deskUpdBar" role="status" hidden></div>
     <div class="setup-shell">
 
-      <!-- Photo booth or Video guestbook only, on this device (ui/guestbook-only.js) -->
-      <div class="bt-switch" id="gboSwitch" role="radiogroup" aria-label="Use this device as" hidden>
-        <span class="bt-lbl">Use this device as</span>
-        <div class="seg-tabs">
-          <button type="button" class="on" data-gbo="photo" role="radio" aria-checked="true">Photo booth</button>
-          <button type="button" data-gbo="guestbook" role="radio" aria-checked="false">Video guestbook only</button>
-        </div>
-      </div>
-      <p class="panel-hint" id="gboSwitchHint" hidden>Guests can only record video messages here, no photos. Want the messages in their own gallery? Use a different folder name in Share.</p>
-
       <div class="bt-switch" id="btSwitch" role="radiogroup" aria-label="Booth type">
         <span class="bt-lbl">Booth type</span>
         <div class="seg-tabs">
@@ -35551,10 +35540,12 @@ If you want to offset all timestamps of a track such that the first one is zero,
               <p class="panel-hint">What guests see when leaving a video message.</p>
             </div>
           </div>
-          <div class="fb-card gbo-hide" style="margin:0 0 12px;">
-            <p class="sub-label">Guestbook only, without photos?</p>
-            <p class="panel-hint" style="margin:4px 0 8px;">Guests tap the Welcome screen and record a message. No photo session can start on this device. You can switch back any time at the top of Setup.</p>
-            <button type="button" class="btn btn-sm" id="gboCardBtn">Use this device as video guestbook only</button>
+          <!-- Video guestbook only, on this device (ui/guestbook-only.js). The way back is this same switch, so it stays on screen while it is on. -->
+          <div class="fb-card" id="gboCard" style="margin:0 0 12px;" hidden>
+            <label class="switch-row" style="margin-top:0;"><span>Video guestbook only (no photos)</span><input
+                type="checkbox" id="gboToggle"></label>
+            <p class="panel-hint" id="gboOffHint" style="margin:4px 0 0;">Turn on to use this device for video messages only. Guests tap the Welcome screen and record, and no photo session can start. Your photo designs and settings are kept.</p>
+            <p class="panel-hint" id="gboOnHint" style="margin:4px 0 0;" hidden><b>Untick this to show the photo booth again.</b> Guests can only record video messages on this device. Want the messages in their own gallery? Use a different folder name in Share.</p>
           </div>
           <div class="fb-opts" style="margin-top:0;">
             <div class="fb-card">
@@ -81702,7 +81693,7 @@ function gbPicCss(p) {
       function gbCardRefresh() {
         var card = document.getElementById('gbSetupCard'); if (!card) return;
         var canRec = !!(window.MediaRecorder || (typeof hasNativeCamBridge === 'function' && hasNativeCamBridge()));
-        var want = (typeof extraOn === 'function' && extraOn('video') && canRec) ? '' : 'none';
+        var want = (typeof extraOn === 'function' && extraOn('video') && (canRec || gbOnly())) ? '' : 'none';      // guestbook only: its off switch is on this card
         if (card.style.display !== want) {
           card.style.display = want;
           if (typeof refreshExtrasTabs === 'function') refreshExtrasTabs();      // the Video guestbook tab appears or goes with its card
@@ -109008,7 +108999,7 @@ async function gbAudioChain(raw, p, wantMeter) {
       [['gbEvent', 'event'], ['gbTitle', 'title'], ['gbThanks', 'thanks']].forEach(function (k) {
         vgEl(k[0]).addEventListener('input', function () { gbPrefs[k[1]] = this.value.replace(/[<>]/g, ''); gbChanged(); });
       });
-// ---- Video guestbook only: the client's own choice at the top of Setup ("Use this device as"), or fixed per code in Admin ----
+// ---- Video guestbook only: the client's own choice in Setup > Extras > Video guestbook, or fixed per code in Admin ----
 // The booth is a video guestbook and nothing else, so photos and video messages never mix. Every way to start a photo session (the Welcome screen, Start, the keyboard, a
 // clicker, a guest screen) ends in beginGuestFlow, and there it opens the guestbook instead. Setup keeps Camera, Guestbook, Share
 // and Session. The client's designs and photo settings are not touched, so they are all back with Photo booth.
@@ -109098,7 +109089,7 @@ function gboWords(sel, on, html) {
 }
 function gbOnlyApply() {
   var on = gbOnly();
-  gboSwitchRefresh();
+  gboCardRefresh();
   if (on === gboOn) return;
   if (state === 'capturing') { setTimeout(gbOnlyApply, 5000); return; }      // switched in Admin during a session: let that guest finish
   var first = gboOn === null;
@@ -109123,31 +109114,32 @@ function gbOnlyApply() {
     .forEach(function (f) { try { f(); } catch (e) { console.error('Video guestbook only:', e); } });
 }
 
-// ---- "Use this device as": Photo booth or Video guestbook only ----
-function gboSwitchRefresh() {
-  var box = document.getElementById('gboSwitch'), on = gbOnly();
-  var canRec = !!(window.MediaRecorder || (typeof hasNativeCamBridge === 'function' && hasNativeCamBridge()));
-  box.hidden = gboByCode() || !gboAllowed() || (!canRec && !on);              // fixed in Admin, or nothing to choose
-  [].forEach.call(box.querySelectorAll('button[data-gbo]'), function (b) {
-    var me = (b.dataset.gbo === 'guestbook') === on;
-    b.classList.toggle('on', me); b.setAttribute('aria-checked', me ? 'true' : 'false');
-  });
-  document.getElementById('gboSwitchHint').hidden = box.hidden || !on;
+// ---- The switch, on the Video guestbook card in Extras (nowhere else: the owner did not want it above the steps) ----
+function gboCardRefresh() {
+  var on = gbOnly();
+  document.getElementById('gboCard').hidden = gboByCode() || !gboAllowed();   // fixed in Admin, or nothing to choose
+  document.getElementById('gboToggle').checked = on;
+  document.getElementById('gboOffHint').hidden = on;
+  document.getElementById('gboOnHint').hidden = !on;
 }
 function gboSetDevice(on) {
   if (on === gboByDevice()) return;
-  if (state === 'capturing' || vgIsOpen()) { showToast('Finish the open session first.', 3500); return; }
+  if (state === 'capturing' || vgIsOpen()) { showToast('Finish the open session first.', 3500); gboCardRefresh(); return; }
   gboDev = !!on;
   try { if (on) localStorage.setItem('pb_gb_only', '1'); else localStorage.removeItem('pb_gb_only'); } catch (e) { }
+  exPane = 'guestbook';                                                      // stay on this card, so the switch does not move away from the finger
+  try { sessionStorage.setItem('pb_ex', exPane); } catch (e) { }
   gbOnlyApply();
-  goStep(on ? 5 : 1);
-  showToast(on ? 'This device is now a video guestbook only. Your photo booth designs and settings are kept.' : 'This device is a photo booth again.', 5000);
+  goStep(5, { noScroll: true });
+  if (!on) { showToast('This device is a photo booth again.', 5000); return; }
+  // Most of Setup has just gone, so say how to get it back. Only when somebody ticks it, not at every start.
+  pbChoose({
+    title: 'Video guestbook only is on',
+    body: 'To show the photo booth again, untick “Video guestbook only (no photos)” here in Setup → Guestbook. Your photo designs and settings are kept.',
+    buttons: [{ label: 'OK, got it', value: 'ok', kind: 'go' }]
+  });
 }
-document.getElementById('gboSwitch').addEventListener('click', function (e) {
-  var b = e.target.closest('button[data-gbo]');
-  if (b) gboSetDevice(b.dataset.gbo === 'guestbook');
-});
-document.getElementById('gboCardBtn').addEventListener('click', function () { gboSetDevice(true); });
+document.getElementById('gboToggle').addEventListener('change', function () { gboSetDevice(this.checked); });
 
 window.addEventListener('pb-guestbook-only-change', gbOnlyApply);
 window.addEventListener('pb-extras-change', gbOnlyApply);                    // Android and iPad: a new licence arrived

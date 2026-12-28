@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.208', date: '2026-12-28' },
   { version: '1.1.207', date: '2026-12-28' },
   { version: '1.1.206', date: '2026-12-26' },
   { version: '1.1.205', date: '2026-12-26' },
@@ -315,6 +316,7 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
+  { version: '1.1.208', date: '2026-12-28', tag: 'desktop-v1.1.208' },
   { version: '1.1.207', date: '2026-12-28', tag: 'desktop-v1.1.207' },
   { version: '1.1.206', date: '2026-12-26', tag: 'desktop-v1.1.206' },
   { version: '1.1.205', date: '2026-12-26', tag: 'desktop-v1.1.205' },
@@ -532,6 +534,42 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-28', title: 'Laptop app 1.1.208: Video guestbook only is now in Extras', for: ['app'], app: '1.1.208',
+    items: [
+      '🎥 Changed: Video guestbook only is now in one place. Open Setup, 5 Extras, Video guestbook and tick Video guestbook only (no photos). The two buttons at the top of Setup are gone.',
+      '↩️ A message now tells you how to go back: to show the photo booth again, open Setup, Guestbook and untick it. Your designs and settings are kept.',
+      '✅ A device that is already a video guestbook only stays that way after the update.',
+      '🍎 On a Mac, this version also brings everything new in 1.1.207.',
+      '🧪 This has not been tried on a real laptop booth yet. Before an event, please turn it on and off once and record one test message.'
+    ]
+  },
+  {
+    date: '2026-12-28', title: 'Android 1.2.129: Video guestbook only is now in Extras', for: ['android'], android: '1.2.129',
+    items: [
+      '🎥 Changed: Video guestbook only is now in one place. Open Setup, 5 Extras, Video guestbook and tick Video guestbook only (no photos). The two buttons at the top of Setup are gone.',
+      '↩️ A message now tells you how to go back: to show the photo booth again, open Setup, Guestbook and untick it. Your designs and settings are kept.',
+      '✅ A device that is already a video guestbook only stays that way after the update.',
+      '🧪 This has not been tried on a real tablet yet. Before an event, please turn it on and off once and record one test message.'
+    ]
+  },
+  {
+    date: '2026-12-28', title: 'iPad & iPhone 1.1.133: Video guestbook only is now in Extras', for: ['ipad'], ipad: '1.1.133',
+    items: [
+      '🎥 Changed: Video guestbook only is now in one place. Open Setup, 5 Extras, Video guestbook and tick Video guestbook only (no photos). The two buttons at the top of Setup are gone.',
+      '↩️ A message now tells you how to go back: to show the photo booth again, open Setup, Guestbook and untick it. Your designs and settings are kept.',
+      '✅ A device that is already a video guestbook only stays that way after the update.',
+      '📱 This version also brings everything new in 1.1.132.',
+      '🧪 This has not been tried on a real iPad yet. Before an event, please turn it on and off once and record one test message.'
+    ]
+  },
+  {
+    date: '2026-12-28', title: 'Website booth: Video guestbook only is now in Extras', for: ['website'],
+    items: [
+      '🎥 Changed: the two buttons at the top of Setup (Photo booth and Video guestbook only) are gone. To use a device for video messages only, open Setup, 5 Extras, Video guestbook and turn on Video guestbook only (no photos).',
+      '↩️ To show the photo booth again, open Setup, Guestbook and untick it. A message reminds you of this when you turn it on. Your designs and settings are kept. A device that is already a video guestbook only stays that way.'
+    ]
+  },
+  {
     date: '2026-12-28', title: 'Laptop app 1.1.207: photos without a countdown, strip and keychain on one sheet, delete photos, and guest prints that wait their turn', for: ['app'], app: '1.1.207',
     items: [
       '📸 New: take photos without the 3, 2, 1. In Setup, Session, Countdown, find How each photo is taken and choose No countdown: tap or clicker. The live view stays on, and the photo is taken when someone taps the screen, presses a Bluetooth clicker or hits Space. It works with every camera.',
@@ -658,8 +696,8 @@ export const NOTES = [
   {
     date: '2026-12-27', title: 'Website booth: use it as a video guestbook only', for: ['website'],
     items: [
-      '🎥 New: use a device as a video guestbook only, without photos. At the top of Setup, find Use this device as and tap Video guestbook only. Guests tap the screen, record a message, and the screen goes back to Welcome for the next guest.',
-      '↩️ To take photos again, tap Photo booth in the same place. Your designs and settings are kept. The choice is for that device only, so another device can stay a photo booth.',
+      '🎥 New: use a device as a video guestbook only, without photos. In Setup, 5 Extras, Video guestbook, turn on Video guestbook only (no photos). Guests tap the screen, record a message, and the screen goes back to Welcome for the next guest.',
+      '↩️ To take photos again, open Setup, Guestbook and turn it off. Your designs and settings are kept. The choice is for that device only, so another device can stay a photo booth.',
       '🔒 Tap Lock before the event. Guests then have no Close button, so they stay in the guestbook.',
       '🧪 This has not been tried at a real event yet. Please record one test message with your own camera first.'
     ]

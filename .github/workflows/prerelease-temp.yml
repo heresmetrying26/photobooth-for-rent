@@ -1,0 +1,116 @@
+# Temporary: checks to run before tagging Desktop 1.1.207, Android 1.2.128, iPad 1.1.132 and Print Helper 1.1.40 with #64 (no countdown). Publishes nothing. Delete with this branch.
+name: Temporary pre-release checks
+on:
+  push:
+    branches: ['ci/prerelease-no-countdown']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Canon camera checks (Windows PowerShell, as on a laptop)
+        shell: powershell
+        working-directory: .
+        run: |
+          $PSVersionTable.PSVersion.ToString()
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\print-helper\test-camera-worker-saveto.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\print-helper\test-camera-worker-canon-capture.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\print-helper\test-camera-worker-button.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\print-helper\test-camera-worker-canon-timing.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Printer, camera and booth checks
+        shell: bash
+        working-directory: .
+        run: |
+          set -euo pipefail
+          node scripts/test-camera-worker-start.mjs
+          node scripts/test-no-countdown.mjs
+          node desktop/test/test-camera-button.mjs
+          node desktop/test/test-selphy-windows-usb.mjs
+          node desktop/test/test-dnp-upgrades.mjs
+          node desktop/test/test-win-l8050.mjs
+          node desktop/test/test-win-quality-after-media.mjs
+          node scripts/test-l8050-page-worker.mjs
+          node desktop/test/test-reprint-phone.mjs
+          node scripts/test-hotspot-capacity.mjs
+          node scripts/test-result-keep.mjs
+          node scripts/test-strip-keychain.mjs
+          node scripts/test-guestbook-only.mjs
+          node scripts/test-booth-startup.mjs
+          node scripts/test-print-alignment.mjs
+          node scripts/test-updates-notes.mjs
+      - env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: npm ci || { rm -rf node_modules; npm install --no-audit; }
+      - shell: bash
+        env:
+          PB4U_LICENSE_PUB: ${{ secrets.PB4U_LICENSE_PUB }}
+          PB4U_REQUIRE_FFMPEG: '1'
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          npm install --no-save ffmpeg-static
+          node scripts/prepare.mjs
+          npx electron-builder --win --publish never
+          ls -l dist/*.exe
+      - name: Start-up check
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts\smoke-test.ps1
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+      - run: yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses || true
+      - working-directory: .
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp protected/booth.html android/app/src/main/assets/booth.html
+          pip install Pillow --quiet
+          python android/scripts/gen_icons.py android/resources/icon_source.png
+      - env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: gradle assembleDebug --no-daemon --stacktrace
+  ipad:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode.app
+      - run: |
+          cp protected/booth.html ios/photobooth4u/booth.html
+          xcodebuild -project ios/photobooth4u.xcodeproj -scheme photobooth4u -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_STYLE=Manual
+  print-helper:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: tools/print-helper
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: |
+          bun build --compile --minify --target=bun-windows-x64 print-helper.js --outfile photobooth4u-print-helper-windows.exe
+          bun build --compile --minify --target=bun-darwin-arm64 print-helper.js --outfile helper-mac-arm
+          bun build --compile --minify --target=bun-darwin-x64 print-helper.js --outfile helper-mac-intel

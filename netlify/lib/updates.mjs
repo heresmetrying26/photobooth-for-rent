@@ -532,8 +532,12 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-28', title: 'Laptop app 1.1.207: strip and keychain on one sheet, delete photos, and guest prints that wait their turn', for: ['app'], app: '1.1.207',
+    date: '2026-12-28', title: 'Laptop app 1.1.207: photos without a countdown, strip and keychain on one sheet, delete photos, and guest prints that wait their turn', for: ['app'], app: '1.1.207',
     items: [
+      '📸 New: take photos without the 3, 2, 1. In Setup, Session, Countdown, find How each photo is taken and choose No countdown: tap or clicker. The live view stays on, and the photo is taken when someone taps the screen, presses a Bluetooth clicker or hits Space. It works with every camera.',
+      '📷 New: No countdown: camera’s button. The photographer presses the shutter button on the camera itself, and each press fills the next photo. It needs a Canon or Nikon on a USB cable. With any other camera, the booth waits for a tap or clicker instead.',
+      '⚙️ Countdown 3, 2, 1 is still the normal setting, so nothing changes until you choose another one. For the camera’s button, set the camera to JPEG or RAW + JPEG, not RAW only.',
+      '🧪 The camera’s button has not been tried on a real camera yet. Before an event, please do one test session and press the button on the camera for every photo.',
       '🎥 New: use a device as a video guestbook only, without photos. At the top of Setup, find Use this device as and tap Video guestbook only. Guests tap the screen, record a message, and the screen goes back to Welcome for the next guest.',
       '↩️ To take photos again, tap Photo booth in the same place. Your designs and settings are kept. The choice is for that device only, so another device can stay a photo booth.',
       '🗑️ New: delete photos you do not want to keep. In Setup, Share, Browse & Reprint, tap Select, tap the photos (or Select all), then Delete. To delete just one, open the photo and tap Delete photo.',
@@ -564,8 +568,12 @@ export const NOTES = [
     ]
   },
   {
-    date: '2026-12-28', title: 'Android 1.2.128: strip and keychain on one sheet, delete photos, and guest prints that wait their turn', for: ['android'], android: '1.2.128',
+    date: '2026-12-28', title: 'Android 1.2.128: photos without a countdown, strip and keychain on one sheet, delete photos, and guest prints that wait their turn', for: ['android'], android: '1.2.128',
     items: [
+      '📸 New: take photos without the 3, 2, 1. In Setup, Session, Countdown, find How each photo is taken and choose No countdown: tap or clicker. The live view stays on, and the photo is taken when someone taps the screen or presses a Bluetooth clicker. It works with every camera.',
+      '📷 New: No countdown: camera’s button. The photographer presses the shutter button on the camera itself, and each press fills the next photo. It needs a Canon or Nikon on a USB cable. With any other camera, the booth waits for a tap or clicker instead.',
+      '⚙️ Countdown 3, 2, 1 is still the normal setting, so nothing changes until you choose another one. For the camera’s button, set the camera to JPEG or RAW + JPEG, not RAW only.',
+      '🧪 The camera’s button has not been tried on a real camera yet. Before an event, please do one test session and press the button on the camera for every photo.',
       '🎥 New: use a device as a video guestbook only, without photos. At the top of Setup, find Use this device as and tap Video guestbook only. Guests tap the screen, record a message, and the screen goes back to Welcome for the next guest.',
       '↩️ To take photos again, tap Photo booth in the same place. Your designs and settings are kept. The choice is for that device only, so another device can stay a photo booth.',
       '🗑️ New: delete photos you do not want to keep. In Setup, Share, Browse & Reprint, tap Select, tap the photos (or Select all), then Delete. To delete just one, open the photo and tap Delete photo.',
@@ -588,8 +596,12 @@ export const NOTES = [
     ]
   },
   {
-    date: '2026-12-28', title: 'iPad & iPhone 1.1.132: strip and keychain on one sheet, delete photos, and guest prints that wait their turn', for: ['ipad'], ipad: '1.1.132',
+    date: '2026-12-28', title: 'iPad & iPhone 1.1.132: photos without a countdown, strip and keychain on one sheet, delete photos, and guest prints that wait their turn', for: ['ipad'], ipad: '1.1.132',
     items: [
+      '📸 New: take photos without the 3, 2, 1. In Setup, Session, Countdown, find How each photo is taken and choose No countdown: tap or clicker. The live view stays on, and the photo is taken when someone taps the screen or presses a Bluetooth clicker. It works with every camera.',
+      '📷 New: No countdown: camera’s button. The photographer presses the shutter button on the camera itself, and each press fills the next photo. It needs a Canon or Nikon on a USB cable. With any other camera, the booth waits for a tap or clicker instead.',
+      '⚙️ Countdown 3, 2, 1 is still the normal setting, so nothing changes until you choose another one. For the camera’s button, set the camera to JPEG or RAW + JPEG, not RAW only.',
+      '🧪 The camera’s button has not been tried on a real camera yet. Before an event, please do one test session and press the button on the camera for every photo.',
       '🎥 New: use a device as a video guestbook only, without photos. At the top of Setup, find Use this device as and tap Video guestbook only. Guests tap the screen, record a message, and the screen goes back to Welcome for the next guest.',
       '↩️ To take photos again, tap Photo booth in the same place. Your designs and settings are kept. The choice is for that device only, so another device can stay a photo booth.',
       '🗑️ New: delete photos you do not want to keep. In Setup, Share, Browse & Reprint, tap Select, tap the photos (or Select all), then Delete. To delete just one, open the photo and tap Delete photo.',
@@ -612,8 +624,10 @@ export const NOTES = [
     ]
   },
   {
-    date: '2026-12-28', title: 'Print Helper 1.1.40: choose where your Canon 2000D saves photos', for: ['helper'], helper: '1.1.40',
+    date: '2026-12-28', title: 'Print Helper 1.1.40: take photos with the camera’s own button, and choose where your Canon 2000D saves photos', for: ['helper'], helper: '1.1.40',
     items: [
+      '📷 New on the website booth: the photographer can take each photo with the shutter button on the camera itself, with no countdown. It needs a Canon or Nikon on a USB cable. In Setup, Session, Countdown, find How each photo is taken and choose No countdown: camera’s button.',
+      '🧪 The camera’s button has not been tried on a real camera yet. Before an event, please do one test session and press the button on the camera for every photo.',
       '📷 Canon 1500D, 2000D, Rebel T7 and Kiss X90 on the website booth: SD card backup now works on Off too. In Setup, Camera, Canon photo options, choose Off to send photos straight to the laptop without waiting for the SD card. Auto and On still save to the SD card first, as before.',
       '💾 Important: if one of these cameras is already set to Off, photos will now go to the laptop only, with no copy on the SD card. Choose On if you want to keep a copy on the card.',
       '📥 To get it, download the new Print Helper from the Downloads page, close the old one and open the new one.',
@@ -621,8 +635,12 @@ export const NOTES = [
     ]
   },
   {
-    date: '2026-12-28', title: 'Website booth: strip and keychain on one sheet, and guest prints that wait their turn', for: ['website'],
+    date: '2026-12-28', title: 'Website booth: photos without a countdown, strip and keychain on one sheet, and guest prints that wait their turn', for: ['website'],
     items: [
+      '📸 New: take photos without the 3, 2, 1. In Setup, Session, Countdown, find How each photo is taken and choose No countdown: tap or clicker. The live view stays on, and the photo is taken when someone taps the screen, presses a Bluetooth clicker or hits Space. It works with every camera.',
+      '📷 New: No countdown: camera’s button. The photographer presses the shutter button on the camera itself, and each press fills the next photo. It needs a Canon or Nikon on a USB cable and the new Print Helper 1.1.40 on Windows. Without them, the booth waits for a tap or clicker instead.',
+      '⚙️ Countdown 3, 2, 1 is still the normal setting, so nothing changes until you choose another one. For the camera’s button, set the camera to JPEG or RAW + JPEG, not RAW only.',
+      '🧪 The camera’s button has not been tried on a real camera yet. Before an event, please do one test session and press the button on the camera for every photo.',
       '🔑 New: print a strip and a keychain on one 4x6 sheet. In Setup, Layout, Frame collage, tick one or two strip templates, then tap Strip + keychain or Strip + 2 keychains.',
       '✂️ Cut into 2 strips sends the sheet to your strip printer. A printer that does not cut prints a dotted line, so you can cut it by hand.',
       '📏 Set Keychain size to fit your acrylic, then print one and try it before the event.',

@@ -16,7 +16,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Mall mode time limit:** says "Time's up", takes the photo after 3 s, then uses the countdown for the photos that are left. **Flip books** keep their countdown.
 - **Checked:** `test-no-countdown`, `desktop/test/test-camera-button`, `test-camera-worker-button.ps1` (compiled as C# 5), the real `UsbCameraHelper.kt` on a desktop JVM with pretend Canon and Nikon cameras, and whole guest sessions in Chrome with a pretend Canon (3 photos, press during the pause, retake, cancel, cable pulled and back, guest window, older helper).
 - **To test on real cameras:** whether each body lets its own button fire while live view runs over USB. Expected on Canon; least sure on older Nikon DSLRs. Sony is not included.
-- **Version:** not bumped, no `NOTES` entry yet. Needs a laptop app, Android, iPad and Print Helper release for the camera's button; tap or clicker works as soon as the booth page is updated.
+- **Version:** goes out with laptop 1.1.207, Android 1.2.128, iPad 1.1.132 and Print Helper 1.1.40 (none released yet); client notes added there and to the website note. The camera's button needs those releases; tap or clicker works as soon as the booth page is updated.
 
 ---
 

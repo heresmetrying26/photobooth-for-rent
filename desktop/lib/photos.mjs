@@ -17,7 +17,7 @@ import { hotspotInfo } from './hotspot.mjs';
 import { attachBridgeUpgrade, handleBridgeHttp, hasHotspotBridgeClient, closeBridgeSockets } from './guest-bridge.mjs';
 import { handleLanStationHttp, getLanStationInfo } from './lan-print-station.mjs';
 import { startLanDiscovery, stopLanDiscovery } from './lan-discovery.mjs';
-import { initPayPhone, handlePayPhoneHttp, payPhoneInfo, setPayPhoneProviders, isPayPhonePath } from './pay-phone.mjs';
+import { initPayPhone, handlePayPhoneHttp, payPhoneInfo, setPayPhoneProviders, isPayPhonePath, payPhoneBusy } from './pay-phone.mjs';
 export { setPayPhoneHandler, payPhoneStateSet, payPhoneForget } from './pay-phone.mjs';
 
 const QR_JS_PATH = fileURLToPath(new URL('qr.js', import.meta.url));
@@ -2352,7 +2352,21 @@ export function setPrintNowConfig(cfg) {
       if (ck && cv) sizePrinters[ck] = cv;
     }
   }
+  // Each recent photo's own paper and printer, and what an older photo gets by its shape (strip / whole page): for the phone's Reprints page.
+  const target = (t) => (t && typeof t === 'object' && cleanStr(t.s, 40)) ? { s: cleanStr(t.s, 40), p: cleanStr(t.p, 180) } : null;
+  const photos = {};
+  if (cfg.photos && typeof cfg.photos === 'object') {
+    for (const [k, v] of Object.entries(cfg.photos).slice(-200)) { const t = target(v); if (!t || k.length > 160) continue;
+      if (typeof v.t === 'string') t.t = cleanStr(v.t, 40);            // template
+      if (typeof v.f === 'string') t.f = cleanStr(v.f, 40);            // filter, '' = none
+      if (Number(v.c) > 0) { t.c = Math.min(999, Math.floor(Number(v.c))); t.at = Math.max(0, Math.floor(Number(v.at) || 0)); }
+      if (Number(v.kc) > 0) t.kc = Math.min(10, Math.floor(Number(v.kc)));            // printed as this many keychains      // copies the session printed, and when
+      photos[k] = t;
+    }
+  }
+  const au = cfg.auto && typeof cfg.auto === 'object' ? cfg.auto : {};
   printNowConfig = {
+    photos, auto: { strip: target(au.strip), whole: target(au.whole) },
     printOn: !!cfg.printOn,
     autoPrint: !!cfg.autoPrint,
     sizes,
@@ -2381,7 +2395,7 @@ export function printNowTake() {
     const target = dir ? findFileInDir(dir, j.file) : null;
     try { bytes = target ? readFileSync(target) : null; } catch { /* gone */ }
     if (!bytes) { j.state = 'fail'; j.msg = 'That photo is no longer on this laptop.'; continue; }
-    j.state = 'taken'; out.push({ id, file: j.file, bytes, opts: j.opts || null });
+    j.state = 'taken'; out.push({ id, slug: j.slug, file: j.file, bytes, opts: j.opts || null });
   }
   return out;
 }
@@ -2414,7 +2428,7 @@ export async function studioThumb(slug, name) {
     return readFileSync(tf || full);
   } catch { return null; }
 }
-setPayPhoneProviders({ list: (slug) => studioList(slug), thumb: studioThumb, queue: printNowEnqueue, status: printNowStatus });
+setPayPhoneProviders({ list: (slug) => studioList(slug), thumb: studioThumb, queue: printNowEnqueue, status: printNowStatus, config: () => printNowConfig, qrJs: () => QR_JS_CODE });
 async function handlePrintNow(req, res, pm) {
   const reply = (code, o) => send(res, code, 'application/json', JSON.stringify(o));
   if (req.method !== 'POST') return reply(405, { ok: false, error: 'Method not allowed' });
@@ -3888,7 +3902,7 @@ function handleGuide(req, res, url) {
 // tablet/station (iPad camera, Sharing Station, Print Station, 360 Arm, Bridge) is on Booth Wi-Fi.
 const HS_STATION_RE = /^\/(?:ipad|bridge|station|qr|share|wall|send|lan-station)(?:\/|$)/i;
 const HS_STATION_TTL_MS = 65_000;
-const hsTraffic = { activeTransfers: 0, lastGuestActivityAt: 0, stationSeenAt: new Map() };
+const hsTraffic = { activeTransfers: 0, lastGuestActivityAt: 0, stationSeenAt: new Map(), staffSeenAt: new Map() };
 
 export function isHotspotClientIp(addr) {
   const ip = String(addr || '').replace(/^::ffff:/, '').trim();
@@ -3898,6 +3912,9 @@ export function noteHotspotTraffic(remoteIp, pathname, now = Date.now()) {
   if (!isHotspotClientIp(remoteIp)) return null;
   const ip = String(remoteIp).replace(/^::ffff:/, '').trim();
   const p = String(pathname || '/').split('?')[0];
+  // The owner's / attendant's own phone page asks the laptop every 1.5 s for as long as it is open. Counted as a guest it kept the booth
+  // Wi-Fi "busy" all day, so idle phones were never cleared. It is not a guest; payPhoneBusy() protects a payment or a reprint in progress.
+  if (/^\/pay\//.test(p)) { hsTraffic.staffSeenAt.set(ip, now); return 'staff'; }
   if (HS_STATION_RE.test(p)) {
     hsTraffic.stationSeenAt.set(ip, now);
     return 'station';
@@ -3914,16 +3931,20 @@ export function getHotspotTrafficState(now = Date.now()) {
   if (!stationOnHotspot) {
     try { if (hasHotspotBridgeClient()) stationOnHotspot = true; } catch { /* ignore */ }
   }
+  for (const [ip, at] of hsTraffic.staffSeenAt) if (now - at > HS_STATION_TTL_MS) hsTraffic.staffSeenAt.delete(ip);
   return {
     activeTransfers: Math.max(0, hsTraffic.activeTransfers),
     lastGuestActivityAt: hsTraffic.lastGuestActivityAt,
-    stationOnHotspot
+    stationOnHotspot,
+    staffBusy: payPhoneBusy(now),
+    staffPhones: hsTraffic.staffSeenAt.size
   };
 }
 export function resetHotspotTrafficForTest() {
   hsTraffic.activeTransfers = 0;
   hsTraffic.lastGuestActivityAt = 0;
   hsTraffic.stationSeenAt.clear();
+  hsTraffic.staffSeenAt.clear();
 }
 function trackHotspotHttp(req, res) {
   const ip = req && req.socket && req.socket.remoteAddress;

@@ -11702,6 +11702,17 @@
     }
 
     /* printing (only shown when the rental allows it) */
+    .strip-box { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+    .strip-box .sub-label { margin: 0 0 6px; }
+    .strip-box .toggle-row { margin: 4px 0; font-size: 12.5px; font-weight: 700; }
+    .strip-sep { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font-size: 12.5px; font-weight: 700; }
+    .strip-key-lbl { margin: 10px 0 2px; font-size: 12.5px; font-weight: 700; color: var(--ink-dim); }
+    .key-size-row { margin-top: 8px; font-size: 12.5px; font-weight: 700; }
+    .key-size-row .panel-hint { margin: 4px 0 0; font-weight: 400; }
+    .key-size-lbl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .key-size-own { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; }
+    .key-size-own input { width: 72px; }
+
     .print-size-row {
       display: flex;
       flex-wrap: wrap;
@@ -34029,7 +34040,20 @@ If you want to offset all timestamps of a track such that the first one is zero,
                       <use href="#i-eye" />
                     </svg> Open preview</button>
                 </div>
-                <label class="toggle-row" id="sheetKeychainRow" style="display:none;margin:10px 0 2px;font-size:12.5px;font-weight:700;"><input type="checkbox" id="sheetKeychainChk"> Print strips on this sheet at keychain size (2.5&times;7.5 cm)</label>
+                <div class="strip-box" id="sheetStripBox" style="display:none;">
+                  <p class="sub-label">Strips on this sheet</p>
+                  <label class="toggle-row" id="sheetCutRow"><input type="checkbox" id="sheetCutChk"> Cut into 2 strips</label>
+                  <div class="strip-sep" id="sheetSepRow" role="group" aria-label="Photos on each side">
+                    <span>Photos</span>
+                    <button type="button" class="sheet-orient-btn" data-sep="0">Same on both sides</button>
+                    <button type="button" class="sheet-orient-btn" data-sep="1">Different on each side</button>
+                  </div>
+                  <p class="strip-key-lbl">Print at keychain size</p>
+                  <div id="sheetKeyList"></div>
+                  <div class="key-size-row" id="sheetKeySize" data-key-size style="display:none;"></div>
+                  <p class="panel-hint" id="sheetStripHint" style="display:none;margin:6px 0 0;"></p>
+                </div>
+                <label class="toggle-row" id="sheetKeychainRow" style="display:none;margin:10px 0 2px;font-size:12.5px;font-weight:700;"><input type="checkbox" id="sheetKeychainChk"> Keychains only: print every strip on this sheet at keychain size</label>
                 <p class="panel-hint" id="sheetKeychainHint" style="display:none;margin:0 0 6px;"></p>
                 <p class="panel-hint" style="margin-top:8px;">Fine-tune in the preview: <b>drag</b> a frame to move it,
                   or <b>tap</b> it to resize, swap, turn or copy it.</p>
@@ -34081,7 +34105,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
             </label>
             <div class="kc-count-row" id="keychainCountRow" style="display:none;margin-top:8px;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span style="font-size:12px;font-weight:700;color:var(--ink-soft,#6b5f52);">Keychains per print (2.5&times;7.5 cm)</span>
+                <span style="font-size:12px;font-weight:700;color:var(--ink-soft,#6b5f52);">Keychains per print</span>
                 <div class="chip-row" id="keychainCountChips" role="group" aria-label="Keychains per print" style="margin:0;">
                   <button type="button" class="chip" data-kcc="1">1</button>
                   <button type="button" class="chip active" data-kcc="2">2</button>
@@ -34091,6 +34115,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
                 </div>
               </div>
               <p class="panel-hint" id="keychainCountHint" style="margin:4px 0 0;"></p>
+              <div class="key-size-row" data-key-size style="flex-basis:100%;"></div>
             </div>
             <div class="layout-paper-row" id="layoutPaperRow"
               style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
@@ -35777,7 +35802,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
                 <li><b>&ldquo;No internet connection&rdquo; prompt:</b> Tap <b>Stay connected</b> / <b>Keep trying Wi-Fi</b> &mdash; the phone is talking directly to the booth, so no internet is needed.</li>
                 <li><b>Mobile data taking over:</b> Turn <b>Mobile Data OFF</b> briefly (or <b>Airplane Mode ON &rarr; Wi-Fi ON</b>) so the phone opens the booth&rsquo;s local QR instead of cellular data.</li>
                 <li><b>Windows Firewall / Antivirus blocking phones:</b> The laptop app sets up Windows Firewall by itself the first time it opens after an install or update, and again each time you turn the booth Wi-Fi on. Choose <b>Yes</b> if Windows asks. If you run a 3rd-party antivirus (McAfee, Avast, ESET, Norton, Kaspersky), temporarily pause its firewall or allow <b>photobooth4u</b> / port <b>47777</b>.</li>
-                <li><b>Big crowds (8&ndash;20 phones) / weak venue Wi-Fi:</b> Click <b>Allow up to 20 phones</b> once to raise Windows&rsquo; 8-phone limit, keep <b>Auto-clear idle phones when full</b> ON so guests who finished downloading free up slots, and disconnect from weak venue Wi-Fi (or use a pocket router for 20+ phones all at once).</li>
+                <li><b>Big crowds (8&ndash;20 phones) / weak venue Wi-Fi:</b> Installing or updating the laptop app already raises Windows&rsquo; limit from 8 to 20 phones (if <b>Allow up to 20 phones</b> still shows here, tap it once and choose Yes). Some laptop Wi-Fi cards take only 8 at a time: that number shows here while the booth Wi-Fi is on. Keep <b>Auto-clear idle phones</b> ON so guests who finished downloading free up slots (when no phone has opened a photo for about 3 minutes, the booth Wi-Fi restarts for about 3 seconds), and disconnect from weak venue Wi-Fi (or use a pocket router for 20+ phones all at once).</li>
               </ul>
               <p class="tb-g-foot"><a href="https://photobooth4u.netlify.app/how-to-offline-qr/" target="_blank" rel="noopener">Open full visual Offline QR &amp; Booth Wi-Fi guide ↗</a></p>
             </div>
@@ -35787,7 +35812,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
                   needed)</span><input type="checkbox" id="deskHotspotOn"></label>
               <label class="switch-row"><span>Turn it on whenever the app opens</span><input type="checkbox"
                   id="deskHotspotAuto"></label>
-              <label class="switch-row" id="deskHotspotAutoRecycleRow" style="display:none;"><span>Auto-clear idle phones when full (prevents 8-phone lockup)</span><input type="checkbox"
+              <label class="switch-row" id="deskHotspotAutoRecycleRow" style="display:none;"><span>Auto-clear idle phones (after about 3 minutes, sooner when full)</span><input type="checkbox"
                   id="deskHotspotAutoRecycle"></label>
               <p class="panel-hint" id="deskHotspotHint" style="margin:6px 0 0;"></p>
               <div class="desk-row" id="deskHotspotSetupRow" style="display:none;"><button type="button"
@@ -38378,7 +38403,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         <div class="decor-sel" id="sheetSelControls" style="display:none;">
           <div class="stepper" style="margin-top:0;"><span class="lbl">Size</span><input type="range" id="sheetItemSize"
               min="8" max="110" value="50" style="flex:1; max-width:240px;"></div>
-          <div class="decor-btns"><button type="button" class="action-btn" id="sheetItemSwap">Swap frame</button><button
+          <div class="decor-btns"><button type="button" class="action-btn" id="sheetItemKey" aria-pressed="false">Keychain size</button><button type="button" class="action-btn" id="sheetItemSwap">Swap frame</button><button
               type="button" class="action-btn" id="sheetItemRotate">Turn 90°</button><button type="button"
               class="action-btn" id="sheetItemDup">Copy</button><button type="button" class="action-btn"
               id="sheetItemDel" style="color:#c0392b;">Remove</button></div>
@@ -44598,9 +44623,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
         if (isKeychainLayout(k)) return true;
         if (k === 'framesheet') return !!(typeof sheet !== 'undefined' && sheet && sheet.keychain && typeof sheetStripItems === 'function' && sheetStripItems().length);
         if (/^sheet:/.test(k || '') && typeof presetById === 'function') {
-          var pr = presetById(k.slice(6));
+          var pr = presetNow(presetById(k.slice(6)));
           return !!(pr && pr.keychain);
         }
+        if (/^frame:/.test(k || '')) return keyFrame(frameById(k.slice(6)));
+        if (k === 'myframe') return keyFrame(activeFrame());
         return false;
       }
       const LAYOUT_ORDER = ['strip', 'strip4', 'stripxl', 'keychain', 'keychain4', 'grid', 'grid4', 'hero', 'solo', 'duo', 'feature', 'film6', 'land2', 'land2t', 'land3', 'land3b', 'land4', 'news1', 'news2', 'news3', 'news4', 'newsw2', 'receipt', 'receipt1', 'receipt2', 'receipt4', 'receiptc', 'receipt1c', 'receipt2c', 'receipt4c'];
@@ -44755,6 +44782,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
       function isDoubleStripDesign(key) {
         try {
           var k = key || currentLayout, d = layoutDef(k);
+          if (k === 'framesheet') return typeof sheetCutsInTwo === 'function' && sheetCutsInTwo();      // a collage set to "Cut into 2 strips"
           if (d.kind !== 'frame' || k !== 'myframe' || typeof activeFrame !== 'function') return false;
           return frameIsDoubleStrip(activeFrame());
         } catch (e) { return false; }
@@ -44785,7 +44813,8 @@ If you want to offset all timestamps of a track such that the first one is zero,
             if (!f || !(f.w > 0) || !(f.h > 0)) return '4r';
             return (f.w / f.h < 0.45 || frameIsDoubleStrip(f)) ? 'strip' : '4r';
           }
-          if (/^sheet:/.test(k) || k === 'framesheet') return '4r';
+          if (k === 'framesheet') return sheetCutsInTwo() ? 'strip' : '4r';
+          if (/^sheet:/.test(k)) { var spz = presetNow(presetById(k.slice(6))); return spz && sheetIsCut(spz, spz.paper) ? 'strip' : '4r'; }
           var d = LAYOUT_DEFS[k];
           if (d && d.kind === 'receipt') return 'receipt';
           return isStripLayout(k) ? 'strip' : '4r';
@@ -47590,6 +47619,21 @@ If you want to offset all timestamps of a track such that the first one is zero,
           receiptDigitalColour = colourCopy;
           try { renderCompositeToCanvas(layoutKey, srcCanvas); } finally { receiptDigitalColour = false; }
         }
+        // Everything below happens after the first await, when the guest may have tapped Done: the template and the number are this guest's.
+        const myFrame = (layoutKey === 'myframe' && typeof activeFrame === 'function') ? activeFrame() : null;
+        const mySession = sessionNumber || 1;
+        // e.g. "1_strip.jpg" / "2_grid.jpg" so files sort cleanly in the folder: only the chosen format is ever saved.
+        // Bonus sessions: "BONUS_1_strip.jpg", so they stand apart from event-day files. Multi-device codes: "3_strip_cam2.jpg".
+        const safeKey = String(layoutKey || 'photo').replace(/[^A-Za-z0-9_-]+/g, '_');
+        const filename = filePrefix() + mySession + '_' + safeKey + deviceTag() + '.jpg';
+        // Paper, printer, template and filter, for a later reprint. Before the first await: the print can be done before the file is saved.
+        const myTarget = (!isPhotoman && typeof rpLiveTarget === 'function') ? rpLiveTarget() : null;
+        if (myTarget) { rpSessionFile(mySession, filename); rpInfoPut(filename, myTarget.s, myTarget.p, Object.assign(rpLiveLook(layoutKey), { k: myTarget.k }, myTarget.kc ? { kc: myTarget.kc, kw: keySize().w, kh: keySize().h } : {})); }
+        const redrawSrc = () => { receiptDigitalColour = colourCopy; try { renderCompositeToCanvas(layoutKey, srcCanvas); } finally { receiptDigitalColour = false; } };
+        if (pbEnsurePhotos(layoutKey, srcCanvas, redrawSrc, 'save') === 'all') {
+          if (srcCanvas !== previewCanvas) pbReleaseCanvas(srcCanvas);
+          throw new Error('The photos did not load, so the empty template was not saved.');
+        }
         // High-quality JPEG: preserves fine high-DPI detail while keeping QR generation and download fast on booth Wi-Fi.
         // Flattened onto white first so any transparent edges don't turn black.
         var _flatDoneResolve = null;
@@ -47623,7 +47667,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
           }
           // Online: the uploaded file is a little smaller (same pixels). The laptop copy and the backup folder keep the better one above.
           if (!LOCALSHARE && driveReady()) { try { upBlob = await pbCanvasBlob(flat, 'image/jpeg', upHead ? upHead.q : upJpegQuality()); } catch (e) { upBlob = null; } }
-          const cutFrame = (layoutKey === 'myframe' && typeof activeFrame === 'function') ? activeFrame() : null;
+          const cutFrame = myFrame;
           const hasCutSections = !!(cutFrame && cutFrame.saveCuts && Array.isArray(cutFrame.sections) && cutFrame.sections.length > 1);
           needsFlatAfterBlob = !!((driveReady() || LOCALSHARE) && (masterPngOn() || hasCutSections));
           if (needsFlatAfterBlob) {
@@ -47641,13 +47685,6 @@ If you want to offset all timestamps of a track such that the first one is zero,
           _finishFlatBusy();
         }
         const label = layoutDef(layoutKey).name + ' Layout';
-        // e.g. "1_strip.jpg" / "2_grid.jpg" so files sort cleanly in the folder —
-        // only the chosen format is ever uploaded, so the folder only ever
-        // fills up with that one kind of file.
-        // Bonus sessions: "BONUS_1_strip.jpg", so they stand apart from event-day files.
-        // Multi-device codes: "3_strip_cam2.jpg".
-        const safeKey = String(layoutKey || 'photo').replace(/[^A-Za-z0-9_-]+/g, '_');
-        const filename = filePrefix() + (sessionNumber || 1) + '_' + safeKey + deviceTag() + '.jpg';
         const dest = { folderKey: rawFolderKey(), subfolder: driveSubfolder(), photoman: isPhotoman };
         if (backupDir && backupOk && (plainResult || (isPhotoman && !deskResultActive))) {
           try { await saveToBackupFolder(blob, filename, { photoman: isPhotoman }); } catch (e) { }
@@ -47703,11 +47740,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
           if (!drive) {
             let queued = false;
             try { queued = await queueUpload(sendBlob, filename, dest); } catch (e) { console.error('Could not keep photo for later:', e); }
-            if (layoutKey === 'myframe' && typeof activeFrame === 'function') {
-              var cutF0 = activeFrame();
+            if (myFrame) {
+              var cutF0 = myFrame;
               if (cutF0 && cutF0.saveCuts && Array.isArray(cutF0.sections) && cutF0.sections.length > 1) {
                 retainFlat();
-                try { Promise.resolve(saveSectionCutsAsync(sessionNumber || 1, flat, cutF0, { photoman: isPhotoman })).finally(releaseFlat); } catch (e) { releaseFlat(); }
+                try { Promise.resolve(saveSectionCutsAsync(mySession, flat, cutF0, { photoman: isPhotoman })).finally(releaseFlat); } catch (e) { releaseFlat(); }
               }
             }
             if (flatRefs === 0) pbReleaseCanvas(flat);
@@ -47721,11 +47758,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
           registerEvent(drive.folderUrl || getCachedFolderUrl(), true);
           if (masterPngOn()) retainFlat();
           if (masterPngOn()) saveMasterPng(flat, filename, dest);   // not awaited: the guest's QR never waits for the master
-          if (layoutKey === 'myframe' && typeof activeFrame === 'function') {
-            var cutF = activeFrame();
+          if (myFrame) {
+            var cutF = myFrame;
             if (cutF && cutF.saveCuts && Array.isArray(cutF.sections) && cutF.sections.length > 1) {
               retainFlat();
-              try { Promise.resolve(saveSectionCutsAsync(sessionNumber || 1, flat, cutF, { photoman: isPhotoman })).finally(releaseFlat); } catch (e) { releaseFlat(); }
+              try { Promise.resolve(saveSectionCutsAsync(mySession, flat, cutF, { photoman: isPhotoman })).finally(releaseFlat); } catch (e) { releaseFlat(); }
             }
           }
           if (flatRefs === 0) { flat._pbFlatDone = null; pbReleaseCanvas(flat); }
@@ -48404,48 +48441,19 @@ If you want to offset all timestamps of a track such that the first one is zero,
       }
       // "Also save copies without filters": the finished strip / collage drawn a second time from each shot's unfiltered copy (c._raw)
       // and saved as <n>_<layout>_nofilter.jpg next to the normal one. Only when a filter / look / soft skin is on (a date stamp alone
-      // does not count). Runs after the guest's own file is saved; skipped if the next session has started or a shot is gone.
-      async function saveNoFilterStripAsync(layoutKey, sessNum, shots, gen) {
-        if ((typeof filterKey === 'undefined' || filterKey === 'none') && !softSkin) return;
-        if (!Array.isArray(shots) || !shots.length || !shots.some(function (c) { return c && c._raw; })) return;
+      // does not count). Runs after the guest's own file is saved; a guest who taps Done first still gets it (pbNoFilterFlush).
+      async function saveNoFilterStripAsync(job) {
         await wait(pbLowMemDevice() ? 600 : 120);
-        if (gen !== qrGeneration || shots !== shotCanvases || state !== 'result') return;
-        if (!shots.every(function (c) { return c && c.width > 0 && c.height > 0; })) return;
-        var plain = shots.map(function (c) {
-          var p = (c._raw && c._raw.width > 0) ? c._raw : c;
-          if (p !== c) { p._isShot = c._isShot; p._cq = c._cq; }
-          return p;
-        });
-        var out = document.createElement('canvas'), blob = null;
-        out._hiRes = true;
-        try {
-          composeCanvas(layoutKey, out, plain);
-          stampTrialMark(out);
-          var flat = document.createElement('canvas');
-          try {
-            flat.width = out.width; flat.height = out.height;
-            var fctx = flat.getContext('2d', { alpha: false });
-            fctx.fillStyle = '#ffffff'; fctx.fillRect(0, 0, flat.width, flat.height);
-            fctx.imageSmoothingEnabled = true; fctx.imageSmoothingQuality = 'high';
-            fctx.drawImage(out, 0, 0);
-            pbReleaseCanvas(out); out = null;
-            blob = await pbCanvasBlob(flat, 'image/jpeg', offlineJpegQuality('print'));
-          } finally { pbReleaseCanvas(flat); }
-        } catch (err) {
-          console.warn('No-filter strip not made:', err);
-        } finally {
-          if (out) pbReleaseCanvas(out);
-          plain.forEach(function (p, i) {
-            if (p === shots[i]) return;
-            pbClearShotTileCache(p);
-            delete p._shotIndex; delete p._crop; delete p._cq;
-          });
-        }
+        pbNoFilterMake(job);
+        const flat = job.flat; job.flat = null;
+        if (_pbNoFilterJob === job) _pbNoFilterJob = null;
+        if (!flat) return;
+        let blob = null;
+        try { blob = await pbCanvasBlob(flat, 'image/jpeg', offlineJpegQuality('print')); }
+        catch (err) { console.warn('No-filter strip not made:', err); }
+        finally { pbReleaseCanvas(flat); }
         if (!blob) return;
-        var safeKey = String(layoutKey || 'photo').replace(/[^A-Za-z0-9_-]+/g, '_');
-        var name = filePrefix() + (sessNum || 1) + '_' + safeKey + '_nofilter' + deviceTag() + '.jpg';
-        var dest = { folderKey: rawFolderKey(), subfolder: driveSubfolder(), photoman: false };
-        try { await saveSoloBlob(blob, name, dest, false); } catch (e) { console.warn('No-filter strip not saved:', e); }
+        try { await saveSoloBlob(blob, job.name, job.dest, false); } catch (e) { console.warn('No-filter strip not saved:', e); }
       }
       // A solo shot as a JPEG: the camera's own file when it can be used (see soloOriginal), else the canvas on white.
       // forUpload (online): the shot at its full booth size as a normal JPEG. The untouched camera file is 5 to 14 MB each, too much for
@@ -48705,6 +48713,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         if (!shotCanvases.every(Boolean)) return;
         const isPhotoman = isPhotomanSave();
         const myGeneration = ++qrGeneration;
+        const keepPhotos = pbKeepStart('save');      // Done waits until the file below is drawn from these photos
         const qrT0 = performance.now(); let qrFirstMs = null;   // timing for the camera log ("qr-timing"): how long the guest waited for a QR
         // Laptop app (offline): this guest's print is held until the files below are on the laptop (set before the auto-print timer runs).
         const filesGate = pbOpenGuestFilesGate(myGeneration);
@@ -48737,7 +48746,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
           setTimeout(fin, 40);
           try { requestAnimationFrame(function () { setTimeout(fin, 0); }); } catch (e) { fin(); }
         });
-        if (myGeneration !== qrGeneration) { clearTimeout(slowTimer); if (filesGate) filesGate.open(); return null; }
+        if (myGeneration !== qrGeneration || state !== 'result' || shotCanvases !== soloSourceShots) {
+          // The session is gone (deleted, or cleared after the longest wait): never save the next template as this guest's photo.
+          pbKeepEnd(keepPhotos); clearTimeout(slowTimer); if (filesGate) filesGate.open(); return null;
+        }
         let result = null, lastError = null;
         const onRetry = () => { if (myGeneration !== qrGeneration) return; if (evFolder) setCap('All photos \u00b7 weak internet, still uploading\u2026'); else failQrSlot('photo', 'Weak internet. Trying again\u2026'); };
         let printKept = null; const printKeptP = new Promise(function (r) { printKept = r; });
@@ -48749,6 +48761,8 @@ If you want to offset all timestamps of a track such that the first one is zero,
         if (saveSoloLater && soloSourceShots === shotCanvases && state === 'result') {
           soloP = saveSoloPhotosAsync(soloSessionNum, soloSourceShots, { lazySource: true, waitFor: LOCALSHARE ? saveP : Promise.race([saveP, printKeptP]), photoman: isPhotoman });
         }
+        const plainJob = (saveNoFilterCopy && !isPhotoman) ? pbNoFilterStart(currentLayout, soloSessionNum, soloSourceShots, myGeneration) : null;
+        pbKeepEnd(keepPhotos);      // the file is drawn and the single photos are looked after (saveSoloPhotosAsync): Done may clear the rest
         if (filesGate) {
           // Saved or failed, the print goes on (a failed file is kept in the waiting list; the print is never lost to it).
           Promise.all([saveP.catch(function () { }), Promise.resolve(soloP).catch(function () { })]).then(filesGate.open, filesGate.open);
@@ -48756,9 +48770,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         try { result = await saveP; }
         catch (err) { lastError = err; console.error('Photo upload failed:', err); }
         finally { if (_pbActiveSavePromise === saveP) _pbActiveSavePromise = null; }
-        if (saveNoFilterCopy && !isPhotoman) {
-          try { saveNoFilterStripAsync(currentLayout, soloSessionNum, soloSourceShots, myGeneration); } catch (e) { }
-        }
+        if (plainJob) { try { saveNoFilterStripAsync(plainJob); } catch (e) { } }
         clearTimeout(slowTimer);
         if (myGeneration !== qrGeneration) return null;
         if (!result && lastError && lastError.queued && !isPermanentUploadError(lastError)) {
@@ -67066,6 +67078,7 @@ async function encodeMp4(framesObj, opts) {
           closeRbDeleteModal(false);
           try { sessLogDrop(sessionNumber); } catch (er) { }
           try { qrGeneration++; } catch (er) { }
+          try { pbKeepCancel(); } catch (er) { }
           lastSessionThumbUrl = '';
           try { if (typeof syncWelcomeLastThumb === 'function') syncWelcomeLastThumb(); } catch (er) { }
           try {
@@ -67387,7 +67400,7 @@ async function encodeMp4(framesObj, opts) {
         if (d.kind === 'news') return d.wide ? '4R, sideways' : 'A4, or 4R';
         if (d.kind === 'receipt') return tierSplitOn() ? (d.tier === 'receipt' ? 'Thermal printer' : 'Photo paper') : (d.color ? 'Photo paper or receipt' : 'Receipt printer');
         if (d.kind === 'frame') return key === 'framesheet' ? ((typeof sheetPaper === 'function' && sheetPaper().name) || '4R') : (isStripLayout(key) ? '2\u00d76 or 2 on 4R' : '4R');
-        if (d.keychain) return '2.5\u00d77.5 cm keychain';
+        if (d.keychain) return keySizeText() + ' keychain';
         if (d.kind === 'strip') return '2\u00d76 or 2 on 4R';
         return '4R (4\u00d76)';
       }
@@ -67465,7 +67478,7 @@ async function encodeMp4(framesObj, opts) {
       }
       function layoutCard(key) {
         const isFrame = /^frame:/.test(key), f = isFrame ? frameById(key.slice(6)) : null;
-        const isPreset = /^sheet:/.test(key), p = isPreset && typeof presetById === 'function' ? presetById(key.slice(6)) : null;
+        const isPreset = /^sheet:/.test(key), p = isPreset && typeof presetById === 'function' ? presetNow(presetById(key.slice(6))) : null;
         const d = isFrame || isPreset ? null : LAYOUT_DEFS[key];
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'layout-btn'; b.dataset.layout = key;
@@ -67485,7 +67498,9 @@ async function encodeMp4(framesObj, opts) {
         sh.textContent = shots + (shots === 1 ? ' shot' : ' shots') + (isFrame && f && f.spots.length > shots ? ' (' + f.spots.length + ' spots)' : '');
         const pp = document.createElement('span'); pp.className = 'lpaper';
         var shapeLbl = isFrame ? frameShapeLabel(f).replace(/<[^>]*>/g, '') : (isPreset ? ((paperFor(p.paper) && paperFor(p.paper).name) || p.paper || 'A4') : layoutPaperText(key));
-        if ((isPreset || key === 'framesheet') && isKeychainChoiceKey(key)) shapeLbl += ' \u00b7 2.5\u00d77.5 cm keychain';
+        if ((isPreset || key === 'framesheet') && isKeychainChoiceKey(key)) shapeLbl += ' \u00b7 ' + keySizeText() + ' keychain';
+        else if (isFrame && keyFrame(f)) shapeLbl = 'prints at keychain size \u00b7 ' + keySizeText();
+        else if (key === 'framesheet' && sheetKeyItems().length) shapeLbl += ' \u00b7 with keychain';
         if (!tierSplitOn() && typeof payActive === 'function' && payActive() && payCfg && payCfg.dual && isFrame && f && f.tier) {
           shapeLbl += (f.tier === 'receipt' ? ' · 🧾 Thermal' : (f.tier === 'photo' ? ' · 🎨 Color' : ''));
         }
@@ -67822,7 +67837,7 @@ async function encodeMp4(framesObj, opts) {
       function refreshKeychainCountUI() {
         var row = document.getElementById('keychainCountRow');
         if (!row) return;
-        var on = isKeychainLayout();
+        var on = isKeychainLayout() || keyFrameOn();
         row.style.display = on ? '' : 'none';
         if (!on) return;
         var n = typeof cleanKeychainCount === 'function' ? cleanKeychainCount(keychainCount) : 2;
@@ -67837,10 +67852,10 @@ async function encodeMp4(framesObj, opts) {
         var hint = document.getElementById('keychainCountHint');
         if (hint) {
           var base = n === 1
-            ? 'Prints 1 strip at real 2.5\u00d77.5 cm size with cut lines.'
+            ? 'Prints 1 strip at real ' + keySizeText() + ' size with cut lines.'
             : n === 2
-              ? 'Prints 2 strips at real 2.5\u00d77.5 cm size (front & back of 1 keychain, or 2 keychains) with cut lines.'
-              : ('Prints ' + n + ' strips at real 2.5\u00d77.5 cm size with cut lines.');
+              ? 'Prints 2 strips at real ' + keySizeText() + ' size (front & back of 1 keychain, or 2 keychains) with cut lines.'
+              : ('Prints ' + n + ' strips at real ' + keySizeText() + ' size with cut lines.');
           if (typeof printSize !== 'undefined' && printSize && typeof paperFor === 'function' && paperFor(printSize) && typeof keychainFit === 'function') {
             var pp = paperFor(printSize);
             if (pp.w / pp.h >= 0.45) {
@@ -78578,7 +78593,7 @@ async function encodeMp4(framesObj, opts) {
       function renderPrinterPagesForIndices(printerName, paper, indices) {
         if (!indices.length) return [];
         return withPrinterContext(printerName, printSize, () => {
-          const base = printAdjustAll(buildCurrentPrintPages(paper));
+          const base = pbRealPrintRun(() => printAdjustAll(buildCurrentPrintPages(paper)));
           const len = Math.max(1, base.length);
           return indices.map(idx => base[idx % len]);
         });
@@ -78586,7 +78601,18 @@ async function encodeMp4(framesObj, opts) {
       // Sends sheets to Printer 1, or rotates them round-robin across all active 'share' printers (1 -> 2 -> 3...).
       async function printSheets(all, paper, pname, opt) {
         const shareList = [pname].concat(activeExtraPrinters().filter(x => x.mode === 'share').map(x => x.name));
-        if (shareList.length < 2) return printChunks(all, paper, pname, opt);
+        const p1Opt = { sizeKey: (opt && opt.sizeKey) || printSize, twoUp: stripTwoUp((opt && opt.sizeKey) || printSize) && !sizedPhoto() };      // as the pages in `all` were made
+        const drawn = () => { if (opt && typeof opt.drawn === 'function') opt.drawn(); };      // no page is drawn from the photos after this
+        if (shareList.length < 2) { const job = printChunks(all, paper, pname, opt); drawn(); return job; }
+        // A sharing printer with its own settings gets its own page, drawn from the photos on the screen. That happens after the wait below
+        // (up to 1.5 s) and again after a failed print: when the guest had tapped Done by then, it drew the Setup template with empty photo
+        // boxes (client with two HiTi, 2026-12-27). Now only while it is still this guest's session; else Printer 1's page is sent.
+        const sameGuest = () => !(opt && opt.shots) || (state === 'result' && shotCanvases === opt.shots);
+        const ownPages = (name, indices) => {
+          if (!sameGuest()) return null;
+          try { return renderPrinterPagesForIndices(name, paper, indices); }
+          catch (e) { if (e && e.pbBlank) return null; throw e; }
+        };
         const buckets = shareList.map(() => []);
         const idxs = shareList.map(() => []);
         // Each sheet goes to the printer with the fewest prints waiting (laptop app's count, see lapQueueRefresh): a slow or stuck
@@ -78613,11 +78639,13 @@ async function encodeMp4(framesObj, opts) {
 
         const jobs = shareList.map((name, slotIdx) => {
           if (!buckets[slotIdx].length) return Promise.resolve({ slotIdx, ok: true });
-          const custom = slotIdx > 0 && printerDiffersFromP1(pname, name);
-          const pagesToSend = custom ? renderPrinterPagesForIndices(name, paper, idxs[slotIdx]) : buckets[slotIdx];
+          const own = (slotIdx > 0 && printerDiffersFromP1(pname, name)) ? ownPages(name, idxs[slotIdx]) : null;
+          const custom = !!own;
+          const pagesToSend = own || buckets[slotIdx];
           const opt = custom ? { twoUp: withPrinterContext(name, printSize, () => stripTwoUp(printSize) && !sizedPhoto()) } : undefined;
           return printChunks(pagesToSend, paper, name, opt).then(ok => ({ slotIdx, ok }));
         });
+        drawn();
         const results = await Promise.all(jobs);
         const failed = results.filter(r => !r.ok);
         if (!failed.length) return true;
@@ -78626,17 +78654,16 @@ async function encodeMp4(framesObj, opts) {
         if (!healthySlot) return false;
         const fallbackName = shareList[healthySlot.slotIdx];
         const retryIndices = failed.flatMap(r => idxs[r.slotIdx]);
-        const retryPages = (healthySlot.slotIdx > 0 && printerDiffersFromP1(pname, fallbackName))
-          ? renderPrinterPagesForIndices(fallbackName, paper, retryIndices)
-          : retryIndices.map(i => all[i]);
-        const retryOpt = healthySlot.slotIdx > 0 ? { twoUp: withPrinterContext(fallbackName, printSize, () => stripTwoUp(printSize) && !sizedPhoto()) } : undefined;
+        const retryPages = ((healthySlot.slotIdx > 0 && printerDiffersFromP1(pname, fallbackName)) ? ownPages(fallbackName, retryIndices) : null)
+          || retryIndices.map(i => all[i]);
+        const retryOpt = sameGuest() ? (healthySlot.slotIdx > 0 ? { twoUp: withPrinterContext(fallbackName, printSize, () => stripTwoUp(printSize) && !sizedPhoto()) } : undefined) : p1Opt;
         return printChunks(retryPages, paper, fallbackName, retryOpt);
       }
       async function printExtraSheet(sec) {
         try {
           return await withPrinterContext(sec.name, sec.size, async () => {
             let ep = paperFor(sec.size);
-            const c = printAdjust(buildPrintCanvas(sec.size));
+            const c = pbRealPrintRun(() => printAdjust(buildPrintCanvas(sec.size)));
             try {
               if (ep.receipt) ep = Object.assign({}, ep, { h: c._pbKeepColor ? Math.round(ep.w * c.height / Math.max(1, c.width) * 10) / 10 : Math.round(c.height / RECEIPT_DPI * 254) / 10 });
               const ok = await printViaHelper([c], ep, sec.name, { sizeKey: sec.size, twoUp: stripTwoUp(sec.size) && !sizedPhoto() });
@@ -79406,6 +79433,11 @@ async function encodeMp4(framesObj, opts) {
       async function printViaHelper(pages, paper, name, opt) {
         lastHelperPrintQueued = false;
         if (isInstaxPrinter(name)) return printViaInstax(pages, paper, name);
+        // Chosen before the first wait: these depend on the layout on the screen, which is the next guest's once this one taps Done.
+        const autoTwoUp4x6 = Array.isArray(pages) && pages.some(c => c && c._pbAutoTwoUp4x6);
+        const sizeKey = (opt && opt.sizeKey) || printSize;
+        const twoUpFlag = autoTwoUp4x6 ? true : (opt && typeof opt.twoUp === 'boolean' ? opt.twoUp : (typeof stripTwoUp === 'function' && stripTwoUp(sizeKey) && (typeof sizedPhoto !== 'function' || !sizedPhoto())));
+        const explicitPaper = (opt && opt.paperName) || (autoTwoUp4x6 ? driverPaperForCutSheet(name, sizeKey) : driverPaperFor(name, sizeKey, twoUpFlag)) || undefined;
         const allowQueueNoPrinter = !!(lanStationActive() && lanStationCfg.stationMode === 'queue' && !name);
         const needFresh = !(helper && helper.ok && (Date.now() - (helper.checked || 0)) < 60000 && (allowQueueNoPrinter || (Array.isArray(helper.printers) && helper.printers.includes(name))));
         let h = await checkHelper(needFresh);
@@ -79437,10 +79469,6 @@ async function encodeMp4(framesObj, opts) {
           return false;
         }
         try {
-          const autoTwoUp4x6 = Array.isArray(pages) && pages.some(c => c && c._pbAutoTwoUp4x6);
-          const sizeKey = (opt && opt.sizeKey) || printSize;
-          const twoUpFlag = autoTwoUp4x6 ? true : (opt && typeof opt.twoUp === 'boolean' ? opt.twoUp : (typeof stripTwoUp === 'function' && stripTwoUp(sizeKey) && (typeof sizedPhoto !== 'function' || !sizedPhoto())));
-          const explicitPaper = (opt && opt.paperName) || (autoTwoUp4x6 ? driverPaperForCutSheet(name, sizeKey) : driverPaperFor(name, sizeKey, twoUpFlag)) || undefined;
           const mediaType = (opt && opt.mediaType) || helperMediaTypeFor(name) || undefined;
           const sendW = autoTwoUp4x6 ? 101.6 : paper.w;
           const sendH = autoTwoUp4x6 ? 152.4 : paper.h;
@@ -79512,7 +79540,7 @@ async function encodeMp4(framesObj, opts) {
             if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'printViaHelper ok (' + Math.round(performance.now() - _dgHpT0) + 'ms, queued=' + !!(j && j.queued) + ')', { state: 'end', ms: Math.round(performance.now() - _dgHpT0), queued: !!(j && j.queued) }, true);
             if (lanStationActive()) _pbLastPrintSentAt = Date.now();
             lastHelperPrintQueued = !!(j && j.queued);
-            if (printFirstHolding) {
+            if (printFirstHolding && !(opt && opt.reprint)) {      // a reprint is not the print this guest's QR waits for
               printFirstState.tracks.push({
                 printer: name,
                 trackId: (j && j.trackId) ? String(j.trackId) : '',
@@ -79613,7 +79641,7 @@ async function encodeMp4(framesObj, opts) {
       function cleanKeychainCount(v) { var n = Math.round(Number(v)); return n >= 1 && n <= 10 ? n : 2; }
       function keychainFrames() {
         if (currentLayout === 'framesheet') return sheetStripItems().map(it => (typeof sheetPieceById === 'function' ? sheetPieceById(it.f) : frameById(it.f))).filter(Boolean);
-        if (currentLayout === 'myframe' && isStripFrame(activeFrame())) return [activeFrame()];
+        if (currentLayout === 'myframe' && isStripFrame(activeFrame())) return new Array(typeof keyFrameOn === 'function' && keyFrameOn() ? cleanKeychainCount(keychainCount) : 1).fill(activeFrame());
         if (currentLayout === 'keychain' || currentLayout === 'keychain4') {
           var rp = typeof readySheetPiece === 'function' ? readySheetPiece(currentLayout === 'keychain4' ? 'strip4' : 'strip') : null;
           return rp ? new Array(cleanKeychainCount(keychainCount)).fill(rp) : [];
@@ -79625,48 +79653,54 @@ async function encodeMp4(framesObj, opts) {
         return [];
       }
       // How many real-size keychain strips fit on this paper, and which way round.
-      function keychainFit(key) {
-        const p = paperFor(key);
-        const kw = KEY_W_MM, kh = KEY_H_MM, g = KEY_GAP_MM, m = KEY_MARGIN_MM;
+      function keychainFit(key, count_, size_) {
+        const p = paperFor(key), ks = size_ || (typeof keySize === 'function' ? keySize() : { w: KEY_W_MM, h: KEY_H_MM });      // size: Setup > Keychain size
+        const kw = ks.w, kh = ks.h, g = KEY_GAP_MM, m = KEY_MARGIN_MM;
         const count = (bw, bh) => ({ cols: Math.max(0, Math.floor((p.w - 2 * m + g) / (bw + g))), rows: Math.max(0, Math.floor((p.h - 2 * m + g) / (bh + g))) });
         const up = count(kw, kh), side = count(kh, kw);
         const nUp = up.cols * up.rows, nSide = side.cols * side.rows;
         if (!nUp && !nSide) return null;
         // Upright unless turning them sideways saves a page.
-        const n = Math.max(1, keychainFrames().length);
+        const n = Math.max(1, count_ || keychainFrames().length);
         const pagesUp = nUp ? Math.ceil(n / nUp) : Infinity, pagesSide = nSide ? Math.ceil(n / nSide) : Infinity;
         return pagesUp <= pagesSide ? { rotate: false, cols: up.cols, rows: up.rows, per: nUp } : { rotate: true, cols: side.cols, rows: side.rows, per: nSide };
       }
       function keychainLayoutAlways() {
         return (typeof isKeychainLayout === 'function' && isKeychainLayout())
+          || (typeof keyFrameOn === 'function' && keyFrameOn())      // an uploaded strip set to Print size: Keychain
           || (currentLayout === 'framesheet' && !!(typeof sheet !== 'undefined' && sheet && sheet.keychain));
       }
       function keychainMode(key) {
         return (keychainOn || keychainLayoutAlways()) && !!key && paperFor(key).w / paperFor(key).h >= 0.45 && keychainFrames().length > 0 && !!keychainFit(key);
       }
       function buildKeychainSheets(key) {
-        const p = paperFor(key), fit = keychainFit(key), px = mm => Math.round(mm / 25.4 * PRINT_DPI);
-        const kw = px(KEY_W_MM), kh = px(KEY_H_MM), g = px(KEY_GAP_MM);
+        const frames = keychainFrames(), items = currentLayout === 'framesheet' ? sheetStripItems() : null;      // same order as keychainFrames()
+        return keychainPages(key, frames.length, keySize(), i => stampTrialMark(composeSingleFrame(frames[i], sheetItemShots(items && items[i], shotCanvases), items ? items[i] : null)), pbReleaseCanvas);
+      }
+      // Pages of `count` keychains at real size; pic(i) gives the picture of one. Also used to print a saved keychain again.
+      function keychainPages(key, count, size, pic, done) {
+        const p = paperFor(key), fit = keychainFit(key, count, size), px = mm => Math.round(mm / 25.4 * PRINT_DPI);
+        const kw = px(size.w), kh = px(size.h), g = px(KEY_GAP_MM);
         const bw = fit.rotate ? kh : kw, bh = fit.rotate ? kw : kh;
         const W = px(p.w), H = px(p.h);
         const ox = Math.round((W - (fit.cols * bw + (fit.cols - 1) * g)) / 2), oy = Math.round((H - (fit.rows * bh + (fit.rows - 1) * g)) / 2);
-        const frames = keychainFrames(), pages = [];
-        const items = currentLayout === 'framesheet' ? sheetStripItems() : null;      // same order as keychainFrames()
-        for (let i = 0; i < frames.length; i += fit.per) {
+        const pages = [];
+        for (let i = 0; i < count; i += fit.per) {
           const c = document.createElement('canvas'); c.width = W; c.height = H;
           const ctx = c.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingQuality = 'high';
-          frames.slice(i, i + fit.per).forEach((f, j) => {
+          for (let j = 0; j < fit.per && i + j < count; j++) {
             const col = j % fit.cols, row = Math.floor(j / fit.cols);
             const x = ox + col * (bw + g), y = oy + row * (bh + g);
-            const strip = stampTrialMark(composeSingleFrame(f, shotCanvases, items ? items[i + j] : null));
+            const strip = pic(i + j);
             ctx.save();
             if (fit.rotate) { ctx.translate(x + bw, y); ctx.rotate(Math.PI / 2); }
             else ctx.translate(x, y);
-            drawFitted(ctx, strip, 0, 0, kw, kh);
-            pbReleaseCanvas(strip);
+            ctx.beginPath(); ctx.rect(0, 0, kw, kh); ctx.clip();
+            drawFitted(ctx, strip, 0, 0, kw, kh, typeof keyFitMode === 'function' ? keyFitMode(strip.width, strip.height, size) : undefined);
+            if (done) done(strip);
             ctx.restore();
             ctx.strokeStyle = '#b5b5b5'; ctx.lineWidth = 2; ctx.strokeRect(x - 1, y - 1, bw + 2, bh + 2);   // cut line
-          });
+          }
           pages.push(c);
         }
         return pages;
@@ -79674,6 +79708,7 @@ async function encodeMp4(framesObj, opts) {
       // Frames sheet on strip / keychain paper: every strip frame prints on its own page.
       function stripPagesMode(key) {
         const p = paperFor(key);
+        if (currentLayout === 'framesheet' && isDoubleStripDesign() && printerCutsStripSheet(printerFor(key), typeof wifiForSize === 'function' ? wifiForSize(key) : null)) return false;      // one 4x6, cut in two
         return currentLayout === 'framesheet' && p.w / p.h < 0.45 && sheetStripItems().length > 0;
       }
       // Wider sheets get two strips side by side, to cut down the middle (unless 1-strip-per-sheet or keychain mode is enabled).
@@ -81002,6 +81037,13 @@ async function encodeMp4(framesObj, opts) {
           receiptPrint58 = !!(paper.receipt && !keepColorReceipt && paper.w <= 55);
           try { renderCompositeToCanvas(currentLayout, src); } finally { receiptPrintGrey = false; receiptPrint58 = false; }
         }
+        if (typeof _pbRealPrint !== 'undefined' && _pbRealPrint) {      // a real print: every photo box must have its photo (ui/result-keep.js)
+          const lost = pbEnsurePhotos(currentLayout, src, () => {
+            if (!reusePreview) { receiptPrintGrey = !!(paper.receipt && !keepColorReceipt); receiptPrint58 = !!(paper.receipt && !keepColorReceipt && paper.w <= 55); }
+            try { renderCompositeToCanvas(currentLayout, src); } finally { receiptPrintGrey = false; receiptPrint58 = false; }
+          }, 'print');
+          if (lost) { if (src !== previewCanvas) pbReleaseCanvas(src); throw pbBlankPrintError(); }
+        }
         const origSrc = src;
         src = btPrintCanvas(src, paper);          // card booth: front + back on one sheet
         if (src !== origSrc && origSrc !== previewCanvas) pbReleaseCanvas(origSrc);
@@ -81119,6 +81161,7 @@ async function encodeMp4(framesObj, opts) {
           drawFitted(ctx, src, Math.round((W - half) / 2), 0, half, H);
         } else {
           drawPhotoOnSheet(ctx, src, W, H, dpi);
+          if (_is4x6Sheet && currentLayout === 'framesheet' && isDoubleStripDesign()) drawStripCutGuide(ctx, W, H, dpi);      // two strips on a printer that does not cut
         }
         if (sheetPx) {
           ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -81147,7 +81190,8 @@ async function encodeMp4(framesObj, opts) {
         if (dpi === 600 && iosL8050DriverMode(_wp) && sheetStripItems().length > 2) dpi = 360;   // many different sheets at once: every page is held in the iPad's memory together
         const sheetDpi = l3210DpiFor(sheetPaper) || dpi;
         return sheetStripItems().map(function (it) {
-          const src = stampTrialMark(composeSingleFrame(sheetPieceById(it.f), shotCanvases, it));
+          let src = stampTrialMark(composeSingleFrame(sheetPieceById(it.f), sheetItemShots(it, shotCanvases), it));
+          if (itemIsKey(it)) src = keyOnStrip(src);      // a keychain on its own 2x6: at its real size in the middle, not blown up
           const c = document.createElement('canvas');
           c.width = Math.round(sheetPaper.w / 25.4 * sheetDpi);
           c.height = Math.round(sheetPaper.h / 25.4 * sheetDpi);
@@ -84852,6 +84896,11 @@ function gbPicCss(p) {
 
       async function printCurrentPhoto(auto, copies) {
         const bailPrintFirst = () => { if (auto === true && printFirstHolding) finishPrintFirst(); return false; };
+        if (auto === true && printing && state === 'result' && typeof pbPrintTurn === 'function' && !pbPrintAskedTwice()) {
+          const turn = await pbPrintTurn();      // another print is still going out: this guest's waits for it, it is not skipped
+          if (!turn) return bailPrintFirst();
+          try { return await printCurrentPhoto(auto, copies); } finally { pbKeepEnd(turn); }
+        }
         try { wifiRelink(); wifiSyncForSize(); } catch (e) { }
         try { if (window._syncColorAdjToPrinter) window._syncColorAdjToPrinter(); } catch (e) { }
         if (printing || !printSize || !(state === 'result' && shotCanvases.every(Boolean))) return bailPrintFirst();
@@ -84879,6 +84928,9 @@ function gbPicCss(p) {
         if (needsPrintPreview(auto === true)) { _pbAutoPrintPendingUntil = 0; showPrintPreview(auto, n); return bailPrintFirst(); }        // nothing is counted or sent until the operator has seen the page
         _pbAutoPrintPendingUntil = 0;
         printing = true;
+        pbPrintedShots = shotCanvases;
+        const shotsToPrint = shotCanvases, printedSession = sessionNumber || 1, printedSize = printSize;
+        const keepPhotos = typeof pbKeepStart === 'function' ? pbKeepStart('print') : null;      // Done waits until the page is drawn
         _pbDupGuardUntil = Date.now() + 10000; _pbDupGuardKey = qrGeneration + ':' + (sessionNumber || 1);
         refreshPrintUI();
         const _dgPrT0 = performance.now();
@@ -84903,6 +84955,20 @@ function gbPicCss(p) {
             try { await Promise.race([_pbActiveSavePromise.catch(() => { }), wait(3500)]); } catch (e) { }
             await wait(24);
           }
+          if (state !== 'result' || shotCanvases !== shotsToPrint || !shotCanvases.every(Boolean)) {
+            // The photos were cleared during the waits above: say so, never print the template on its own.
+            if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'print stopped: the photos were cleared before the page was drawn', { state: 'error' }, true);
+            showToast('That print was stopped because the session had already ended. Print it from Browse & Reprint.', 6500);
+            return notSent();
+          }
+          // The page is drawn BEFORE the print count is asked for: with an event print limit that asks the server (up to 6 s), and Done in
+          // that gap cleared the photos, so the empty template came out of the printer.
+          let paper = paperFor(printSize);
+          const _dgPg0 = performance.now();
+          pages = pbRealPrintRun(() => pbPagesForHelper(() => printAdjustAll(flipbookResult ? buildFlipbookPages(paper) : keychainMode(printSize) ? buildKeychainSheets(printSize) : stripPagesMode(printSize) ? buildStripPages(printSize) : [buildPrintCanvas(printSize)])));
+          if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'print pages built (' + pages.length + 'p, ' + (pages[0] ? (pages[0].width + 'x' + pages[0].height) : '0x0') + ' in ' + Math.round(performance.now() - _dgPg0) + 'ms' + (paper.receipt && pages[0] ? ', about ' + (Math.round(pages[0].width / RECEIPT_DPI * 254) / 10) + 'x' + (Math.round(pages[0].height / RECEIPT_DPI * 254) / 10) + ' mm on ' + paper.name : ', paper ' + paper.name + ' ' + paper.w + 'x' + paper.h + ' mm') + ')', { state: 'start', pages: pages.length, w: pages[0] ? pages[0].width : 0, h: pages[0] ? pages[0].height : 0, ms: Math.round(performance.now() - _dgPg0), paper: paper.name, paperW: paper.w, paperH: paper.h, receipt: !!paper.receipt }, true);
+          // Receipt rolls: the "page" is as long as the receipt.
+          if (paper.receipt) paper = Object.assign({}, paper, { h: (pages[0] && pages[0]._pbKeepColor) ? Math.round(paper.w * pages[0].height / Math.max(1, pages[0].width) * 10) / 10 : Math.round(pages[0].height / RECEIPT_DPI * 254) / 10 });
           let res = await reservePrints(per * n);
           if (!res.ok) {
             const fit = Math.floor((res.left || 0) / per);
@@ -84921,12 +84987,6 @@ function gbPicCss(p) {
             var _pbIsRc = !!((_pbCurP && _pbCurP.receipt) || (typeof isReceiptLayoutNow === 'function' && isReceiptLayoutNow()));
             if (!printFirstHolding && typeof pbShowPrintBeat === 'function') pbShowPrintBeat(_pbIsRc, printTxt('txtPrinting'));
           } catch (e) { }
-          let paper = paperFor(printSize);
-          const _dgPg0 = performance.now();
-          pages = pbPagesForHelper(() => printAdjustAll(flipbookResult ? buildFlipbookPages(paper) : keychainMode(printSize) ? buildKeychainSheets(printSize) : stripPagesMode(printSize) ? buildStripPages(printSize) : [buildPrintCanvas(printSize)]));
-          if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'print pages built (' + pages.length + 'p, ' + (pages[0] ? (pages[0].width + 'x' + pages[0].height) : '0x0') + ' in ' + Math.round(performance.now() - _dgPg0) + 'ms' + (paper.receipt && pages[0] ? ', about ' + (Math.round(pages[0].width / RECEIPT_DPI * 254) / 10) + 'x' + (Math.round(pages[0].height / RECEIPT_DPI * 254) / 10) + ' mm on ' + paper.name : ', paper ' + paper.name + ' ' + paper.w + 'x' + paper.h + ' mm') + ')', { state: 'start', pages: pages.length, w: pages[0] ? pages[0].width : 0, h: pages[0] ? pages[0].height : 0, ms: Math.round(performance.now() - _dgPg0), paper: paper.name, paperW: paper.w, paperH: paper.h, receipt: !!paper.receipt }, true);
-          // Receipt rolls: the "page" is as long as the receipt.
-          if (paper.receipt) paper = Object.assign({}, paper, { h: (pages[0] && pages[0]._pbKeepColor) ? Math.round(paper.w * pages[0].height / Math.max(1, pages[0].width) * 10) / 10 : Math.round(pages[0].height / RECEIPT_DPI * 254) / 10 });
           if (filesGate && !filesGate.done) {
             // The pages are made, so Done or the next guest cannot stop this print now. Send it once the guest's files are on the
             // laptop: if the page then stops while printing (out of memory), the photos are already saved.
@@ -84938,7 +84998,11 @@ function gbPicCss(p) {
             if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', filesGate.done ? 'guest\'s files saved, printing (' + heldMs + 'ms)' : 'guest\'s files not saved after ' + heldMs + 'ms, printing anyway', { state: 'end', ms: heldMs, saved: filesGate.done }, true);
           }
           const label = (n > 1 ? n + ' copies, ' : '') + paper.name;
+          // Everything this print still needs from the guest's session is drawn and chosen: Done may clear it. (A second printer with its own
+          // settings gets a page of its own, drawn in printSheets, so on the laptop route this is called there.)
+          const photosDone = () => { if (keepPhotos) pbKeepEnd(keepPhotos); };
           if (useStation()) {
+            photosDone();
             try {
               await sendToStation(pages, paper, n);
               const stQueued = station && station.mode === 'queue';
@@ -84967,6 +85031,7 @@ function gbPicCss(p) {
           const fpBt = !!fp && !fpHelper && btThermalOn && fp === btProfileName();
           const fpWifi = (fp && !fpHelper && !fpBt) ? wifiByName(fp) : null;
           if (isBtThermalRoute() && paper.receipt && (!fp || fpBt)) {
+            photosDone();
             try {
               const rollW = (paper.w && paper.w <= 55) ? '58mm' : '80mm';
               const btOpts = { brightness: 0, quality: printPrefs.thermalQuality || 'best' };          // colour already in the page (printAdjust)
@@ -85029,6 +85094,7 @@ function gbPicCss(p) {
 
           const pname = fpHelper ? fp : printerFor(printSize);
           if (pname && isInstaxPrinter(pname) && !helperOn && !fpBt && !fpWifi) {
+            photosDone();
             const sentIx = await printViaInstax(all, paper, pname);
             if (sentIx) {
               showToast((auto === true ? 'Auto-printing on ' : 'Printing on ') + pname.slice(window._instax.VIRTUAL.length) + ' (' + label + ').');
@@ -85068,12 +85134,13 @@ function gbPicCss(p) {
               }
             }
             const useStationCopies = lanStationActive() && !activeExtraPrinters().some(x => x.mode === 'share');
-            sent = useStationCopies ? await printSheets(pages, paper, pname, { copies: n }) : await printSheets(all, paper, pname);
+            sent = useStationCopies ? await printSheets(pages, paper, pname, { copies: n, drawn: photosDone, shots: shotsToPrint }) : await printSheets(all, paper, pname, { drawn: photosDone, shots: shotsToPrint });
             if (extraJob) await extraJob;
             // The app never falls back to the OS print dialog once a laptop/station printer is chosen: a guest session must not stall behind it.
             if (!sent && (LAPTOP_PRINT || lanStationActive())) return notSent();
             if (sent) {
               printSucceeded = true;
+              if (DESKTOP && pname && !window._deskActiveCtx && !flipbookResult && !plainResult) rpNotePrinted(printedSession, printedSize, pname, n);
               showToast(lastHelperPrintQueued
                 ? ('Queued on Laptop Print Station for review (' + (pname || 'choose printer on laptop') + ' \u00b7 ' + label + ').')
                 : ((auto === true ? 'Auto-printing on ' : 'Printing on ') + allPrintersLabel + ' (' + label + ').'));
@@ -85087,6 +85154,7 @@ function gbPicCss(p) {
             return notSent();
           }
           // Android tablet app with a Wi-Fi printer picked: the app finds it and prints straight to it.
+          photosDone();
           const wf = fpWifi || wifiPrinter;
           if (wf && !wf.dialog && wifiNetAvailable()) {
             try {
@@ -85186,9 +85254,10 @@ function gbPicCss(p) {
         } catch (err) {
           console.error('Print failed:', err);
           if (typeof window.pbDiag === 'function') window.pbDiag('ERR', 'printCurrentPhoto threw: ' + ((err && err.message) || String(err)), { state: 'error' }, true);
-          showToast('Couldn’t print. Try again.', 4500);
+          showToast(err && err.pbBlank ? 'The photos didn’t load, so nothing was printed. Tap Print to try again.' : 'Couldn’t print. Try again.', err && err.pbBlank ? 7000 : 4500);
           return notSent();
         } finally {
+          if (keepPhotos) pbKeepEnd(keepPhotos);
           if (!keepPagesForQueue) releasePages();
           printing = false;
           if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'printCurrentPhoto finished (' + Math.round(performance.now() - _dgPrT0) + 'ms)', { state: 'done', ms: Math.round(performance.now() - _dgPrT0), kept: keepPagesForQueue }, true);
@@ -85472,7 +85541,11 @@ function gbPicCss(p) {
         if (typeof noPrintSession === 'function' && noPrintSession()) return;
         if (!printSettings().includes(printSize) || !sizeFitsLayout(printSize)) return;
         _pbAutoPrintPendingUntil = Date.now() + 850;
-        setTimeout(() => { _pbAutoPrintPendingUntil = 0; printCurrentPhoto(true, defaultSessionPrintCopies()); }, 500);
+        const keepPhotos = typeof pbKeepStart === 'function' ? pbKeepStart('print') : null;      // Done waits for the page of this print
+        setTimeout(async () => {
+          _pbAutoPrintPendingUntil = 0;
+          try { await printCurrentPhoto(true, defaultSessionPrintCopies()); } finally { if (keepPhotos) pbKeepEnd(keepPhotos); }
+        }, 500);
       }
       window.addEventListener('pb-print-change', () => { printCount = null; refreshPrintCount(); });
       setTimeout(refreshPrintCount, 1200);
@@ -91897,6 +91970,238 @@ function renderTabletBridgeSetup(info) {
         void bar.offsetWidth;
         bar.style.transition = 'width ' + sec + 's linear'; bar.style.width = '0%';
       }
+      // ---- A guest's photos stay until they are saved and on their way to the printer (2026-12-27) ----
+      // Client report (laptop app, a new 4R template and strips): now and then a session came out as the empty template, on paper and in the
+      // gallery, with no solo shots. The result screen appears first and the files are made a moment later (40 ms, plus whatever the laptop is
+      // still busy with); the print page is made half a second later. Done, the clicker, Next on the guest screen or the Sharing Station
+      // hand-over inside that gap cleared the photos and put the Setup template back, and the save then drew THAT template with no photos.
+      //   pbKeepStart('save' | 'print')  the guest's photos are still needed for this
+      //   pbKeepEnd(token)               they are drawn (the file or the page has its own copy now)
+      //   pbKeepHolds()                  asked by resetForNextGuest: true = not yet; it runs by itself as soon as nothing needs them
+      // It never waits longer than PB_KEEP_MAX_MS: a printer or a server that does not answer cannot lock the booth. (Low-memory devices wait up
+      // to 3.5 s for the save before they draw the print page, and an event print limit asks the server for up to 6 s.)
+      var PB_KEEP_MAX_MS = 12000;
+      var pbKeep = { save: null, print: null, later: false, note: 0, wait: [] };
+      function pbKeepLog(msg, data) { try { if (typeof window.pbDiag === 'function') window.pbDiag('KEEP', msg, data || {}, true); } catch (e) { } }
+      function pbKeepStart(what, maxMs) {
+        if (!pbKeep || state !== 'result' || window._deskActiveCtx) return null;      // the Photographer desk works on its own copies
+        var t = { what: what, at: Date.now(), timer: 0 };
+        if (pbKeep[what]) clearTimeout(pbKeep[what].timer);
+        t.timer = setTimeout(function () { pbKeepLog('gave up waiting (' + what + ')', { ms: Date.now() - t.at }); pbKeepEnd(t); }, maxMs || PB_KEEP_MAX_MS);
+        pbKeep[what] = t;
+        return t;
+      }
+      function pbKeepEnd(t) {
+        if (!t || !pbKeep || pbKeep[t.what] !== t) return;
+        clearTimeout(t.timer);
+        pbKeep[t.what] = null;
+        if (pbKeepActive()) return;
+        clearTimeout(pbKeep.note);
+        var go = pbKeep.later, wait = pbKeep.wait;
+        pbKeep.later = false; pbKeep.wait = [];
+        // A tick later: the code that just finished with the photos carries on first (it still registers the solo shots).
+        setTimeout(function () {
+          if (go && state === 'result') { pbKeepLog('Done carried out now'); resetForNextGuest(); }
+          wait.forEach(function (r) { r(); });
+        }, 0);
+      }
+      function pbKeepActive() { return !!(pbKeep && (pbKeep.save || pbKeep.print)); }
+      function pbKeepHolds() {
+        if (state !== 'result' || !pbKeepActive()) return false;
+        if (!pbKeep.later) {
+          pbKeep.later = true;
+          pbKeepLog('Done is waiting: the photos are still being saved or printed', { save: !!pbKeep.save, print: !!pbKeep.print });
+          clearTimeout(pbKeep.note);
+          pbKeep.note = setTimeout(function () { if (pbKeepActive()) try { showToast('One moment\u2026 keeping your photo.', 2500); } catch (e) { } }, 600);
+        }
+        return true;
+      }
+      // The next guest's start waits here (it is async, so it can simply wait).
+      function pbKeepWait() { return pbKeepActive() ? new Promise(function (r) { pbKeep.wait.push(r); }) : Promise.resolve(); }
+      // "Delete this session": nothing is kept.
+      function pbKeepCancel() {
+        if (!pbKeep) return;
+        ['save', 'print'].forEach(function (k) { if (pbKeep[k]) { clearTimeout(pbKeep[k].timer); pbKeep[k] = null; } });
+        clearTimeout(pbKeep.note);
+        pbKeep.later = false;
+        var w = pbKeep.wait; pbKeep.wait = [];
+        w.forEach(function (r) { r(); });
+        if (_pbNoFilterJob && !_pbNoFilterJob.made) _pbNoFilterJob.dead = true;
+      }
+
+      // ---- A guest's own print waits its turn (2026-12-28) ----
+      // One print is made at a time (`printing`). An automatic print that came while another one was still going out (a reprint from the
+      // owner's phone, the guest before on a slow printer) was skipped without a word. Now it waits, with the photos kept, and a reprint lets
+      // it go first. Returns the hold on the photos, or null when there is nothing to print any more.
+      // Some screens ask for the automatic print twice (Sharing Station hand-over): only the first one counts, also while it waits.
+      var pbPrintedShots = null, pbTurnShots = null;
+      function pbPrintAskedTwice() { return pbPrintedShots === shotCanvases || pbTurnShots === shotCanvases; }
+      var PB_TURN_MAX_MS = 25000;
+      var pbTurnWaiting = 0;
+      function pbGuestPrintNext() { return pbTurnWaiting > 0 || _pbAutoPrintPendingUntil > Date.now(); }
+      async function pbPrintTurn() {
+        var shots = shotCanvases, sess = sessionNumber || 1, t0 = Date.now(), hold = pbKeepStart('print', PB_TURN_MAX_MS + 500);
+        pbKeepLog('a print waits for the one before it', { session: sess });
+        pbTurnWaiting++; pbTurnShots = shots;
+        try { while (printing && state === 'result' && shotCanvases === shots && Date.now() - t0 < PB_TURN_MAX_MS) await wait(60); }
+        finally { pbTurnWaiting--; pbTurnShots = null; }
+        if (!printing && state === 'result' && shotCanvases === shots) return hold || {};
+        pbKeepEnd(hold);
+        if (Date.now() - t0 >= PB_TURN_MAX_MS) {
+          pbKeepLog('a print was not made: the one before it took too long', { session: sess });
+          try { showToast('Session #' + sess + ' was not printed: the printer was still busy with the print before it. Print it from Browse & Reprint.', 9000); } catch (e) { }
+        }
+        return null;
+      }
+
+      // ---- No empty photo boxes ----
+      // Looked at right before a save and before a print, on the picture itself: is there a photo in it? One small copy of everything is read
+      // once (about 0.4 MB), so it costs a few milliseconds also with 24-megapixel photos.
+      // empty = photos with nothing in them (freed, never drawn, or their memory was lost: every pixel see-through).
+      // blank = every photo box of a custom template is plain paper (or the "no photo" colour) while the photos themselves are not white.
+      // Returns null when it could not look: a print is never stopped because of that.
+      function pbProbePhotos(shots, comp, spots) {
+        var cv = null;
+        try {
+          var out = { empty: [], blank: false }, i, n = Math.min(shots.length, 20), CELL = 32;
+          cv = document.createElement('canvas'); cv.width = 320; cv.height = 320;
+          var x = cv.getContext('2d');
+          x.imageSmoothingEnabled = true;
+          for (i = 0; i < n; i++) if (pbDrawableReady(shots[i])) x.drawImage(shots[i], (i % 10) * CELL, Math.floor(i / 10) * CELL, CELL, CELL);
+          var box = null;
+          if (comp && comp.width > 0 && comp.height > 0 && spots && spots.length) {
+            var k = Math.min(256 / comp.width, 256 / comp.height);
+            box = { x: 0, y: 64, w: Math.max(1, Math.round(comp.width * k)), h: Math.max(1, Math.round(comp.height * k)) };
+            x.drawImage(comp, box.x, box.y, box.w, box.h);
+          }
+          var d = x.getImageData(0, 0, 320, 320).data, whiteShots = 0;
+          for (i = 0; i < n; i++) {
+            var x0 = (i % 10) * CELL, y0 = Math.floor(i / 10) * CELL, seen = 0, white = 0;
+            for (var py = y0 + 2; py < y0 + CELL - 2; py++) for (var px = x0 + 2; px < x0 + CELL - 2; px++) {
+              var p = (py * 320 + px) * 4;
+              if (d[p + 3] > 8) seen++;
+              if (d[p] >= 250 && d[p + 1] >= 250 && d[p + 2] >= 250) white++;
+            }
+            if (!seen) out.empty.push(i);
+            else if (white > 0.5 * seen) whiteShots++;
+          }
+          if (box && !whiteShots) {
+            out.blank = spots.every(function (sp) {
+              var g = spotPx(sp, box.w, box.h), c = Math.cos(g.a), s = Math.sin(g.a), paper = 0, all = 0;
+              for (var u = -3; u <= 3; u++) for (var v = -3; v <= 3; v++) {
+                var lx = u * g.w * 0.1, ly = v * g.h * 0.1;
+                var sx = Math.round(box.x + g.cx + lx * c - ly * s), sy = Math.round(box.y + g.cy + lx * s + ly * c);
+                if (sx < box.x || sy < box.y || sx >= box.x + box.w || sy >= box.y + box.h) continue;
+                all++;
+                var q = (sy * 320 + sx) * 4, r = d[q], gr = d[q + 1], b = d[q + 2];
+                if ((r >= 254 && gr >= 254 && b >= 254) || (Math.abs(r - 232) <= 3 && Math.abs(gr - 226) <= 3 && Math.abs(b - 216) <= 3)) paper++;
+              }
+              return all > 0 && paper >= all * 0.95;
+            });
+          }
+          return out;
+        } catch (e) { return null; }
+        finally { if (cv) pbReleaseCanvas(cv); }
+      }
+      function pbResultSpots(layoutKey) {
+        if (layoutKey !== 'myframe' || btViewBack) return null;
+        var f = activeFrame();
+        return f && Array.isArray(f.spots) && f.spots.length ? f.spots : null;
+      }
+      // A photo that lost its picture is drawn again from its unfiltered copy, with the same look.
+      function pbReviveShots(shots, idxs) {
+        idxs.forEach(function (i) {
+          try {
+            var c = shots[i], raw = c && c._raw;
+            if (!raw || raw === c || !pbDrawableReady(raw) || typeof c.getContext !== 'function') return;
+            var p = pbProbePhotos([raw]);
+            if (!p || p.empty.length) return;
+            c.width = raw.width; c.height = raw.height;
+            c.getContext('2d').drawImage(raw, 0, 0);
+            applyFilterToCanvas(c);
+            pbClearShotTileCache(c);
+            c._thumb = null;
+          } catch (e) { }
+        });
+      }
+      // '' = the photos are in the picture. 'some' / 'all' = photos still missing after everything was drawn again once.
+      function pbEnsurePhotos(layoutKey, canvas, redraw, where) {
+        if (plainResult || flipbookResult) return '';
+        var shots = shotCanvases;
+        if (!Array.isArray(shots) || !shots.some(Boolean)) { pbKeepLog('no photos to draw (' + where + ')', { layout: layoutKey }); return 'all'; }
+        var p = pbProbePhotos(shots, canvas, pbResultSpots(layoutKey));
+        if (!p || (!p.empty.length && !p.blank)) return '';
+        pbKeepLog('empty photo box found (' + where + '), drawing it again', { layout: layoutKey, frame: activeFrameId || '', empty: p.empty.join(','), blank: p.blank });
+        if (p.empty.length) pbReviveShots(shots, p.empty);
+        try { pbTrimFrameMemory(true); } catch (e) { }        // the template's cut-out windows are made again too
+        try { redraw(); } catch (e) { }
+        p = pbProbePhotos(shots, canvas, pbResultSpots(layoutKey));
+        if (!p) return '';
+        var left = (p.blank || p.empty.length >= shots.length) ? 'all' : (p.empty.length ? 'some' : '');
+        pbKeepLog(left ? 'still empty (' + where + '): stopped' : 'drawn again, photos are back (' + where + ')', { layout: layoutKey, left: left });
+        return left;
+      }
+      // Set while the page of a real print is made (not the small previews in Setup, which have no photos on purpose).
+      var _pbRealPrint = false;
+      function pbRealPrintRun(fn) {
+        var was = _pbRealPrint;
+        _pbRealPrint = true;
+        try { return fn(); } finally { _pbRealPrint = was; }
+      }
+      function pbBlankPrintError() { var e = new Error('The photos did not load, so nothing was printed.'); e.pbBlank = true; return e; }
+
+      // ---- The copy without filters is always finished ----
+      // It is drawn last, after the guest's own file is saved, and was skipped when the guest had already tapped Done. Now, when the photos are
+      // about to be cleared (pbNoFilterFlush, from resetForNextGuest), it is drawn right then; saving it goes on in the background.
+      var _pbNoFilterJob = null;
+      function pbNoFilterStart(layoutKey, sessNum, shots, gen) {
+        if ((typeof filterKey === 'undefined' || filterKey === 'none') && !softSkin) return null;
+        if (!Array.isArray(shots) || !shots.length || !shots.some(function (c) { return c && c._raw; })) return null;
+        var safeKey = String(layoutKey || 'photo').replace(/[^A-Za-z0-9_-]+/g, '_');
+        _pbNoFilterJob = {
+          layoutKey: layoutKey, shots: shots, gen: gen, made: false, dead: false, flat: null,
+          name: filePrefix() + (sessNum || 1) + '_' + safeKey + '_nofilter' + deviceTag() + '.jpg',
+          dest: { folderKey: rawFolderKey(), subfolder: driveSubfolder(), photoman: false }
+        };
+        return _pbNoFilterJob;
+      }
+      function pbNoFilterMake(job) {
+        if (!job || job.made || job.dead) return;
+        var shots = job.shots;
+        if (job.gen !== qrGeneration || shots !== shotCanvases || state !== 'result' || !shots.every(function (c) { return c && c.width > 0 && c.height > 0; })) { job.dead = true; return; }
+        job.made = true;
+        var plain = shots.map(function (c) {
+          var p = (c._raw && c._raw.width > 0) ? c._raw : c;
+          if (p !== c) { p._isShot = c._isShot; p._cq = c._cq; }
+          return p;
+        });
+        var out = document.createElement('canvas'), flat = null;
+        out._hiRes = true;
+        try {
+          composeCanvas(job.layoutKey, out, plain);
+          stampTrialMark(out);
+          flat = document.createElement('canvas');
+          flat.width = out.width; flat.height = out.height;
+          var fctx = flat.getContext('2d', { alpha: false });
+          fctx.fillStyle = '#ffffff'; fctx.fillRect(0, 0, flat.width, flat.height);
+          fctx.imageSmoothingEnabled = true; fctx.imageSmoothingQuality = 'high';
+          fctx.drawImage(out, 0, 0);
+          job.flat = flat; flat = null;
+        } catch (err) {
+          console.warn('No-filter strip not made:', err);
+          if (flat) pbReleaseCanvas(flat);
+        } finally {
+          pbReleaseCanvas(out);
+          plain.forEach(function (p, i) {
+            if (p === shots[i]) return;
+            pbClearShotTileCache(p);
+            delete p._shotIndex; delete p._crop; delete p._cq;
+          });
+        }
+      }
+      function pbNoFilterFlush() {
+        if (_pbNoFilterJob && state === 'result') { try { pbNoFilterMake(_pbNoFilterJob); } catch (e) { console.warn('No-filter strip not made:', e); } }
+      }
       function scheduleResultReset() {
         clearTimeout(resultTimer);
         runResultTimerBar(resultReviewSec || 0);
@@ -91979,9 +92284,7 @@ function renderTabletBridgeSetup(info) {
         btViewBack = false; try { btFlipBtn.hidden = true; } catch (e) { }
         if (tplEdit) { tplEdit = null; try { btRenderTplEditor(); } catch (e) { } }
         if (setupLayout === 'myframe' && typeof setupActiveFrameId !== 'undefined' && setupActiveFrameId) activeFrameId = setupActiveFrameId;
-        if (setupLayout === 'framesheet' && typeof setupActiveSheetPresetId !== 'undefined' && setupActiveSheetPresetId && typeof loadSheetPreset === 'function') {
-          loadSheetPreset(setupActiveSheetPresetId, true);
-        }
+        if (typeof setupSheetBack === 'function') setupSheetBack();      // a guest picked another collage: the operator's own sheet comes back
         if (currentLayout !== setupLayout || hadGuestTier) setLayout(setupLayout);
         if (typeof pbReleaseDecorBase === 'function') pbReleaseDecorBase(previewCanvas);
         pbReleaseFlipbookResult();
@@ -96221,6 +96524,8 @@ function renderTabletBridgeSetup(info) {
       }
       var _resetForNextGuest = resetForNextGuest;
       resetForNextGuest = function () {
+        if (pbKeepHolds()) return;      // the photos are still being saved or printed: this runs by itself in a moment (ui/result-keep.js)
+        pbNoFilterFlush();
         var back = deskReturn, wasResult = state === 'result';
         flipbookResult = null; plainResult = null; deskReturn = false; deskResultActive = false;
         _resetForNextGuest();
@@ -108847,8 +109152,148 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
           defaultPrinter: defaultPrinter,
           defaultCopies: defaultCopies,
           singleStrip: !!(printPrefs && printPrefs.singleStrip),
-          thermalQuality: (printPrefs && printPrefs.thermalQuality) || 'best'
+          thermalQuality: (printPrefs && printPrefs.thermalQuality) || 'best',
+          photos: DESKTOP ? rpInfoRecent(120) : null,                                   // the phone's Reprints page: each photo's own paper and printer
+          auto: DESKTOP ? { strip: rpGuess(true), whole: rpGuess(false) } : null        // and what an older photo gets, by its shape
         };
+      }
+      // ---- Reprint on the printer the photo was made for (laptop app, 2026-12-27) ----
+      // Client report (two HiTi: a whole-4R one and a "Secondary" set to 6x4-Split): reprints from the phone all went to one printer, so a 4R
+      // came out cut in half. The phone sent only the photo and the copies, and the booth used the printer of the template that was open on the
+      // booth at that moment. Now each session's paper and printer are remembered with its file name, and a reprint uses those. A photo with
+      // nothing remembered (made before this version, or on another laptop) is judged by its shape: a narrow strip goes to the strips printer,
+      // anything else to the whole-page printer. A 4x6 sheet of two strips looks like a 4R, so for an old one the operator may have to choose.
+      // k = 1: two strips on one sheet, which a printer that can cuts in two. Also kept, only to be read on the phone: the template's name (t), the filter (f, '' = none), and how many copies the session printed and
+      // when (c, at).
+      var RP_INFO_KEY = 'pb_reprint_info', RP_INFO_MAX = 600, RP_INFO_EVENTS = 4;
+      var rpSessions = [];       // the last sessions' files: { n: session number, file, ev: event }. Several: on a slow printer the next guest is saved before this print is out
+      function rpSessionFile(n, file) { rpSessions = rpSessions.filter(function (x) { return x.n !== n; }).slice(-19); rpSessions.push({ n: n, file: file, ev: rpInfoEvent() }); }
+      function rpInfoAll() {
+        try { var o = JSON.parse(localStorage.getItem(RP_INFO_KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+      }
+      function rpInfoEvent() { try { return rawFolderKey() || 'default'; } catch (e) { return 'default'; } }
+      function rpInfoPut(file, size, printer, more) {
+        if (!DESKTOP || !file || !size) return;
+        try {
+          var all = rpInfoAll(), ev = rpInfoEvent(), m = all[ev] || {}, was = m[file];
+          var rec = Object.assign({}, was || {}, { s: size, p: printer || '' }, more || {});
+          if (was && JSON.stringify(was) === JSON.stringify(rec)) return;
+          delete all[ev]; delete m[file];      // put back last: the oldest are the first to go
+          m[file] = rec;
+          var ks = Object.keys(m); if (ks.length > RP_INFO_MAX) ks.slice(0, ks.length - RP_INFO_MAX).forEach(function (k) { delete m[k]; });
+          all[ev] = m;
+          var es = Object.keys(all); if (es.length > RP_INFO_EVENTS) es.slice(0, es.length - RP_INFO_EVENTS).forEach(function (k) { delete all[k]; });
+          localStorage.setItem(RP_INFO_KEY, JSON.stringify(all));
+          reprintSyncExternalConfig(false);      // the phone page shows it
+        } catch (e) { }
+      }
+      function rpInfoGet(file) { var m = rpInfoAll()[rpInfoEvent()]; return (m && file && m[file]) || null; }
+      function rpInfoRecent(n) {
+        var m = rpInfoAll()[rpInfoEvent()] || {}, out = {};
+        Object.keys(m).slice(-n).forEach(function (k) { out[k] = m[k]; });
+        return out;
+      }
+      // The paper and printer a session print goes to right now. Asked at the start of a save, before the guest can tap Done.
+      function rpLiveTarget() {
+        try {
+          if (!DESKTOP || !printSize) return null;
+          return { s: printSize, p: forcedPrinterName() || printerFor(printSize) || '', k: isDoubleStripDesign() ? 1 : 0, kc: currentLayout !== 'framesheet' && keychainMode(printSize) ? keychainFrames().length : 0 };
+        } catch (e) { return null; }
+      }
+      function rpLiveLook(layoutKey) {
+        var o = {};
+        try {
+          var f = layoutKey === 'myframe' ? activeFrame() : null;
+          o.t = String((f && f.name) || (layoutDef(layoutKey) || {}).name || '').slice(0, 40);
+        } catch (e) { }
+        try {
+          var look = (filterKey && filterKey !== 'none') ? String(filterLabel(filterKey) || '') : '';
+          o.f = (look + (softSkin ? (look ? ' + soft skin' : 'Soft skin') : '')).slice(0, 40);
+        } catch (e) { }
+        return o;
+      }
+      function rpNotePrinted(sess, size, printer, copies) {
+        var s = rpSessions.filter(function (x) { return x.n === sess; })[0];
+        if (!s || s.ev !== rpInfoEvent()) return;
+        var was = rpInfoGet(s.file) || {};
+        rpInfoPut(s.file, size, printer, { c: (Number(was.c) || 0) + (Number(copies) || 1), at: Date.now() });
+      }
+      // The phone asks how the printers are doing: { p: name, w: prints waiting (-1 = not known), e: what is wrong }.
+      async function rpPhonePrinters(also) {
+        var have = (helper && helper.ok && Array.isArray(helper.printers)) ? helper.printers : null, names = [];
+        [String(also || '')].concat(Object.keys(printerMap || {}).map(function (k) { return printerMap[k]; }), lapQueueNames()).forEach(function (n) {
+          if (n && names.indexOf(n) < 0 && names.length < 6) names.push(n);
+        });
+        if (!have) return { ok: true, printers: names.map(function (n) { return { p: n, w: -1, e: '' }; }) };
+        try { await lapQueueRefresh(names.filter(function (n) { return have.indexOf(n) >= 0; }), 4000); } catch (e) { }
+        return {
+          ok: true, printers: names.map(function (n) {
+            if (have.indexOf(n) < 0) return { p: n, w: -1, e: 'Not found on the laptop' };
+            var q = lapQ[n], fresh = q && Date.now() - q.at < 30000;
+            return { p: n, w: fresh ? q.waiting : -1, e: fresh ? String(q.error || (q.state === 'offline' ? 'Offline' : '')) : '' };
+          })
+        };
+      }
+      function rpIsStripShape(w, h) { return !!(w > 0 && h > 0 && Math.min(w, h) / Math.max(w, h) < 0.45); }
+      // The whole-page or the strips printer for a paper size, whatever template is open on the booth.
+      function rpPrinterFor(size, strip) {
+        if (!size) return '';
+        return (strip && printerMap['strip:' + size]) || wholePrinterFor(size) || '';
+      }
+      function rpGuess(strip, receipt) {
+        var sizes = printSettings() || [], has = function (k) { return sizes.indexOf(k) >= 0; }, size = '';
+        if (receipt) size = sizes.filter(function (k) { return isReceiptPaper(k); })[0] || '';
+        if (!size && strip) size = (has('4x6') && printerMap['strip:4x6']) ? '4x6' : (has('2x6') && printerMap['2x6']) ? '2x6' : '';
+        if (!size) size = has('4x6') ? '4x6' : (sizes.filter(function (k) { var p = paperFor(k); return p && !p.receipt && (strip || p.w / p.h >= 0.45); })[0] || sizes[0] || '');
+        return size ? { s: size, p: rpPrinterFor(size, strip) } : null;
+      }
+      // { size, printer: 'helper:<name>' or '' } for one saved photo, or null when this device does not print through the laptop's own printers.
+      function rpResolve(name, w, h, current) {
+        if (!DESKTOP || lanStationActive()) return null;
+        var info = current ? rpInfoGet(name) : null, sizes = printSettings() || [];
+        var t = (info && sizes.indexOf(info.s) >= 0) ? info : ((w > 0 && h > 0) ? rpGuess(rpIsStripShape(w, h), /_receipt/i.test(String(name || ''))) : null);
+        if (!t) return null;
+        var p = t.p || '';
+        if (p && helper && helper.ok && Array.isArray(helper.printers) && helper.printers.indexOf(p) < 0) p = '';      // no longer on this laptop
+        return { size: t.s, printer: p ? 'helper:' + p : '', cut: !!t.k, key: t.kc ? { n: t.kc, w: t.kw, h: t.kh } : null };
+      }
+      // Fills in what a print-now job left open (the phone's "Automatic"). A size or printer the operator chose is kept.
+      function rpFillOpts(opts, name, w, h, current) {
+        var o = Object.assign({}, opts || {});
+        var r = rpResolve(name, w, h, current);
+        if (r && r.cut && (!o.size || o.size === r.size)) o.cut = true;      // two strips on one sheet: cut again when the printer can
+        if (r && r.key && (!o.size || o.size === r.size)) o.key = r.key;      // printed as keychains: at that size again
+        if (o.size && o.printer) return o;
+        if (!r) return opts || null;
+        if (!o.size) o.size = r.size;
+        if (!o.printer) {
+          if (o.size === r.size && r.printer) o.printer = r.printer;
+          else { var p = rpPrinterFor(o.size, rpIsStripShape(w, h)); if (p) o.printer = 'helper:' + p; }
+        }
+        return o;
+      }
+      // The Reprint window on the laptop starts on the same choice (until the operator picks another paper or printer).
+      function rpAutoPick() {
+        if (!RG.cfg || RG.busy || RG.userPickedPrinter || RG.userPickedSize) return;
+        var item = RG.view[RG.cur], im = rgEl('rpImg'); if (!item) return;
+        var r = rpResolve(item.name, im.naturalWidth, im.naturalHeight, rgIsCurrentEvent(item)); if (!r) return;
+        if ((RG.cfg.sizes || []).some(function (s) { return s.key === r.size; })) rgEl('rpSize').value = r.size;
+        if (r.printer && (RG.cfg.printers || []).some(function (p) { return p.id === r.printer; })) rgEl('rpPrinter').value = r.printer;
+      }
+
+      // ---- The guest's QR on the owner's phone (Reprint from your phone) ----
+      // Answers the phone page: the same link the session's result screen showed. "Only their own" stays private: no link, no gallery.
+      async function rpPhoneQrAnswer(name) {
+        if (!rpPhoneOn() || !rpPhoneSlug) return { ok: false, error: 'Reprint from phone is turned off on the booth.' };
+        var url = null;
+        try { url = await rgGuestQrUrl({ kind: 'desktop', slug: rpPhoneSlug, name: name, current: true }); } catch (e) { url = null; }
+        if (!url) {
+          return { ok: false, error: !DESKTOP_ONLINE && !lanBaseNow() ? 'The laptop is not on a Wi-Fi yet, so there is no QR. Turn on the booth Wi-Fi first.'
+            : gvPrivate() ? 'This session\u2019s private link isn\u2019t saved on this laptop.' : 'No link for this photo yet. It may still be uploading. Try again in a moment.' };
+        }
+        var w = null;
+        try { w = (!DESKTOP_ONLINE && LOCALSHARE) ? JSON.parse(localStorage.getItem(WIFI_KEY) || 'null') : null; } catch (e) { w = null; }
+        return { ok: true, url: url, session: gvFileNum(name), wifi: w && w.ssid ? String(w.ssid) : '' };
       }
       var pnCfgSyncTimer = null;
       function reprintSyncExternalConfig(refresh) {
@@ -108900,7 +109345,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         if (route === 'dialog' && opts.fromExternalTab && !(window.__PBPrint && typeof window.__PBPrint.print === 'function')) {
           return { ok: true, useBrowserPrint: true, paper: { w: paper.w, h: paper.h, name: paper.name }, msg: 'Opening print dialog…' };
         }
-        for (var w = 0; printing && w < 100; w++) await new Promise(function (r) { setTimeout(r, 300); });
+        for (var w = 0; (printing || pbGuestPrintNext()) && w < 100; w++) await new Promise(function (r) { setTimeout(r, 300); });      // a guest's own print goes first
         if (printing) return { ok: false, error: 'The booth is busy printing. Try again.' };
         var wantCopies = opts.copies != null ? opts.copies : (printPrefs && printPrefs.copies) || 1;
         var n = Math.max(1, Math.min(MAX_COPIES, Math.floor(Number(wantCopies) || 1)));
@@ -108909,7 +109354,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
           if (left < 1) { limitReached(); return { ok: false, error: 'No prints left for this event.' }; }
           n = Math.min(left, n);
         }
-        var oldSize = printSize;
+        var oldSize = null, sizeBorrowed = false;
         printing = true; refreshPrintUI();
         try {
           if (hasBoothPrint) {
@@ -108917,6 +109362,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
             if (!res.ok) { limitReached(); return { ok: false, error: 'No prints left for this event.' }; }
             pnSheetsOut = n;
           }
+          oldSize = printSize; sizeBorrowed = true;
           printSize = sizeKey;
           var singleOpt = (typeof opts.singleStrip === 'boolean') ? opts.singleStrip : !!(printPrefs && printPrefs.singleStrip);
           var buildOpt = { singleStrip: singleOpt };
@@ -108927,21 +109373,28 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
           }
           var helperName = isHelperRoute ? route.slice(7) : '';
           var pages;
+          // Printed as keychains in its session: the same number again, at the same real size.
+          var asKeys = opts.key && !paper.receipt && paper.w / paper.h >= 0.45 && cv.width / cv.height < 0.45 ? { n: cleanKeychainCount(opts.key.n), size: cleanKeySize(opts.key) || { w: 25, h: 75 } } : null;
+          if (asKeys && !keychainFit(sizeKey, asKeys.n, asKeys.size)) asKeys = null;
+          var makePages = function () { return asKeys ? keychainPages(sizeKey, asKeys.n, asKeys.size, function () { return cv; }) : [buildPlainPrint(sizeKey, cv, buildOpt)]; };
           var prevPmSharp = typeof window !== 'undefined' ? window._deskReprintSharpen : false;
           if (opts.photoman && typeof window !== 'undefined') window._deskReprintSharpen = true;
           try {
             if (isHelperRoute && helperName) {
               pages = pbPagesForHelper(function () {
                 return withPrinterContext(helperName, sizeKey, function () {
-                  return printAdjustAll([buildPlainPrint(sizeKey, cv, buildOpt)]);
+                  return printAdjustAll(makePages());
                 });
               });
             } else {
-              pages = printAdjustAll([buildPlainPrint(sizeKey, cv, buildOpt)]);
+              pages = printAdjustAll(makePages());
             }
           } finally {
             if (typeof window !== 'undefined') window._deskReprintSharpen = prevPmSharp;
           }
+          // The page is made. Sending it can take seconds, and a guest may start or finish a session meanwhile: the booth's own paper size is
+          // put back now (it used to come back only after the print, over the size of the template that was open by then).
+          if (isHelperRoute) { printSize = oldSize; sizeBorrowed = false; }
           if (paper.receipt) paper = Object.assign({}, paper, { h: Math.round(pages[0].height / RECEIPT_DPI * 254) / 10 });
           var label = (n > 1 ? n + ' copies, ' : '') + paper.name;
           var all = []; for (var c = 0; c < n; c++) all.push.apply(all, pages);
@@ -109010,12 +109463,15 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
 
           // 4. Print Helper / Desktop built-in helper / Laptop Print Station (coloured photo printers & USB/spooler thermal printers)
           if (isLanQueueRoute || (isHelperRoute && helperName)) {
+            var targetHelperName = isLanQueueRoute ? '' : helperName;
             var isStripImg = cv && cv.width && cv.height && (cv.width / cv.height < 0.45);
-            var twoUpFlag = !singleOpt && isStripImg && !paper.receipt && paper.w / paper.h >= 0.5;
-            var hOpt = { sizeKey: sizeKey, twoUp: twoUpFlag };
+            var cutSheet = opts.cut === true && !isStripImg && sizeKey === '4x6' && printerCutsStripSheet(targetHelperName, null);      // two strips saved as one sheet
+            var twoUpFlag = cutSheet || (!asKeys && !singleOpt && isStripImg && !paper.receipt && paper.w / paper.h >= 0.5);
+            var hOpt = { sizeKey: sizeKey, twoUp: twoUpFlag, reprint: true };
+            // The same mark as on the session's page, so the driver gets the same cut paper.
+            if (cutSheet) all.forEach(function (c) { if (c) c._pbAutoTwoUp4x6 = true; });
             if (paper.receipt && opts.thermalQuality) hOpt.quality = opts.thermalQuality;
             if (lanStationActive()) hOpt.copies = n;
-            var targetHelperName = isLanQueueRoute ? '' : helperName;
             var sent = await printChunks(lanStationActive() ? pages : all, paper, targetHelperName, hOpt);
             if (sent) {
               var hMsg = lastHelperPrintQueued
@@ -109102,7 +109558,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
           console.error('Print now failed:', e);
           return { ok: false, error: 'Couldn’t print: ' + ((e && e.message) || 'try again') + '.' };
         } finally {
-          printSize = oldSize;
+          if (sizeBorrowed) printSize = oldSize;
           printing = false; refreshPrintUI();
           if (printLimits().ev) setTimeout(refreshPrintCount, 1500);
         }
@@ -109114,7 +109570,11 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
           var jobs = await api.printNowTake();
           for (var i = 0; i < jobs.length; i++) {
             var j = jobs[i], r;
-            try { r = await printSavedNow(await quickDecode(new Blob([j.bytes])), j.opts || null); } catch (e) { r = { ok: false, error: 'Couldn’t open that photo.' }; }
+            try {
+              var jcv = await quickDecode(new Blob([j.bytes]));
+              // Nothing chosen on the phone ("Automatic"): the paper and printer this photo was made for, not those of the open template.
+              r = await printSavedNow(jcv, rpFillOpts(j.opts, j.file, jcv && jcv.width, jcv && jcv.height, !j.slug || j.slug === rpPhoneSlug));
+            } catch (e) { r = { ok: false, error: 'Couldn’t open that photo.' }; }
             if (!r.ok) showToast(r.error, 5000);
             try { await api.printNowDone(j.id, !!r.ok, r.ok ? (r.msg || 'Printing ✓') : (r.error || 'Could not print.')); } catch (e) { }
           }
@@ -109156,7 +109616,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
       window.addEventListener('pb-print-change', function () { reprintSyncExternalConfig(false); });
 
       // ---- In-booth All Photos Gallery & Prefilled Reprint Pop-up ----
-      var RG = { list: [], view: [], cat: 'prints', folders: [], folder: '', cur: -1, cfg: null, copies: 1, qual: 'best', busy: false, userPickedPrinter: false, urls: [], io: null, seq: 0, previewUrl: '', pick: null, all: [], guest: false, delBusy: false, delList: [], delMore: [] };
+      var RG = { list: [], view: [], cat: 'prints', folders: [], folder: '', cur: -1, cfg: null, copies: 1, qual: 'best', busy: false, userPickedPrinter: false, userPickedSize: false, urls: [], io: null, seq: 0, previewUrl: '', pick: null, all: [], guest: false, delBusy: false, delList: [], delMore: [] };
       var rgOverlay = document.getElementById('rgOverlay'), rpModal = document.getElementById('rpModal');
       function rgEl(id) { return document.getElementById(id); }
       function rgIsSolo(name) { return /_solo_\d+/i.test(String(name || '')); }
@@ -109594,11 +110054,12 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         else if (cfg.defaultPrinter && plist.some(function (p) { return p.id === cfg.defaultPrinter; })) prSel.value = cfg.defaultPrinter;
         else if (plist.length) prSel.value = plist[0].id;
         if (!keepSelection) {
-          RG.userPickedPrinter = false;
+          RG.userPickedPrinter = false; RG.userPickedSize = false;
           RG.copies = cfg.defaultCopies || 1;
           RG.qual = cfg.thermalQuality || 'best';
           rgEl('rpSingle').checked = !!cfg.singleStrip;
         }
+        rpAutoPick();
         rpUpdateUI();
       }
       async function rpShowItem(idx) {
@@ -109609,7 +110070,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         rgEl('rpPrev').disabled = idx <= 0;
         rgEl('rpNext').disabled = idx >= RG.view.length - 1;
         var im = rgEl('rpImg');
-        im.onload = function () { rpUpdateUI(); };
+        im.onload = function () { rpAutoPick(); rpUpdateUI(); };
         if (RG.previewUrl) { try { URL.revokeObjectURL(RG.previewUrl); } catch (e) { } RG.previewUrl = ''; }
         if (item.kind === 'desktop') {
           im.removeAttribute('src');
@@ -109659,6 +110120,9 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
             thermalQuality: RG.qual
           };
           if (!rgEl('rpSingleRow').hidden) opts.singleStrip = !!rgEl('rpSingle').checked;
+          var kept = rgIsCurrentEvent(item) ? rpInfoGet(item.name) : null;
+          if (kept && kept.k && kept.s === sizeKey) opts.cut = true;      // two strips on one sheet: cut again, as in the session
+          if (kept && kept.kc && kept.s === sizeKey) opts.key = { n: kept.kc, w: kept.kw, h: kept.kh };      // keychains: at their real size again
           var r = await printSavedNow(cv, opts);
           RG.busy = false;
           rpUpdateUI();
@@ -109677,7 +110141,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         return GV_CODE_RE.test(c) ? c : '';
       }
       function rgIsCurrentEvent(item) {
-        if (item.kind !== 'desktop') return true;
+        if (item.kind !== 'desktop' || item.current) return true;
         var f = (RG.folders || []).find(function (x) { return x.slug === item.slug; });
         return !!(f && f.current);
       }
@@ -109780,8 +110244,10 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
       rgEl('rpMinus').addEventListener('click', function () { RG.copies = Math.max(1, RG.copies - 1); rpUpdateUI(); });
       rgEl('rpPlus').addEventListener('click', function () { RG.copies = Math.min(MAX_COPIES, RG.copies + 1); rpUpdateUI(); });
       rgEl('rpSize').addEventListener('change', function () {
+        RG.userPickedSize = true;
         if (!RG.userPickedPrinter && RG.cfg && RG.cfg.sizePrinters && RG.cfg.sizePrinters[this.value]) {
-          rgEl('rpPrinter').value = RG.cfg.sizePrinters[this.value];
+          var own = (DESKTOP && !lanStationActive() && !(paperFor(this.value) || {}).receipt) ? rpPrinterFor(this.value, rpIsStripPreview()) : '';
+          rgEl('rpPrinter').value = (own && RG.cfg.printers.some(function (p) { return p.id === 'helper:' + own; })) ? 'helper:' + own : RG.cfg.sizePrinters[this.value];
         }
         rpUpdateUI();
       });
@@ -123484,7 +123950,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         } else if (/^sheet:/.test(nextMain)) {
           if (typeof loadSheetPreset === 'function') loadSheetPreset(nextMain.slice(6), true);
           setupLayout = 'framesheet';
-          setupActiveSheetPresetId = nextMain.slice(6);
+          setupActiveSheetPresetId = nextMain.slice(6); setupSheetKeep = null;      // Setup's own choice, not a guest's
           if (guestLayoutSet.indexOf(nextMain) < 0) guestLayoutSet.push(nextMain);
           setLayout('framesheet');
         } else {
@@ -123836,7 +124302,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         var keepSheetJson = null, keepSheetSize = null;
         if (/^frame:/.test(key)) { activeFrameId = key.slice(6); lk = 'myframe'; }
         else if (/^sheet:/.test(key)) {
-          var pr = typeof presetById === 'function' ? presetById(key.slice(6)) : null;
+          var pr = typeof presetById === 'function' ? presetNow(presetById(key.slice(6))) : null;
           if (pr) {
             keepSheetJson = JSON.stringify(sheet);
             keepSheetSize = sheetSize;
@@ -123845,6 +124311,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
             sheet.bleed = !!pr.bleed;
             sheet.keychain = !!pr.keychain;
             sheet.pattern = pr.pattern || 'tall-one-two-strips';
+            sheetOptsTo(sheet, pr);
             sheet.items = (pr.items || []).map(function (it) { return Object.assign({}, it); });
             sheet.overlays = typeof cloneFrameOverlays === 'function' ? cloneFrameOverlays(pr.overlays, pr.overlay) : [];
             lk = 'framesheet';
@@ -124691,6 +125158,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         try {
           clearTimeout(resultTimer);
           welcomeOverlay.classList.remove('on');
+          if (pbKeepActive()) await pbKeepWait();      // the last guest's photos are still being saved or printed
           resetForNextGuest(true, { fromBeginFlow: true });   // always clean state before picking/session (keep camera awake while starting)
           // Guest payment (QR or voucher) before anything else; a paid session waits here if the tablet restarted.
           if (!(await payGate())) return;
@@ -126596,6 +127064,10 @@ function gcashMissing() {
                 var w = gcashPinWaitMs();
                 out = r === true ? { ok: true } : { ok: false, error: w > 0 ? 'Too many tries. Wait ' + Math.ceil(w / 1000) + ' s.' : 'Wrong PIN. Try again.' };
               }
+            } else if (p.do === 'qr') {
+              out = await rpPhoneQrAnswer(String(p.name || ''));
+            } else if (p.do === 'printers') {
+              out = await rpPhonePrinters(p.printer);
             } else if (p.do === 'confirm') {
               var g = payPhoneWaiting();
               if (!g || g.id !== String(p.id || '')) out = { ok: false, error: 'That payment is no longer waiting (the guest may have cancelled).' };
@@ -137365,6 +137837,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           themeId: themeId,
           layout: setupLayout,
           keychainCount: typeof cleanKeychainCount === 'function' ? cleanKeychainCount(keychainCount) : 2,
+          keychainSize: (typeof keySizeMm === 'object' && keySizeMm) || undefined,
           guestPick: guestPickOn, guestLayouts: guestLayoutSet.slice(), guestNone: nothingTicked() || undefined,   // only saved when true, so older profiles don't show as changed
           guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, framesOnly: !!guestFramesOnly, choiceDir: guestChoiceDir !== 'auto' ? guestChoiceDir : undefined, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
@@ -138305,6 +138778,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           btApplyCfg(s.btCfg);
           if (LAYOUT_DEFS[s.layout]) setupLayout = (s.layout === 'trio' ? 'strip' : s.layout);   // Trio was removed
           if (s.keychainCount !== undefined && typeof cleanKeychainCount === 'function') keychainCount = cleanKeychainCount(s.keychainCount);
+          if (typeof cleanKeySize === 'function') { keySizeMm = cleanKeySize(s.keychainSize); document.querySelectorAll('[data-key-size]').forEach(renderKeySize); }
           if (boothType !== 'photo') setupLayout = boothType; else if (setupLayout === 'card' || setupLayout === 'cert') setupLayout = 'strip';
           guestPickOn = !!s.guestPick; guestPickToggle.checked = guestPickOn;
           guestLayoutSet = Array.isArray(s.guestLayouts) ? s.guestLayouts.filter(function (k) { return LAYOUT_DEFS[k] || /^sheet:/.test(k); }) : [];
@@ -143279,13 +143753,9 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         return null;
       }
       function presetShotCount(p) {
+        p = presetNow(p);
         if (!p || !p.items || !p.items.length) return 1;
-        var n = 1;
-        p.items.forEach(function (it) {
-          var f = sheetPieceById(it.f);
-          if (f) n = Math.max(n, pieceShotCount(f));
-        });
-        return n;
+        return sheetShotCountOf(p, p.paper);
       }
       function ensureDefaultSheetPreset() {
         if (!Array.isArray(sheetPresets) || !sheetPresets.length) {
@@ -143298,9 +143768,10 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
             bleed: !!sheet.bleed,
             keychain: !!sheet.keychain,
             pattern: sheet.pattern || 'tall-one-two-strips',
-            items: (sheet.items || []).map(function (it) { return { f: it.f, cx: it.cx, cy: it.cy, s: it.s, r: it.r || 0 }; }),
+            items: (sheet.items || []).map(function (it) { return sheetItemCopy(it); }),
             overlays: cloneFrameOverlays(sheet.overlays)
           }];
+          sheetOptsTo(sheetPresets[0], sheet);
           activeSheetPresetId = defId;
           setupActiveSheetPresetId = defId;
         } else if (!activeSheetPresetId || !presetById(activeSheetPresetId)) {
@@ -143308,9 +143779,29 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           setupActiveSheetPresetId = activeSheetPresetId;
         }
       }
+      // The sheet as arranged in Setup, kept while a guest uses another preset (2026-12-28). The booth used to load the stored preset again after
+      // every guest, so an arrangement that was changed but not sent to its preset with Update was lost from the second guest on.
+      var setupSheetKeep = null;
+      function setupSheetBack() {
+        var k = setupSheetKeep; setupSheetKeep = null;
+        if (!k) return;
+        try { sheet = JSON.parse(k.sheet); } catch (e) { return; }
+        sheetSize = k.size; activeSheetPresetId = k.id; selFrameOv = -1;
+        buildSheetPatterns(); buildFramePick(); buildSheetPresetUI();
+        framesChanged({ layout: 'framesheet', selectOnly: true });
+      }
+      // A preset as guests get it: the one that is open in Setup is the sheet on the screen, also before Update is pressed.
+      function presetNow(p) {
+        if (!p || p.id !== activeSheetPresetId || !sheet || !liveSheetItems().length) return p;
+        return sheetOptsTo({ id: p.id, name: p.name, paper: sheetSize, orient: sheet.orient, bleed: sheet.bleed, keychain: sheet.keychain, pattern: sheet.pattern, items: sheet.items, overlays: sheet.overlays }, sheet);
+      }
       function loadSheetPreset(id, skipSave) {
         var p = presetById(id);
         if (!p) return;
+        if (skipSave) {
+          if (id === activeSheetPresetId && liveSheetItems().length) return;      // already open, with its latest changes
+          if (!setupSheetKeep) setupSheetKeep = { sheet: JSON.stringify(sheet), size: sheetSize, id: activeSheetPresetId };
+        } else setupSheetKeep = null;
         activeSheetPresetId = p.id;
         if (!skipSave) setupActiveSheetPresetId = p.id;
         if (p.paper && SHEET_SIZES.indexOf(p.paper) >= 0) sheetSize = p.paper;
@@ -143318,7 +143809,8 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         sheet.bleed = !!p.bleed;
         sheet.keychain = !!p.keychain;
         sheet.pattern = p.pattern || 'tall-one-two-strips';
-        sheet.items = (p.items || []).map(function (it) { return { f: it.f, cx: it.cx, cy: it.cy, s: it.s, r: it.r || 0 }; });
+        sheetOptsTo(sheet, p);
+        sheet.items = (p.items || []).map(function (it) { return sheetItemCopy(it); });
         sheet.overlays = cloneFrameOverlays(p.overlays, p.overlay);
         selFrameOv = -1;
         var selEl = document.getElementById('sheetSizeSelect');
@@ -143345,9 +143837,10 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           bleed: !!sheet.bleed,
           keychain: !!sheet.keychain,
           pattern: sheet.pattern,
-          items: (sheet.items || []).map(function (it) { return { f: it.f, cx: it.cx, cy: it.cy, s: it.s, r: it.r || 0 }; }),
+          items: (sheet.items || []).map(function (it) { return sheetItemCopy(it); }),
           overlays: cloneFrameOverlays(sheet.overlays)
         };
+        sheetOptsTo(p, sheet);
         sheetPresets.push(p);
         activeSheetPresetId = newId;
         setupActiveSheetPresetId = newId;
@@ -143365,7 +143858,8 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         p.bleed = !!sheet.bleed;
         p.keychain = !!sheet.keychain;
         p.pattern = sheet.pattern;
-        p.items = (sheet.items || []).map(function (it) { return { f: it.f, cx: it.cx, cy: it.cy, s: it.s, r: it.r || 0 }; });
+        sheetOptsTo(p, sheet);
+        p.items = (sheet.items || []).map(function (it) { return sheetItemCopy(it); });
         p.overlays = cloneFrameOverlays(sheet.overlays);
         buildSheetPresetUI();
         if (typeof buildLayoutPicker === 'function') buildLayoutPicker();
@@ -143795,6 +144289,9 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
       var SHEET_PATTERNS = [
         { id: 'one', name: 'One', cells: [[0, 0, 1, 1]] },
         { id: 'two-strips', name: '2 side by side', cells: [[0, 0, .5, 1], [.5, 0, .5, 1]] },
+        // cut: a 4x6 the printer cuts in two. 'k' = that place holds a strip at real keychain size (see ui/strip-keychain.js).
+        { id: 'strip-key', name: 'Strip + keychain', cut: true, cells: [[0, 0, .5, 1], [.5, 0, .5, 1, 'k']] },
+        { id: 'strip-2key', name: 'Strip + 2 keychains', cut: true, cells: [[0, 0, .5, 1], [.5, 0, .5, .5, 'k'], [.5, .5, .5, .5, 'k']] },
         { id: 'top-bottom', name: 'Top + bottom', cells: [[0, 0, 1, .5], [0, .5, 1, .5]] },
         { id: 'tall-two', name: 'Tall + 2', cells: [[0, 0, .5, 1], [.5, 0, .5, .5], [.5, .5, .5, .5]] },
         { id: '4in1', name: '4-in-1 (Polaroid + Wallet + 2 strips)',
@@ -143934,9 +144431,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
       function activeFrame() { return frameById(activeFrameId) || (myFrames && myFrames[0]) || null; }
       function liveSheetItems() { return (sheet && sheet.items || []).filter(function (it) { return !!sheetPieceById(it.f); }); }
       function sheetShots() {
-        var n = 1;
-        liveSheetItems().forEach(function (it) { n = Math.max(n, pieceShotCount(sheetPieceById(it.f))); });
-        return n;
+        return sheetShotCountOf(sheet, sheetSize);
       }
       // A sheet with two identical strips side by side (e.g. a 4x6 with 2 strips of
       // 3 boxes) needs only one strip's worth of shots: the right-hand boxes repeat
@@ -146194,6 +146689,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         var f = sheetPieceById(it.f);
         if (!f) return { fw: 0, fh: 0, bw: 0, bh: 0 };
         var fw = it.s * SW(), fh = fw * f.h / f.w, rot = Math.round((it.r || 0) / 90) % 2 !== 0;
+        if (itemIsKey(it)) { var kmm = keySize(); fw = kmm.w / 25.4 * 300; fh = kmm.h / 25.4 * 300; }      // follows the real keychain size, whatever the sheet
         return { fw: fw, fh: fh, bw: rot ? fh : fw, bh: rot ? fw : fh };
       }
       function composeFrameCanvas(layoutKey, targetCanvas, shots) {
@@ -146223,18 +146719,29 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
           var readyCache = {};
           try {
-            liveSheetItems().forEach(function (it) {
+            var starts = sheetPhotoStarts(sheet, sheetSize);
+            var readyPiece = function (f, i) {
+              var rk = f.readyKey + '|' + starts[i], rc = readyCache[rk];
+              if (!rc) rc = readyCache[rk] = renderReadyPieceCanvas(f.readyKey, starts[i] && shots && shots.length > starts[i] ? shots.slice(starts[i]) : shots, drawOpts, false);
+              return rc && rc.width && rc.height ? rc : null;
+            };
+            liveSheetItems().forEach(function (it, i) {      // first what lies under the keychains, so it never covers a neighbour
+              if (!itemIsKey(it)) return;
+              var f = sheetPieceById(it.f), z = sheetItemSize(it), art = f.isReady ? readyPiece(f, i) : (frameArt(f, drawOpts) || {}).punched;
+              ctx.save(); ctx.translate(it.cx * W, it.cy * H); ctx.rotate((it.r || 0) * Math.PI / 180);
+              drawKeySurround(ctx, z.fw * ssc, z.fh * ssc, 300 / 25.4 * ssc, art ? keyEdgeColour(art) : ''); ctx.restore();
+            });
+            liveSheetItems().forEach(function (it, i) {
               var f = sheetPieceById(it.f);
               if (!f) return;
-              var z = sheetItemSize(it), fw = z.fw * ssc, fh = z.fh * ssc;
+              var z = sheetItemSize(it), fw = z.fw * ssc, fh = z.fh * ssc, mine = starts[i] && shots && shots.length > starts[i] ? shots.slice(starts[i]) : shots;
               ctx.save(); ctx.translate(it.cx * W, it.cy * H); ctx.rotate((it.r || 0) * Math.PI / 180);
-              if (f.isReady) {
-                var rc = readyCache[f.readyKey];
-                if (!rc) rc = readyCache[f.readyKey] = renderReadyPieceCanvas(f.readyKey, shots, drawOpts, false);
-                if (rc && rc.width && rc.height) drawFitted(ctx, rc, -fw / 2, -fh / 2, fw, fh);
-              } else {
-                drawFrameInto(ctx, f, -fw / 2, -fh / 2, fw, fh, shots, drawOpts);
-              }
+              var one = function (w, h) {
+                if (!f.isReady) { drawFrameInto(ctx, f, -w / 2, -h / 2, w, h, mine, drawOpts); return; }
+                var rc = readyPiece(f, i);
+                if (rc) drawFitted(ctx, rc, -w / 2, -h / 2, w, h);
+              };
+              if (itemIsKey(it)) drawKeyPiece(ctx, f, fw, fh, one); else one(fw, fh);
               ctx.restore();
             });
           } finally {
@@ -146249,9 +146756,216 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         return targetCanvas;
       }
 
+      // ---- Strips and keychains on one sheet (2026-12-28) ----
+      // A strip template (one of our ready designs or an uploaded frame) can be made to follow the real keychain size:
+      //  - on a Frame collage: each strip on the sheet has its own switch (item.k: 1 = keychain size, 0 = not, unset = as its template says);
+      //  - an uploaded strip frame used on its own: Print size: Keychain on its card (frame.size 'key').
+      // A 4x6 sheet whose pieces all sit left or right of the middle can be cut into two strips (sheet.cut): it then goes to the strip printer,
+      // like an uploaded 4x6 design of two strips. sheet.sep = the two sides show different photos (the right side starts after the left side's last).
+      // The keychain size can be changed (acrylic windows differ): keySizeMm, null = the standard 2.5 x 7.5 cm. No initial value here on purpose:
+      // a saved setup may be put back before this line runs.
+      var keySizeMm;
+      var KEY_SIZE_CHOICES = [{ id: 'std', w: 25, h: 75, t: '2.5 \u00d7 7.5 cm (standard)' }, { id: 'mini', w: 23.5, h: 74.3, t: '2.35 \u00d7 7.43 cm (mini)' }];
+      function keySize() { return keySizeMm || { w: 25, h: 75 }; }
+      function cleanKeySize(v) {
+        var w = Math.round(Number(v && v.w) * 10) / 10, h = Math.round(Number(v && v.h) * 10) / 10;
+        if (!(w >= 12 && w <= 45 && h >= 35 && h <= 140 && w < h) || (w === 25 && h === 75)) return null;
+        return { w: w, h: h };
+      }
+      function keySizeText() { var k = keySize(), cm = function (v) { return String(Math.round(v * 10) / 100); }; return cm(k.w) + '\u00d7' + cm(k.h) + ' cm'; }
+      // A template a little off the keychain's shape is trimmed at its edges, not shrunk with white beside it. The standard size keeps its old rule.
+      function keyFitMode(w, h, size) { var k = size || keySize(), br = k.w / k.h; return !(k.w === 25 && k.h === 75) && Math.abs(w / h - br) / br <= 0.08 ? 'cover' : undefined; }
+
+      function keyFrame(f) { return !!(f && f.size === 'key' && isStripFrame(f)); }
+      function keyFrameOn() { return currentLayout === 'myframe' && keyFrame(activeFrame()); }
+      function itemIsKey(it) {
+        var f = it && sheetPieceById(it.f);
+        return !!(f && isStripPiece(f) && (it.k === 1 || (it.k !== 0 && !f.isReady && f.size === 'key')));
+      }
+      function sheetKeyItems() { return liveSheetItems().filter(itemIsKey); }
+
+      // Which side of the middle each piece is on (0 = left, 1 = right), or null when the sheet is not two halves.
+      function sheetHalvesOf(sh, size) {
+        if (!sh || size !== '4x6' || sh.orient === 'landscape') return null;
+        var paper = paperFor('4x6'), out = [], has = [0, 0];
+        var items = (sh.items || []).filter(function (it) { return !!sheetPieceById(it.f); });
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i], f = sheetPieceById(it.f), turned = Math.round((it.r || 0) / 90) % 2 !== 0, k = keySize();
+          var w = itemIsKey(it) ? (turned ? k.h : k.w) / paper.w : (turned ? it.s * f.h / f.w : it.s);
+          var side = it.cx + w / 2 <= 0.512 ? 0 : it.cx - w / 2 >= 0.488 ? 1 : -1;
+          if (side < 0) return null;
+          has[side]++; out.push(side);
+        }
+        return has[0] && has[1] ? out : null;
+      }
+      function sheetIsCut(sh, size) { return !!(sh && sh.cut && !sh.keychain && sheetHalvesOf(sh, size)); }
+      function sheetCutsInTwo() { return typeof sheet !== 'undefined' && sheetIsCut(sheet, sheetSize); }
+      // Where each piece starts in the photos taken: 0, or after the left side's photos when the sides are different.
+      function sheetPhotoStarts(sh, size) {
+        var items = (sh && sh.items || []).filter(function (it) { return !!sheetPieceById(it.f); });
+        var sides = sh && sh.sep ? sheetHalvesOf(sh, size) : null, left = 0;
+        if (sides) items.forEach(function (it, i) { if (!sides[i]) left = Math.max(left, pieceShotCount(sheetPieceById(it.f))); });
+        return items.map(function (it, i) { return sides && sides[i] ? left : 0; });
+      }
+      function sheetShotCountOf(sh, size) {
+        var items = (sh && sh.items || []).filter(function (it) { return !!sheetPieceById(it.f); }), at = sheetPhotoStarts(sh, size), n = 1;
+        items.forEach(function (it, i) { n = Math.max(n, at[i] + pieceShotCount(sheetPieceById(it.f))); });
+        return n;
+      }
+      function sheetItemStart(it) { var i = liveSheetItems().indexOf(it); return i < 0 ? 0 : sheetPhotoStarts(sheet, sheetSize)[i] || 0; }
+      function sheetItemShots(it, shots) {
+        var at = it ? sheetItemStart(it) : 0;
+        return at && shots && shots.length > at ? shots.slice(at) : shots;
+      }
+
+      // Saved with the sheet and its presets. Only what is switched on is written, so setups from before do not show as changed.
+      function sheetItemCopy(it, round) {
+        var r = round || function (v) { return v; }, o = { f: it.f, cx: r(it.cx), cy: r(it.cy), s: r(it.s), r: it.r || 0 };
+        if (it.k === 1 || it.k === 0) o.k = it.k;
+        return o;
+      }
+      function sheetOptsTo(dst, src) {
+        ['cut', 'sep'].forEach(function (k) { if (src && src[k]) dst[k] = true; else delete dst[k]; });
+        return dst;
+      }
+
+      // ---- Drawing a piece at keychain size ----
+      // Under it: its own edge colour a little past the size (a cut that is slightly off shows no white), and small marks at the corners to cut by.
+      function keyEdgeColour(src) {
+        try {
+          var c = document.createElement('canvas'); c.width = 10; c.height = 30;
+          var x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, 10, 30);
+          var d = x.getImageData(0, 0, 10, 30).data, s = [0, 0, 0], n = 0;
+          for (var yy = 0; yy < 30; yy++) for (var xx = 0; xx < 10; xx++) {
+            if (xx > 0 && xx < 9 && yy > 0 && yy < 29) continue;
+            var i = (yy * 10 + xx) * 4; if (d[i + 3] < 200) continue;
+            s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; n++;
+          }
+          return n >= 20 ? 'rgb(' + s.map(function (v) { return Math.round(v / n); }).join(',') + ')' : '';
+        } catch (e) { return ''; }
+      }
+      function drawKeySurround(ctx, w, h, mm, colour) {
+        var b = 1.5 * mm, l = 3 * mm;
+        if (colour) { ctx.fillStyle = colour; ctx.fillRect(-w / 2 - b, -h / 2 - b, w + 2 * b, h + 2 * b); }
+        ctx.strokeStyle = '#7d7d7d'; ctx.lineWidth = Math.max(1, 0.2 * mm); ctx.beginPath();
+        [-1, 1].forEach(function (sx) {
+          [-1, 1].forEach(function (sy) {
+            var x = sx * w / 2, y = sy * h / 2;
+            ctx.moveTo(x, y); ctx.lineTo(x + sx * l, y); ctx.moveTo(x, y); ctx.lineTo(x, y + sy * l);
+          });
+        });
+        ctx.stroke();
+      }
+      // The template in the keychain's box, cut to it. draw(w, h) draws the template centred on 0,0.
+      function drawKeyPiece(ctx, f, w, h, draw) {
+        var cover = keyFitMode(f.w, f.h) === 'cover' || Math.abs(f.w / f.h - w / h) / (w / h) <= 0.02, k = Math[cover ? 'max' : 'min'](w / f.w, h / f.h);
+        ctx.save(); ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.clip();
+        draw(f.w * k, f.h * k); ctx.restore();
+      }
+
+      // A keychain that is printed on a 2x6 of its own: a white 2x6 with the keychain at its real size in the middle.
+      function keyOnStrip(src) {
+        var c = document.createElement('canvas'), k = keySize(), px = src.height / 152.4 * 2; c.width = Math.round(50.8 * px); c.height = Math.round(152.4 * px);
+        var x = c.getContext('2d'), w = k.w * px, h = k.h * px; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high';
+        x.translate(c.width / 2, c.height / 2); drawKeySurround(x, w, h, px, keyEdgeColour(src));
+        drawKeyPiece(x, { w: src.width, h: src.height }, w, h, function (dw, dh) { x.drawImage(src, -dw / 2, -dh / 2, dw, dh); });
+        pbReleaseCanvas(src); return c;
+      }
+
+      // ---- Setup: the "Strips on this sheet" box, and the keychain size ----
+      function keySizeChanged() {
+        document.querySelectorAll('[data-key-size]').forEach(renderKeySize);
+        framesChanged({ layout: currentLayout, keepGrid: true, skipTouch: true });
+        if (typeof refreshKeychainCountUI === 'function') refreshKeychainCountUI();
+        if (typeof refreshPrintUI === 'function') refreshPrintUI();
+        if (typeof schedulePrintThumb === 'function') schedulePrintThumb();
+        scheduleSetupSave();
+      }
+      function renderKeySize(box) {
+        var k = keySize(), known = KEY_SIZE_CHOICES.filter(function (c) { return c.w === k.w && c.h === k.h; })[0], own = !known || box.dataset.own === '1';
+        box.innerHTML = '<label class="key-size-lbl">Keychain size <select class="mini-select" data-ks-pick aria-label="Keychain size">'
+          + KEY_SIZE_CHOICES.map(function (c) { return '<option value="' + c.id + '"' + (!own && known === c ? ' selected' : '') + '>' + c.t + '</option>'; }).join('')
+          + '<option value="own"' + (own ? ' selected' : '') + '>Your own size\u2026</option></select></label>'
+          + (own ? '<span class="key-size-own"><input type="number" data-ks="w" min="1.2" max="4.5" step="0.05" value="' + Math.round(k.w * 10) / 100 + '" aria-label="Keychain width in cm"> \u00d7 '
+            + '<input type="number" data-ks="h" min="3.5" max="14" step="0.05" value="' + Math.round(k.h * 10) / 100 + '" aria-label="Keychain height in cm"> cm</span>' : '')
+          + '<p class="panel-hint">Measure the <b>inside</b> of the acrylic, where the picture goes. Print one and try it before the event.</p>';
+        box.querySelector('[data-ks-pick]').addEventListener('change', function () {
+          var c = KEY_SIZE_CHOICES.filter(function (o) { return o.id === this.value; }, this)[0];
+          if (!c) { box.dataset.own = '1'; renderKeySize(box); return; }
+          delete box.dataset.own; keySizeMm = cleanKeySize(c); keySizeChanged();
+        });
+        box.querySelectorAll('[data-ks]').forEach(function (inp) {
+          inp.addEventListener('change', function () {
+            var w = Number(box.querySelector('[data-ks="w"]').value) * 10, h = Number(box.querySelector('[data-ks="h"]').value) * 10, next = cleanKeySize({ w: w, h: h });
+            if (!next && !(Math.round(w) === 25 && Math.round(h) === 75)) { showToast('Keychain size: 1.2 to 4.5 cm wide, 3.5 to 14 cm high.', 4000); renderKeySize(box); return; }
+            keySizeMm = next; keySizeChanged();
+          });
+        });
+      }
+      function sheetItemPlace(it, all) {
+        var side = it.cx < 0.42 ? 'left' : it.cx > 0.58 ? 'right' : 'middle';
+        var mates = all.filter(function (o) { return o !== it && Math.abs(o.cx - it.cx) < 0.12; });
+        return side + (mates.length ? (mates.every(function (o) { return o.cy > it.cy; }) ? ', top' : mates.every(function (o) { return o.cy < it.cy; }) ? ', bottom' : ', centre') : '');
+      }
+      function refreshStripBox() {
+        var box = document.getElementById('sheetStripBox'); if (!box) return;
+        var on = currentLayout === 'framesheet', live = on ? liveSheetItems() : [], strips = on ? sheetStripItems() : [];
+        var halves = on ? sheetHalvesOf(sheet, sheetSize) : null;
+        box.style.display = strips.length ? '' : 'none';
+        if (!strips.length) return;
+        var cutRow = document.getElementById('sheetCutRow'), cutChk = document.getElementById('sheetCutChk'), sep = document.getElementById('sheetSepRow');
+        cutRow.style.display = halves ? '' : 'none'; cutChk.checked = !!sheet.cut;
+        sep.style.display = halves ? '' : 'none';
+        sep.querySelectorAll('[data-sep]').forEach(function (b) { var a = (b.dataset.sep === '1') === !!sheet.sep; b.classList.toggle('active', a); b.setAttribute('aria-pressed', a ? 'true' : 'false'); });
+        var list = document.getElementById('sheetKeyList'); list.innerHTML = '';
+        strips.forEach(function (it) {
+          var f = sheetPieceById(it.f), l = document.createElement('label'), c = document.createElement('input'); l.className = 'toggle-row';
+          c.type = 'checkbox'; c.checked = itemIsKey(it);
+          c.addEventListener('change', function () { setItemKey(it, c.checked); });
+          l.append(c, document.createTextNode(' ' + (f.name || 'Frame') + (strips.length > 1 ? ' (' + sheetItemPlace(it, live) + ')' : '')));
+          list.appendChild(l);
+        });
+        var keys = sheetKeyItems().length, ks = document.getElementById('sheetKeySize');
+        ks.style.display = keys ? '' : 'none';
+        var hint = document.getElementById('sheetStripHint'), n = sheetShots(), msg = '';
+        if (halves && sheet.cut && sheet.keychain) msg = 'Not cut in two while \u201cKeychains only\u201d is on.';
+        else if (halves && sheet.cut) msg = 'Prints as one 4\u00d76 on your strip printer, which cuts it down the middle. A printer that does not cut gets a dotted line to cut by hand.';
+        else if (sheet.cut) msg = 'To cut in two, use a portrait 4\u00d76 sheet with every piece left or right of the middle.';
+        if (halves) msg += (msg ? ' ' : '') + 'Guests take ' + n + ' photo' + (n === 1 ? '' : 's') + '.';
+        if (keys) msg += ' Cut the keychain' + (keys === 1 ? '' : 's') + ' by hand along the corner marks.';
+        hint.textContent = msg.trim(); hint.style.display = msg ? '' : 'none';
+      }
+      // Strips that stand in their half of the sheet fill it when it is cut in two, and get their small white edge back when it is not.
+      function fillStripHalves() {
+        liveSheetItems().forEach(function (it) {
+          var f = sheetPieceById(it.f), side = Math.abs(it.cx - 0.25) < 0.03 ? 0 : Math.abs(it.cx - 0.75) < 0.03 ? 0.5 : -1;
+          if (side < 0 || it.r || it.s < 0.44 || itemIsKey(it) || !isStripPiece(f)) return;
+          var b = fitItem(f, 0, [side, 0, 0.5, 1]); it.cx = b.cx; it.cy = b.cy; it.s = b.s;
+        });
+      }
+      function setItemKey(it, on) {
+        var f = sheetPieceById(it.f), byTemplate = !!(f && !f.isReady && f.size === 'key');
+        if (on === byTemplate) delete it.k; else it.k = on ? 1 : 0;
+        if (!on && it.s * sheetPaper().w < keySize().w * 1.3) it.s = Math.min(0.5, 50.8 / sheetPaper().w);      // back to a normal strip, not a tiny one
+        if (!on) fillStripHalves();
+        framesChanged({ layout: 'framesheet' });
+        if (typeof refreshPrintUI === 'function') refreshPrintUI();
+      }
+      (function () {
+        document.querySelectorAll('[data-key-size]').forEach(renderKeySize);
+        var cut = document.getElementById('sheetCutChk'), sep = document.getElementById('sheetSepRow'), key = document.getElementById('sheetItemKey');
+        if (cut) cut.addEventListener('change', function () { if (cut.checked) sheet.cut = true; else delete sheet.cut; fillStripHalves(); framesChanged({ layout: 'framesheet' }); if (typeof refreshPrintUI === 'function') refreshPrintUI(); });
+        if (sep) sep.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-sep]'); if (!b) return;
+          if (b.dataset.sep === '1') sheet.sep = true; else delete sheet.sep;
+          framesChanged({ layout: 'framesheet' });
+        });
+        if (key) key.addEventListener('click', function () { var it = sheet.items[selItem]; if (it) setItemKey(it, !itemIsKey(it)); });
+      })();
       // ---- Arranging frames on the 4R sheet ----
       function fitItem(f, r, cell) {
-        var inset = (sheet && sheet.bleed) ? 0 : 0.012;
+        if (cell[4] === 'k' && isStripPiece(f)) return { f: f.id, cx: cell[0] + cell[2] / 2, cy: cell[1] + cell[3] / 2, s: keySize().w / sheetPaper().w, r: 0, k: 1 };
+        var inset = (sheet && (sheet.bleed || sheet.cut)) ? 0 : 0.012;      // a strip that is cut out by the printer fills its half
         var cw = (cell[2] - 2 * inset) * SW(), ch = (cell[3] - 2 * inset) * SH();
         var rot = Math.round(r / 90) % 2 !== 0, bw = rot ? f.h : f.w, bh = rot ? f.w : f.h;
         var sc = Math.min(cw / bw, ch / bh);
@@ -146281,7 +146995,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
       // Puts the frames into a pattern's cells: best fit per cell, and (with an
       // explicit pick) every picked frame at least once before any repeats.
       function assignCells(cells, frames, strict) {
-        var uses = {}, total = 0;
+        var uses = {}, total = 0, big = {};      // big: templates already used at full size (a keychain takes another one first)
         var items = cells.map(function (cell) {
           var cw = cell[2] * SW(), ch = cell[3] * SH(), best = null;
           // Prefer -90° (270) on sideways right-side cells so footers sit on the right edge (standard 4-in-1 cutting convention).
@@ -146291,11 +147005,14 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
               var quarter = (r === 90 || r === 270);
               var fw = quarter ? f.h : f.w, fh = quarter ? f.w : f.h, k = Math.min(cw / fw, ch / fh);
               var fill = (fw * k * fh * k) / (cw * ch);
-              var score = fill - (quarter ? 0.04 : 0) - (strict ? 0.6 : 0.03) * (uses[f.id] || 0);
+              var again = cell[4] === 'k' ? (big[f.id] ? 1 : 0.1 * (uses[f.id] || 0)) : (uses[f.id] || 0);
+              var score = fill - (quarter ? 0.04 : 0) - (strict ? 0.6 : 0.03) * again;
+              if (cells.some(function (c) { return c[4] === 'k'; })) score += ((f.size === 'key') === (cell[4] === 'k') ? 0.3 : 0);      // a template marked Keychain goes to the keychain's place
               if (!best || score > best.score) best = { f: f, r: r, score: score, fill: fill };
             });
           });
           uses[best.f.id] = (uses[best.f.id] || 0) + 1;
+          if (cell[4] !== 'k') big[best.f.id] = true;
           total += best.fill;
           return fitItem(best.f, best.r, cell);
         });
@@ -146304,6 +147021,8 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
       function framesFromIds(ids) { return (ids || []).map(sheetPieceById).filter(Boolean); }
       function applyPattern(pid, ids) {
         var pat = SHEET_PATTERNS.filter(function (p) { return p.id === pid; })[0] || SHEET_PATTERNS[0];
+        var wasCut = SHEET_PATTERNS.some(function (p) { return p.id === sheet.pattern && p.cut; });
+        if (pat.cut && !wasCut) sheet.cut = true; else if (!pat.cut && wasCut) delete sheet.cut;
         sheet.pattern = pat.id;
         var picked = framesFromIds(ids || sheetFrameIds());
         var fallback = (myFrames && myFrames.length) ? myFrames : [readySheetPiece('strip')].filter(Boolean);
@@ -146318,9 +147037,12 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
       // The arrangement that fits these frames best (enough spots for all, little empty space).
       function bestPatternFor(ids) {
         var frames = framesFromIds(ids), n = frames.length, best = null;
+        // Strip + keychain is only used when it is picked; once picked it stays while other frames are ticked.
+        var cur = SHEET_PATTERNS.filter(function (p) { return p.id === sheet.pattern && p.cut && p.cells.length >= n; })[0];
+        if (cur) return cur.id;
         SHEET_PATTERNS.forEach(function (p) {
           var pCells = patternCells(p);
-          if (pCells.length < n) return;
+          if (p.cut || pCells.length < n) return;
           var score = assignCells(pCells, frames, true).fill - 0.3 * (pCells.length - n);
           if (!best || score > best.score) best = { id: p.id, score: score };
         });
@@ -146535,12 +147257,20 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           var autoSz = (f.w > 0 && f.h > 0 && (f.w / f.h < 0.45 || frameIsDoubleStrip(Object.assign({}, f, { size: '' })))) ? 'Strips' : '4R';
           sizeSel.innerHTML = '<option value="">📏 Print size: Auto (' + autoSz + ')</option>' +
             '<option value="strip">🎞️ Print size: Strips</option>' +
-            '<option value="4r">🖼️ Print size: 4R</option>';
-          sizeSel.value = (f.size === 'strip' || f.size === '4r') ? f.size : '';
-          sizeSel.title = 'Which payment option shows this frame: one set to Strips only, or one set to 4R only';
+            '<option value="4r">🖼️ Print size: 4R</option>' +
+            (isStripFrame(f) ? '<option value="key">🔑 Print size: Keychain (' + keySizeText() + ')</option>' : '');
+          sizeSel.value = (f.size === 'strip' || f.size === '4r' || (f.size === 'key' && isStripFrame(f))) ? f.size : '';
+          sizeSel.title = 'Which payment option shows this frame: one set to Strips only, or one set to 4R only. Keychain: a strip that always prints at real keychain size';
           sizeSel.addEventListener('change', function () {
-            if (sizeSel.value === 'strip' || sizeSel.value === '4r') f.size = sizeSel.value; else delete f.size;
+            var wasKey = f.size === 'key';
+            if (sizeSel.value === 'strip' || sizeSel.value === '4r' || sizeSel.value === 'key') f.size = sizeSel.value; else delete f.size;
             f.savedAt = Date.now();
+            if (wasKey || f.size === 'key') {      // the page, the printer and the collage follow
+              framesChanged({ layout: currentLayout === 'framesheet' ? 'framesheet' : 'myframe' });
+              refreshKeychainCountUI(); if (typeof refreshPrintUI === 'function') refreshPrintUI();
+              if (f.size === 'key') showToast('This template now prints at keychain size, ' + keySizeText() + '.', 3500);
+              return;
+            }
             buildLayoutPicker();
             if (typeof refreshGuestLayoutChoices === 'function') refreshGuestLayoutChoices();
             if (typeof framesCacheLocal === 'function') framesCacheLocal();
@@ -146966,7 +147696,12 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         if (typeof refreshSpotSize === 'function') refreshSpotSize();
         var it = sheet.items[selItem];
         sheetSelControls.style.display = currentLayout === 'framesheet' && it ? '' : 'none';
-        if (it) document.getElementById('sheetItemSize').value = Math.round(it.s * 100);
+        if (it) {
+          var itKey = itemIsKey(it), itBtn = document.getElementById('sheetItemKey'), itSz = document.getElementById('sheetItemSize');
+          itSz.value = Math.round(it.s * 100); itSz.disabled = itKey;      // keychain size is fixed
+          itBtn.style.display = isStripPiece(sheetPieceById(it.f)) ? '' : 'none'; itBtn.textContent = itKey ? '\u2713 Keychain size' : 'Keychain size'; itBtn.setAttribute('aria-pressed', itKey ? 'true' : 'false');
+        }
+        refreshStripBox();
         var fdw = document.getElementById('frameDetailsWrap');
         if (fdw) {
           var anyOn = (currentLayout === 'myframe' && !!f) || currentLayout === 'framesheet' || (spotEdit && currentLayout === 'myframe');
@@ -146982,7 +147717,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           if (skHint) {
             if (stripsOnSheet > 0 && sheet && sheet.keychain) {
               skHint.style.display = '';
-              skHint.textContent = stripsOnSheet + ' strip' + (stripsOnSheet === 1 ? '' : 's') + ' on this collage will print at real 2.5\u00d77.5 cm keychain size with cut lines, while your other layouts still print at normal size.';
+              skHint.textContent = stripsOnSheet + ' strip' + (stripsOnSheet === 1 ? '' : 's') + ' on this collage will print at real ' + keySizeText() + ' keychain size with cut lines, while your other layouts still print at normal size.';
             } else {
               skHint.style.display = 'none';
             }
@@ -147130,10 +147865,18 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           var th = Math.round(tw * SH() / SW());
           var c = document.createElement('canvas'); c.width = tw; c.height = th;
           var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, tw, th);
-          patternCells(p).forEach(function (cell) { x.fillStyle = '#1C1A1E'; x.fillRect(cell[0] * tw + 1.5, cell[1] * th + 1.5, cell[2] * tw - 3, cell[3] * th - 3); });
+          patternCells(p).forEach(function (cell) {
+            x.fillStyle = '#1C1A1E';
+            if (cell[4] === 'k') { x.fillRect((cell[0] + cell[2] / 2) * tw - 5, (cell[1] + cell[3] / 2) * th - 13, 10, 26); return; }
+            x.fillRect(cell[0] * tw + 1.5, cell[1] * th + 1.5, cell[2] * tw - 3, cell[3] * th - 3);
+          });
           var s = document.createElement('span'); s.textContent = p.name;
           b.append(c, s);
-          b.addEventListener('click', function () { applyPattern(p.id); framesChanged({ layout: 'framesheet' }); });
+          b.addEventListener('click', function () {
+            if (p.cut) { sheetSize = '4x6'; sheet.orient = 'portrait'; }      // the sheet a strip printer cuts in two
+            applyPattern(p.id); framesChanged({ layout: 'framesheet' });
+            if (p.cut && typeof refreshPrintUI === 'function') refreshPrintUI();
+          });
           sheetPatternsEl.appendChild(b);
         });
         buildSheetPresetUI();
@@ -149338,8 +150081,9 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
               orient: sheet.orient === 'landscape' ? 'landscape' : 'portrait',
               bleed: !!sheet.bleed,
               keychain: !!sheet.keychain,
-              items: sheet.items.map(function (it) { return { f: it.f, cx: r4(it.cx), cy: r4(it.cy), s: r4(it.s), r: it.r || 0 }; })
+              items: sheet.items.map(function (it) { return sheetItemCopy(it, r4); })
             };
+            sheetOptsTo(shOut, sheet);
             if (Array.isArray(sheet.overlays) && sheet.overlays.length) {
               shOut.overlays = sheet.overlays.map(function (ov) {
                 var qo = { id: ov.id, x: r4(ov.x), y: r4(ov.y), s: r4(ov.s), r: Math.round(ov.r || 0) };
@@ -149359,8 +150103,9 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
               bleed: !!p.bleed,
               keychain: !!p.keychain,
               pattern: p.pattern || sheet.pattern,
-              items: (p.items || []).map(function (it) { return { f: it.f, cx: r4(it.cx), cy: r4(it.cy), s: r4(it.s), r: it.r || 0 }; })
+              items: (p.items || []).map(function (it) { return sheetItemCopy(it, r4); })
             };
+            sheetOptsTo(po, p);
             if (Array.isArray(p.overlays) && p.overlays.length) {
               po.overlays = p.overlays.map(function (ov) {
                 var qo = { id: ov.id, x: r4(ov.x), y: r4(ov.y), s: r4(ov.s), r: Math.round(ov.r || 0) };
@@ -149399,7 +150144,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           if (f.tl) o.tl = r4(f.tl); if (f.tr) o.tr = r4(f.tr); if (f.tb) o.tb = r4(f.tb);
           if (f.key) o.key = { c: f.key.c.slice(), t: f.key.t };
           if (f.tier) o.tier = f.tier;
-          if (f.size === 'strip' || f.size === '4r') o.size = f.size;
+          if (f.size === 'strip' || f.size === '4r' || f.size === 'key') o.size = f.size;
           if (typeof f.color === 'boolean') o.color = f.color;
           if (f.savedAt) o.savedAt = Math.max(0, Math.floor(Number(f.savedAt) || 0));
           if (Array.isArray(f.sections) && f.sections.length > 1) {
@@ -149488,7 +150233,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           one: f.one === false ? false : undefined,
           tl: Math.round(num(f.tl, -0.1, 0.1, 0) * 10000) / 10000 || undefined, tr: Math.round(num(f.tr, -0.1, 0.1, 0) * 10000) / 10000 || undefined, tb: Math.round(num(f.tb, -0.1, 0.1, 0) * 10000) / 10000 || undefined,
           tier: (f.tier === 'receipt' || f.tier === 'photo' || f.tier === 'all') ? f.tier : undefined,
-          size: (f.size === 'strip' || f.size === '4r') ? f.size : undefined,
+          size: (f.size === 'strip' || f.size === '4r' || f.size === 'key') ? f.size : undefined,
           color: typeof f.color === 'boolean' ? f.color : undefined,
           sections: sections,
           saveCuts: f.saveCuts === true ? true : undefined,
@@ -149932,13 +150677,14 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           bleed: !!sh.bleed,
           keychain: !!sh.keychain,
           items: (Array.isArray(sh.items) ? sh.items : []).filter(function (it) { return it && !!sheetPieceById(it.f); }).slice(0, MAX_SHEET_ITEMS).map(function (it) {
-            return { f: it.f, cx: num(it.cx, 0, 1, 0.5), cy: num(it.cy, 0, 1, 0.5), s: num(it.s, 0.05, 1.5, 0.5), r: [0, 90, 180, 270].indexOf(it.r) >= 0 ? it.r : 0 };
+            return sheetItemCopy({ f: it.f, cx: num(it.cx, 0, 1, 0.5), cy: num(it.cy, 0, 1, 0.5), s: num(it.s, 0.05, 1.5, 0.5), r: [0, 90, 180, 270].indexOf(it.r) >= 0 ? it.r : 0, k: it.k });
           }),
           overlays: cleanFrameOverlays(sh.overlays, sh.overlay)
         };
+        sheetOptsTo(sheet, sh);
         var spList = Array.isArray(s.sheetPresets) ? s.sheetPresets : [];
         sheetPresets = spList.map(function (p) {
-          return {
+          return sheetOptsTo({
             id: typeof p.id === 'string' && p.id ? p.id : ('cp_' + Math.random().toString(36).slice(2, 9)),
             name: typeof p.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 40) : 'Collage',
             paper: SHEET_SIZES.indexOf(p.paper) >= 0 ? p.paper : (sheetSize || 'A4'),
@@ -149947,11 +150693,12 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
             keychain: !!p.keychain,
             pattern: SHEET_PATTERNS.some(function (pt) { return pt.id === p.pattern; }) ? p.pattern : 'tall-one-two-strips',
             items: (Array.isArray(p.items) ? p.items : []).filter(function (it) { return it && !!sheetPieceById(it.f); }).map(function (it) {
-              return { f: it.f, cx: num(it.cx, 0, 1, 0.5), cy: num(it.cy, 0, 1, 0.5), s: num(it.s, 0.05, 1.5, 0.5), r: [0, 90, 180, 270].indexOf(it.r) >= 0 ? it.r : 0 };
+              return sheetItemCopy({ f: it.f, cx: num(it.cx, 0, 1, 0.5), cy: num(it.cy, 0, 1, 0.5), s: num(it.s, 0.05, 1.5, 0.5), r: [0, 90, 180, 270].indexOf(it.r) >= 0 ? it.r : 0, k: it.k });
             }),
             overlays: cleanFrameOverlays(p.overlays, p.overlay)
-          };
+          }, p);
         });
+        setupSheetKeep = null;
         activeSheetPresetId = typeof s.activeSheetPresetId === 'string' && presetById(s.activeSheetPresetId) ? s.activeSheetPresetId : (sheetPresets[0] ? sheetPresets[0].id : null);
         setupActiveSheetPresetId = activeSheetPresetId;
         ensureDefaultSheetPreset();
@@ -151651,7 +152398,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         setTimeout(function () {
           try {
             var key = b.dataset.layout, fk = /^frame:/.test(key) && frameById(key.slice(6)) ? key.slice(6) : null;
-            var pr = /^sheet:/.test(key) && typeof presetById === 'function' ? presetById(key.slice(6)) : null;
+            var pr = /^sheet:/.test(key) && typeof presetById === 'function' ? presetNow(presetById(key.slice(6))) : null;
             if (state !== 'capturing' && (LAYOUT_DEFS[key] || fk || pr)) {
               var url = ltCache.urls[key];
               if (!url) {
@@ -151667,6 +152414,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
                   sheet.bleed = !!pr.bleed;
                   sheet.keychain = !!pr.keychain;
                   sheet.pattern = pr.pattern || 'tall-one-two-strips';
+                  sheetOptsTo(sheet, pr);
                   sheet.items = (pr.items || []).map(function (it) { return Object.assign({}, it); });
                   sheet.overlays = typeof cloneFrameOverlays === 'function' ? cloneFrameOverlays(pr.overlays, pr.overlay) : [];
                 }

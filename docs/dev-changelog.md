@@ -8,6 +8,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 - **Ask (owner):** the two tabs at the top of Setup ("Use this device as") look weird; keep the choice in 5 Extras only.
 - **Setup:** `#gboSwitch` is gone. One switch, `#gboToggle` in `#gboCard`, first on the Video guestbook card in Extras. It is also the way back, so it stays visible while it is on (that step is then called Guestbook). Turning it on or off stays on that card.
+- **Pop-up (owner):** ticking it opens a `pbChoose` box, "To show the photo booth again, untick ...". Only when somebody ticks it, not at start-up.
 - **Same as before:** `localStorage.pb_gb_only`, `gbOnly()`, and the per-code activation in Admin (the card is then hidden). A device that was already guestbook only stays so.
 - `gbCardRefresh`: the card also shows in guestbook only on a device that cannot record, so the way back is never missing.
 - **Laptop 1.1.207, Android 1.2.128, iPad 1.1.132** have their own copy of the booth page and keep the two tabs until their next version. The guide names both places; remove that line once those versions are old.

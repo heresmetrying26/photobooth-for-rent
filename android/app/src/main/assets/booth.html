@@ -35545,7 +35545,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
             <label class="switch-row" style="margin-top:0;"><span>Video guestbook only (no photos)</span><input
                 type="checkbox" id="gboToggle"></label>
             <p class="panel-hint" id="gboOffHint" style="margin:4px 0 0;">Turn on to use this device for video messages only. Guests tap the Welcome screen and record, and no photo session can start. Your photo designs and settings are kept.</p>
-            <p class="panel-hint" id="gboOnHint" style="margin:4px 0 0;" hidden>Guests can only record video messages on this device. To take photos again, turn this off. Want the messages in their own gallery? Use a different folder name in Share.</p>
+            <p class="panel-hint" id="gboOnHint" style="margin:4px 0 0;" hidden><b>Untick this to show the photo booth again.</b> Guests can only record video messages on this device. Want the messages in their own gallery? Use a different folder name in Share.</p>
           </div>
           <div class="fb-opts" style="margin-top:0;">
             <div class="fb-card">
@@ -109131,7 +109131,13 @@ function gboSetDevice(on) {
   try { sessionStorage.setItem('pb_ex', exPane); } catch (e) { }
   gbOnlyApply();
   goStep(5, { noScroll: true });
-  showToast(on ? 'This device is now a video guestbook only. Your photo booth designs and settings are kept.' : 'This device is a photo booth again.', 5000);
+  if (!on) { showToast('This device is a photo booth again.', 5000); return; }
+  // Most of Setup has just gone, so say how to get it back. Only when somebody ticks it, not at every start.
+  pbChoose({
+    title: 'Video guestbook only is on',
+    body: 'To show the photo booth again, untick “Video guestbook only (no photos)” here in Setup → Guestbook. Your photo designs and settings are kept.',
+    buttons: [{ label: 'OK, got it', value: 'ok', kind: 'go' }]
+  });
 }
 document.getElementById('gboToggle').addEventListener('change', function () { gboSetDevice(this.checked); });
 

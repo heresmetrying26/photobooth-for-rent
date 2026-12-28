@@ -535,7 +535,7 @@ export const NOTES = [
     date: '2026-12-28', title: 'Website booth: Video guestbook only is now in Extras', for: ['website'],
     items: [
       '🎥 Changed: the two buttons at the top of Setup (Photo booth and Video guestbook only) are gone. To use a device for video messages only, open Setup, 5 Extras, Video guestbook and turn on Video guestbook only (no photos).',
-      '↩️ To take photos again, open Setup, Guestbook and turn it off. Your designs and settings are kept. A device that is already a video guestbook only stays that way.'
+      '↩️ To show the photo booth again, open Setup, Guestbook and untick it. A message reminds you of this when you turn it on. Your designs and settings are kept. A device that is already a video guestbook only stays that way.'
     ]
   },
   {

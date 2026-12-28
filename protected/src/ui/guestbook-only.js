@@ -130,7 +130,13 @@ function gboSetDevice(on) {
   try { sessionStorage.setItem('pb_ex', exPane); } catch (e) { }
   gbOnlyApply();
   goStep(5, { noScroll: true });
-  showToast(on ? 'This device is now a video guestbook only. Your photo booth designs and settings are kept.' : 'This device is a photo booth again.', 5000);
+  if (!on) { showToast('This device is a photo booth again.', 5000); return; }
+  // Most of Setup has just gone, so say how to get it back. Only when somebody ticks it, not at every start.
+  pbChoose({
+    title: 'Video guestbook only is on',
+    body: 'To show the photo booth again, untick “Video guestbook only (no photos)” here in Setup → Guestbook. Your photo designs and settings are kept.',
+    buttons: [{ label: 'OK, got it', value: 'ok', kind: 'go' }]
+  });
 }
 document.getElementById('gboToggle').addEventListener('change', function () { gboSetDevice(this.checked); });
 

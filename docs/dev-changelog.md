@@ -4,6 +4,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-28 - One Cancel button in the session: Cancel photos is now a choice inside it (goes out with laptop 1.1.207, Android 1.2.128, iPad 1.1.132)
+
+- **Ask (owner):** Cancel and Cancel photos sat side by side while photos are taken. Merge them.
+- **`protected/src/booth.src.html`:** `#restartSessionBtn` and the main-page `#restartAsk` card are gone. With "Guests can start over" on (`guestRestart`, still off by default), `requestCancelSession` opens one card: Keep going / Start over (`restartSession`, payment kept) / End session (`cancelSession`). Voucher or payment wording follows `isVoucherPaidCredit`. Esc opens the same card.
+- **Changed for those booths:** a free session's Cancel now asks first, the countdown waits while the card is open (Cancel photos did not pause it), and the card closes by itself after 15 s (was 8 s). The "Retake instead" choice is left out of this card: Retake has its own button on the screen.
+- **Not changed:** "Guests can start over" off (free: cancels at once; paid: the old warning). The guest window has no Cancel, so it keeps its own Cancel photos button and 8 s card. Not offered on "Are you ready?".
+- **Tests:** `test-cancel-and-desk-warnings.mjs` (1g2), `test-ready-change-layout.mjs` (now checks `restartAllowed`).
+
+---
+
 ## 2026-12-28 - No countdown: tap or clicker, or the shutter button on the camera itself (NOT tested on a real camera)
 
 - **Ask (owner, for a client):** live view stays on, no 3-2-1; the photographer clicks when the guests are ready, best with the button on the camera itself.

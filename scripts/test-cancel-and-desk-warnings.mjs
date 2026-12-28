@@ -160,6 +160,42 @@ function slice(text, from, to) {
   await ctx.requestCancelSession();
   ok(/voucher has already been used/i.test(lastChoose.body), 'legacy stored credit without source still shows voucher wording on voucher-only booth');
 
+  // 1g2. "Guests can start over" on: one Cancel button, its card also offers Start over (the old second button, Cancel photos)
+  ok(!src.includes('id="restartSessionBtn"') && !html.includes('id="restartSessionBtn"'), 'the separate Cancel photos button is gone from the session controls');
+  let restarts = 0;
+  ctx.restartAllowed = () => true;
+  ctx.restartSession = () => { restarts++; ctx.sess.restart = true; ctx.cancelSession(); };
+  retakeBtn.hidden = false;
+  resumePauseCalls = 0;
+  ctx.sess = { cancelled: false, paidCredit: null, pauseHold() {}, pauseResume() { resumePauseCalls++; } };
+  chooseCount = 0; nextPick = null;
+  await ctx.requestCancelSession();
+  ok(chooseCount === 1 && ctx.sess.cancelled === false && resumePauseCalls === 1, 'start over on, free session: Cancel asks first, and Keep going carries on');
+  ok(JSON.stringify(lastChoose.buttons.map((b) => b.value)) === '[null,"restart","cancel"]' && lastChoose.buttons[0].kind === 'go' && lastChoose.buttons[2].kind === 'danger',
+    'the card has three choices: Keep going, Start over, End session');
+  ok(!/payment|voucher/i.test(lastChoose.body + lastChoose.buttons.map((b) => b.label).join()), 'free session: the card says nothing about a payment');
+  nextPick = 'restart';
+  await ctx.requestCancelSession();
+  ok(restarts === 1 && ctx.sess.restart === true && ctx.sess.cancelled === true, 'Start over goes through restartSession (payment kept, back to the layouts)');
+  ctx.sess = { cancelled: false, paidCredit: null };
+  nextPick = 'cancel';
+  await ctx.requestCancelSession();
+  ok(restarts === 1 && !ctx.sess.restart && ctx.sess.cancelled === true, 'End session cancels without starting over');
+  ctx.sess = { cancelled: false, paidCredit: { source: 'voucher' } };
+  nextPick = null;
+  await ctx.requestCancelSession();
+  ok(/voucher is kept/.test(lastChoose.body) && /voucher cannot be used again/.test(lastChoose.body) && /voucher kept/.test(lastChoose.buttons[1].label) && /lose voucher/.test(lastChoose.buttons[2].label),
+    'voucher: the card says Start over keeps it and End session loses it');
+  ctx.sess = { cancelled: false, paidCredit: { source: 'qr' } };
+  await ctx.requestCancelSession();
+  ok(/payment is kept/.test(lastChoose.body) && /lose payment/.test(lastChoose.buttons[2].label), 'paid by QR or cash: the card says payment, not voucher');
+  ctx.restartAllowed = () => false;
+  ctx.sess = { cancelled: false, paidCredit: null };
+  chooseCount = 0;
+  await ctx.requestCancelSession();
+  ok(chooseCount === 0 && ctx.sess.cancelled === true, 'start over off: a free session still cancels at once, as before');
+  delete ctx.restartAllowed; delete ctx.restartSession;
+
   // 1h. Programmatic cancelSession while dialog is open dismisses pbChoice
   dismissCalls = 0;
   ctx.sess = { cancelled: false, cancelAskOpen: true, paidCredit: { source: 'voucher' } };

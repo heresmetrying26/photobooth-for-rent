@@ -91,9 +91,10 @@ ok(/var show = guestLooksOn && isTraditional\(\) && !pickOpen && \(ready \|\| re
 // 4. Executable VM checks against the real ready/restart functions from booth.src.html.
 const fnReadyActive = grabFunction(src, 'readyScreenActive');
 const fnSyncBack = grabFunction(src, 'syncReadyBackBtn');
+const fnAllowed = grabFunction(src, 'restartAllowed');
 const fnSyncRestart = grabFunction(src, 'syncRestartBtns');
 const fnWaitReady = grabFunction(src, 'waitForReadyTap');
-ok(fnReadyActive && fnSyncBack && fnSyncRestart && fnWaitReady, 'could not extract ready/restart functions from booth.src.html');
+ok(fnReadyActive && fnSyncBack && fnAllowed && fnSyncRestart && fnWaitReady, 'could not extract ready/restart functions from booth.src.html');
 
 async function makeHarness(init) {
   const readyOverlay = mkEl('readyOverlay');
@@ -102,12 +103,10 @@ async function makeHarness(init) {
   const readyStartBtn = mkEl('readyStartBtn');
   const readyCueTxt = mkEl('readyCueTxt');
   const cancelSessionBtn = mkEl('cancelSessionBtn');
-  const restartSessionBtn = mkEl('restartSessionBtn');
-  restartSessionBtn.hidden = true;
   const gRestart = mkEl('gRestart');
   gRestart.classList.add('hide');
 
-  const els = { readyOverlay, readyBackBtn, readyStartBtn, readyCueTxt, cancelSessionBtn, restartSessionBtn };
+  const els = { readyOverlay, readyBackBtn, readyStartBtn, readyCueTxt, cancelSessionBtn };
   let restartAskHid = 0, guestRenders = 0;
 
   const ctx = {
@@ -115,7 +114,6 @@ async function makeHarness(init) {
     readyOverlay,
     readyStartBtn,
     cancelSessionBtn,
-    restartSessionBtn,
     state: 'capturing',
     sess: { cancelled: false },
     guestRestartOn: !!init.guestRestartOn,
@@ -136,17 +134,17 @@ async function makeHarness(init) {
     pbClearReadySplash: () => {}
   };
   vm.createContext(ctx);
-  vm.runInContext([fnReadyActive, fnSyncBack, fnSyncRestart, fnWaitReady].join('\n'), ctx);
-  return { ctx, readyOverlay, readyBackBtn, readyStartBtn, restartSessionBtn, gRestart, getGuestRenders: () => guestRenders, getRestartAskHid: () => restartAskHid };
+  vm.runInContext([fnReadyActive, fnSyncBack, fnAllowed, fnSyncRestart, fnWaitReady].join('\n'), ctx);
+  return { ctx, readyOverlay, readyBackBtn, readyStartBtn, gRestart, getGuestRenders: () => guestRenders, getRestartAskHid: () => restartAskHid };
 }
 
-if (fnReadyActive && fnSyncBack && fnSyncRestart && fnWaitReady) {
+if (fnReadyActive && fnSyncBack && fnAllowed && fnSyncRestart && fnWaitReady) {
   // Case A: Switch ON, multi-layout -> Change layout shows, Cancel photos hides, clicking Change layout resolves '__back__'.
   {
     const h = await makeHarness({ guestReadyBackOn: true, guestRestartOn: true });
     const p = h.ctx.waitForReadyTap({ canBack: true });
     ok(h.readyBackBtn.hidden === false, 'switch ON + multi-layout: #readyBackBtn should be visible');
-    ok(h.restartSessionBtn.hidden === true && h.gRestart.classList.contains('hide'), 'switch ON on Ready: Cancel photos must stay hidden');
+    ok(h.ctx.restartAllowed() === false && h.gRestart.classList.contains('hide'), 'switch ON on Ready: starting over must not be offered');
     h.readyBackBtn.click();
     const res = await p;
     ok(res === '__back__' && h.ctx.sess.readyBack === true, 'switch ON: clicking #readyBackBtn must resolve __back__');
@@ -159,15 +157,15 @@ if (fnReadyActive && fnSyncBack && fnSyncRestart && fnWaitReady) {
     const h = await makeHarness({ guestReadyBackOn: false, guestRestartOn: true });
     const p = h.ctx.waitForReadyTap({ canBack: true });
     ok(h.readyBackBtn.hidden === true, 'switch OFF + multi-layout: #readyBackBtn must be hidden');
-    ok(h.restartSessionBtn.hidden === true && h.gRestart.classList.contains('hide'),
-      'switch OFF on Ready: Cancel photos must stay hidden (no bypass back to layouts)');
+    ok(h.ctx.restartAllowed() === false && h.gRestart.classList.contains('hide'),
+      'switch OFF on Ready: starting over must not be offered (no bypass back to layouts)');
     h.readyBackBtn.click(); // must be ignored when guestReadyBackOn is false
     ok(h.readyOverlay.classList.contains('ready-active'), 'switch OFF: #readyBackBtn click must not close Ready');
     h.readyStartBtn.click({ isTrusted: false });
     const res = await p;
     ok(res === null && !h.ctx.sess.readyBack, 'switch OFF: Tap to start proceeds into session');
-    ok(h.restartSessionBtn.hidden === false && !h.gRestart.classList.contains('hide'),
-      'after leaving Ready with guestRestartOn=true: Cancel photos must show during capture');
+    ok(h.ctx.restartAllowed() === true && !h.gRestart.classList.contains('hide'),
+      'after leaving Ready with guestRestartOn=true: Start over (in Cancel) and the guest window button must be offered during capture');
   }
 
   // Case C: Live toggle OFF while on Ready immediately hides #readyBackBtn and blocks click.

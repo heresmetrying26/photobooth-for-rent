@@ -1,0 +1,77 @@
+# Temporary: checks to run before tagging Desktop 1.1.208, Android 1.2.129 and iPad 1.1.133. Publishes nothing. Delete with this branch.
+name: Temporary pre-release checks
+on:
+  push:
+    branches: ['ci/prerelease-1.1.208']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Booth checks
+        shell: bash
+        working-directory: .
+        run: |
+          set -euo pipefail
+          node scripts/test-camera-worker-start.mjs
+          node scripts/test-guestbook-only.mjs
+          node scripts/test-booth-startup.mjs
+          node scripts/test-print-alignment.mjs
+          node scripts/test-updates-notes.mjs
+      - env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: npm ci || { rm -rf node_modules; npm install --no-audit; }
+      - shell: bash
+        env:
+          PB4U_LICENSE_PUB: ${{ secrets.PB4U_LICENSE_PUB }}
+          PB4U_REQUIRE_FFMPEG: '1'
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          npm install --no-save ffmpeg-static
+          node scripts/prepare.mjs
+          npx electron-builder --win --publish never
+          ls -l dist/*.exe
+      - name: Start-up check
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts\smoke-test.ps1
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+      - run: yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses || true
+      - working-directory: .
+        run: |
+          pip install Pillow --quiet
+          python android/scripts/gen_icons.py android/resources/icon_source.png
+      - env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: gradle assembleDebug --no-daemon --stacktrace
+  ipad:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode.app
+      - run: |
+          xcodebuild -project ios/photobooth4u.xcodeproj -scheme photobooth4u -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_STYLE=Manual

@@ -224,6 +224,13 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
     private var canonAspectCrop = false
     private var canonAspectOrig: UInt32 = 0
 
+    // The camera's own shutter button (see pressStart)
+    private var pressOn = false
+    private var pressPhotos: [Data] = []          // fetched from the camera, not handed over yet (quick presses)
+    private var pressHandles: [UInt32] = []       // Nikon: handles seen while a live view picture was asked for
+    private var pressRawAt: UInt64 = 0            // a RAW came without a JPEG at this moment
+    private var pressJpegAt: UInt64 = 0           // the last JPEG that came through (a photo of the booth's own, too)
+
     // Nikon state
     private var nikonEventAt: UInt64 = 0
     private var afRefusedLogged = false
@@ -1129,6 +1136,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         sonyVer = 2
         sonyDestBlocked = false
         shotFocus = ""
+        pressReset()
         setCachedCamera(open: false, name: "")
         setCachedBattery(-1)
         setPassiveWatch(enabled: false, catalogReady: false)
@@ -1529,19 +1537,27 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         classicNikon = classic
         shotFocus = ""
         try needCamera()
+        let img: Data
         switch brand {
         case .canon:
             defer { live = false }
-            return try canonCapture()
+            img = try canonCapture()
         case .sony:
-            return try sonyCapture()
+            img = try sonyCapture()
         case .nikon:
-            return try nikonCapture()
+            img = try nikonCapture()
         case .olympus:
-            return try olympusCapture()
+            img = try olympusCapture()
         case .generic, .none:
-            return try genericCapture()
+            img = try genericCapture()
         }
+        // While the booth also waits for the camera's own button: late news about the booth's own photo is not a press.
+        if pressOn {
+            if brand == .nikon { _ = try? nikonEvents() }
+            recordActiveDelivery(size: img.count)
+        }
+        pressJpegAt = nowMs()
+        return img
     }
 
     private func autoFocus(classic: Bool, isPre: Bool = false) throws -> Bool {
@@ -1868,7 +1884,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         if !live { try nikonLiveOn() }
         if nowMs() - nikonEventAt > 3000 && has(0x90C7) {
             nikonEventAt = nowMs()
-            _ = try? nikonEvents()
+            if let seen = try? nikonEvents(), pressOn { pressHandles.append(contentsOf: seen) }
         }
         let t0 = nowMs()
         var restarts = 0
@@ -1879,6 +1895,8 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             if r.code == PTP_OK {
                 let s = jpegStart(r.data)
                 if s >= 0 { return cutJpeg(r.data, from: s) }
+            } else if pressOn, (try? justPressed()) == true {
+                return nil      // the photographer just took a photo: that first (pressNext), live view comes back after it
             } else if r.code == NIKON_NOT_IN_LV && restarts < 2 {
                 restarts += 1
                 live = false
@@ -2504,6 +2522,8 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
                     canonFpsTick(j.count)
                     return j
                 }
+            } else if pressOn, (try? justPressed()) == true {
+                return nil      // the photographer just took a photo: that first (pressNext), live view comes back after it
             } else if r.code != PTP_BUSY && r.code != PTP_NOTREADY {
                 if gotFrame && !rearmed {
                     rearmed = true
@@ -3449,8 +3469,8 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         return try canonDownloadRovingFiles(files)
     }
 
-    private func nikonPollNew() throws -> [Data] {
-        let handles = try nikonEvents()
+    private func nikonPollNew(extra: [UInt32] = []) throws -> [Data] {
+        let handles = try extra + nikonEvents()
         guard !handles.isEmpty else { return [] }
 
         var jpegs: [UInt32] = []
@@ -3525,6 +3545,106 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             if sonyVal(try sonyProps(), code: 0xD215) < 0x8000 { break }
         }
         return photos
+    }
+
+    // MARK: - The camera's own shutter button in the booth
+    // The booth's "No countdown: the camera's shutter button" (Setup > Session > Countdown). While the booth waits for a photo it asks a few times
+    // a second between live view pictures. The photos are collected the way the roving app always did it (canonPollNew / nikonPollNew,
+    // and iPadOS' own "new file" news as a fallback): JPEG only. The booth never presses the shutter itself here.
+    // Canon and Nikon only: a Sony gives remote control priority over its own buttons. All called on camQueue.
+
+    private func pressReset() {
+        pressOn = false
+        pressPhotos.removeAll()
+        pressHandles.removeAll()
+        pressRawAt = 0
+    }
+
+    /// Begins waiting; photos from before this moment are not for this guest. False when this camera can't do it.
+    private func pressStart() throws -> Bool {
+        try needCamera()
+        pressReset()
+        guard brand == .canon || brand == .nikon else { return false }
+        if brand == .canon {
+            if canonToHost { _ = try? canonSendCapacity() }   // a camera that thinks the iPad is full refuses its own button too
+            try canonPoll()
+            for o in canonNew where o.format != 0x3001 && isCanonRamEvent(o.event) {
+                let dropOp: UInt16 = has(0x9118) ? 0x9118 : 0x9117
+                _ = try? opRetry(dropOp, o.handle)
+            }
+            canonNew.removeAll()
+        } else {
+            // 0x90C2 = 0: the camera's own controls work while it is connected (1 would lock them).
+            if has(0x90C2) { _ = try? op(0x90C2, 0) }
+            _ = try nikonEvents()
+        }
+        if !rovingMode {
+            // openedAt is 8 s ahead because the passive watch accepts files made up to 8 s before it: here only from now on.
+            setPassiveWatch(enabled: true, brandName: brand.rawValue, catalogReady: true, openedAt: nowMs() + 8_000)
+        }
+        _ = passivePollNew()
+        pressOn = true
+        log("Waiting for the camera's own shutter button")
+        return true
+    }
+
+    private func pressStop() -> Bool {
+        pressReset()
+        if !rovingMode {
+            setPassiveWatch(enabled: false, catalogReady: false)
+            _ = passivePollNew()
+        }
+        return brand == .canon || brand == .nikon
+    }
+
+    /// True when the photographer has just taken a photo: live view gives no picture then, and the photo is handed over first.
+    private func justPressed() throws -> Bool {
+        if brand == .nikon {
+            let seen = try nikonEvents()
+            pressHandles.append(contentsOf: seen)
+            return !pressHandles.isEmpty
+        }
+        try canonPoll()
+        return canonNew.contains { $0.format != 0x3001 }
+    }
+
+    /// The next photo taken with the button on the camera, or nil.
+    private func pressNext() throws -> Data? {
+        try needCamera()
+        // Asked without a start (the camera was reconnected in the middle of a session): start now, so nothing older is handed over.
+        if !pressOn {
+            _ = try pressStart()
+            return nil
+        }
+        if pressPhotos.isEmpty {
+            let any = try justPressed()
+            var found: [Data]
+            if brand == .canon {
+                found = try canonPollNew()
+                if !found.isEmpty { live = false }      // a Canon often leaves live view after a photo: the next frame request starts it again
+            } else {
+                let seen = pressHandles
+                pressHandles.removeAll()
+                found = try nikonPollNew(extra: seen)
+            }
+            for p in found { recordActiveDelivery(size: p.count) }
+            found.append(contentsOf: passivePollNew())
+            let now = nowMs()
+            if !found.isEmpty {
+                pressPhotos.append(contentsOf: found)
+                pressRawAt = 0
+                pressJpegAt = now
+                log("Photo from the camera's own button: \(found[0].count / 1024) KB")
+            } else if any && pressRawAt == 0 && now > pressJpegAt + 6_000 {
+                pressRawAt = now                        // only a RAW so far: its JPEG can follow a moment later
+            }
+        }
+        if !pressPhotos.isEmpty { return pressPhotos.removeFirst() }
+        if pressRawAt > 0 && nowMs() > pressRawAt + 2_500 {
+            pressRawAt = 0
+            throw CamErr("CAPTURE", "The camera saved a RAW photo. Set Image quality to JPEG on the camera (RAW + JPEG also works).")
+        }
+        return nil
     }
 
     private func passivePollNew() -> [Data] {
@@ -4073,6 +4193,30 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
                 }
                 let extra = (focusState == "miss") ? ["X-PB-Focus: miss"] : []
                 sendResponse(clientSock, status: 200, type: "image/jpeg", body: img, extraHeaders: extra)
+            } catch let e as CamErr {
+                sendJson(clientSock, status: e.httpStatus, json: ["ok": false, "code": e.code, "error": e.message])
+            } catch {
+                sendJson(clientSock, status: 409, json: ["ok": false, "code": "CAPTURE", "error": error.localizedDescription])
+            }
+
+        // The camera's own shutter button (the booth's "No countdown" choice): start=1 = begin waiting (older photos are forgotten),
+        // stop=1 = done, neither = the next photo taken with the button on the camera, or 204. Canon and Nikon; others answer supported:false.
+        case ("POST", "/camera/pressed"):
+            if isCapturing() {
+                sendResponse(clientSock, status: 204, type: "image/jpeg", body: Data())
+                break
+            }
+            do {
+                if query.contains("start=1") {
+                    let can = try camQueue.sync { try self.pressStart() }
+                    sendJson(clientSock, json: ["ok": true, "supported": can, "watching": can])
+                } else if query.contains("stop=1") {
+                    let can = camQueue.sync { self.pressStop() }
+                    sendJson(clientSock, json: ["ok": true, "supported": can, "watching": false])
+                } else {
+                    let img = try camQueue.sync { try self.pressNext() }
+                    sendResponse(clientSock, status: img == nil ? 204 : 200, type: "image/jpeg", body: img ?? Data())
+                }
             } catch let e as CamErr {
                 sendJson(clientSock, status: e.httpStatus, json: ["ok": false, "code": e.code, "error": e.message])
             } catch {

@@ -2553,6 +2553,17 @@ export async function handleHelper(req, path, search) {
           return res;
         });
       }
+      // The camera's own shutter button (the booth's "No countdown" choice): ?start=1 = begin waiting (older photos are forgotten),
+      // ?stop=1 = done, neither = the next photo taken with the button on the camera, or 204. Canon and Nikon; others answer supported:false.
+      if (method === 'POST' && path === '/camera/pressed') {
+        const r = await camCall('pressed', search.get('start') === '1' ? 'start' : search.get('stop') === '1' ? 'stop' : '', 30000);
+        return send(r, () => {
+          if (r.kind === 'J') return json({ ok: true, ...JSON.parse(r.body.toString('utf8')) });
+          if (r.kind !== 'B') return new Response(null, { status: 204 });
+          log('Photo from the camera\'s own button (' + Math.round(r.body.length / 1024) + ' KB)');
+          return jpeg(r.body);
+        });
+      }
       if (method === 'GET' && path === '/camera/battery') { const r = await camCall('battery', '', 10000); return send(r, () => json({ ok: true, ...JSON.parse(r.body.toString('utf8')) })); }
       if (method === 'GET' && path === '/camera/movie/status') { return json(readMovieProgress()); }
       // The booth's Camera check & 360 Video settings: read/set shutter, aperture, ISO & white balance (Nikon & Canon EOS; other cameras answer supported:false).

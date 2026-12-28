@@ -305,6 +305,17 @@ class UsbCameraHelper(private val ctx: Context) {
             }
             method == "POST" && path == "/camera/capture" -> reply(out, 200, "image/jpeg", if (gopro.isOpen()) goTry { gopro.capture() } else capture())
             method == "POST" && path == "/camera/af" -> json(out, if (gopro.isOpen()) JSONObject() else autoFocus(query.contains("pre=1")))   // a GoPro focuses by itself
+            // The camera's own shutter button (the booth's "No countdown" choice): start=1 = begin waiting (older photos are forgotten),
+            // stop=1 = done, neither = the next photo taken with the button on the camera, or 204. Canon and Nikon; others answer supported:false.
+            method == "POST" && path == "/camera/pressed" -> {
+                if (gopro.isOpen()) json(out, JSONObject().put("supported", false).put("watching", false))
+                else if (query.contains("start=1")) json(out, pressStart())
+                else if (query.contains("stop=1")) json(out, pressStop())
+                else {
+                    val f = pressNext()
+                    if (f == null) reply(out, 204, "image/jpeg", ByteArray(0)) else reply(out, 200, "image/jpeg", f)
+                }
+            }
             method == "GET" && path == "/camera/battery" -> json(out, JSONObject().put("battery", if (gopro.isOpen()) gopro.batteryNow() else battery()))
             // The booth's Camera check: read the camera's shutter / aperture / ISO and set them (Nikon; any other camera, and a GoPro, answer supported:false)
             method == "GET" && path == "/camera/props" -> json(out, if (gopro.isOpen()) JSONObject().put("supported", false) else synchronized(lock) { needCamera(); exposureJson() })
@@ -755,6 +766,7 @@ class UsbCameraHelper(private val ctx: Context) {
                 try { op(0x1003) } catch (e: CamErr) { throw e } catch (_: Exception) { }     // CloseSession
             } catch (_: CamErr) { }
         }
+        pressReset()
         closeUsb()
     }
 
@@ -940,9 +952,93 @@ class UsbCameraHelper(private val ctx: Context) {
 
     private fun capture(): ByteArray = synchronized(lock) {
         needCamera()
-        if (canon) {
+        val img = if (canon) {
             try { canonCapture() } finally { live = false }
         } else if (sony) sonyCapture() else nikonCapture()
+        // While the booth also waits for the camera's own button: late news about the booth's own photo is not a press.
+        if (pressOn && nikon) { try { nikonEvents() } catch (e: CamErr) { throw e } catch (_: Exception) { } }
+        pressJpegAt = now()
+        img
+    }
+
+    // ---------- the camera's own shutter button ----------
+    // The booth's "No countdown: the camera's shutter button" (Setup > Session > Countdown). While the booth waits for a photo it asks a few times
+    // a second between live view pictures. The photos are collected the way the roving app always did it (canonPollNewList /
+    // nikonCollectJpegs): JPEG only, the RAW half of a RAW + JPEG stays on the card. The booth never presses the shutter itself here.
+    // Canon and Nikon only: a Sony gives remote control priority over its own buttons.
+    private var pressOn = false
+    private val pressPhotos = ArrayList<ByteArray>()      // fetched from the camera, not handed over yet (quick presses)
+    private val pressHandles = ArrayList<Int>()           // Nikon: handles seen while a live view picture was asked for
+    private var pressRawAt = 0L                           // a RAW came without a JPEG at this moment
+    private var pressJpegAt = -100_000L                   // the last JPEG that came through (a photo of the booth's own, too)
+
+    private fun pressReset() { pressOn = false; pressPhotos.clear(); pressHandles.clear(); pressRawAt = 0L }
+
+    private fun pressStart(): JSONObject = synchronized(lock) {
+        needCamera()
+        pressReset()
+        if (!canon && !nikon) return@synchronized JSONObject().put("supported", false).put("watching", false)
+        // Photos from before the booth asked are not for this guest.
+        if (canon) {
+            if (canonToHost) { try { canonSendCapacity() } catch (e: CamErr) { throw e } catch (_: Exception) { } }   // a camera that thinks the tablet is full refuses its own button too
+            canonPoll()
+            for (o in canonNew) if (o[2] != 0x3001L && isCanonRamEvent(o[1])) {
+                try { opRetry(if (has(0x9118)) 0x9118 else 0x9117, o[0].toInt()) } catch (e: CamErr) { throw e } catch (_: Exception) { }
+            }
+            canonNew.clear()
+        } else {
+            // 0x90C2 = 0: the camera's own controls work while it is connected (1 would lock them).
+            if (has(0x90C2)) { try { op(0x90C2, 0) } catch (e: CamErr) { throw e } catch (_: Exception) { } }
+            nikonEvents()
+        }
+        pressOn = true
+        log("Waiting for the camera's own shutter button")
+        JSONObject().put("supported", true).put("watching", true)
+    }
+
+    private fun pressStop(): JSONObject = synchronized(lock) {
+        pressReset()
+        JSONObject().put("supported", canon || nikon).put("watching", false)
+    }
+
+    /** True when the photographer has just taken a photo: live view gives no picture then, and the photo is handed over first. */
+    private fun justPressed(): Boolean {
+        if (nikon) { pressHandles.addAll(nikonEvents()); return pressHandles.isNotEmpty() }
+        canonPoll()
+        return canonNew.any { it[2] != 0x3001L }
+    }
+
+    private fun pressNext(): ByteArray? = synchronized(lock) {
+        needCamera()
+        // Asked without a start (the camera was reconnected in the middle of a session): start now, so nothing older is handed over.
+        if (!pressOn) { pressStart(); return@synchronized null }
+        if (pressPhotos.isEmpty()) {
+            val before = now()
+            val found: List<ByteArray>
+            val any: Boolean
+            if (canon) {
+                any = justPressed()
+                found = canonPollNewList()
+                if (found.isNotEmpty()) live = false      // a Canon often leaves live view after a photo: the next frame request starts it again
+            } else {
+                any = justPressed()
+                val h = ArrayList(pressHandles)
+                pressHandles.clear()
+                found = nikonCollectJpegs(h)
+            }
+            if (found.isNotEmpty()) {
+                pressPhotos.addAll(found); pressRawAt = 0L; pressJpegAt = now()
+                log("Photo from the camera's own button: ${found[0].size / 1024} KB in ${now() - before} ms")
+            } else if (any && pressRawAt == 0L && now() - pressJpegAt > 6000L) {
+                pressRawAt = now()                        // only a RAW so far: its JPEG can follow a moment later
+            }
+        }
+        if (pressPhotos.isNotEmpty()) return@synchronized pressPhotos.removeAt(0)
+        if (pressRawAt > 0L && now() - pressRawAt > 2500L) {
+            pressRawAt = 0L
+            throw CamErr("CAPTURE", "The camera saved a RAW photo. Set Image quality to JPEG on the camera (RAW + JPEG also works).")
+        }
+        null
     }
 
     private fun battery(): Int = synchronized(lock) { needCamera(); batteryNow() }
@@ -1225,6 +1321,8 @@ class UsbCameraHelper(private val ctx: Context) {
                 val lv = r.bytes
                 val s = jpegStart(lv)
                 if (s >= 0) return jpegFrom(lv, s)
+            } else if (pressOn && justPressed()) {
+                return null                                      // the photographer just took a photo: that first (pressNext), live view comes back after it
             } else if (r.code == 0xA00B && restarts < 2) {       // not in live view (it stops after a photo on some models)
                 restarts++; live = false; startLive(); continue
             }
@@ -1798,6 +1896,8 @@ class UsbCameraHelper(private val ctx: Context) {
             if (r.code == OK) {
                 val j = eosJpeg(r.data)
                 if (j != null) { gotFrame = true; canonFpsTick(j.size); return j }
+            } else if (pressOn && justPressed()) {
+                return null                                      // the photographer just took a photo: that first (pressNext), live view comes back after it
             } else if (r.code != BUSY && r.code != NOTREADY) {
                 // The camera ended live view by itself (heat, its time limit, sleep): switch it back on once.
                 if (gotFrame && !rearmed) {

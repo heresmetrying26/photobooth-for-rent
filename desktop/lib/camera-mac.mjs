@@ -43,7 +43,7 @@ const log = (m) => {
 const s = {
   ptp: null, entry: null, name: '', model: '', maker: '', vendorExt: 0, brand: 'canon', drv: null, battery: -1,   // drv: the Nikon / Sony driver (Canon is handled in this file)
   ops: [], props: [], live: false, gotFrame: false, setupNote: '', diag: '',
-  eosVals: new Map(), eosAvail: new Map(), newFiles: [], pollAt: 0, keepAt: 0, liveAt: 0, liveOffAt: 0, lastShutterMs: 0, recoverNext: false, saveToCard: false, cardAuto: false, cardOff: false,
+  eosVals: new Map(), eosAvail: new Map(), newFiles: [], pressOn: false, pressFiles: [], jpegAt: 0, pollAt: 0, keepAt: 0, liveAt: 0, liveOffAt: 0, lastShutterMs: 0, recoverNext: false, saveToCard: false, cardAuto: false, cardOff: false,
   toHost: false, hostGaveUp: false, hostWorked: false, destOrig: SAVETO_CARD, lastPollEvents: 0,
   aspectChanged: false, aspectCrop: false, aspectOrig: 0, expSimChanged: false, expSimOrig: 0, movieRec: false, movieRestoredHost: false
 };
@@ -376,6 +376,8 @@ async function frame() {
     if (resp === OK) {
       const j = eosJpeg(data);
       if (j) { s.gotFrame = true; return j; }
+    } else if (s.pressOn && await canonJustPressed()) {
+      return null;   // no picture because the photographer just took a photo: hand that over first ("pressed"), live view comes back after it
     } else if (resp !== BUSY && resp !== NOTREADY) {
       // The camera ended live view by itself (heat, its time limit, a photo from its own button): switch it back on once.
       if (s.gotFrame && !rearmed) {
@@ -558,8 +560,95 @@ async function capture() {
     throw new CamError("CAPTURE The photo didn't come through from the camera (" + notes.join('; ') + ').');
   }
   if (ramPhoto && s.toHost) s.hostWorked = true;
+  s.jpegAt = Date.now();
   log('Photo ' + Math.round(img.length / 1024) + ' KB in ' + (Date.now() - t0) + ' ms');
   return img;
+}
+
+// ---------- the camera's own shutter button ----------
+// The booth's "No countdown: the camera's shutter button" (Setup > Session > Countdown). While the booth waits for a photo it asks for this a few
+// times a second between live view pictures: "start" forgets everything taken before, and each call without an argument hands over the
+// next photo the photographer took with the button on the camera (or nothing). The booth never presses the shutter itself here.
+const isRamEvent = (t) => t === 0xC186 || t === 0xC1A9 || t === 0xC1B8;
+const isRawFormat = (f) => f === 0xB101 || f === 0xB103 || f === 0xB108;
+const PRESS_RAW_WAIT_MS = 2500;   // RAW + JPEG: the RAW can be announced this long before its JPEG
+
+// Photos waiting in the camera's memory: tell it we are done with them (or never want them), so it frees them.
+async function canonPressFree(files, got) {
+  for (const f of files) {
+    if (!isRamEvent(f.type)) continue;
+    try { await opRetry(!got && has(0x9118) ? 0x9118 : 0x9117, f.handle); } catch (e) { if (e instanceof GoneError) throw e; }
+  }
+}
+async function canonPressStart() {
+  if (s.toHost) await canonSendCapacity();   // a camera that thinks the computer is full refuses its own button too
+  await poll();
+  const old = s.newFiles.filter((o) => o[2] !== 0x3001).map((o) => ({ handle: o[0], type: o[1] }));
+  s.newFiles = [];
+  await canonPressFree(s.pressFiles.concat(old), false);
+  s.pressFiles = []; s.pressOn = true;
+}
+async function canonJustPressed() {
+  await poll();
+  return s.newFiles.some((o) => o[2] !== 0x3001);
+}
+async function canonPressed() {
+  if (s.toHost && (s.eosVals.get(EOS_AVAIL_SHOTS) === undefined || s.eosVals.get(EOS_AVAIL_SHOTS) < 100)) await canonSendCapacity();
+  await keep();
+  await poll();
+  for (const o of s.newFiles) {
+    if (o[2] === 0x3001) continue;   // a folder
+    const f = { handle: o[0], type: o[1], fmt: o[2], size: o[3], at: Date.now() };
+    if (!f.fmt && !isRamEvent(f.type)) { const m = await ptpObjectMeta(s.ptp, f.handle); f.fmt = m.fmt || 0; f.size = f.size || m.size || 0; }
+    if (f.fmt !== 0x3001) s.pressFiles.push(f);
+  }
+  s.newFiles = [];
+  const photo = s.pressFiles.find((f) => !isRawFormat(f.fmt));
+  if (!photo) {
+    const raw = s.pressFiles[0];
+    if (!raw || Date.now() - raw.at < PRESS_RAW_WAIT_MS) return null;
+    const late = raw.at - s.jpegAt < 6000;   // the RAW half of a photo whose JPEG is already here
+    await canonPressFree(s.pressFiles, false);
+    s.pressFiles = [];
+    if (late) return null;
+    throw new CamError('CAPTURE The camera saved a RAW photo. Set Image quality to JPEG on the camera (L, M or S; RAW + JPEG also works).');
+  }
+  const raws = s.pressFiles.filter((f) => isRawFormat(f.fmt));
+  s.pressFiles = s.pressFiles.filter((f) => f !== photo && !isRawFormat(f.fmt));
+  await canonPressFree(raws, false);
+  const t0 = Date.now(), notes = ['camera button: file ' + photo.handle.toString(16).toUpperCase() + '/' + photo.fmt.toString(16).toUpperCase()];
+  let img = null;
+  try {
+    const b = await download(photo.handle, photo.size, notes, isRamEvent(photo.type));
+    if (b.length > 4 && b[0] === 0xFF && b[1] === 0xD8) img = b;
+  } finally { await canonPressFree([photo], !!img); }
+  log('Photo download: ' + notes.join('; '));
+  s.live = false;   // a Canon often leaves live view after a photo: the next frame request starts it again
+  if (!img) throw new CamError("CAPTURE The photo didn't come through from the camera (" + notes.join('; ') + ').');
+  if (isRamEvent(photo.type) && s.toHost) s.hostWorked = true;
+  s.jpegAt = Date.now();
+  log('Photo from the camera\'s own button: ' + Math.round(img.length / 1024) + ' KB in ' + (Date.now() - t0) + ' ms');
+  return img;
+}
+// Canon and Nikon only: a Sony gives remote control priority over its own buttons, and a Lumix was never checked.
+async function pressedCmd(arg) {
+  const drv = s.drv && typeof s.drv.pressed === 'function' ? s.drv : null;
+  const supported = !!drv || (s.brand === 'canon' && !s.drv);
+  if (arg === 'stop') {
+    if (drv) await drv.pressStop();
+    else if (s.pressOn) { await canonPressFree(s.pressFiles, false); s.pressFiles = []; s.pressOn = false; }
+    return reply('OK', 'J', JSON.stringify({ supported, watching: false }));
+  }
+  if (!supported) return reply('OK', 'J', '{"supported":false,"watching":false}');
+  if (arg === 'start') {
+    if (drv) await drv.pressStart(); else await canonPressStart();
+    log('Waiting for the camera\'s own shutter button');
+    return reply('OK', 'J', '{"supported":true,"watching":true}');
+  }
+  // Asked without a "start" (the camera was reconnected in the middle of a session): start now, so nothing older is handed over.
+  if (drv ? !drv.pressOn() : !s.pressOn) { if (drv) await drv.pressStart(); else await canonPressStart(); return reply('OK', 'N', ''); }
+  const img = drv ? await drv.pressed() : await canonPressed();
+  return img ? reply('OK', 'B', img) : reply('OK', 'N', '');
 }
 
 async function canonMovieStart() {
@@ -653,6 +742,7 @@ async function closeCamera() {
   s.toHost = false; s.hostGaveUp = false; s.hostWorked = false; s.aspectChanged = false; s.aspectCrop = false; s.aspectOrig = 0;
   s.expSimChanged = false; s.expSimOrig = 0;
   s.movieRec = false; s.movieRestoredHost = false;
+  s.pressOn = false; s.pressFiles = []; s.jpegAt = 0;
 }
 
 const infoJson = () => {
@@ -811,6 +901,7 @@ export async function call(cmd, arg) {
       try { return reply('OK', 'B', await capture()); }
       finally { s.live = false; }     // a Canon often leaves live view after a photo: the next frame request starts it again
     }
+    if (cmd === 'pressed') return await pressedCmd(String(arg || '').trim());
     if (cmd === 'close') { await closeCamera(); return reply('OK', 'N', ''); }
     throw new CamError('BAD Unknown command ' + cmd);
   } catch (e) {

@@ -12,6 +12,8 @@ const NIKON_WB_NAMES = ['Auto', 'Daylight', 'Fluorescent', 'Tungsten', 'Flash', 
 const NIKON_OPS = [0x90C0, 0x90C1, 0x90C7, 0x90C8, 0x9201, 0x9202, 0x9203, 0x9207];
 const NOT_IN_LIVE_VIEW = 0xA00B;
 const AF_FAILED = 0xA002;
+const SDRAM_PHOTO = 0xFFFF0001;      // the photo in the camera's memory (not on its card)
+const PRESS_RAW_WAIT_MS = 2500;      // RAW + JPEG: the RAW can be announced this long before its JPEG
 
 const width = (s) => { const x = String(s).indexOf('x'); const w = x > 0 ? parseInt(String(s).slice(0, x), 10) : 0; return Number.isFinite(w) ? w : 0; };
 
@@ -161,7 +163,11 @@ export function createNikon(ctx) {
     }
     return l;
   }
-  const drain = async () => { try { await events(); } catch (e) { if (e instanceof GoneError) throw e; } };
+  // Photos taken with the camera's own button while the booth waits for it (see d.pressed): any time the event queue is read, their
+  // handles are kept here instead of being thrown away.
+  let pressOn = false, pressFiles = [], jpegAt = 0;
+  const keepPressed = (l) => { if (pressOn) for (const h of l) pressFiles.push({ handle: h || SDRAM_PHOTO, fmt: -1, at: Date.now() }); };
+  const drain = async () => { try { keepPressed(await events()); } catch (e) { if (e instanceof GoneError) throw e; } };
 
   d.frame = async () => {
     if (!d.live) await d.liveOn();
@@ -175,6 +181,8 @@ export function createNikon(ctx) {
       if (resp === OK) {
         const s = jpegStart(data);
         if (s >= 0) return cutJpeg(data, s);
+      } else if (pressOn && (await drain(), pressFiles.length)) {
+        return null;   // no picture because the photographer just took a photo: hand that over first (d.pressed), live view comes back after it
       } else if (resp === NOT_IN_LIVE_VIEW && restarts < 2) {   // not in live view (it stops after a photo on some models)
         restarts++; d.live = false; await d.liveOn(); continue;
       }
@@ -316,7 +324,53 @@ export function createNikon(ctx) {
     if (img.length < 4) throw new CamError("CAPTURE The photo didn't come through from the camera (" + notes.join('; ') + ').');
     if (!(img[0] === 0xFF && img[1] === 0xD8)) throw new CamError('CAPTURE The camera saved a RAW photo. Set Image quality to JPEG on the camera.');
     log('Photo ' + Math.round(img.length / 1024) + ' KB in ' + (Date.now() - t0) + ' ms');
+    jpegAt = Date.now();
+    if (pressOn) { try { await events(); } catch (e) { if (e instanceof GoneError) throw e; } }   // late news about this photo is not a press of the camera's button
     // Live view resumes by itself on most models; frame() restarts it if not.
+    return img;
+  };
+
+  // ---------- the camera's own shutter button (see pressedCmd in camera-mac.mjs) ----------
+  d.pressOn = () => pressOn;
+  d.pressStart = async () => {
+    // 0x90C2 = 0: the camera's own controls work while it is connected (1 would lock them).
+    if (has(0x90C2)) { try { await ptp.op(0x90C2, 0); } catch (e) { if (e instanceof GoneError) throw e; } }
+    pressOn = false; pressFiles = [];
+    await drain();        // photos from before the booth asked are not for this guest
+    pressOn = true;
+  };
+  d.pressStop = async () => { pressOn = false; pressFiles = []; };
+  const isJpegFmt = (f) => f === 0x3801 || f === 0x3808;
+  // The next photo taken with the button on the camera, or null. RAW + JPEG: only the JPEG counts; the RAW stays on the card.
+  d.pressed = async () => {
+    keepPressed(await events());
+    if (!pressFiles.length) return null;
+    for (const f of pressFiles) {
+      if (f.fmt > 0 || f.handle === SDRAM_PHOTO) continue;
+      const oi = await ptp.opRead(0x1008, f.handle);
+      if (oi.resp === OK && oi.data.length > 6) f.fmt = oi.data.readUInt16LE(4);
+    }
+    pressFiles = pressFiles.filter((f) => f.fmt !== 0x3001);   // a new folder
+    let photo = pressFiles.find((f) => f.handle === SDRAM_PHOTO || isJpegFmt(f.fmt));
+    if (!photo) {
+      const first = pressFiles[0];
+      if (!first || Date.now() - first.at < PRESS_RAW_WAIT_MS) return null;
+      photo = pressFiles.find((f) => f.fmt <= 0);   // the camera never said what it is: try it
+      if (!photo) {
+        const late = first.at - jpegAt < 6000;      // the RAW half of a photo whose JPEG is already here
+        pressFiles = [];
+        if (late) return null;
+        throw new CamError('CAPTURE The camera saved a RAW photo. Set Image quality to JPEG or RAW + JPEG on the camera.');
+      }
+    }
+    pressFiles = pressFiles.filter((f) => f !== photo && (f.fmt <= 0 || isJpegFmt(f.fmt)));   // the RAW files stay on the card
+    const t0 = Date.now(), notes = ['camera button: handle ' + photo.handle.toString(16).toUpperCase()];
+    const img = await downloadObject(ptp, photo.handle, 0, notes);
+    log('Photo download: ' + notes.join('; '));
+    if (img.length < 4) throw new CamError("CAPTURE The photo didn't come through from the camera (" + notes.join('; ') + ').');
+    if (!(img[0] === 0xFF && img[1] === 0xD8)) throw new CamError('CAPTURE The camera saved a RAW photo. Set Image quality to JPEG on the camera.');
+    jpegAt = Date.now();
+    log("Photo from the camera's own button: " + Math.round(img.length / 1024) + ' KB in ' + (Date.now() - t0) + ' ms');
     return img;
   };
 

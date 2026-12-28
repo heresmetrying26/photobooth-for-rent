@@ -2252,7 +2252,7 @@ body.is-result.pb-reveal-wait #frame img.res{opacity:0 !important;}
       else if (m.type === 'tick') {
         els.cd.style.display = 'flex';
         els.cd.classList.toggle('pausing', m.num === '');
-        document.body.classList.toggle('in-pause', m.num === '');
+        document.body.classList.toggle('in-pause', m.num === '' && !m.wait);   // wait: no countdown, the booth waits for a tap or the camera's button with the live view on
         els.num.textContent = m.num || '';
         els.num.classList.toggle('word', !!m.word);
         els.bar.style.strokeDashoffset = String(100 * (1 - (Number(m.progress) || 0)));

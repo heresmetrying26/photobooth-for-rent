@@ -2483,8 +2483,7 @@
     }
 
     .app-shell.getting-ready .session-controls #retakeBtn,
-    .app-shell.getting-ready .session-controls #doneBtn,
-    .app-shell.getting-ready .session-controls #restartSessionBtn[hidden] {
+    .app-shell.getting-ready .session-controls #doneBtn {
       display: none !important;
     }
 
@@ -36151,7 +36150,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
               guests cannot go back to the layouts, while the filter picker stays.</p>
             <label class="toggle-row" id="guestRestartRow" style="margin-top:6px;"><input type="checkbox"
                 id="guestRestartToggle"> Guests can start over (back to Choose your layout)</label>
-            <p class="panel-hint" id="guestRestartHint" style="margin:2px 0 0;">Adds a <b>Cancel photos</b> button (with confirmation) to discard current shots and return to layout selection without losing paid credit.</p>
+            <p class="panel-hint" id="guestRestartHint" style="margin:2px 0 0;">The <b>Cancel</b> button then asks first: keep going, start over (back to the layouts, payment kept) or end the session. A separate guest screen gets its own <b>Cancel photos</b> button.</p>
             <label class="toggle-row" id="reviewFramingRow" style="margin-top:6px;"><input type="checkbox"
                 id="reviewFramingToggle"> Allow pinch/drag framing on photo review</label>
             <p class="panel-hint" id="reviewFramingHint" style="margin:2px 0 0;">Lets guests reposition or zoom each shot right on the final preview (separate from the full Customize Stickers screen in Step 5).</p>
@@ -38816,7 +38815,6 @@ If you want to offset all timestamps of a track such that the first one is zero,
           <div class="review-looks" id="reviewLooks" role="group" aria-label="Choose a look for your photos" hidden></div>
           <div class="sc-row">
             <button type="button" class="sc-btn sc-danger" id="cancelSessionBtn" hidden>&#10005; Cancel</button>
-            <button type="button" class="sc-btn" id="restartSessionBtn" hidden>&#10005; Cancel photos</button>
             <button type="button" class="sc-btn sc-strong" id="retakeBtn" hidden>&#8634; Retake</button>
             <button type="button" class="sc-btn sc-done" id="doneBtn" hidden>Done</button>
             <button type="button" class="sc-btn" id="stageLookBtn">🎨 Filters &#9662;</button>
@@ -65045,7 +65043,9 @@ function setShotTrigger(v) {
         if (!sess || sess.cancelled) return;
         if (sess.cancelAskOpen) return;
         var pc = sess.paidCredit;
-        if (!pc) {
+        // "Guests can start over" (Setup) on: one Cancel button, and its card also offers Start over (this was a second button, Cancel photos).
+        var canRestart = typeof restartAllowed === 'function' && restartAllowed();
+        if (!pc && !canRestart) {
           cancelSession();
           return;
         }
@@ -65069,6 +65069,17 @@ function setShotTrigger(v) {
           value: 'cancel',
           kind: 'danger'
         });
+        if (canRestart) {   // Retake keeps its own button on the screen, so this card stays at three choices
+          var paidWord = !pc ? '' : (isVoucher ? 'voucher' : 'payment');
+          title = 'Cancel these photos?';
+          body = 'Start over goes back to choose your layout' + (paidWord ? ', and your ' + paidWord + ' is kept' : '') + '. ' +
+            (paidWord ? 'If you end the session, your ' + paidWord + ' cannot be used again.' : 'End session goes back to the welcome screen.');
+          buttons = [
+            { label: 'Keep going', value: null, kind: 'go' },
+            { label: '\u21BA Start over' + (paidWord ? ' (' + paidWord + ' kept)' : ''), value: 'restart' },
+            { label: paidWord ? 'End session & lose ' + paidWord : 'End session', value: 'cancel', kind: 'danger' }
+          ];
+        }
 
         curSess.cancelAskOpen = true;
         try { if (typeof curSess.pauseHold === 'function') curSess.pauseHold(); } catch (e) { }
@@ -65085,6 +65096,10 @@ function setShotTrigger(v) {
           if (!sess || sess !== curSess || sess.cancelled) return;
           if (pick === 'cancel') {
             cancelSession();
+            return;
+          }
+          if (pick === 'restart') {
+            restartSession();
             return;
           }
           if (pick === 'retake' && retakeBtn && !retakeBtn.hidden) {
@@ -65105,14 +65120,13 @@ function setShotTrigger(v) {
       // "Show 'Change layout' on 'Are you ready?'" (Setup, on by default): when off, hides the back-to-layouts button
       // on "Are you ready?" (main screen and guest window) while keeping the filter picker.
       var guestReadyBackOn = true, _readyCanBackOpts = false;
-      const restartSessionBtn = document.getElementById('restartSessionBtn');
       function restartSession() {
         if (!guestRestartOn || !sess || sess.cancelled) return;
         sess.restart = true;
         cancelSession();
       }
       // On "Are you ready?" no photos have been taken yet (and Change layout, when on, already handles going back),
-      // so "Cancel photos" stays hidden until capture starts.
+      // so starting over is not offered until capture starts.
       function readyScreenActive() {
         return !!(readyOverlay && readyOverlay.classList.contains('ready-active'));
       }
@@ -65120,54 +65134,32 @@ function setShotTrigger(v) {
         const rb = document.getElementById('readyBackBtn');
         if (rb) rb.hidden = !(readyScreenActive() && _readyCanBackOpts && guestReadyBackOn);
       }
+      function restartAllowed() {
+        return !!(guestRestartOn && sess && !sess.cancelled && !cancelSessionBtn.hidden && state === 'capturing') && !readyScreenActive();
+      }
+      // Main screen: Start over is a choice inside Cancel (requestCancelSession). The guest window has no Cancel, so it keeps Cancel photos.
       function syncRestartBtns() {
-        const on = !!(guestRestartOn && sess && !sess.cancelled && !cancelSessionBtn.hidden && state === 'capturing') && !readyScreenActive();
-        if (restartSessionBtn) restartSessionBtn.hidden = !on;
+        const on = restartAllowed();
         try { if (localGuestOpen() && G.gRestart) G.gRestart.classList.toggle('hide', !on); } catch (e) { }
         if (!on) restartAskHide();
       }
-      // Cancel photos asks first ("Keep going" is the big button) so a stray tap during a pose does not throw the photos away.
-      // The card shows on the screen that was tapped: the guest window, or the main screen (tablets, single-screen booths).
-      var _restartAskTimer = null, _restartAskEl = null;
-      function restartAskMain() {
-        if (_restartAskEl) return _restartAskEl;
-        const el = document.createElement('div');
-        el.id = 'restartAsk'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Cancel these photos?');
-        el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);';
-        el.innerHTML = '<div style="background:#fff;color:#1C1A1E;border-radius:22px;padding:24px 28px;max-width:min(480px,90vw);text-align:center;font-family:Manrope,sans-serif;box-shadow:0 24px 60px rgba(0,0,0,.4);">' +
-          '<p style="margin:0 0 6px;font-weight:800;font-size:24px;">Cancel these photos?</p>' +
-          '<p class="ra-sub" style="margin:0 0 18px;font-size:15px;opacity:.75;">You will go back to choose your layout.</p>' +
-          '<div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">' +
-          '<button type="button" class="ra-keep" style="min-height:52px;padding:0 28px;border:0;border-radius:999px;background:#C93D27;color:#fff;font:800 18px Manrope,sans-serif;cursor:pointer;">Keep going</button>' +
-          '<button type="button" class="ra-yes" style="min-height:52px;padding:0 22px;border:2px solid #1C1A1E;border-radius:999px;background:#fff;color:#1C1A1E;font:700 16px Manrope,sans-serif;cursor:pointer;">Cancel photos</button></div></div>';
-        el.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === el) restartAskHide(); });
-        el.querySelector('.ra-keep').addEventListener('click', (e) => { e.stopPropagation(); restartAskHide(); });
-        el.querySelector('.ra-yes').addEventListener('click', (e) => { e.stopPropagation(); restartAskConfirm(); });
-        document.body.appendChild(el);
-        _restartAskEl = el;
-        return el;
-      }
+      // Guest window: Cancel photos asks first ("Keep going" is the big button) so a stray tap during a pose does not throw the photos away.
+      var _restartAskTimer = null;
       function restartAskHide() {
         clearTimeout(_restartAskTimer); _restartAskTimer = null;
-        if (_restartAskEl) { _restartAskEl.hidden = true; _restartAskEl.style.display = 'none'; }   // its inline display:flex beats [hidden]
         try { if (localGuestOpen() && G.gRestartAsk) G.gRestartAsk.classList.add('hide'); } catch (e) { }
       }
       function restartAskConfirm() { restartAskHide(); restartSession(); }
-      function restartTap(fromGuest) {
+      function restartTap() {
         if (!guestRestartOn || !sess || sess.cancelled) return;
-        const sub = (sess.paidCredit ? 'Your payment is kept. ' : '') + 'You will go back to choose your layout.';
         restartAskHide();
-        let shown = false;
         try {
-          if (fromGuest && localGuestOpen() && G.gRestartAsk) {
-            if (G.gRestartAskSub) G.gRestartAskSub.textContent = sub;
-            G.gRestartAsk.classList.remove('hide'); shown = true;
-          }
-        } catch (e) { }
-        if (!shown) { const el = restartAskMain(); el.querySelector('.ra-sub').textContent = sub; el.hidden = false; el.style.display = 'flex'; }
+          if (!localGuestOpen() || !G.gRestartAsk) return;
+          if (G.gRestartAskSub) G.gRestartAskSub.textContent = (sess.paidCredit ? 'Your payment is kept. ' : '') + 'You will go back to choose your layout.';
+          G.gRestartAsk.classList.remove('hide');
+        } catch (e) { return; }
         _restartAskTimer = setTimeout(restartAskHide, 8000);   // closes by itself: the session carries on
       }
-      if (restartSessionBtn) restartSessionBtn.addEventListener('click', (e) => { e.stopPropagation(); restartTap(); });
       try { new MutationObserver(syncRestartBtns).observe(cancelSessionBtn, { attributes: true, attributeFilter: ['hidden'] }); } catch (e) { }
       (function () {
         const t = document.getElementById('guestRestartToggle');
@@ -86298,7 +86290,7 @@ function gbPicCss(p) {
         // so they follow the same rules (Allow retakes, tap mode, …).
         G.gRetake.addEventListener('click', (e) => { e.stopPropagation(); retakeBtn.click(); });
         G.gDone.addEventListener('click', (e) => { e.stopPropagation(); doneBtn.click(); });
-        G.gRestart.addEventListener('click', (e) => { e.stopPropagation(); restartTap(true); });
+        G.gRestart.addEventListener('click', (e) => { e.stopPropagation(); restartTap(); });
         // "Change layout" on the guest window's Are you ready? screen presses the main screen's own button (same rules).
         if (G.gReadyBack) G.gReadyBack.addEventListener('click', (e) => { e.stopPropagation(); const rb = document.getElementById('readyBackBtn'); if (rb && !rb.hidden) rb.click(); });
         if (G.gRestartAsk) {

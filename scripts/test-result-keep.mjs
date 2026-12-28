@@ -149,7 +149,7 @@ function booth(over = {}) {
     Object, Array, JSON, String, Math, DESKTOP: true, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, rawFolderKey: () => 'Event', reprintSyncExternalConfig() { },
     printSize: '4x6', printerMap: { '4x6': 'HiTi P525', 'strip:4x6': 'HiTi Secondary' }, helper: { ok: true, printers: ['HiTi P525', 'HiTi Secondary', 'Epson'] }, lanStationActive: () => false, isReceiptPaper: (k) => /receipt/.test(k),
     printSettings: () => ['4x6', '2x6', 'receipt80'], paperFor: (k) => ({ '4x6': { w: 101.6, h: 152.4 }, '2x6': { w: 50.8, h: 152.4 }, receipt80: { w: 72, h: 200, receipt: true } })[k], open: 'strip', forcedPrinterName: () => '',
-    printerFor: (k) => c.printerMap[(c.open === 'strip' ? 'strip:' : '') + k], isDoubleStripDesign: () => c.open === 'sheet'
+    printerFor: (k) => c.printerMap[(c.open === 'strip' ? 'strip:' : '') + k], isDoubleStripDesign: () => c.open === 'sheet', currentLayout: 'myframe', keychainMode: () => c.open === 'keychain', keychainFrames: () => [{}, {}]
   };
   vm.createContext(c); vm.runInContext([line('function isCutQueueName(n)'), fn('function wholePrinterFor(key)'), AUTO].join('\n'), c);
   const plain = (o) => JSON.parse(JSON.stringify(o));

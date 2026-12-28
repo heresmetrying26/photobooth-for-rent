@@ -11664,6 +11664,17 @@
     }
 
     /* printing (only shown when the rental allows it) */
+    .strip-box { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+    .strip-box .sub-label { margin: 0 0 6px; }
+    .strip-box .toggle-row { margin: 4px 0; font-size: 12.5px; font-weight: 700; }
+    .strip-sep { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font-size: 12.5px; font-weight: 700; }
+    .strip-key-lbl { margin: 10px 0 2px; font-size: 12.5px; font-weight: 700; color: var(--ink-dim); }
+    .key-size-row { margin-top: 8px; font-size: 12.5px; font-weight: 700; }
+    .key-size-row .panel-hint { margin: 4px 0 0; font-weight: 400; }
+    .key-size-lbl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .key-size-own { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; }
+    .key-size-own input { width: 72px; }
+
     .print-size-row {
       display: flex;
       flex-wrap: wrap;
@@ -33548,7 +33559,20 @@
                       <use href="#i-eye" />
                     </svg> Open preview</button>
                 </div>
-                <label class="toggle-row" id="sheetKeychainRow" style="display:none;margin:10px 0 2px;font-size:12.5px;font-weight:700;"><input type="checkbox" id="sheetKeychainChk"> Print strips on this sheet at keychain size (2.5&times;7.5 cm)</label>
+                <div class="strip-box" id="sheetStripBox" style="display:none;">
+                  <p class="sub-label">Strips on this sheet</p>
+                  <label class="toggle-row" id="sheetCutRow"><input type="checkbox" id="sheetCutChk"> Cut into 2 strips</label>
+                  <div class="strip-sep" id="sheetSepRow" role="group" aria-label="Photos on each side">
+                    <span>Photos</span>
+                    <button type="button" class="sheet-orient-btn" data-sep="0">Same on both sides</button>
+                    <button type="button" class="sheet-orient-btn" data-sep="1">Different on each side</button>
+                  </div>
+                  <p class="strip-key-lbl">Print at keychain size</p>
+                  <div id="sheetKeyList"></div>
+                  <div class="key-size-row" id="sheetKeySize" data-key-size style="display:none;"></div>
+                  <p class="panel-hint" id="sheetStripHint" style="display:none;margin:6px 0 0;"></p>
+                </div>
+                <label class="toggle-row" id="sheetKeychainRow" style="display:none;margin:10px 0 2px;font-size:12.5px;font-weight:700;"><input type="checkbox" id="sheetKeychainChk"> Keychains only: print every strip on this sheet at keychain size</label>
                 <p class="panel-hint" id="sheetKeychainHint" style="display:none;margin:0 0 6px;"></p>
                 <p class="panel-hint" style="margin-top:8px;">Fine-tune in the preview: <b>drag</b> a frame to move it,
                   or <b>tap</b> it to resize, swap, turn or copy it.</p>
@@ -33600,7 +33624,7 @@
             </label>
             <div class="kc-count-row" id="keychainCountRow" style="display:none;margin-top:8px;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span style="font-size:12px;font-weight:700;color:var(--ink-soft,#6b5f52);">Keychains per print (2.5&times;7.5 cm)</span>
+                <span style="font-size:12px;font-weight:700;color:var(--ink-soft,#6b5f52);">Keychains per print</span>
                 <div class="chip-row" id="keychainCountChips" role="group" aria-label="Keychains per print" style="margin:0;">
                   <button type="button" class="chip" data-kcc="1">1</button>
                   <button type="button" class="chip active" data-kcc="2">2</button>
@@ -33610,6 +33634,7 @@
                 </div>
               </div>
               <p class="panel-hint" id="keychainCountHint" style="margin:4px 0 0;"></p>
+              <div class="key-size-row" data-key-size style="flex-basis:100%;"></div>
             </div>
             <div class="layout-paper-row" id="layoutPaperRow"
               style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
@@ -37897,7 +37922,7 @@
         <div class="decor-sel" id="sheetSelControls" style="display:none;">
           <div class="stepper" style="margin-top:0;"><span class="lbl">Size</span><input type="range" id="sheetItemSize"
               min="8" max="110" value="50" style="flex:1; max-width:240px;"></div>
-          <div class="decor-btns"><button type="button" class="action-btn" id="sheetItemSwap">Swap frame</button><button
+          <div class="decor-btns"><button type="button" class="action-btn" id="sheetItemKey" aria-pressed="false">Keychain size</button><button type="button" class="action-btn" id="sheetItemSwap">Swap frame</button><button
               type="button" class="action-btn" id="sheetItemRotate">Turn 90°</button><button type="button"
               class="action-btn" id="sheetItemDup">Copy</button><button type="button" class="action-btn"
               id="sheetItemDel" style="color:#c0392b;">Remove</button></div>
@@ -44117,9 +44142,11 @@
         if (isKeychainLayout(k)) return true;
         if (k === 'framesheet') return !!(typeof sheet !== 'undefined' && sheet && sheet.keychain && typeof sheetStripItems === 'function' && sheetStripItems().length);
         if (/^sheet:/.test(k || '') && typeof presetById === 'function') {
-          var pr = presetById(k.slice(6));
+          var pr = presetNow(presetById(k.slice(6)));
           return !!(pr && pr.keychain);
         }
+        if (/^frame:/.test(k || '')) return keyFrame(frameById(k.slice(6)));
+        if (k === 'myframe') return keyFrame(activeFrame());
         return false;
       }
       const LAYOUT_ORDER = ['strip', 'strip4', 'stripxl', 'keychain', 'keychain4', 'grid', 'grid4', 'hero', 'solo', 'duo', 'feature', 'film6', 'land2', 'land2t', 'land3', 'land3b', 'land4', 'news1', 'news2', 'news3', 'news4', 'newsw2', 'receipt', 'receipt1', 'receipt2', 'receipt4', 'receiptc', 'receipt1c', 'receipt2c', 'receipt4c'];
@@ -44274,6 +44301,7 @@
       function isDoubleStripDesign(key) {
         try {
           var k = key || currentLayout, d = layoutDef(k);
+          if (k === 'framesheet') return typeof sheetCutsInTwo === 'function' && sheetCutsInTwo();      // a collage set to "Cut into 2 strips"
           if (d.kind !== 'frame' || k !== 'myframe' || typeof activeFrame !== 'function') return false;
           return frameIsDoubleStrip(activeFrame());
         } catch (e) { return false; }
@@ -44304,7 +44332,8 @@
             if (!f || !(f.w > 0) || !(f.h > 0)) return '4r';
             return (f.w / f.h < 0.45 || frameIsDoubleStrip(f)) ? 'strip' : '4r';
           }
-          if (/^sheet:/.test(k) || k === 'framesheet') return '4r';
+          if (k === 'framesheet') return sheetCutsInTwo() ? 'strip' : '4r';
+          if (/^sheet:/.test(k)) { var spz = presetNow(presetById(k.slice(6))); return spz && sheetIsCut(spz, spz.paper) ? 'strip' : '4r'; }
           var d = LAYOUT_DEFS[k];
           if (d && d.kind === 'receipt') return 'receipt';
           return isStripLayout(k) ? 'strip' : '4r';
@@ -46836,7 +46865,7 @@
         const filename = filePrefix() + mySession + '_' + safeKey + deviceTag() + '.jpg';
         // Paper, printer, template and filter, for a later reprint. Before the first await: the print can be done before the file is saved.
         const myTarget = (!isPhotoman && typeof rpLiveTarget === 'function') ? rpLiveTarget() : null;
-        if (myTarget) { rpSessionFile(mySession, filename); rpInfoPut(filename, myTarget.s, myTarget.p, Object.assign(rpLiveLook(layoutKey), { k: myTarget.k })); }
+        if (myTarget) { rpSessionFile(mySession, filename); rpInfoPut(filename, myTarget.s, myTarget.p, Object.assign(rpLiveLook(layoutKey), { k: myTarget.k }, myTarget.kc ? { kc: myTarget.kc, kw: keySize().w, kh: keySize().h } : {})); }
         const redrawSrc = () => { receiptDigitalColour = colourCopy; try { renderCompositeToCanvas(layoutKey, srcCanvas); } finally { receiptDigitalColour = false; } };
         if (pbEnsurePhotos(layoutKey, srcCanvas, redrawSrc, 'save') === 'all') {
           if (srcCanvas !== previewCanvas) pbReleaseCanvas(srcCanvas);
@@ -62359,7 +62388,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (d.kind === 'news') return d.wide ? '4R, sideways' : 'A4, or 4R';
         if (d.kind === 'receipt') return tierSplitOn() ? (d.tier === 'receipt' ? 'Thermal printer' : 'Photo paper') : (d.color ? 'Photo paper or receipt' : 'Receipt printer');
         if (d.kind === 'frame') return key === 'framesheet' ? ((typeof sheetPaper === 'function' && sheetPaper().name) || '4R') : (isStripLayout(key) ? '2\u00d76 or 2 on 4R' : '4R');
-        if (d.keychain) return '2.5\u00d77.5 cm keychain';
+        if (d.keychain) return keySizeText() + ' keychain';
         if (d.kind === 'strip') return '2\u00d76 or 2 on 4R';
         return '4R (4\u00d76)';
       }
@@ -62437,7 +62466,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function layoutCard(key) {
         const isFrame = /^frame:/.test(key), f = isFrame ? frameById(key.slice(6)) : null;
-        const isPreset = /^sheet:/.test(key), p = isPreset && typeof presetById === 'function' ? presetById(key.slice(6)) : null;
+        const isPreset = /^sheet:/.test(key), p = isPreset && typeof presetById === 'function' ? presetNow(presetById(key.slice(6))) : null;
         const d = isFrame || isPreset ? null : LAYOUT_DEFS[key];
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'layout-btn'; b.dataset.layout = key;
@@ -62457,7 +62486,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         sh.textContent = shots + (shots === 1 ? ' shot' : ' shots') + (isFrame && f && f.spots.length > shots ? ' (' + f.spots.length + ' spots)' : '');
         const pp = document.createElement('span'); pp.className = 'lpaper';
         var shapeLbl = isFrame ? frameShapeLabel(f).replace(/<[^>]*>/g, '') : (isPreset ? ((paperFor(p.paper) && paperFor(p.paper).name) || p.paper || 'A4') : layoutPaperText(key));
-        if ((isPreset || key === 'framesheet') && isKeychainChoiceKey(key)) shapeLbl += ' \u00b7 2.5\u00d77.5 cm keychain';
+        if ((isPreset || key === 'framesheet') && isKeychainChoiceKey(key)) shapeLbl += ' \u00b7 ' + keySizeText() + ' keychain';
+        else if (isFrame && keyFrame(f)) shapeLbl = 'prints at keychain size \u00b7 ' + keySizeText();
+        else if (key === 'framesheet' && sheetKeyItems().length) shapeLbl += ' \u00b7 with keychain';
         if (!tierSplitOn() && typeof payActive === 'function' && payActive() && payCfg && payCfg.dual && isFrame && f && f.tier) {
           shapeLbl += (f.tier === 'receipt' ? ' · 🧾 Thermal' : (f.tier === 'photo' ? ' · 🎨 Color' : ''));
         }
@@ -62794,7 +62825,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function refreshKeychainCountUI() {
         var row = document.getElementById('keychainCountRow');
         if (!row) return;
-        var on = isKeychainLayout();
+        var on = isKeychainLayout() || keyFrameOn();
         row.style.display = on ? '' : 'none';
         if (!on) return;
         var n = typeof cleanKeychainCount === 'function' ? cleanKeychainCount(keychainCount) : 2;
@@ -62809,10 +62840,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var hint = document.getElementById('keychainCountHint');
         if (hint) {
           var base = n === 1
-            ? 'Prints 1 strip at real 2.5\u00d77.5 cm size with cut lines.'
+            ? 'Prints 1 strip at real ' + keySizeText() + ' size with cut lines.'
             : n === 2
-              ? 'Prints 2 strips at real 2.5\u00d77.5 cm size (front & back of 1 keychain, or 2 keychains) with cut lines.'
-              : ('Prints ' + n + ' strips at real 2.5\u00d77.5 cm size with cut lines.');
+              ? 'Prints 2 strips at real ' + keySizeText() + ' size (front & back of 1 keychain, or 2 keychains) with cut lines.'
+              : ('Prints ' + n + ' strips at real ' + keySizeText() + ' size with cut lines.');
           if (typeof printSize !== 'undefined' && printSize && typeof paperFor === 'function' && paperFor(printSize) && typeof keychainFit === 'function') {
             var pp = paperFor(printSize);
             if (pp.w / pp.h >= 0.45) {
@@ -71382,7 +71413,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function cleanKeychainCount(v) { var n = Math.round(Number(v)); return n >= 1 && n <= 10 ? n : 2; }
       function keychainFrames() {
         if (currentLayout === 'framesheet') return sheetStripItems().map(it => (typeof sheetPieceById === 'function' ? sheetPieceById(it.f) : frameById(it.f))).filter(Boolean);
-        if (currentLayout === 'myframe' && isStripFrame(activeFrame())) return [activeFrame()];
+        if (currentLayout === 'myframe' && isStripFrame(activeFrame())) return new Array(typeof keyFrameOn === 'function' && keyFrameOn() ? cleanKeychainCount(keychainCount) : 1).fill(activeFrame());
         if (currentLayout === 'keychain' || currentLayout === 'keychain4') {
           var rp = typeof readySheetPiece === 'function' ? readySheetPiece(currentLayout === 'keychain4' ? 'strip4' : 'strip') : null;
           return rp ? new Array(cleanKeychainCount(keychainCount)).fill(rp) : [];
@@ -71394,48 +71425,54 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return [];
       }
       // How many real-size keychain strips fit on this paper, and which way round.
-      function keychainFit(key) {
-        const p = paperFor(key);
-        const kw = KEY_W_MM, kh = KEY_H_MM, g = KEY_GAP_MM, m = KEY_MARGIN_MM;
+      function keychainFit(key, count_, size_) {
+        const p = paperFor(key), ks = size_ || (typeof keySize === 'function' ? keySize() : { w: KEY_W_MM, h: KEY_H_MM });      // size: Setup > Keychain size
+        const kw = ks.w, kh = ks.h, g = KEY_GAP_MM, m = KEY_MARGIN_MM;
         const count = (bw, bh) => ({ cols: Math.max(0, Math.floor((p.w - 2 * m + g) / (bw + g))), rows: Math.max(0, Math.floor((p.h - 2 * m + g) / (bh + g))) });
         const up = count(kw, kh), side = count(kh, kw);
         const nUp = up.cols * up.rows, nSide = side.cols * side.rows;
         if (!nUp && !nSide) return null;
         // Upright unless turning them sideways saves a page.
-        const n = Math.max(1, keychainFrames().length);
+        const n = Math.max(1, count_ || keychainFrames().length);
         const pagesUp = nUp ? Math.ceil(n / nUp) : Infinity, pagesSide = nSide ? Math.ceil(n / nSide) : Infinity;
         return pagesUp <= pagesSide ? { rotate: false, cols: up.cols, rows: up.rows, per: nUp } : { rotate: true, cols: side.cols, rows: side.rows, per: nSide };
       }
       function keychainLayoutAlways() {
         return (typeof isKeychainLayout === 'function' && isKeychainLayout())
+          || (typeof keyFrameOn === 'function' && keyFrameOn())      // an uploaded strip set to Print size: Keychain
           || (currentLayout === 'framesheet' && !!(typeof sheet !== 'undefined' && sheet && sheet.keychain));
       }
       function keychainMode(key) {
         return (keychainOn || keychainLayoutAlways()) && !!key && paperFor(key).w / paperFor(key).h >= 0.45 && keychainFrames().length > 0 && !!keychainFit(key);
       }
       function buildKeychainSheets(key) {
-        const p = paperFor(key), fit = keychainFit(key), px = mm => Math.round(mm / 25.4 * PRINT_DPI);
-        const kw = px(KEY_W_MM), kh = px(KEY_H_MM), g = px(KEY_GAP_MM);
+        const frames = keychainFrames(), items = currentLayout === 'framesheet' ? sheetStripItems() : null;      // same order as keychainFrames()
+        return keychainPages(key, frames.length, keySize(), i => stampTrialMark(composeSingleFrame(frames[i], sheetItemShots(items && items[i], shotCanvases), items ? items[i] : null)), pbReleaseCanvas);
+      }
+      // Pages of `count` keychains at real size; pic(i) gives the picture of one. Also used to print a saved keychain again.
+      function keychainPages(key, count, size, pic, done) {
+        const p = paperFor(key), fit = keychainFit(key, count, size), px = mm => Math.round(mm / 25.4 * PRINT_DPI);
+        const kw = px(size.w), kh = px(size.h), g = px(KEY_GAP_MM);
         const bw = fit.rotate ? kh : kw, bh = fit.rotate ? kw : kh;
         const W = px(p.w), H = px(p.h);
         const ox = Math.round((W - (fit.cols * bw + (fit.cols - 1) * g)) / 2), oy = Math.round((H - (fit.rows * bh + (fit.rows - 1) * g)) / 2);
-        const frames = keychainFrames(), pages = [];
-        const items = currentLayout === 'framesheet' ? sheetStripItems() : null;      // same order as keychainFrames()
-        for (let i = 0; i < frames.length; i += fit.per) {
+        const pages = [];
+        for (let i = 0; i < count; i += fit.per) {
           const c = document.createElement('canvas'); c.width = W; c.height = H;
           const ctx = c.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingQuality = 'high';
-          frames.slice(i, i + fit.per).forEach((f, j) => {
+          for (let j = 0; j < fit.per && i + j < count; j++) {
             const col = j % fit.cols, row = Math.floor(j / fit.cols);
             const x = ox + col * (bw + g), y = oy + row * (bh + g);
-            const strip = stampTrialMark(composeSingleFrame(f, shotCanvases, items ? items[i + j] : null));
+            const strip = pic(i + j);
             ctx.save();
             if (fit.rotate) { ctx.translate(x + bw, y); ctx.rotate(Math.PI / 2); }
             else ctx.translate(x, y);
-            drawFitted(ctx, strip, 0, 0, kw, kh);
-            pbReleaseCanvas(strip);
+            ctx.beginPath(); ctx.rect(0, 0, kw, kh); ctx.clip();
+            drawFitted(ctx, strip, 0, 0, kw, kh, typeof keyFitMode === 'function' ? keyFitMode(strip.width, strip.height, size) : undefined);
+            if (done) done(strip);
             ctx.restore();
             ctx.strokeStyle = '#b5b5b5'; ctx.lineWidth = 2; ctx.strokeRect(x - 1, y - 1, bw + 2, bh + 2);   // cut line
-          });
+          }
           pages.push(c);
         }
         return pages;
@@ -71443,6 +71480,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // Frames sheet on strip / keychain paper: every strip frame prints on its own page.
       function stripPagesMode(key) {
         const p = paperFor(key);
+        if (currentLayout === 'framesheet' && isDoubleStripDesign() && printerCutsStripSheet(printerFor(key), typeof wifiForSize === 'function' ? wifiForSize(key) : null)) return false;      // one 4x6, cut in two
         return currentLayout === 'framesheet' && p.w / p.h < 0.45 && sheetStripItems().length > 0;
       }
       // Wider sheets get two strips side by side, to cut down the middle (unless 1-strip-per-sheet or keychain mode is enabled).
@@ -72895,6 +72933,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           drawFitted(ctx, src, Math.round((W - half) / 2), 0, half, H);
         } else {
           drawPhotoOnSheet(ctx, src, W, H, dpi);
+          if (_is4x6Sheet && currentLayout === 'framesheet' && isDoubleStripDesign()) drawStripCutGuide(ctx, W, H, dpi);      // two strips on a printer that does not cut
         }
         if (sheetPx) {
           ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -72923,7 +72962,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (dpi === 600 && iosL8050DriverMode(_wp) && sheetStripItems().length > 2) dpi = 360;   // many different sheets at once: every page is held in the iPad's memory together
         const sheetDpi = l3210DpiFor(sheetPaper) || dpi;
         return sheetStripItems().map(function (it) {
-          const src = stampTrialMark(composeSingleFrame(sheetPieceById(it.f), shotCanvases, it));
+          let src = stampTrialMark(composeSingleFrame(sheetPieceById(it.f), sheetItemShots(it, shotCanvases), it));
+          if (itemIsKey(it)) src = keyOnStrip(src);      // a keychain on its own 2x6: at its real size in the middle, not blown up
           const c = document.createElement('canvas');
           c.width = Math.round(sheetPaper.w / 25.4 * sheetDpi);
           c.height = Math.round(sheetPaper.h / 25.4 * sheetDpi);
@@ -81673,9 +81713,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         btViewBack = false; try { btFlipBtn.hidden = true; } catch (e) { }
         if (tplEdit) { tplEdit = null; try { btRenderTplEditor(); } catch (e) { } }
         if (setupLayout === 'myframe' && typeof setupActiveFrameId !== 'undefined' && setupActiveFrameId) activeFrameId = setupActiveFrameId;
-        if (setupLayout === 'framesheet' && typeof setupActiveSheetPresetId !== 'undefined' && setupActiveSheetPresetId && typeof loadSheetPreset === 'function') {
-          loadSheetPreset(setupActiveSheetPresetId, true);
-        }
+        if (typeof setupSheetBack === 'function') setupSheetBack();      // a guest picked another collage: the operator's own sheet comes back
         if (currentLayout !== setupLayout || hadGuestTier) setLayout(setupLayout);
         if (typeof pbReleaseDecorBase === 'function') pbReleaseDecorBase(previewCanvas);
         pbReleaseFlipbookResult();
@@ -95973,17 +96011,21 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
           var helperName = isHelperRoute ? route.slice(7) : '';
           var pages;
+          // Printed as keychains in its session: the same number again, at the same real size.
+          var asKeys = opts.key && !paper.receipt && paper.w / paper.h >= 0.45 && cv.width / cv.height < 0.45 ? { n: cleanKeychainCount(opts.key.n), size: cleanKeySize(opts.key) || { w: 25, h: 75 } } : null;
+          if (asKeys && !keychainFit(sizeKey, asKeys.n, asKeys.size)) asKeys = null;
+          var makePages = function () { return asKeys ? keychainPages(sizeKey, asKeys.n, asKeys.size, function () { return cv; }) : [buildPlainPrint(sizeKey, cv, buildOpt)]; };
           var prevPmSharp = typeof window !== 'undefined' ? window._deskReprintSharpen : false;
           if (opts.photoman && typeof window !== 'undefined') window._deskReprintSharpen = true;
           try {
             if (isHelperRoute && helperName) {
               pages = pbPagesForHelper(function () {
                 return withPrinterContext(helperName, sizeKey, function () {
-                  return printAdjustAll([buildPlainPrint(sizeKey, cv, buildOpt)]);
+                  return printAdjustAll(makePages());
                 });
               });
             } else {
-              pages = printAdjustAll([buildPlainPrint(sizeKey, cv, buildOpt)]);
+              pages = printAdjustAll(makePages());
             }
           } finally {
             if (typeof window !== 'undefined') window._deskReprintSharpen = prevPmSharp;
@@ -96062,7 +96104,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             var targetHelperName = isLanQueueRoute ? '' : helperName;
             var isStripImg = cv && cv.width && cv.height && (cv.width / cv.height < 0.45);
             var cutSheet = opts.cut === true && !isStripImg && sizeKey === '4x6' && printerCutsStripSheet(targetHelperName, null);      // two strips saved as one sheet
-            var twoUpFlag = cutSheet || (!singleOpt && isStripImg && !paper.receipt && paper.w / paper.h >= 0.5);
+            var twoUpFlag = cutSheet || (!asKeys && !singleOpt && isStripImg && !paper.receipt && paper.w / paper.h >= 0.5);
             var hOpt = { sizeKey: sizeKey, twoUp: twoUpFlag, reprint: true };
             // The same mark as on the session's page, so the driver gets the same cut paper.
             if (cutSheet) all.forEach(function (c) { if (c) c._pbAutoTwoUp4x6 = true; });
@@ -96718,6 +96760,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (!rgEl('rpSingleRow').hidden) opts.singleStrip = !!rgEl('rpSingle').checked;
           var kept = rgIsCurrentEvent(item) ? rpInfoGet(item.name) : null;
           if (kept && kept.k && kept.s === sizeKey) opts.cut = true;      // two strips on one sheet: cut again, as in the session
+          if (kept && kept.kc && kept.s === sizeKey) opts.key = { n: kept.kc, w: kept.kw, h: kept.kh };      // keychains: at their real size again
           var r = await printSavedNow(cv, opts);
           RG.busy = false;
           rpUpdateUI();
@@ -110545,7 +110588,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         } else if (/^sheet:/.test(nextMain)) {
           if (typeof loadSheetPreset === 'function') loadSheetPreset(nextMain.slice(6), true);
           setupLayout = 'framesheet';
-          setupActiveSheetPresetId = nextMain.slice(6);
+          setupActiveSheetPresetId = nextMain.slice(6); setupSheetKeep = null;      // Setup's own choice, not a guest's
           if (guestLayoutSet.indexOf(nextMain) < 0) guestLayoutSet.push(nextMain);
           setLayout('framesheet');
         } else {
@@ -110897,7 +110940,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var keepSheetJson = null, keepSheetSize = null;
         if (/^frame:/.test(key)) { activeFrameId = key.slice(6); lk = 'myframe'; }
         else if (/^sheet:/.test(key)) {
-          var pr = typeof presetById === 'function' ? presetById(key.slice(6)) : null;
+          var pr = typeof presetById === 'function' ? presetNow(presetById(key.slice(6))) : null;
           if (pr) {
             keepSheetJson = JSON.stringify(sheet);
             keepSheetSize = sheetSize;
@@ -110906,6 +110949,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             sheet.bleed = !!pr.bleed;
             sheet.keychain = !!pr.keychain;
             sheet.pattern = pr.pattern || 'tall-one-two-strips';
+            sheetOptsTo(sheet, pr);
             sheet.items = (pr.items || []).map(function (it) { return Object.assign({}, it); });
             sheet.overlays = typeof cloneFrameOverlays === 'function' ? cloneFrameOverlays(pr.overlays, pr.overlay) : [];
             lk = 'framesheet';
@@ -117591,6 +117635,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           themeId: themeId,
           layout: setupLayout,
           keychainCount: typeof cleanKeychainCount === 'function' ? cleanKeychainCount(keychainCount) : 2,
+          keychainSize: (typeof keySizeMm === 'object' && keySizeMm) || undefined,
           guestPick: guestPickOn, guestLayouts: guestLayoutSet.slice(), guestNone: nothingTicked() || undefined,   // only saved when true, so older profiles don't show as changed
           guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, framesOnly: !!guestFramesOnly, choiceDir: guestChoiceDir !== 'auto' ? guestChoiceDir : undefined, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
@@ -118531,6 +118576,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           btApplyCfg(s.btCfg);
           if (LAYOUT_DEFS[s.layout]) setupLayout = (s.layout === 'trio' ? 'strip' : s.layout);   // Trio was removed
           if (s.keychainCount !== undefined && typeof cleanKeychainCount === 'function') keychainCount = cleanKeychainCount(s.keychainCount);
+          if (typeof cleanKeySize === 'function') { keySizeMm = cleanKeySize(s.keychainSize); document.querySelectorAll('[data-key-size]').forEach(renderKeySize); }
           if (boothType !== 'photo') setupLayout = boothType; else if (setupLayout === 'card' || setupLayout === 'cert') setupLayout = 'strip';
           guestPickOn = !!s.guestPick; guestPickToggle.checked = guestPickOn;
           guestLayoutSet = Array.isArray(s.guestLayouts) ? s.guestLayouts.filter(function (k) { return LAYOUT_DEFS[k] || /^sheet:/.test(k); }) : [];
@@ -123393,13 +123439,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return null;
       }
       function presetShotCount(p) {
+        p = presetNow(p);
         if (!p || !p.items || !p.items.length) return 1;
-        var n = 1;
-        p.items.forEach(function (it) {
-          var f = sheetPieceById(it.f);
-          if (f) n = Math.max(n, pieceShotCount(f));
-        });
-        return n;
+        return sheetShotCountOf(p, p.paper);
       }
       function ensureDefaultSheetPreset() {
         if (!Array.isArray(sheetPresets) || !sheetPresets.length) {
@@ -123412,9 +123454,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             bleed: !!sheet.bleed,
             keychain: !!sheet.keychain,
             pattern: sheet.pattern || 'tall-one-two-strips',
-            items: (sheet.items || []).map(function (it) { return { f: it.f, cx: it.cx, cy: it.cy, s: it.s, r: it.r || 0 }; }),
+            items: (sheet.items || []).map(function (it) { return sheetItemCopy(it); }),
             overlays: cloneFrameOverlays(sheet.overlays)
           }];
+          sheetOptsTo(sheetPresets[0], sheet);
           activeSheetPresetId = defId;
           setupActiveSheetPresetId = defId;
         } else if (!activeSheetPresetId || !presetById(activeSheetPresetId)) {
@@ -123422,9 +123465,29 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           setupActiveSheetPresetId = activeSheetPresetId;
         }
       }
+      // The sheet as arranged in Setup, kept while a guest uses another preset (2026-12-28). The booth used to load the stored preset again after
+      // every guest, so an arrangement that was changed but not sent to its preset with Update was lost from the second guest on.
+      var setupSheetKeep = null;
+      function setupSheetBack() {
+        var k = setupSheetKeep; setupSheetKeep = null;
+        if (!k) return;
+        try { sheet = JSON.parse(k.sheet); } catch (e) { return; }
+        sheetSize = k.size; activeSheetPresetId = k.id; selFrameOv = -1;
+        buildSheetPatterns(); buildFramePick(); buildSheetPresetUI();
+        framesChanged({ layout: 'framesheet', selectOnly: true });
+      }
+      // A preset as guests get it: the one that is open in Setup is the sheet on the screen, also before Update is pressed.
+      function presetNow(p) {
+        if (!p || p.id !== activeSheetPresetId || !sheet || !liveSheetItems().length) return p;
+        return sheetOptsTo({ id: p.id, name: p.name, paper: sheetSize, orient: sheet.orient, bleed: sheet.bleed, keychain: sheet.keychain, pattern: sheet.pattern, items: sheet.items, overlays: sheet.overlays }, sheet);
+      }
       function loadSheetPreset(id, skipSave) {
         var p = presetById(id);
         if (!p) return;
+        if (skipSave) {
+          if (id === activeSheetPresetId && liveSheetItems().length) return;      // already open, with its latest changes
+          if (!setupSheetKeep) setupSheetKeep = { sheet: JSON.stringify(sheet), size: sheetSize, id: activeSheetPresetId };
+        } else setupSheetKeep = null;
         activeSheetPresetId = p.id;
         if (!skipSave) setupActiveSheetPresetId = p.id;
         if (p.paper && SHEET_SIZES.indexOf(p.paper) >= 0) sheetSize = p.paper;
@@ -123432,7 +123495,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         sheet.bleed = !!p.bleed;
         sheet.keychain = !!p.keychain;
         sheet.pattern = p.pattern || 'tall-one-two-strips';
-        sheet.items = (p.items || []).map(function (it) { return { f: it.f, cx: it.cx, cy: it.cy, s: it.s, r: it.r || 0 }; });
+        sheetOptsTo(sheet, p);
+        sheet.items = (p.items || []).map(function (it) { return sheetItemCopy(it); });
         sheet.overlays = cloneFrameOverlays(p.overlays, p.overlay);
         selFrameOv = -1;
         var selEl = document.getElementById('sheetSizeSelect');
@@ -123459,9 +123523,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           bleed: !!sheet.bleed,
           keychain: !!sheet.keychain,
           pattern: sheet.pattern,
-          items: (sheet.items || []).map(function (it) { return { f: it.f, cx: it.cx, cy: it.cy, s: it.s, r: it.r || 0 }; }),
+          items: (sheet.items || []).map(function (it) { return sheetItemCopy(it); }),
           overlays: cloneFrameOverlays(sheet.overlays)
         };
+        sheetOptsTo(p, sheet);
         sheetPresets.push(p);
         activeSheetPresetId = newId;
         setupActiveSheetPresetId = newId;
@@ -123479,7 +123544,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         p.bleed = !!sheet.bleed;
         p.keychain = !!sheet.keychain;
         p.pattern = sheet.pattern;
-        p.items = (sheet.items || []).map(function (it) { return { f: it.f, cx: it.cx, cy: it.cy, s: it.s, r: it.r || 0 }; });
+        sheetOptsTo(p, sheet);
+        p.items = (sheet.items || []).map(function (it) { return sheetItemCopy(it); });
         p.overlays = cloneFrameOverlays(sheet.overlays);
         buildSheetPresetUI();
         if (typeof buildLayoutPicker === 'function') buildLayoutPicker();
@@ -123909,6 +123975,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var SHEET_PATTERNS = [
         { id: 'one', name: 'One', cells: [[0, 0, 1, 1]] },
         { id: 'two-strips', name: '2 side by side', cells: [[0, 0, .5, 1], [.5, 0, .5, 1]] },
+        // cut: a 4x6 the printer cuts in two. 'k' = that place holds a strip at real keychain size (see ui/strip-keychain.js).
+        { id: 'strip-key', name: 'Strip + keychain', cut: true, cells: [[0, 0, .5, 1], [.5, 0, .5, 1, 'k']] },
+        { id: 'strip-2key', name: 'Strip + 2 keychains', cut: true, cells: [[0, 0, .5, 1], [.5, 0, .5, .5, 'k'], [.5, .5, .5, .5, 'k']] },
         { id: 'top-bottom', name: 'Top + bottom', cells: [[0, 0, 1, .5], [0, .5, 1, .5]] },
         { id: 'tall-two', name: 'Tall + 2', cells: [[0, 0, .5, 1], [.5, 0, .5, .5], [.5, .5, .5, .5]] },
         { id: '4in1', name: '4-in-1 (Polaroid + Wallet + 2 strips)',
@@ -124048,9 +124117,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function activeFrame() { return frameById(activeFrameId) || (myFrames && myFrames[0]) || null; }
       function liveSheetItems() { return (sheet && sheet.items || []).filter(function (it) { return !!sheetPieceById(it.f); }); }
       function sheetShots() {
-        var n = 1;
-        liveSheetItems().forEach(function (it) { n = Math.max(n, pieceShotCount(sheetPieceById(it.f))); });
-        return n;
+        return sheetShotCountOf(sheet, sheetSize);
       }
       // A sheet with two identical strips side by side (e.g. a 4x6 with 2 strips of
       // 3 boxes) needs only one strip's worth of shots: the right-hand boxes repeat
@@ -126308,6 +126375,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var f = sheetPieceById(it.f);
         if (!f) return { fw: 0, fh: 0, bw: 0, bh: 0 };
         var fw = it.s * SW(), fh = fw * f.h / f.w, rot = Math.round((it.r || 0) / 90) % 2 !== 0;
+        if (itemIsKey(it)) { var kmm = keySize(); fw = kmm.w / 25.4 * 300; fh = kmm.h / 25.4 * 300; }      // follows the real keychain size, whatever the sheet
         return { fw: fw, fh: fh, bw: rot ? fh : fw, bh: rot ? fw : fh };
       }
       function composeFrameCanvas(layoutKey, targetCanvas, shots) {
@@ -126337,18 +126405,29 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
           var readyCache = {};
           try {
-            liveSheetItems().forEach(function (it) {
+            var starts = sheetPhotoStarts(sheet, sheetSize);
+            var readyPiece = function (f, i) {
+              var rk = f.readyKey + '|' + starts[i], rc = readyCache[rk];
+              if (!rc) rc = readyCache[rk] = renderReadyPieceCanvas(f.readyKey, starts[i] && shots && shots.length > starts[i] ? shots.slice(starts[i]) : shots, drawOpts, false);
+              return rc && rc.width && rc.height ? rc : null;
+            };
+            liveSheetItems().forEach(function (it, i) {      // first what lies under the keychains, so it never covers a neighbour
+              if (!itemIsKey(it)) return;
+              var f = sheetPieceById(it.f), z = sheetItemSize(it), art = f.isReady ? readyPiece(f, i) : (frameArt(f, drawOpts) || {}).punched;
+              ctx.save(); ctx.translate(it.cx * W, it.cy * H); ctx.rotate((it.r || 0) * Math.PI / 180);
+              drawKeySurround(ctx, z.fw * ssc, z.fh * ssc, 300 / 25.4 * ssc, art ? keyEdgeColour(art) : ''); ctx.restore();
+            });
+            liveSheetItems().forEach(function (it, i) {
               var f = sheetPieceById(it.f);
               if (!f) return;
-              var z = sheetItemSize(it), fw = z.fw * ssc, fh = z.fh * ssc;
+              var z = sheetItemSize(it), fw = z.fw * ssc, fh = z.fh * ssc, mine = starts[i] && shots && shots.length > starts[i] ? shots.slice(starts[i]) : shots;
               ctx.save(); ctx.translate(it.cx * W, it.cy * H); ctx.rotate((it.r || 0) * Math.PI / 180);
-              if (f.isReady) {
-                var rc = readyCache[f.readyKey];
-                if (!rc) rc = readyCache[f.readyKey] = renderReadyPieceCanvas(f.readyKey, shots, drawOpts, false);
-                if (rc && rc.width && rc.height) drawFitted(ctx, rc, -fw / 2, -fh / 2, fw, fh);
-              } else {
-                drawFrameInto(ctx, f, -fw / 2, -fh / 2, fw, fh, shots, drawOpts);
-              }
+              var one = function (w, h) {
+                if (!f.isReady) { drawFrameInto(ctx, f, -w / 2, -h / 2, w, h, mine, drawOpts); return; }
+                var rc = readyPiece(f, i);
+                if (rc) drawFitted(ctx, rc, -w / 2, -h / 2, w, h);
+              };
+              if (itemIsKey(it)) drawKeyPiece(ctx, f, fw, fh, one); else one(fw, fh);
               ctx.restore();
             });
           } finally {
@@ -126363,9 +126442,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return targetCanvas;
       }
 
+/*@include ui/strip-keychain.js*/
       // ---- Arranging frames on the 4R sheet ----
       function fitItem(f, r, cell) {
-        var inset = (sheet && sheet.bleed) ? 0 : 0.012;
+        if (cell[4] === 'k' && isStripPiece(f)) return { f: f.id, cx: cell[0] + cell[2] / 2, cy: cell[1] + cell[3] / 2, s: keySize().w / sheetPaper().w, r: 0, k: 1 };
+        var inset = (sheet && (sheet.bleed || sheet.cut)) ? 0 : 0.012;      // a strip that is cut out by the printer fills its half
         var cw = (cell[2] - 2 * inset) * SW(), ch = (cell[3] - 2 * inset) * SH();
         var rot = Math.round(r / 90) % 2 !== 0, bw = rot ? f.h : f.w, bh = rot ? f.w : f.h;
         var sc = Math.min(cw / bw, ch / bh);
@@ -126395,7 +126476,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // Puts the frames into a pattern's cells: best fit per cell, and (with an
       // explicit pick) every picked frame at least once before any repeats.
       function assignCells(cells, frames, strict) {
-        var uses = {}, total = 0;
+        var uses = {}, total = 0, big = {};      // big: templates already used at full size (a keychain takes another one first)
         var items = cells.map(function (cell) {
           var cw = cell[2] * SW(), ch = cell[3] * SH(), best = null;
           // Prefer -90° (270) on sideways right-side cells so footers sit on the right edge (standard 4-in-1 cutting convention).
@@ -126405,11 +126486,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               var quarter = (r === 90 || r === 270);
               var fw = quarter ? f.h : f.w, fh = quarter ? f.w : f.h, k = Math.min(cw / fw, ch / fh);
               var fill = (fw * k * fh * k) / (cw * ch);
-              var score = fill - (quarter ? 0.04 : 0) - (strict ? 0.6 : 0.03) * (uses[f.id] || 0);
+              var again = cell[4] === 'k' ? (big[f.id] ? 1 : 0.1 * (uses[f.id] || 0)) : (uses[f.id] || 0);
+              var score = fill - (quarter ? 0.04 : 0) - (strict ? 0.6 : 0.03) * again;
+              if (cells.some(function (c) { return c[4] === 'k'; })) score += ((f.size === 'key') === (cell[4] === 'k') ? 0.3 : 0);      // a template marked Keychain goes to the keychain's place
               if (!best || score > best.score) best = { f: f, r: r, score: score, fill: fill };
             });
           });
           uses[best.f.id] = (uses[best.f.id] || 0) + 1;
+          if (cell[4] !== 'k') big[best.f.id] = true;
           total += best.fill;
           return fitItem(best.f, best.r, cell);
         });
@@ -126418,6 +126502,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function framesFromIds(ids) { return (ids || []).map(sheetPieceById).filter(Boolean); }
       function applyPattern(pid, ids) {
         var pat = SHEET_PATTERNS.filter(function (p) { return p.id === pid; })[0] || SHEET_PATTERNS[0];
+        var wasCut = SHEET_PATTERNS.some(function (p) { return p.id === sheet.pattern && p.cut; });
+        if (pat.cut && !wasCut) sheet.cut = true; else if (!pat.cut && wasCut) delete sheet.cut;
         sheet.pattern = pat.id;
         var picked = framesFromIds(ids || sheetFrameIds());
         var fallback = (myFrames && myFrames.length) ? myFrames : [readySheetPiece('strip')].filter(Boolean);
@@ -126432,9 +126518,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // The arrangement that fits these frames best (enough spots for all, little empty space).
       function bestPatternFor(ids) {
         var frames = framesFromIds(ids), n = frames.length, best = null;
+        // Strip + keychain is only used when it is picked; once picked it stays while other frames are ticked.
+        var cur = SHEET_PATTERNS.filter(function (p) { return p.id === sheet.pattern && p.cut && p.cells.length >= n; })[0];
+        if (cur) return cur.id;
         SHEET_PATTERNS.forEach(function (p) {
           var pCells = patternCells(p);
-          if (pCells.length < n) return;
+          if (p.cut || pCells.length < n) return;
           var score = assignCells(pCells, frames, true).fill - 0.3 * (pCells.length - n);
           if (!best || score > best.score) best = { id: p.id, score: score };
         });
@@ -126649,12 +126738,20 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var autoSz = (f.w > 0 && f.h > 0 && (f.w / f.h < 0.45 || frameIsDoubleStrip(Object.assign({}, f, { size: '' })))) ? 'Strips' : '4R';
           sizeSel.innerHTML = '<option value="">📏 Print size: Auto (' + autoSz + ')</option>' +
             '<option value="strip">🎞️ Print size: Strips</option>' +
-            '<option value="4r">🖼️ Print size: 4R</option>';
-          sizeSel.value = (f.size === 'strip' || f.size === '4r') ? f.size : '';
-          sizeSel.title = 'Which payment option shows this frame: one set to Strips only, or one set to 4R only';
+            '<option value="4r">🖼️ Print size: 4R</option>' +
+            (isStripFrame(f) ? '<option value="key">🔑 Print size: Keychain (' + keySizeText() + ')</option>' : '');
+          sizeSel.value = (f.size === 'strip' || f.size === '4r' || (f.size === 'key' && isStripFrame(f))) ? f.size : '';
+          sizeSel.title = 'Which payment option shows this frame: one set to Strips only, or one set to 4R only. Keychain: a strip that always prints at real keychain size';
           sizeSel.addEventListener('change', function () {
-            if (sizeSel.value === 'strip' || sizeSel.value === '4r') f.size = sizeSel.value; else delete f.size;
+            var wasKey = f.size === 'key';
+            if (sizeSel.value === 'strip' || sizeSel.value === '4r' || sizeSel.value === 'key') f.size = sizeSel.value; else delete f.size;
             f.savedAt = Date.now();
+            if (wasKey || f.size === 'key') {      // the page, the printer and the collage follow
+              framesChanged({ layout: currentLayout === 'framesheet' ? 'framesheet' : 'myframe' });
+              refreshKeychainCountUI(); if (typeof refreshPrintUI === 'function') refreshPrintUI();
+              if (f.size === 'key') showToast('This template now prints at keychain size, ' + keySizeText() + '.', 3500);
+              return;
+            }
             buildLayoutPicker();
             if (typeof refreshGuestLayoutChoices === 'function') refreshGuestLayoutChoices();
             if (typeof framesCacheLocal === 'function') framesCacheLocal();
@@ -127080,7 +127177,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof refreshSpotSize === 'function') refreshSpotSize();
         var it = sheet.items[selItem];
         sheetSelControls.style.display = currentLayout === 'framesheet' && it ? '' : 'none';
-        if (it) document.getElementById('sheetItemSize').value = Math.round(it.s * 100);
+        if (it) {
+          var itKey = itemIsKey(it), itBtn = document.getElementById('sheetItemKey'), itSz = document.getElementById('sheetItemSize');
+          itSz.value = Math.round(it.s * 100); itSz.disabled = itKey;      // keychain size is fixed
+          itBtn.style.display = isStripPiece(sheetPieceById(it.f)) ? '' : 'none'; itBtn.textContent = itKey ? '\u2713 Keychain size' : 'Keychain size'; itBtn.setAttribute('aria-pressed', itKey ? 'true' : 'false');
+        }
+        refreshStripBox();
         var fdw = document.getElementById('frameDetailsWrap');
         if (fdw) {
           var anyOn = (currentLayout === 'myframe' && !!f) || currentLayout === 'framesheet' || (spotEdit && currentLayout === 'myframe');
@@ -127096,7 +127198,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (skHint) {
             if (stripsOnSheet > 0 && sheet && sheet.keychain) {
               skHint.style.display = '';
-              skHint.textContent = stripsOnSheet + ' strip' + (stripsOnSheet === 1 ? '' : 's') + ' on this collage will print at real 2.5\u00d77.5 cm keychain size with cut lines, while your other layouts still print at normal size.';
+              skHint.textContent = stripsOnSheet + ' strip' + (stripsOnSheet === 1 ? '' : 's') + ' on this collage will print at real ' + keySizeText() + ' keychain size with cut lines, while your other layouts still print at normal size.';
             } else {
               skHint.style.display = 'none';
             }
@@ -127244,10 +127346,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var th = Math.round(tw * SH() / SW());
           var c = document.createElement('canvas'); c.width = tw; c.height = th;
           var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, tw, th);
-          patternCells(p).forEach(function (cell) { x.fillStyle = '#1C1A1E'; x.fillRect(cell[0] * tw + 1.5, cell[1] * th + 1.5, cell[2] * tw - 3, cell[3] * th - 3); });
+          patternCells(p).forEach(function (cell) {
+            x.fillStyle = '#1C1A1E';
+            if (cell[4] === 'k') { x.fillRect((cell[0] + cell[2] / 2) * tw - 5, (cell[1] + cell[3] / 2) * th - 13, 10, 26); return; }
+            x.fillRect(cell[0] * tw + 1.5, cell[1] * th + 1.5, cell[2] * tw - 3, cell[3] * th - 3);
+          });
           var s = document.createElement('span'); s.textContent = p.name;
           b.append(c, s);
-          b.addEventListener('click', function () { applyPattern(p.id); framesChanged({ layout: 'framesheet' }); });
+          b.addEventListener('click', function () {
+            if (p.cut) { sheetSize = '4x6'; sheet.orient = 'portrait'; }      // the sheet a strip printer cuts in two
+            applyPattern(p.id); framesChanged({ layout: 'framesheet' });
+            if (p.cut && typeof refreshPrintUI === 'function') refreshPrintUI();
+          });
           sheetPatternsEl.appendChild(b);
         });
         buildSheetPresetUI();
@@ -129452,8 +129562,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               orient: sheet.orient === 'landscape' ? 'landscape' : 'portrait',
               bleed: !!sheet.bleed,
               keychain: !!sheet.keychain,
-              items: sheet.items.map(function (it) { return { f: it.f, cx: r4(it.cx), cy: r4(it.cy), s: r4(it.s), r: it.r || 0 }; })
+              items: sheet.items.map(function (it) { return sheetItemCopy(it, r4); })
             };
+            sheetOptsTo(shOut, sheet);
             if (Array.isArray(sheet.overlays) && sheet.overlays.length) {
               shOut.overlays = sheet.overlays.map(function (ov) {
                 var qo = { id: ov.id, x: r4(ov.x), y: r4(ov.y), s: r4(ov.s), r: Math.round(ov.r || 0) };
@@ -129473,8 +129584,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               bleed: !!p.bleed,
               keychain: !!p.keychain,
               pattern: p.pattern || sheet.pattern,
-              items: (p.items || []).map(function (it) { return { f: it.f, cx: r4(it.cx), cy: r4(it.cy), s: r4(it.s), r: it.r || 0 }; })
+              items: (p.items || []).map(function (it) { return sheetItemCopy(it, r4); })
             };
+            sheetOptsTo(po, p);
             if (Array.isArray(p.overlays) && p.overlays.length) {
               po.overlays = p.overlays.map(function (ov) {
                 var qo = { id: ov.id, x: r4(ov.x), y: r4(ov.y), s: r4(ov.s), r: Math.round(ov.r || 0) };
@@ -129513,7 +129625,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (f.tl) o.tl = r4(f.tl); if (f.tr) o.tr = r4(f.tr); if (f.tb) o.tb = r4(f.tb);
           if (f.key) o.key = { c: f.key.c.slice(), t: f.key.t };
           if (f.tier) o.tier = f.tier;
-          if (f.size === 'strip' || f.size === '4r') o.size = f.size;
+          if (f.size === 'strip' || f.size === '4r' || f.size === 'key') o.size = f.size;
           if (typeof f.color === 'boolean') o.color = f.color;
           if (f.savedAt) o.savedAt = Math.max(0, Math.floor(Number(f.savedAt) || 0));
           if (Array.isArray(f.sections) && f.sections.length > 1) {
@@ -129602,7 +129714,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           one: f.one === false ? false : undefined,
           tl: Math.round(num(f.tl, -0.1, 0.1, 0) * 10000) / 10000 || undefined, tr: Math.round(num(f.tr, -0.1, 0.1, 0) * 10000) / 10000 || undefined, tb: Math.round(num(f.tb, -0.1, 0.1, 0) * 10000) / 10000 || undefined,
           tier: (f.tier === 'receipt' || f.tier === 'photo' || f.tier === 'all') ? f.tier : undefined,
-          size: (f.size === 'strip' || f.size === '4r') ? f.size : undefined,
+          size: (f.size === 'strip' || f.size === '4r' || f.size === 'key') ? f.size : undefined,
           color: typeof f.color === 'boolean' ? f.color : undefined,
           sections: sections,
           saveCuts: f.saveCuts === true ? true : undefined,
@@ -130046,13 +130158,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           bleed: !!sh.bleed,
           keychain: !!sh.keychain,
           items: (Array.isArray(sh.items) ? sh.items : []).filter(function (it) { return it && !!sheetPieceById(it.f); }).slice(0, MAX_SHEET_ITEMS).map(function (it) {
-            return { f: it.f, cx: num(it.cx, 0, 1, 0.5), cy: num(it.cy, 0, 1, 0.5), s: num(it.s, 0.05, 1.5, 0.5), r: [0, 90, 180, 270].indexOf(it.r) >= 0 ? it.r : 0 };
+            return sheetItemCopy({ f: it.f, cx: num(it.cx, 0, 1, 0.5), cy: num(it.cy, 0, 1, 0.5), s: num(it.s, 0.05, 1.5, 0.5), r: [0, 90, 180, 270].indexOf(it.r) >= 0 ? it.r : 0, k: it.k });
           }),
           overlays: cleanFrameOverlays(sh.overlays, sh.overlay)
         };
+        sheetOptsTo(sheet, sh);
         var spList = Array.isArray(s.sheetPresets) ? s.sheetPresets : [];
         sheetPresets = spList.map(function (p) {
-          return {
+          return sheetOptsTo({
             id: typeof p.id === 'string' && p.id ? p.id : ('cp_' + Math.random().toString(36).slice(2, 9)),
             name: typeof p.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 40) : 'Collage',
             paper: SHEET_SIZES.indexOf(p.paper) >= 0 ? p.paper : (sheetSize || 'A4'),
@@ -130061,11 +130174,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             keychain: !!p.keychain,
             pattern: SHEET_PATTERNS.some(function (pt) { return pt.id === p.pattern; }) ? p.pattern : 'tall-one-two-strips',
             items: (Array.isArray(p.items) ? p.items : []).filter(function (it) { return it && !!sheetPieceById(it.f); }).map(function (it) {
-              return { f: it.f, cx: num(it.cx, 0, 1, 0.5), cy: num(it.cy, 0, 1, 0.5), s: num(it.s, 0.05, 1.5, 0.5), r: [0, 90, 180, 270].indexOf(it.r) >= 0 ? it.r : 0 };
+              return sheetItemCopy({ f: it.f, cx: num(it.cx, 0, 1, 0.5), cy: num(it.cy, 0, 1, 0.5), s: num(it.s, 0.05, 1.5, 0.5), r: [0, 90, 180, 270].indexOf(it.r) >= 0 ? it.r : 0, k: it.k });
             }),
             overlays: cleanFrameOverlays(p.overlays, p.overlay)
-          };
+          }, p);
         });
+        setupSheetKeep = null;
         activeSheetPresetId = typeof s.activeSheetPresetId === 'string' && presetById(s.activeSheetPresetId) ? s.activeSheetPresetId : (sheetPresets[0] ? sheetPresets[0].id : null);
         setupActiveSheetPresetId = activeSheetPresetId;
         ensureDefaultSheetPreset();
@@ -131437,7 +131551,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         setTimeout(function () {
           try {
             var key = b.dataset.layout, fk = /^frame:/.test(key) && frameById(key.slice(6)) ? key.slice(6) : null;
-            var pr = /^sheet:/.test(key) && typeof presetById === 'function' ? presetById(key.slice(6)) : null;
+            var pr = /^sheet:/.test(key) && typeof presetById === 'function' ? presetNow(presetById(key.slice(6))) : null;
             if (state !== 'capturing' && (LAYOUT_DEFS[key] || fk || pr)) {
               var url = ltCache.urls[key];
               if (!url) {
@@ -131453,6 +131567,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                   sheet.bleed = !!pr.bleed;
                   sheet.keychain = !!pr.keychain;
                   sheet.pattern = pr.pattern || 'tall-one-two-strips';
+                  sheetOptsTo(sheet, pr);
                   sheet.items = (pr.items || []).map(function (it) { return Object.assign({}, it); });
                   sheet.overlays = typeof cloneFrameOverlays === 'function' ? cloneFrameOverlays(pr.overlays, pr.overlay) : [];
                 }

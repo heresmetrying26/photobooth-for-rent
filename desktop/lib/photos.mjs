@@ -2359,7 +2359,8 @@ export function setPrintNowConfig(cfg) {
     for (const [k, v] of Object.entries(cfg.photos).slice(-200)) { const t = target(v); if (!t || k.length > 160) continue;
       if (typeof v.t === 'string') t.t = cleanStr(v.t, 40);            // template
       if (typeof v.f === 'string') t.f = cleanStr(v.f, 40);            // filter, '' = none
-      if (Number(v.c) > 0) { t.c = Math.min(999, Math.floor(Number(v.c))); t.at = Math.max(0, Math.floor(Number(v.at) || 0)); }      // copies the session printed, and when
+      if (Number(v.c) > 0) { t.c = Math.min(999, Math.floor(Number(v.c))); t.at = Math.max(0, Math.floor(Number(v.at) || 0)); }
+      if (Number(v.kc) > 0) t.kc = Math.min(10, Math.floor(Number(v.kc)));            // printed as this many keychains      // copies the session printed, and when
       photos[k] = t;
     }
   }

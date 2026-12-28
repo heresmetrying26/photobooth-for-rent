@@ -38,7 +38,7 @@
       function rpLiveTarget() {
         try {
           if (!DESKTOP || !printSize) return null;
-          return { s: printSize, p: forcedPrinterName() || printerFor(printSize) || '', k: isDoubleStripDesign() ? 1 : 0 };
+          return { s: printSize, p: forcedPrinterName() || printerFor(printSize) || '', k: isDoubleStripDesign() ? 1 : 0, kc: currentLayout !== 'framesheet' && keychainMode(printSize) ? keychainFrames().length : 0 };
         } catch (e) { return null; }
       }
       function rpLiveLook(layoutKey) {
@@ -96,13 +96,14 @@
         if (!t) return null;
         var p = t.p || '';
         if (p && helper && helper.ok && Array.isArray(helper.printers) && helper.printers.indexOf(p) < 0) p = '';      // no longer on this laptop
-        return { size: t.s, printer: p ? 'helper:' + p : '', cut: !!t.k };
+        return { size: t.s, printer: p ? 'helper:' + p : '', cut: !!t.k, key: t.kc ? { n: t.kc, w: t.kw, h: t.kh } : null };
       }
       // Fills in what a print-now job left open (the phone's "Automatic"). A size or printer the operator chose is kept.
       function rpFillOpts(opts, name, w, h, current) {
         var o = Object.assign({}, opts || {});
         var r = rpResolve(name, w, h, current);
         if (r && r.cut && (!o.size || o.size === r.size)) o.cut = true;      // two strips on one sheet: cut again when the printer can
+        if (r && r.key && (!o.size || o.size === r.size)) o.key = r.key;      // printed as keychains: at that size again
         if (o.size && o.printer) return o;
         if (!r) return opts || null;
         if (!o.size) o.size = r.size;

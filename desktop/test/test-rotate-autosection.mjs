@@ -96,7 +96,7 @@ const papers = {
 
 const harness = `
 var window = {};
-var document = { getElementById: function () { return null; } };
+var document = { getElementById: function () { return null; }, querySelectorAll: function () { return []; } };
 function paperFor(k) { return papers[k] || papers['4x6']; }
 function spotsKey(f) {
   return f.spots.map(function (s) {
@@ -115,6 +115,7 @@ var currentLayout = 'myframe';
 var setupLayout = 'myframe';
 var setupActiveFrameId = null;
 ${html.slice(startIdx, endIdx)}
+${readFileSync(resolve('protected/src/ui/strip-keychain.js'), 'utf8')}
 ${html.slice(fitStart, fitEnd)}
 ${html.slice(snapStart, snapEnd)}
 module.exports = {

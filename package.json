@@ -43,6 +43,7 @@
     "test:delete-photos": "node scripts/test-delete-photos.mjs",
     "test:gdrive": "node scripts/test-gdrive-connect.mjs && node scripts/test-gdrive-booth.mjs",
     "test:result-keep": "node scripts/test-result-keep.mjs",
+    "test:strip-keychain": "node scripts/test-strip-keychain.mjs",
     "test:voice-clips": "node scripts/test-voice-clips.mjs",
     "test:filters": "node scripts/test-filter-colour.mjs",
     "test:natural-colour": "node scripts/test-natural-colour.mjs",

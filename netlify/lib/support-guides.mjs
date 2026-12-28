@@ -1975,7 +1975,8 @@ export const LIVE_UI_SECTIONS = [
       "Frames on this sheet",
       "Ready design layouts (add to this sheet)",
       "Sheet size & orientation",
-      "Arrange them on the sheet"
+      "Arrange them on the sheet",
+      "Strips on this sheet"
     ],
     "drawers": [
       "Advanced spot tools Auto-detect, split, exact position, 4-in-1, window colour",
@@ -2029,12 +2030,12 @@ export const LIVE_UI_SECTIONS = [
       "⇄ Swap places",
       "+ Add a copy",
       "Open preview",
+      "Same on both sides",
+      "Different on each side",
       "+ Save as…",
       "Save",
       "🎨 Make colour version",
-      "Remove overlay",
-      "Show steps ▾",
-      "Open Printer tab →"
+      "Remove overlay"
     ]
   },
   {

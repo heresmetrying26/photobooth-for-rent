@@ -4,6 +4,20 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-28 - Strip + keychain on one 4x6, any strip template at keychain size; an arranged collage was lost after the first guest (NOT tested on a real HiTi)
+
+- **Ask (owner, for a client):** strips with two different templates and poses on one sheet; a keychain on the second strip; an option to make a chosen strip template (Ready design or uploaded) follow keychain size; cut in two by the printer.
+- **`protected/src/ui/strip-keychain.js` (new):** `item.k` (1 / 0 / unset) per piece on a Frame collage, `frame.size = 'key'` for an uploaded strip on its own, `sheet.cut`, `sheet.sep`, `keySizeMm` (saved as `keychainSize`, only when not 2.5 x 7.5 cm). Nothing new is written for setups that do not use it. An older app drops `size: 'key'` and prints a normal strip.
+- **Arrangements** `strip-key`, `strip-2key`: `cut: true`, a cell with `'k'` is a keychain place. Never picked automatically (`bestPatternFor`).
+- **Cut:** `isDoubleStripDesign('framesheet')` = `sheetCutsInTwo()`: portrait 4x6, `cut` on, every piece left or right of the middle. Printer, driver paper, cut flag, payment size and reprints follow from that. A printer that does not cut gets the dotted line. The middle-cut allowance is not applied (like an uploaded 4x6 of two strips).
+- **Keychain drawing:** real mm at 300 dpi whatever the sheet, 1.5 mm of the template's edge colour around it, corner marks. A template up to 8% off the size's shape is trimmed (sizes other than the standard one).
+- **Reprints:** a session printed as keychains is printed as keychains again (`kc`, `kw`, `kh` in `pb_reprint_info`), from the phone and the laptop's Reprint window.
+- **Bug found and fixed (1.1.206 too):** `resetForNextGuest` loaded the STORED collage preset over the sheet, so an arrangement changed without pressing Update was gone from the second guest on (reproduced in Chrome). Now the arranged sheet stays; it is put aside only while a guest uses another preset (`setupSheetKeep`, `setupSheetBack`, `presetNow`).
+- **Checked:** `test-strip-keychain`; in Chrome with pretend printers: 6 kinds of sheets, clicks in Setup, save and reopen, 3 guests in a row, two presets with guests switching, phone reprints. Seven existing layouts (collages, keychain layouts, strips) printed before and after with a still camera: 0 pixels different.
+- **Version:** not bumped, no `NOTES` entry yet.
+
+---
+
 ## 2026-12-28 - More details on the phone's Reprints page, 15+ phones on the booth Wi-Fi without a tap (NOT tested on a real laptop hotspot or a real booth)
 
 - **Ask (owner):** more details for a reprint on the phone; the booth Wi-Fi should let 15 customers connect by itself.

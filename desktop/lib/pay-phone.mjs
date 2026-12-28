@@ -379,7 +379,7 @@ function statHtml(it){var p=rpStat[goesTo(it)],c="",t="";if(p){if(p.e){c=" x";t=
  return '<div class="pst'+c+'" id="rpSt">'+esc(t)+'</div>'}
 function infoHtml(it){var a=it.to||{},r=[],g=goesTo(it),re=it.re;
  if(a.t)r.push(["Template",a.t]);if(a.f!==undefined)r.push(["Filter",a.f||"None"]);
- if(a.s)r.push(["Paper",sizeName(a.s)]);
+ if(a.s)r.push(["Paper",sizeName(a.s)+(a.kc?", "+a.kc+" keychain"+(a.kc===1?"":"s"):"")]);
  if((rp.printers||[]).length<2&&g)r.push(["Printer",g]);
  if(a.c)r.push(["Printed",cops(a.c)+(a.p?" \u00B7 "+a.p:"")+(a.at?" \u00B7 "+whenOf(a.at):"")]);else if(it.to&&a.t!==undefined)r.push(["Printed","Not in the session"]);
  r.push(["Reprinted by phone",re?cops(re.c)+" \u00B7 last "+whenOf(re.at):"Not yet"]);r.push(["File",it.n]);

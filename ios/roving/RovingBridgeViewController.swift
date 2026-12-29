@@ -137,6 +137,7 @@ final class RovingBridgeViewController: UIViewController,
 
     private let wirelessCamera = WirelessCameraHelper()
     private let printerManager = RovingPrinterManager()
+    private var printerTimer: Timer?
     private var studioOverlay: RovingStudioOverlay!
     private var lastAutoDiscoverAt: TimeInterval = 0
 
@@ -280,6 +281,13 @@ final class RovingBridgeViewController: UIViewController,
         registerAppLifecycleObservers()
         lastAutoDiscoverAt = Date().timeIntervalSince1970
         printerManager.startAutoDiscovery()
+        // No printer yet, or it stopped answering: keep looking, so switching it on is enough
+        printerTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
+            guard let self = self, UIApplication.shared.applicationState == .active else { return }
+            if self.printerManager.activeTarget == nil || self.printerManager.activeMissing() {
+                self.printerManager.startAutoDiscovery()
+            }
+        }
         let savedDesk = currentTargetUrl()
         if !savedDesk.isEmpty {
             syncDeskPrinterState(savedDesk)
@@ -308,6 +316,7 @@ final class RovingBridgeViewController: UIViewController,
     }
 
     deinit {
+        printerTimer?.invalidate()
         stopWorker()
         stopNetworkMonitors()
         wirelessCamera.shutdown()
@@ -342,6 +351,11 @@ final class RovingBridgeViewController: UIViewController,
         UIApplication.shared.isIdleTimerDisabled = true
         IccCameraHelper.shared.startCameraBrowserOnly()
         startWorker()
+        // The printer may have been switched off, replugged or given a new address while the app was away
+        if Date().timeIntervalSince1970 - lastAutoDiscoverAt >= 5.0 {
+            lastAutoDiscoverAt = Date().timeIntervalSince1970
+            printerManager.startAutoDiscovery()
+        }
         refreshStudioDashboardUi()
         studioOverlay?.refreshAllUi()
         if pocketLockActive {
@@ -616,7 +630,10 @@ final class RovingBridgeViewController: UIViewController,
         let q = printerManager.pendingQueueCount()
         let autoTxt = printerManager.autoPrintEnabled ? " · Auto-Print ON" : " · Tap-to-Print"
         let qTxt = q > 0 ? " · Queue: \(q)" : ""
-        if let pr = t, !pr.needsPin {
+        if let pr = t, printerManager.activeMissing() {
+            studioPrinterStatusLabel.text = "\(pr.name) is not answering. Check that it is on and connected; it comes back by itself."
+            studioPrinterStatusLabel.textColor = UIColor(hex: "#F87171")
+        } else if let pr = t, !pr.needsPin {
             studioPrinterStatusLabel.text = "● Connected: \(pr.name) (\(pr.badge()))\(autoTxt)\(qTxt)"
             studioPrinterStatusLabel.textColor = UIColor(hex: "#6EE7B7")
         } else if printerManager.isScanning() {

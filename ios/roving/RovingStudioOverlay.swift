@@ -2230,7 +2230,10 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
             camPillBtn.backgroundColor = studioColor("#3B1E1C")
         }
 
-        if let pr = printerMgr.activeTarget, !pr.needsPin {
+        if printerMgr.activeMissing() {
+            printerPillBtn.setTitle("Printer not answering", for: .normal)
+            printerPillBtn.backgroundColor = studioColor("#3B1E1C")
+        } else if let pr = printerMgr.activeTarget, !pr.needsPin {
             printerPillBtn.setTitle("● \(pr.name)", for: .normal)
             printerPillBtn.backgroundColor = studioColor("#163529")
         } else if printerMgr.isScanning() {

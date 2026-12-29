@@ -1,7 +1,10 @@
 package com.photobooth4u.booth
 
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -10,12 +13,15 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
 import android.media.ExifInterface
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.util.Base64
 import android.util.Log
+import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -35,6 +41,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
@@ -64,6 +72,7 @@ class RovingPrinterManager(private val activity: Activity) {
         private const val KEY_TARGET_NAME = "selected_target_name"
         private const val KEY_TARGET_KIND = "selected_target_kind"
         private const val KEY_TARGET_ADDR = "selected_target_addr"
+        private const val KEY_TARGET_PICKED = "selected_target_picked"
         private const val KEY_STATION_HOST = "station_host"
         private const val KEY_STATION_PORT = "station_port"
         private const val KEY_STATION_PIN = "station_pin"
@@ -169,6 +178,9 @@ class RovingPrinterManager(private val activity: Activity) {
     private val cm: ConnectivityManager? = activity.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     private val scanExec: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "pb-rove-prscan").also { it.isDaemon = true } }
     private val manualExec: ExecutorService = Executors.newCachedThreadPool { r -> Thread(r, "pb-rove-manual").also { it.isDaemon = true } }
+    private val usbExec: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "pb-rove-usb").also { it.isDaemon = true } }
+    private var usbWatch: BroadcastReceiver? = null
+    private val selectLock = Any()
     private val printExec: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "pb-rove-print").also { it.isDaemon = true } }
 
     // Fast in-memory preview caches (prevents re-decoding huge 24MP JPEGs / 50MP PNG overlays during swipes & sliders)
@@ -188,6 +200,7 @@ class RovingPrinterManager(private val activity: Activity) {
 
     @Volatile var activeTarget: PrinterTarget? = null
         private set
+    @Volatile private var activePicked = false      // the person tapped this printer; false = the app chose it
     @Volatile var autoPrintEnabled: Boolean = false
     @Volatile var holdQueueManual: Boolean = false
     @Volatile var activePaperKey: String = "4x6"
@@ -211,6 +224,7 @@ class RovingPrinterManager(private val activity: Activity) {
 
     init {
         loadPrefs()
+        registerUsbWatch()
     }
 
     private fun loadPrefs() {
@@ -236,6 +250,7 @@ class RovingPrinterManager(private val activity: Activity) {
         if (savedId.isNotEmpty() && savedName.isNotEmpty() && savedKindStr.isNotEmpty()) {
             val k = try { TargetKind.valueOf(savedKindStr) } catch (_: Exception) { null }
             if (k != null) {
+                activePicked = p.getBoolean(KEY_TARGET_PICKED, false)
                 activeTarget = PrinterTarget(
                     id = savedId,
                     name = savedName,
@@ -268,8 +283,9 @@ class RovingPrinterManager(private val activity: Activity) {
                 .putString(KEY_TARGET_NAME, t.name)
                 .putString(KEY_TARGET_KIND, t.kind.name)
                 .putString(KEY_TARGET_ADDR, t.address)
+                .putBoolean(KEY_TARGET_PICKED, activePicked)
         } else {
-            ed.remove(KEY_TARGET_ID).remove(KEY_TARGET_NAME).remove(KEY_TARGET_KIND).remove(KEY_TARGET_ADDR)
+            ed.remove(KEY_TARGET_ID).remove(KEY_TARGET_NAME).remove(KEY_TARGET_KIND).remove(KEY_TARGET_ADDR).remove(KEY_TARGET_PICKED)
         }
         ed.apply()
     }
@@ -303,15 +319,21 @@ class RovingPrinterManager(private val activity: Activity) {
         }
     }
 
-    fun selectTarget(target: PrinterTarget?) {
+    /** The person chose this printer. */
+    fun selectTarget(target: PrinterTarget?) = synchronized(selectLock) { applyTarget(target, picked = target != null) }
+
+    private fun applyTarget(target: PrinterTarget?, picked: Boolean, keepPaper: Boolean = false) {
         activeTarget = target
+        activePicked = picked
         if (target != null) {
             if (target.kind == TargetKind.LAPTOP_STATION) {
                 if (target.subPrinterName.isNotEmpty()) stationPrinter = target.subPrinterName
                 if (target.hostName.isNotEmpty()) stationHostname = target.hostName
             }
             // Auto-pick best paper size for thermal / SELPHY printers
-            if (target.isThermal && !paperFor(activePaperKey).isReceipt) {
+            if (keepPaper) {
+                // same printer as before: leave the paper the person set
+            } else if (target.isThermal && !paperFor(activePaperKey).isReceipt) {
                 activePaperKey = if (target.name.contains("58") || target.name.contains("MP210", true) || target.name.contains("P50", true)) "58mm" else "80mm"
             } else if (!target.isThermal && paperFor(activePaperKey).isReceipt) {
                 activePaperKey = if (target.name.contains("SELPHY", true) || target.name.contains("CP1500", true) || target.name.contains("CP1300", true)) "selphy" else "4x6"
@@ -338,7 +360,7 @@ class RovingPrinterManager(private val activity: Activity) {
             )
             targetsMap[t.id] = t
             if (activeTarget == null) {
-                selectTarget(t)
+                synchronized(selectLock) { if (activeTarget == null) applyTarget(t, picked = false) }
             } else if (activeTarget?.kind == TargetKind.LAPTOP_DESK) {
                 activeTarget = t
                 notifyChanged()
@@ -426,6 +448,14 @@ class RovingPrinterManager(private val activity: Activity) {
         notifyChanged()
         scanExec.execute {
             try {
+                // 0. A printer on the USB port shows right away; the searches below take several seconds
+                if (netBridge.hasUsbPrinter() || activeTarget?.kind == TargetKind.USB_DIRECT) {
+                    val ip0 = localWifiIp()
+                    collectNetAndUsbPrinters(ip0)
+                    autoSelectBestPrinter(ip0, settled = false)
+                    notifyChanged()
+                }
+
                 // 1. Trigger NetPrintBridge Bonjour/mDNS + LAN sweep + instant Wi-Fi Direct gateway probe
                 val extraIps = ArrayList<String>(WIFI_DIRECT_IPS)
                 val myIp = localWifiIp()
@@ -449,13 +479,13 @@ class RovingPrinterManager(private val activity: Activity) {
                 collectBluetoothPrinters()
 
                 // 6. Auto-connect best available printer right away
-                autoSelectBestPrinter(myIp)
+                autoSelectBestPrinter(myIp, settled = false)
                 notifyChanged()
 
                 // 7. Give Bonjour & subnet sweep ~3.5s to pick up slower Wi-Fi printers, then refresh again
                 Thread.sleep(3500L)
                 collectNetAndUsbPrinters(myIp)
-                autoSelectBestPrinter(myIp)
+                autoSelectBestPrinter(myIp, settled = true)
                 notifyChanged()
             } catch (e: Exception) {
                 Log.w(TAG, "Auto-discovery error: ${e.message}")
@@ -610,6 +640,7 @@ class RovingPrinterManager(private val activity: Activity) {
         try {
             val raw = JSONObject(netBridge.list())
             val arr = raw.optJSONArray("printers") ?: return
+            val usbNow = HashSet<String>()
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
                 val ip = o.optString("id", "").trim().ifEmpty { o.optString("ip", "").trim() }
@@ -641,6 +672,7 @@ class RovingPrinterManager(private val activity: Activity) {
                     looksThermal(name) || (!hasIpp && !hasLpd && hasRaw && !name.contains("epson", true))
                     )
                 val id = if (isUsb) ip else "net:$ip"
+                if (isUsb) usbNow.add(id)
                 targetsMap[id] = PrinterTarget(
                     id = id,
                     name = name,
@@ -650,6 +682,8 @@ class RovingPrinterManager(private val activity: Activity) {
                     isWifiDirect = wifiDirect
                 )
             }
+            // An unplugged USB printer never comes back at its old address: take it off the list, or the app stays on it
+            targetsMap.entries.removeAll { it.value.kind == TargetKind.USB_DIRECT && it.key !in usbNow }
         } catch (e: Exception) {
             Log.w(TAG, "collectNetAndUsbPrinters: ${e.message}")
         }
@@ -677,48 +711,74 @@ class RovingPrinterManager(private val activity: Activity) {
         } catch (_: Exception) { }
     }
 
-    private fun autoSelectBestPrinter(myIp: String) {
-        val list = getDiscoveredTargets()
-        if (list.isEmpty()) return
-
-        // 1. If connected directly to a Wi-Fi Direct printer AP (e.g. Epson L8050 192.168.223.x, Brother 192.168.118.x, or SELPHY 192.168.18.x), auto-connect it!
-        val wd = list.firstOrNull { it.kind == TargetKind.WIFI_DIRECT }
-        if (wd != null && (myIp.startsWith("192.168.223.") || myIp.startsWith("192.168.118.") || myIp.startsWith("192.168.18."))) {
-            if (activeTarget?.id != wd.id) selectTarget(wd)
-            return
+    /** Puts the roving screen on the right printer for what is connected now (rules in [RovingPrinterChoice]). */
+    private fun autoSelectBestPrinter(myIp: String, settled: Boolean) {
+        synchronized(selectLock) {
+            val cur = activeTarget
+            val onPrinterAp = myIp.startsWith("192.168.223.") || myIp.startsWith("192.168.118.") || myIp.startsWith("192.168.18.")
+            val next = RovingPrinterChoice.choose(getDiscoveredTargets(), cur, activePicked, onPrinterAp, settled) ?: return
+            if (next == cur) return
+            // The same printer at a new address, or now with its real name, is still the person's own choice.
+            val sameKind = cur != null && next.kind == cur.kind
+            val samePrinter = sameKind && (next.id == cur?.id || next.name.equals(cur?.name, ignoreCase = true))
+            applyTarget(next, picked = activePicked && sameKind, keepPaper = samePrinter)
         }
+    }
 
-        // 2. Re-match previously saved printer target (including after DHCP IP change)
-        val cur = activeTarget
-        if (cur != null) {
-            val exact = list.firstOrNull { it.id == cur.id && !it.needsPin }
-            if (exact != null) {
-                activeTarget = exact
-                return
-            }
-            val byName = list.firstOrNull {
-                !it.needsPin && it.kind == cur.kind && (
-                    it.name.equals(cur.name, ignoreCase = true) ||
-                        (cur.subPrinterName.isNotEmpty() && it.subPrinterName.equals(cur.subPrinterName, ignoreCase = true))
-                    )
-            }
-            if (byName != null) {
-                selectTarget(byName)
-                return
+    // =========================================================================
+    // USB printer plugged in / unplugged / switched off and on
+    // =========================================================================
+
+    private fun registerUsbWatch() {
+        val rx = object : BroadcastReceiver() {
+            @Suppress("DEPRECATION")
+            override fun onReceive(c: Context?, i: Intent?) {
+                val d = i?.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE) ?: return
+                if (!netBridge.isUsbPrinter(d)) return
+                if (i.action == UsbManager.ACTION_USB_DEVICE_DETACHED) {
+                    netBridge.forgetUsbDevice(d.deviceName)
+                    refreshUsb(0L)
+                } else {
+                    refreshUsb(700L)     // give the printer a moment to finish starting its USB port
+                }
             }
         }
-
-        // 3. Auto-connect best ready target: USB -> Wi-Fi Direct -> Paired Laptop Station -> Wi-Fi LAN -> Laptop Desk -> Bluetooth
-        val ready = list.filter { !it.needsPin }
-        val best = ready.firstOrNull { it.kind == TargetKind.USB_DIRECT }
-            ?: ready.firstOrNull { it.kind == TargetKind.WIFI_DIRECT }
-            ?: ready.firstOrNull { it.kind == TargetKind.LAPTOP_STATION }
-            ?: ready.firstOrNull { it.kind == TargetKind.WIFI_LAN }
-            ?: ready.firstOrNull { it.kind == TargetKind.LAPTOP_DESK }
-            ?: ready.firstOrNull { it.kind == TargetKind.BLUETOOTH }
-        if (best != null && activeTarget == null) {
-            selectTarget(best)
+        val f = IntentFilter().apply {
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
         }
+        try {
+            ContextCompat.registerReceiver(activity, rx, f, ContextCompat.RECEIVER_NOT_EXPORTED)
+            usbWatch = rx
+        } catch (e: Exception) {
+            Log.w(TAG, "USB watch unavailable: ${e.message}")
+        }
+        netBridge.onUsbPermission = { refreshUsb(0L) }
+    }
+
+    /** Reads the USB port again, without the slow Wi-Fi / Bluetooth / laptop search. */
+    fun refreshUsb(delayMs: Long = 0L) {
+        try {
+            usbExec.schedule({
+                try {
+                    val before = activeTarget?.id
+                    val ip = localWifiIp()
+                    collectNetAndUsbPrinters(ip)
+                    autoSelectBestPrinter(ip, settled = !scanningFlag.get())
+                    val t = activeTarget
+                    if (t != null && t.kind == TargetKind.USB_DIRECT && t.id != before) onPrintToast?.invoke("USB printer connected: ${t.name}")
+                    notifyChanged()
+                } catch (e: Exception) {
+                    Log.w(TAG, "refreshUsb: ${e.message}")
+                }
+            }, delayMs, TimeUnit.MILLISECONDS)
+        } catch (_: java.util.concurrent.RejectedExecutionException) { }
+    }
+
+    /** True when the printer in use is a USB printer that is unplugged or switched off. */
+    fun activeUsbMissing(): Boolean {
+        val t = activeTarget ?: return false
+        return t.kind == TargetKind.USB_DIRECT && !targetsMap.containsKey(t.id)
     }
 
     /** Manually adds a Wi-Fi / Wi-Fi Direct printer by IP (e.g. 192.168.223.1 for Epson L8050). */
@@ -921,8 +981,15 @@ class RovingPrinterManager(private val activity: Activity) {
             put("media", "photo")
         }
         val fit = if (paper.isReceipt || job.target.isThermal) "width" else null
+        // A job made before the USB printer was replugged still has its old address: use where the printer is now
+        val usbNow = targetsMap.values.filter { it.kind == TargetKind.USB_DIRECT }
+        val address = if (job.target.kind != TargetKind.USB_DIRECT || usbNow.any { it.id == job.target.id }) job.target.address
+            else usbNow.firstOrNull { it.name.equals(job.target.name, ignoreCase = true) }?.address
+                ?: usbNow.singleOrNull()?.address
+                ?: if (netBridge.hasUsbPrinter()) job.target.address
+                else return false to "The USB printer is unplugged or switched off. Plug it in, then tap Retry."
         val err = netBridge.printFromHelper(
-            printerName = job.target.address,
+            printerName = address,
             widthMm = paper.widthMm,
             heightMm = paper.heightMm,
             pagesArr = pages,
@@ -1389,6 +1456,10 @@ class RovingPrinterManager(private val activity: Activity) {
     }
 
     fun shutdown() {
+        try { usbWatch?.let { activity.unregisterReceiver(it) } } catch (_: Exception) { }
+        usbWatch = null
+        netBridge.onUsbPermission = null
+        try { usbExec.shutdownNow() } catch (_: Exception) { }
         try { netBridge.shutdown() } catch (_: Exception) { }
         try { btBridge.disconnect() } catch (_: Exception) { }
         try { scanExec.shutdownNow() } catch (_: Exception) { }

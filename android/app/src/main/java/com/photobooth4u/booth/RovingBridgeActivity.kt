@@ -92,6 +92,8 @@ import java.util.concurrent.atomic.AtomicInteger
 class RovingBridgeActivity : AppCompatActivity() {
 
     companion object {
+        /** The roving screen that is open now (MainActivity: plugging in USB must not close it for good). */
+        @Volatile var openScreen: java.lang.ref.WeakReference<RovingBridgeActivity>? = null
         private const val TAG = "RovingBridge"
         private const val PREFS = "photobooth_roving"
         private const val KEY_URL = "target_laptop_url"
@@ -361,6 +363,7 @@ class RovingBridgeActivity : AppCompatActivity() {
             rovingLic = AppLicence(applicationContext)
             if (!rovingLic!!.status().ok) { openLicenceGate(); return }
         }
+        openScreen = java.lang.ref.WeakReference(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         cleanOldThumbnails()
@@ -461,6 +464,8 @@ class RovingBridgeActivity : AppCompatActivity() {
             }
         }
         startWorker()
+        // The USB "Allow" box, or the printer being switched on while the phone slept, may have changed what is on the cable
+        if (::printerManager.isInitialized) printerManager.refreshUsb()
         refreshStudioDashboardUi()
         if (::studioController.isInitialized) studioController.refreshAllUi()
         if (pendingCount() > 0) {
@@ -508,6 +513,7 @@ class RovingBridgeActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (openScreen?.get() === this) openScreen = null
         if (licenceBlocked) { super.onDestroy(); return }
         stopWorker()
         mainHandler.removeCallbacks(retryRunnable)
@@ -1724,6 +1730,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         val autoTxt = if (printerManager.autoPrintEnabled) " · Auto-Print ON" else " · Tap-to-Print"
         val qTxt = if (q > 0) " · Queue: $q" else ""
         studioPrinterStatusText.text = when {
+            t != null && printerManager.activeUsbMissing() && !printerManager.isScanning() -> "🖨️ ${t.name} is unplugged or off. Plug it in and it connects by itself."
             t != null && !t.needsPin -> "🖨️ Auto-Connected: ${t.name} (${t.badge()})$autoTxt$qTxt"
             printerManager.isScanning() -> "🔍 Finding Wi-Fi, Wi-Fi Direct (Epson/SELPHY), USB, Bluetooth & Laptop printers…"
             else -> "🖨️ No printer connected yet — connect to Epson/SELPHY Wi-Fi Direct, booth Wi-Fi, Bluetooth, or Laptop"

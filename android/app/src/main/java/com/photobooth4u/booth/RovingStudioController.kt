@@ -2987,6 +2987,10 @@ class RovingStudioController(
 
         val pr = printerMgr.activeTarget
         when {
+            pr != null && printerMgr.activeUsbMissing() && !printerMgr.isScanning() -> {
+                printerPillBtn.text = "Printer unplugged"
+                printerPillBtn.background = pillBg("#2A1B1C", 10, "#5A2A28")
+            }
             pr != null && !pr.needsPin -> {
                 printerPillBtn.text = "● ${pr.name}"
                 printerPillBtn.background = pillBg("#173A2B", 10, "#2EA66B")

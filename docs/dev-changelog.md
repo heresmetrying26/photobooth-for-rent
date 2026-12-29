@@ -4,6 +4,37 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-29 - Booth on iPad and Android: printer reconnect (goes out with the next booth versions)
+
+- **Ask (owner):** fix the roving printer problem in the booth too, where it exists.
+- **iPad:** the booth already contacted its saved AirPrint printer. New: it also looks for it by name at a new address (`SavedAirPrint.reach` in `IppNetPrint.swift`, shared with roving), makes a new print controller for every job (iPadOS 27, see the roving entry), and opens the print sheet when iPadOS does not start the silent print instead of waiting 60 seconds.
+- **Android:** the booth already followed a replugged USB printer (`wifiRelink`) and held prints for it. New: it hears every USB printer, also when Android gives the event to another app; a job made with the old address goes to the same model at its new one (`usbFind`); and what was remembered about an unplugged device is dropped.
+- **Not tried** on a real iPad, tablet or printer.
+- `roving-ios.yml` builds on `macos-15`, like `ios.yml`: `macos-latest` had no free machine.
+
+---
+
+## 2026-12-29 - iPad roving: a saved printer works without picking it again (goes out with the next Roving DSLR Bridge for iPhone & iPad)
+
+- **Report (client, on an iPad):** the roving printer had to be removed and added again, also over USB.
+- **Cause (from reading the code, not reproduced on an iPad):** roving printed to the saved AirPrint address without `contactPrinter` first, which the booth app does. It also kept a Wi-Fi printer's old IP address, and never looked again when a printer was switched on later.
+- **Fix:** `reachAirPrint` contacts the printer before every job and check, then tries its Bonjour name. `checkActivePrinter` follows a Wi-Fi printer to its new address by name. The search runs again when the app comes back, and every 20 seconds while there is no printer or it does not answer.
+- **iPadOS 27:** developers report that `print(to:)` prints only the first job when a print controller is used again (developer.apple.com/forums/thread/843641). Roving now makes a new `UIPrintInteractionController` for every job. The booth app (`ViewController.swift`) still uses `.shared`.
+- **USB on iPad:** iPadOS only shows AirPrint printers there, and gives apps no plugged-in event for them.
+- **Laptop:** checked, no change. `/print` lists the printers again when the name is missing, so a replugged printer prints straight away (tried with stand-in printer commands, not on Windows).
+
+---
+
+## 2026-12-29 - Android roving: a USB printer connects by itself (goes out with the next Android and Roving DSLR Bridge version)
+
+- **Report (client):** in roving, the USB printer had to be removed and added again before the app saw it.
+- **Cause:** the roving screen only searched for printers when it opened, when the Wi-Fi changed, or in the Printers tab. Nothing watched the USB port. A replugged or restarted printer gets a new `/dev/bus/usb/...` address, but the old one was never taken off the list, so the app stayed on it. A laptop desk or old Wi-Fi printer the app had chosen itself also blocked the USB printer.
+- **Fix:** `RovingPrinterManager` listens for USB attached / detached and for the Allow answer, and reads only the USB port (`refreshUsb`). Unplugged printers leave the list. The rules for which printer is used are in `RovingPrinterChoice.kt`: a printer the person tapped stays while it is there; otherwise the cable wins.
+- **Back to roving:** plugging USB in can open `MainActivity` (its USB filter), which closes the roving screen above it. `MainActivity.onNewIntent` now opens roving again.
+- **Test:** `android/tests/roving-printer/run.sh`. Not tried with a real printer yet. iPhone / iPad have no USB printing, so nothing changed there.
+
+---
+
 ## 2026-12-29 - Video guestbook: voice prompts and frames (not released yet)
 
 - **Ask (owner, for a client):** pick up the phone, tap start, hear a welcome, record, tap save, hear a thank-you. Plus frames like dslrBooth.

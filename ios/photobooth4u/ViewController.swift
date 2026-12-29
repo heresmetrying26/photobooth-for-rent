@@ -57,6 +57,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     private var isGuestBridgeOpen = false
     private var isLanQrOpen = false
     private var airPrintBusy = false
+    private var airPrintController: UIPrintInteractionController?   // kept while its job runs
     private var airPrintQueue: [(jobName: String, ptW: Double, ptH: Double, pdfUrl: URL, pages: Int)] = []
     // Photo saves run here, one at a time and off the main thread, so the camera picture and the screen keep moving.
     private let saveQueue = DispatchQueue(label: "com.photobooth4u.save", qos: .userInitiated)
@@ -2236,7 +2237,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         airPrintBusy = true
         let next = airPrintQueue.removeFirst()
 
-        let controller = UIPrintInteractionController.shared
+        // A new controller for every job: developers report that on iPadOS 27 a used one (also .shared) accepts the next silent job and
+        // never prints it, until the app is opened again (developer.apple.com/forums/thread/843641).
+        let controller = UIPrintInteractionController()
+        airPrintController = controller
         let info = UIPrintInfo(dictionary: nil)
         info.jobName = next.jobName
         info.outputType = .photo
@@ -2279,6 +2283,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                     errJson = "''"
                 }
                 self.webView?.evaluateJavaScript("window.__pbAirPrintDone&&window.__pbAirPrintDone(\(didComplete ? "true" : "false"),\(errJson));", completionHandler: nil)
+                self.airPrintController = nil
                 self.airPrintBusy = false
                 self.drainAirPrintQueue()
             }
@@ -2302,12 +2307,18 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         if let savedUrlStr = UserDefaults.standard.string(forKey: airprintUrlKey),
            !savedUrlStr.isEmpty,
            let savedUrl = URL(string: savedUrlStr) {
-            let targetPrinter = UIPrinter(url: savedUrl)
-            targetPrinter.contactPrinter { [weak self] available in
+            let savedName = UserDefaults.standard.string(forKey: airprintNameKey) ?? ""
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let hit = SavedAirPrint.reach(url: savedUrl, name: savedName)
                 DispatchQueue.main.async {
                     guard let self = self, !finished else { return }
-                    if available {
-                        controller.print(to: targetPrinter) { [weak self] _, completed, err in
+                    if let hit = hit {
+                        if hit.url != savedUrl, UserDefaults.standard.string(forKey: self.airprintUrlKey) == savedUrlStr {
+                            UserDefaults.standard.set(hit.url.absoluteString, forKey: self.airprintUrlKey)
+                            self.emitAirPrintEvent(name: savedName, url: hit.url.absoluteString)
+                            self.pbNote("AirPrint: saved printer found again at a new address")
+                        }
+                        let started = controller.print(to: hit.printer) { [weak self] _, completed, err in
                             self?.pbNote("AirPrint: saved printer answered (printed=\(completed)" + (err.map { ", error: \($0.localizedDescription)" } ?? "") + ")")
                             if !completed && err != nil {
                                 DispatchQueue.main.async {
@@ -2317,6 +2328,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                             } else {
                                 finishJob(completed, err?.localizedDescription)
                             }
+                        }
+                        if !started {
+                            self.pbNote("AirPrint: iPad did not start the silent print, opening the print sheet instead")
+                            self.presentPrintController(controller, onPresented: cancelGuardOnInteractiveShow, completion: { finishJob(true, nil) })
                         }
                     } else {
                         self.pbNote("AirPrint: saved printer not reachable (off, asleep or on another Wi-Fi), opening the print sheet instead")

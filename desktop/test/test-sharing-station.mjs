@@ -261,13 +261,13 @@ try {
         classList: {
           add: (c) => classes.add(c),
           remove: (c) => classes.delete(c),
-          contains: (c) => classes.has(c)
+          contains: (c) => classes.has(c),
+          toggle: (c, on) => { if (on) classes.add(c); else classes.delete(c); }
         },
         setAttribute: (k, v) => { attrs.set(k, String(v)); },
         getAttribute: (k) => attrs.get(k) || null,
         removeAttribute: (k) => { attrs.delete(k); if (k === 'src') el.src = ''; },
         addEventListener: () => {},
-        body: makeEl('body'),
         querySelectorAll: () => [],
         focus: () => {},
         select: () => {},

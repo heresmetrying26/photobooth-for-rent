@@ -1,0 +1,68 @@
+#!/bin/bash
+# run-android.sh <360 Arm Cam apk> <booth apk>    APP=old|new
+export PHONE_PORT=9000; . tests/360-reconnect/common.sh; ID=com.photobooth4u.spinarm
+adb root; sleep 5; adb wait-for-device; adb install -r -g "$1"; adb install -r -g "$2"
+adb logcat -G 16M; (adb logcat -v time > logcat.txt) & LOG=$!
+adb shell settings put secure show_ime_with_hard_keyboard 0; adb shell settings put global hide_error_dialogs 1; sleep 40
+adb forward tcp:9000 tcp:47777
+flow() { local f=$1; if "$HOME/.maestro/bin/maestro" test "$O/android/$f.yaml" > "log-$f-$RANDOM.txt" 2>&1; then echo "flow $f ok"; else echo "flow $f FAILED"; tail -20 $(ls -t log-$f-*.txt | head -1); adb exec-out screencap -p > "fail-$f-$RANDOM.png"; return 1; fi; }
+front() { adb shell monkey -p $ID -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; }
+shot() { adb exec-out screencap -p > "$1.png"; }
+
+echo "##### 0. phone alone, first video on the Sharing Station"
+flow 1-activate && flow 3-spin; setup "app activated and a video recorded" $?
+ctl open; wait_for 20 station "s.files===1"; setup "Sharing Station shows the video" $?
+
+echo "##### 1. the Wi-Fi drops for 25 seconds"
+adb shell svc wifi disable; ctl 'cut?link=station' > /dev/null; sleep 12
+is station "s.lost"; result "Sharing Station says that the connection is lost" $?; ctl 'shot?name=a1-station-lost' > /dev/null
+sleep 13; adb shell svc wifi enable; ctl 'join?link=station' > /dev/null
+wait_for 20 station "!s.lost&&/item/.test(s.count)"; result "Wi-Fi back: Sharing Station works again" $?
+flow 3-spin; wait_for 30 station "s.files===2"; result "the next guest's video arrives after the Wi-Fi drop" $?
+
+echo "##### 2. another app, then the phone locked, 60 seconds"
+adb shell input keyevent HOME; sleep 3; adb shell am start -a android.settings.SETTINGS > /dev/null; sleep 5; adb shell input keyevent 223; sleep 50
+adb shell input keyevent 224; adb shell wm dismiss-keyguard; sleep 2; front; sleep 6; shot a2-back
+wait_for 20 station "!s.lost&&/item/.test(s.count)"; result "back from the lock screen: Sharing Station works" $?
+flow 3-spin; wait_for 30 station "s.files===3"; result "the next guest's video arrives after the lock" $?
+ctl 'shot?name=a2-station' > /dev/null
+
+echo "##### 3. paired with the laptop"
+LAPTOP=1; P=$(ctl laptop | node -pe 'JSON.parse(require("fs").readFileSync(0)).path'); echo "laptop path ${P:0:8}..."
+adb shell am force-stop $ID; F=/data/data/$ID/shared_prefs/pb4u_spin_arm.xml
+adb shell cat $F | grep -v -E 'send_url|standalone_mode|</map>' > prefs.xml
+echo "<string name=\"send_url\">http://10.0.2.2:8141$P</string><boolean name=\"standalone_mode\" value=\"false\" /></map>" >> prefs.xml
+adb shell "cat > $F" < prefs.xml; front
+wait_for 40 desk "$FRESH"; setup "laptop and phone are connected" $?; shot a3-paired
+
+echo "##### 4. the booth Wi-Fi has no internet, mobile data is on (the laptop is only on the Wi-Fi)"
+adb shell iptables -I OUTPUT ! -o wlan0 -d 10.0.2.2 -p tcp --dport 8141 -j REJECT; setup "mobile data cannot reach the laptop" $?
+adb shell svc data enable; adb shell svc wifi disable; sleep 15
+for k in captive_portal_http_url captive_portal_https_url captive_portal_fallback_url captive_portal_other_fallback_urls; do adb shell settings put global $k http://10.0.2.2:9/x; done
+adb shell svc wifi enable; sleep 45
+adb shell dumpsys connectivity > conn.txt; N=$(sed -n 's/^Active default network: *//p' conn.txt | head -1); L=$(grep -E "NetworkAgentInfo.*network\{$N\}" conn.txt | head -1); echo "default network: $N ${L:0:200}"
+echo "$L" | grep -qi "MOBILE\|CELLULAR"; setup "Android uses mobile data as its main network" $?
+adb shell ip -4 addr show wlan0 | grep -q inet; setup "and is still connected to the booth Wi-Fi" $?
+wait_for 20 desk "$FRESH"; result "Wi-Fi without internet: the phone still finds the laptop" $?; shot a4-no-internet
+is desk "s.at&&s.now-s.at<4000" && { sleep 20; is desk "$FRESH"; result "and stays connected" $?; }
+adb shell iptables -D OUTPUT ! -o wlan0 -d 10.0.2.2 -p tcp --dport 8141 -j REJECT
+for k in captive_portal_http_url captive_portal_https_url captive_portal_fallback_url captive_portal_other_fallback_urls; do adb shell settings delete global $k; done
+adb shell svc wifi disable; sleep 4; adb shell svc wifi enable; wait_for 60 desk "$FRESH"; setup "connected again on normal Wi-Fi" $?
+
+echo "##### 5. the laptop disappears while a clip is recorded, and comes back a minute later"
+B=$(ctl desk | node -pe 'JSON.parse(require("fs").readFileSync(0)).clips.length'); sleep 5; ctl 'cmd?c=start'; wait_for 15 desk "s.state==='recording'"; setup "recording started from the laptop" $?
+ctl 'cut?link=laptop' > /dev/null; sleep 60; shot a5-laptop-gone; ctl 'join?link=laptop' > /dev/null
+wait_for 30 desk "$FRESH"; result "laptop back: connected again" $?
+wait_for 60 desk "s.clips.length>$B"; result "and the clip arrives by itself" $?; ctl desk; echo
+
+echo "##### 6. booth app: Android closes the booth page behind the 360 screen"
+adb shell am force-stop $ID; BID=com.photobooth4u.booth
+adb shell am start -n $BID/.MainActivity > /dev/null; sleep 25
+curl -s -m 5 http://127.0.0.1:9000/station/list | grep -q '"ok"'; setup "booth app shares on the Wi-Fi" $?
+adb shell settings put global always_finish_activities 1
+adb shell am start -n $BID/.SpinArmActivity; sleep 15; shot a6-booth-360
+adb shell dumpsys activity activities | grep -E "Hist .*photobooth4u" | sort -u | head -5
+grep -c "Sharing photos on port" logcat.txt
+ok=1; for i in 1 2 3 4 5 6 7 8; do curl -s -m 5 http://127.0.0.1:9000/station/list | grep -q '"ok"' && ok=0 && break; sleep 2; done
+result "Sharing Station still gets answers with the booth page closed" $ok
+finish

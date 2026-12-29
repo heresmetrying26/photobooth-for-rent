@@ -11,6 +11,7 @@
 		100100012CE8000100000002 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000002 /* SceneDelegate.swift */; };
 		100100012CE8000100000003 /* ViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000003 /* ViewController.swift */; };
 		100100012CE8000100000004 /* IccCameraHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000004 /* IccCameraHelper.swift */; };
+		100100012CE80001000000F1 /* RovePhotoQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE80001000000F1 /* RovePhotoQueue.swift */; };
 		100100012CE8000100000005 /* LocalShareServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000005 /* LocalShareServer.swift */; };
 		100100012CE8000100000006 /* PBLocal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000006 /* PBLocal.swift */; };
 		100100012CE8000100000007 /* VoiceBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000007 /* VoiceBridge.swift */; };
@@ -42,6 +43,7 @@
 		100200012CE8000100000002 /* RovingSceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200200012CE8000100000002 /* RovingSceneDelegate.swift */; };
 		100200012CE8000100000003 /* RovingBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200200012CE8000100000003 /* RovingBridgeViewController.swift */; };
 		100200012CE8000100000004 /* IccCameraHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000004 /* IccCameraHelper.swift */; };
+		100200012CE80001000000F1 /* RovePhotoQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE80001000000F1 /* RovePhotoQueue.swift */; };
 		100200012CE8000100000005 /* IppNetPrint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000038 /* IppNetPrint.swift */; };
 		100200012CE8000100000006 /* EscprLpdPrint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000023 /* EscprLpdPrint.swift */; };
 		100200012CE8000100000007 /* BtPrinterBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000020 /* BtPrinterBridge.swift */; };
@@ -83,6 +85,7 @@
 		200100012CE8000100000002 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		200100012CE8000100000003 /* ViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewController.swift; sourceTree = "<group>"; };
 		200100012CE8000100000004 /* IccCameraHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IccCameraHelper.swift; sourceTree = "<group>"; };
+		200100012CE80001000000F1 /* RovePhotoQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RovePhotoQueue.swift; sourceTree = "<group>"; };
 		200100012CE8000100000005 /* LocalShareServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalShareServer.swift; sourceTree = "<group>"; };
 		200100012CE8000100000006 /* PBLocal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PBLocal.swift; sourceTree = "<group>"; };
 		200100012CE8000100000007 /* VoiceBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceBridge.swift; sourceTree = "<group>"; };
@@ -169,6 +172,7 @@
 				200100012CE8000100000002 /* SceneDelegate.swift */,
 				200100012CE8000100000003 /* ViewController.swift */,
 				200100012CE8000100000004 /* IccCameraHelper.swift */,
+				200100012CE80001000000F1 /* RovePhotoQueue.swift */,
 				200100012CE8000100000005 /* LocalShareServer.swift */,
 				200100012CE8000100000006 /* PBLocal.swift */,
 				200100012CE8000100000007 /* VoiceBridge.swift */,
@@ -383,6 +387,7 @@
 				100100012CE8000100000002 /* SceneDelegate.swift in Sources */,
 				100100012CE8000100000003 /* ViewController.swift in Sources */,
 				100100012CE8000100000004 /* IccCameraHelper.swift in Sources */,
+				100100012CE80001000000F1 /* RovePhotoQueue.swift in Sources */,
 				100100012CE8000100000005 /* LocalShareServer.swift in Sources */,
 				100100012CE8000100000006 /* PBLocal.swift in Sources */,
 				100100012CE8000100000007 /* VoiceBridge.swift in Sources */,
@@ -412,6 +417,7 @@
 				100200012CE8000100000002 /* RovingSceneDelegate.swift in Sources */,
 				100200012CE8000100000003 /* RovingBridgeViewController.swift in Sources */,
 				100200012CE8000100000004 /* IccCameraHelper.swift in Sources */,
+				100200012CE80001000000F1 /* RovePhotoQueue.swift in Sources */,
 				100200012CE8000100000005 /* IppNetPrint.swift in Sources */,
 				100200012CE8000100000006 /* EscprLpdPrint.swift in Sources */,
 				100200012CE8000100000007 /* BtPrinterBridge.swift in Sources */,

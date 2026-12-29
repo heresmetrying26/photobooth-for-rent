@@ -26,8 +26,35 @@ assert(/fun reconnectIfDropped\(\)/.test(wifi) && /wirelessCamera\.reconnectIfDr
 assert(/426 Connection closed/.test(wifi), 'FTP: a photo that was cut off is not confirmed');
 // Android, screen
 assert(/val pollNow = ingestWaiting\.get\(\) < 3 && \(!lvBusy \|\|/.test(act), 'Android: photos are also fetched during live view, and a burst waits in the camera');
-// iPhone / iPad
-assert(/struct WaitingPhotos<Key: Hashable>/.test(iosWifi) && (iosWifi.match(/waiting\.failed\(/g) || []).length >= 3, 'iOS Wi-Fi: a failed download is tried again later');
-assert(/let pollNow = !lvBusy \|\|/.test(iosAct), 'iOS: photos are also fetched during live view');
-assert((icc.match(/if rovingMode \{ roveCanonLater\.append/g) || []).length === 2 && /rovingMode \{ roveNikonLater\.append/.test(icc), "iOS USB: the app's shutter does not wipe the photographer's own shots");
+// iPhone / iPad, the list
+const iq = read('ios/photobooth4u/RovePhotoQueue.swift'), proj = read('ios/photobooth4u.xcodeproj/project.pbxproj');
+assert(/func failed\(_ item: Item\) -> Bool/.test(iq) && /func catchUp\(camera: String, onCard: \[Key\]\) -> Int/.test(iq), 'iOS: failed downloads are tried again, and the card is compared after a reconnect');
+assert.equal((proj.match(/RovePhotoQueue\.swift in Sources \*\/,/g) || []).length, 2, 'iOS: the list is built into both apps (booth and roving)');
+// iPhone / iPad, USB
+const look = part(icc, 'private func roveLook()', 'func rovingNotice()');
+assert(/roveTakeCanon\(\)/.test(look) && /roveTakeNikon\(try nikonEvents\(\)\)/.test(look) && /rove\.next\(\)/.test(look), 'iOS USB: news goes on the list first, then photos are fetched from the list');
+assert(/roveBad >= 24/.test(look) && /closeCamera\(dead: true\)/.test(look), 'iOS USB: a dead session (camera slept) is opened again');
+assert(/if !roving \{\s+rove\.forget\(\)/.test(icc), 'iOS USB: photos the booth itself took are never brought into roving');
+assert((icc.match(/if rovingMode \{ roveTakeCanon\(\) \}/g) || []).length === 2 && /rovingMode \{ roveTakeNikon\(seen\) \}/.test(icc), "iOS USB: the app's shutter does not wipe the photographer's own shots");
+assert((icc.match(/passiveRetry\(file, key: key\)/g) || []).length === 2, 'iOS USB: a photo iPadOS reported is asked for again when its download fails');
+// iPhone / iPad, Wi-Fi
+assert(!/knownHandles|WaitingPhotos/.test(iosWifi), 'iOS Wi-Fi: nothing is ticked off before it is downloaded');
+assert(/func reconnectIfDropped\(\)/.test(iosWifi) && /wirelessCamera\.reconnectIfDropped\(\)/.test(iosAct), 'iOS Wi-Fi: a camera that dropped off is connected again');
+assert(/426 Connection closed/.test(iosWifi), 'iOS FTP: a photo that was cut off is not confirmed');
+assert(/let pollNow = !busySaving && \(!lvBusy \|\|/.test(iosAct), 'iOS: photos are also fetched during live view, and a burst waits in the camera');
+
+// Laptop: the watched folder and the roving inbox, run for real. A file that cannot be read at first must still arrive, once.
+const src = read('protected/src/booth.src.html');
+const code = part(src, '      var deskWait = {};', "      document.getElementById('deskWatchBtn')") + part(src, '      async function rovePollLaptop()', '      async function rovePollWeb()');
+let clock = 1_000_000, locked = { 'a.jpg': 2, 'b.jpg': 0 }, throws = 1;
+const got = [], files = ['b.jpg', 'a.jpg'].map((name) => ({ name, size: 5000, mtime: 7 }));
+const take = async (n) => { if (locked[n] > 0) { locked[n]--; return null; } if (n === 'b.jpg' && throws-- > 0) throw new Error('EBUSY'); return new Uint8Array(5000); };
+const lap = new Function('window', 'PBX', 'deskIsLeader', 'deskAdd', 'roveArrive', 'Date', 'var deskSeen = {}, deskPrev = {}, deskFirstScan = true, roveSeen = {};' + code + 'return { deskPoll, rovePollLaptop };')(
+  { pb4u: { deskScan: async () => lap.first ? [] : files, deskRead: take } }, { roveScan: async () => files, roveTake: take }, () => true, (b, n) => got.push(n), (b, n) => got.push('rove ' + n), { now: () => clock });
+lap.first = true; await lap.deskPoll(); lap.first = false;
+for (let i = 0; i < 12; i++) { await Promise.all([lap.deskPoll(), lap.deskPoll()]); clock += 2500; }
+assert.deepEqual([...got].sort(), ['a.jpg', 'b.jpg'], 'laptop: a photo in the watched folder that is still locked arrives later, once');
+got.length = 0; locked = { 'a.jpg': 2 }; throws = 1;
+for (let i = 0; i < 40; i++) { await lap.rovePollLaptop(); clock += 450; }
+assert.deepEqual([...got].sort(), ['rove a.jpg', 'rove b.jpg'], 'laptop: a roving photo that cannot be read at first arrives later, once');
 console.log('ALL PASS: roving photos are not forgotten');

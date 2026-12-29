@@ -87633,23 +87633,32 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (deskTimer || !(window.pb4u && window.pb4u.deskScan)) return;
         deskTimer = setInterval(deskPoll, 2500); deskPoll();
       }
+      // A photo that can't be read yet (another program still holds the file) is asked for again, less and less often. It counts as
+      // seen only once it is here, and it never holds up the photos after it.
+      var deskWait = {};
+      function deskNotYet(key) { return deskWait[key] && Date.now() < deskWait[key].at; }
+      function deskAgain(key) { var w = deskWait[key] || (deskWait[key] = { n: 0, at: 0 }); w.n++; w.at = Date.now() + Math.min(30000, 500 * Math.pow(2, Math.min(w.n, 6))); }
+      var deskPolling = false;
       async function deskPoll() {
-        if (!deskIsLeader()) return;
+        if (deskPolling || !deskIsLeader()) return;
+        deskPolling = true;
         try {
           var list = await window.pb4u.deskScan();
           for (var i = 0; i < list.length; i++) {
             var f = list[i], key = f.name + '|' + f.mtime;
-            if (deskSeen[key]) continue;
+            if (deskSeen[key] || deskNotYet(key)) continue;
             if (deskFirstScan) { deskSeen[key] = true; continue; }
             var prev = deskPrev[key];
             deskPrev[key] = f.size;
             if (prev !== f.size || f.size < 1024) continue;
-            deskSeen[key] = true;
-            var bytes = await window.pb4u.deskRead(f.name);
-            if (bytes) deskAdd(new Blob([bytes], { type: /\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg' }), f.name);
+            var bytes = await window.pb4u.deskRead(f.name).catch(function () { return null; });
+            if (!bytes || bytes.length === 0) { deskAgain(key); continue; }
+            deskSeen[key] = true; delete deskWait[key];
+            deskAdd(new Blob([bytes], { type: /\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg' }), f.name);
           }
           deskFirstScan = false;
         } catch (e) { }
+        deskPolling = false;
       }
       document.getElementById('deskWatchBtn').addEventListener('click', async function () {
         try {
@@ -92217,10 +92226,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var list = await PBX.roveScan();
         for (var i = 0; i < list.length; i++) {
           var f = list[i], key = f.name + '|' + f.mtime;
-          if (roveSeen[key]) continue;
-          roveSeen[key] = true;
-          var bytes = await PBX.roveTake(f.name);
-          if (bytes) roveArrive(new Blob([bytes], { type: /\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg' }), f.name);
+          if (roveSeen[key] || deskNotYet('rove|' + key)) continue;
+          var bytes = null;
+          try { bytes = await PBX.roveTake(f.name); } catch (e) { }
+          if (!bytes || bytes.length === 0) { deskAgain('rove|' + key); continue; }
+          roveSeen[key] = true; delete deskWait['rove|' + key];
+          roveArrive(new Blob([bytes], { type: /\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg' }), f.name);
         }
       }
       async function rovePollWeb() {

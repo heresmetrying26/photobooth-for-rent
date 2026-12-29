@@ -76,7 +76,7 @@ internal class RovePhotoQueue<K : Any>(private val clock: () -> Long = { System.
     @Synchronized fun waiting(): Int = items.size
     @Synchronized fun knowsCard(): Boolean = baseline != null
 
-    @Synchronized fun saved(item: Item<K>, bytes: Int) { items.remove(item); if (!item.ram) done[item.key] = clock(); noteSaved(bytes) }
+    @Synchronized fun saved(item: Item<K>, bytes: Int) { items.remove(item); if (item.fromCard) caughtUp++; if (!item.ram) done[item.key] = clock(); noteSaved(bytes) }
     @Synchronized fun savedDirect(key: K, bytes: Int) { items.removeAll { !it.ram && it.key == key }; done[key] = clock(); noteSaved(bytes) }
     @Synchronized fun noteSaved(bytes: Int) { if (bytes > 0) savedSizes.add(bytes); savedAt = clock(); rawAt = 0L }
     @Synchronized fun noteDate(date: String) { if (date.length >= 15 && date > newestDate) newestDate = date }
@@ -122,10 +122,9 @@ internal class RovePhotoQueue<K : Any>(private val clock: () -> Long = { System.
         if (!again) { items.clear(); done.clear(); savedSizes.clear(); newestDate = ""; return 0 }
         items.removeAll { !it.ram && it.key !in now }               // deleted, or another card
         if (before!!.isNotEmpty() && before.none { it in now }) { items.clear(); return 0 }
-        val fresh = onCard.filter { k -> k !in before && !done.containsKey(k) && items.none { it.key == k } }
-        if (fresh.size > CATCH_UP_MAX) return 0
+        // The newest ones: photos that came through the camera's memory are on the card under another number, and are sorted out by wanted().
+        val fresh = onCard.filter { k -> k !in before && !done.containsKey(k) && items.none { it.key == k } }.takeLast(CATCH_UP_MAX)
         for (k in fresh) items.add(Item(k, 0, 0, false, true))
-        caughtUp += fresh.size
         return fresh.size
     }
 
@@ -140,9 +139,9 @@ internal class RovePhotoQueue<K : Any>(private val clock: () -> Long = { System.
             val n = lost; lost = 0
             return (if (n == 1) "1 photo" else "$n photos") + " did not come through from the camera. Check the camera's SD card."
         }
-        if (caughtUp > 0) {
+        if (caughtUp > 0 && items.none { it.fromCard }) {
             val n = caughtUp; caughtUp = 0
-            return "Camera is back. Getting " + (if (n == 1) "1 photo" else "$n photos") + " taken while it was disconnected."
+            return "Camera is back. Got " + (if (n == 1) "1 photo" else "$n photos") + " taken while it was disconnected."
         }
         if (rawAt > 0L && clock() - rawAt > RAW_ALONE_MS) {
             rawAt = 0L

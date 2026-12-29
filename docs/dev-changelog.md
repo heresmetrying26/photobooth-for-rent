@@ -21,6 +21,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-29 - Release: Desktop 1.1.209, Android 1.2.130 (332), iPad & iPhone 1.1.134 (build 143), Roving Android 1.1.16, Roving iOS 1.0.12
+
+- **What goes out:** PRs 69 (printers reconnect), 70 (AirDrop, No QR), 71 (roving photos), 72 (DNP strips), 73 (guestbook voices and frames); the entries below that say "not released yet" or "next version" mean these versions. PR 68 (360 reconnect) is not in it.
+- **Not released, not changed:** Print Helper, Rush ID, 360 Arm Cam.
+- **`desktop.yml`:** the Windows job now runs `test-camera-worker-start.mjs` and `smoke-test.ps1` before anything is attached to the release, as `desktop-windows.yml` does. The Mac job moved from `macos-latest` to `macos-15`: `macos-latest` had no free machine for 1.1.207 and 1.1.208, so Mac clients are still on 1.1.206.
+- **Guestbook voices:** ready-made lines stay empty until "Record missing lines" is tapped in Admin.
+- **Not tried** on a real booth, tablet, iPad, camera or printer.
+
+---
+
 ## 2026-12-29 - Booth on iPad and Android: printer reconnect (goes out with the next booth versions)
 
 - **Ask (owner):** fix the roving printer problem in the booth too, where it exists.

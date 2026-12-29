@@ -5,6 +5,12 @@ name: iPad app
 
 on:
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Release this version (for example 1.2.114). Leave empty to only build. Run on branch main.'
+        required: false
+        default: ''
+        type: string
   push:
     tags: ['ios-v*']
 
@@ -16,6 +22,13 @@ jobs:
     runs-on: macos-15      # macos-latest had no free machines on 2026-12-22 (job was never picked up)
     steps:
       - uses: actions/checkout@v4
+      - name: Work out the release tag (tag push, or Run workflow with a version)
+        shell: bash
+        working-directory: .
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.release_version }}
+        run: |
+          bash .github/scripts/release-tag.sh ios-v "$(sed -n 's/.*appVersion = "\(.*\)".*/\1/p' ios/photobooth4u/AppLicence.swift | head -n 1)"
 
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app
@@ -59,10 +72,11 @@ jobs:
           path: dist/photobooth4u-kiosk-ipad.ipa
 
       - name: Attach IPA to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/ios-v')
+        if: env.RELEASE_TAG != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
           files: dist/photobooth4u-kiosk-ipad.ipa
           make_latest: false
 

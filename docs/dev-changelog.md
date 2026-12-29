@@ -35,6 +35,18 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## Unreleased (2026-12-29) - DNP: tiny strips, 2x6 reprints, and reprints cut by the wrong template (simulated only, NOT tried on a real DNP)
+
+- **Report:** client photo of a DNP print: a two-strip 4x6 design came out 2x3 in, in the middle of the 4x6 sheet, cut through. Which setting they used is not known.
+- **How it was checked:** the booth's own page code on real canvases in Chromium, 6 designs x 5 papers x photo size / fill / 1 strip / alignment / reprint, over the Windows driver rules (DS-RX1 paper list), Mac paper list, desktop direct USB (`encodeDnpJob`) and the Android path (same page and cut flag; `DnpJob.kt` itself was read, not run).
+- **Fix 1:** Photo size on paper = 2x6 with a two-strip 4x6 design on a printer that cuts now fills the sheet (`sizeIsCutStrips` in `sizedPhoto`). 4R photos, 2x6 templates, other sizes and printers that do not cut are unchanged.
+- **Fix 2:** a reprint on 2x6 paper to a cutting printer is made on the 4x6 sheet (`reprintOnCutSheet`), like the session print. Before: one strip in the middle of the sheet, or a two-strip sheet at 2x3 in. The driver slot saved for 2x6 is still used. A 4x6 picture not known to be two strips is printed whole and not cut.
+- **Fix 3:** Android USB DNP and online print station reprints took "cut" from the template open on the booth (`wifiOpts`, `sendToStation`): a strip could stay uncut and a 4R photo be cut in half. Now judged by the photo (`reprintIsTwoUp`).
+- **Not covered:** a two-strip 4x6 sheet looks like a 4R. On Android it is cut only while such a template is open; from an older event on the laptop it prints whole. With the online print station, 2x6 paper still goes out as a 2x6 page: use 4R there.
+- **Tests:** new `scripts/test-dnp-strip-size.mjs` (7).
+
+---
+
 ## 2026-12-29 - "No QR" now hides the QR on laptops and landscape tablets (goes out with iPad 1.1.134; the next laptop and Android versions)
 
 - **Cause:** the `#qrSection.qr-off` rule that hides the QR sat inside `@media (max-width:860px)`, so wider screens kept showing it. Both No QR modes, laptop, Android and iPad.

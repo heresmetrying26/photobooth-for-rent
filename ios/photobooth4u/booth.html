@@ -8311,9 +8311,21 @@
       pointer-events: none;
     }
 
-    #vgCanvas[hidden] {
+    #vgCanvas[hidden], #vgFrameImg[hidden] {
       display: none;
     }
+
+    /* A frame is on (camera/guestbook-frame.js): the whole frame is in view, never cut off at the edges of the screen */
+    .vg-ov.framed #vgCanvas, .vg-ov.framed #vgVideo { object-fit: contain; }
+    #vgFrameImg { position: absolute; pointer-events: none; }
+    .vg-ov.framed .vg-panel { background: linear-gradient(transparent, rgba(0, 0, 0, .88) 34%); }      /* the words stay readable on top of the frame's own lettering */
+    #gbSayCard [hidden], #gbFrameCard [hidden] { display: none !important; }
+    #gbSayCard select, #gbFrameCard select { max-width: 100%; }
+    #gbSayCard select.cam-select, #gbSayCard textarea, #gbFrameOwn { margin-top: 8px; }
+    .gb-say { padding: 8px 0; border-top: 1px solid var(--line); }
+    .gb-frames { display: flex; gap: 10px; align-items: flex-end; margin: 8px 0; }
+    .gb-frames canvas { border-radius: 8px; border: 1px solid var(--line); height: auto; }
+    #gbFrameWide { width: min(260px, 64%); } #gbFrameTall { width: min(110px, 27%); }
 
     /* Setup > Video guestbook > Adjust with the live camera: the settings beside the picture */
     .vg-tune {
@@ -8322,9 +8334,9 @@
     }
     .vg-tune[hidden] { display: none; }
     .vg-ov.tuning .vg-panel { right: 352px; }
-    #gbTune .gb-sl, #gifPicCard .gb-sl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; margin-top: 8px; }
-    #gbTune .gb-sl .lbl, #gifPicCard .gb-sl .lbl { grid-area: 1 / 1; }
-    #gbTune .gb-sl input[type=range], #gifPicCard .gb-sl input[type=range] { grid-area: 2 / 1 / 3 / 3; width: 100%; }
+    #gbTune .gb-sl, #gbSayCard .gb-sl, #gifPicCard .gb-sl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; margin-top: 8px; }
+    #gbTune .gb-sl .lbl, #gbSayCard .gb-sl .lbl, #gifPicCard .gb-sl .lbl { grid-area: 1 / 1; }
+    #gbTune .gb-sl input[type=range], #gbSayCard .gb-sl input[type=range], #gifPicCard .gb-sl input[type=range] { grid-area: 2 / 1 / 3 / 3; width: 100%; }
     #gbTune .fb-card + .fb-card { margin-top: 10px; }
     .gb-sl output { grid-area: 1 / 2; min-width: 34px; text-align: right; font: 700 12px 'Manrope', sans-serif; }
     #gifPicPreview { display: block; width: 100%; max-width: 300px; height: auto; margin: 0 0 10px; border-radius: 10px; border: 1px solid var(--line); }
@@ -35679,8 +35691,89 @@ If you want to offset all timestamps of a track such that the first one is zero,
               </div>
             </div>
 
+            <div class="fb-card" id="gbSayCard">
+              <p class="sub-label">5 · Voice prompts</p>
+              <p class="panel-hint" style="margin:4px 0 8px;">A voice welcomes guests before the 3, 2, 1, and thanks them when they save. It is never in their video.</p>
+              <div class="gb-say">
+                <div class="fb-row"><span class="lbl">Welcome</span>
+                  <select id="gbSayHiMode" class="pillify" aria-label="Welcome">
+                    <option value="off" selected>Off</option>
+                    <option value="ready">Ready-made line (AI voice)</option>
+                    <option value="text">Type my own words</option>
+                    <option value="own">My own recording</option>
+                  </select>
+                </div>
+                <select id="gbSayHiLine" class="cam-select" aria-label="Welcome: ready-made line" hidden></select>
+                <textarea id="gbSayHiText" class="label-input" rows="2" maxlength="200" placeholder="Welcome to Anna and Ben&rsquo;s wedding! Please leave us a message." aria-label="Welcome: your words"
+                  style="font-family:'Manrope',sans-serif; font-size:13.5px; resize:vertical;" hidden></textarea>
+                <div class="snd-row" id="gbSayHiOwn" hidden><span class="snd-name" id="gbSayHiName"></span><button type="button"
+                    class="action-btn" id="gbSayHiUp">Upload</button></div>
+                <p class="panel-hint" id="gbSayHiNote" style="margin:4px 0 0;" hidden></p>
+                <button type="button" class="action-btn" id="gbSayHiPlay" style="width:auto; margin:8px 0 0;" hidden>Play</button>
+              </div>
+              <div class="gb-say">
+                <div class="fb-row"><span class="lbl">Thank you</span>
+                  <select id="gbSayTyMode" class="pillify" aria-label="Thank you">
+                    <option value="off" selected>Off</option>
+                    <option value="ready">Ready-made line (AI voice)</option>
+                    <option value="text">Type my own words</option>
+                    <option value="own">My own recording</option>
+                  </select>
+                </div>
+                <select id="gbSayTyLine" class="cam-select" aria-label="Thank you: ready-made line" hidden></select>
+                <textarea id="gbSayTyText" class="label-input" rows="2" maxlength="200" placeholder="Thank you for your message. Please hang up the phone." aria-label="Thank you: your words"
+                  style="font-family:'Manrope',sans-serif; font-size:13.5px; resize:vertical;" hidden></textarea>
+                <div class="snd-row" id="gbSayTyOwn" hidden><span class="snd-name" id="gbSayTyName"></span><button type="button"
+                    class="action-btn" id="gbSayTyUp">Upload</button></div>
+                <p class="panel-hint" id="gbSayTyNote" style="margin:4px 0 0;" hidden></p>
+                <button type="button" class="action-btn" id="gbSayTyPlay" style="width:auto; margin:8px 0 0;" hidden>Play</button>
+              </div>
+              <div id="gbSayOpts" hidden>
+                <div class="fb-row" id="gbSayLangRow"><span class="lbl">Language</span>
+                  <select id="gbSayLang" class="pillify" aria-label="Voice language"><option value="en" selected>English</option><option value="fil">Tagalog</option></select>
+                </div>
+                <div class="fb-row" id="gbSayWhoRow"><span class="lbl">Voice</span>
+                  <select id="gbSayWho" class="pillify" aria-label="Voice"><option value="f" selected>Female</option><option value="m">Male</option></select>
+                </div>
+                <div class="fb-row gb-sl"><span class="lbl">Volume</span><input type="range" id="gbSayVol" min="20" max="150" step="10" value="100" aria-label="Voice volume"><output>100%</output></div>
+                <p class="panel-hint" id="gbSayWarn" style="margin:6px 0 0; font-weight:700;" hidden></p>
+                <p class="panel-hint" id="gbSayCredit" style="margin:6px 0 0;" hidden>Ready-made voices by elevenlabs.io. They play without internet once chosen.</p>
+              </div>
+              <input type="file" id="gbSayFile" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg" hidden>
+            </div>
+
+            <div class="fb-card" id="gbFrameCard">
+              <p class="sub-label">6 · Video frame</p>
+              <div class="fb-row"><span class="lbl">Frame</span>
+                <select id="gbFrameMode" class="pillify" aria-label="Video frame">
+                  <option value="off" selected>No frame</option>
+                  <option value="ready">Ready-made design</option>
+                  <option value="own">My own frame</option>
+                </select>
+              </div>
+              <div class="fb-row" id="gbFrameDesignRow" hidden><span class="lbl">Design</span>
+                <select id="gbFrameDesign" class="pillify" aria-label="Frame design">
+                  <option value="classic" selected>Classic white</option>
+                  <option value="gold">Gold lines</option>
+                  <option value="garden">Garden flowers</option>
+                  <option value="party">Party confetti</option>
+                  <option value="film">Film strip</option>
+                  <option value="ribbon">Name ribbon</option>
+                </select>
+              </div>
+              <div id="gbFrameOwn" hidden>
+                <div id="gbFrameList"></div>
+                <button type="button" class="action-btn" id="gbFrameUp" style="margin:6px 0 0;">Upload a frame</button>
+                <p class="panel-hint" style="margin:4px 0 0;">PNG with a see-through middle: 1920 × 1080 for landscape, 1080 × 1920 for portrait. Add several and each guest gets the next one.</p>
+                <input type="file" id="gbFrameFile" accept="image/png,image/webp" multiple hidden>
+              </div>
+              <div class="gb-frames"><canvas id="gbFrameWide" hidden></canvas><canvas id="gbFrameTall" hidden></canvas></div>
+              <p class="panel-hint" id="gbFrameNote" style="margin:4px 0 0;" hidden></p>
+              <button type="button" class="action-btn" id="gbFrameTry" style="margin:8px 0 0;" hidden>Try it with the camera</button>
+            </div>
+
             <div class="fb-card">
-              <p class="sub-label">5 · Screen wording</p>
+              <p class="sub-label">7 · Screen wording</p>
               <div class="fb-row"><span class="lbl">Event name (optional)</span>
                 <input type="text" class="label-input" id="gbEvent" maxlength="50"
                   placeholder="e.g. Anna &amp; Ben&rsquo;s Wedding"
@@ -41859,6 +41952,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
   <div class="qs-ov vg-ov" id="vgOverlay" hidden role="dialog" aria-label="Video guestbook">
     <video id="vgVideo" autoplay muted playsinline></video>
     <canvas id="vgCanvas" hidden></canvas>
+    <img id="vgFrameImg" alt="" hidden>
     <div class="qs-top"><button type="button" class="qs-btn" id="vgClose">Close</button><span class="qs-count"
         id="vgInfo"></span><span><button type="button" class="qs-btn" id="vgFlip" hidden>Flip camera</button></span>
     </div>
@@ -53940,18 +54034,20 @@ async function encodeMp4(framesObj, opts) {
             htmlEl.classList.remove('pb-nativecam-stage');
             var mirVg = false; try { mirVg = vgMirror(); } catch (e) { }
             try { var nlk = vgNativeLook(); window.__PBCam.setFilter(nlk.filter, nlk.soft); } catch (e) { }
+            var vgBox = gbFrameNativeBox(true);          // the whole screen, or the inside of the frame
             nativeCamPostLayout({
               visible: true,
-              x: 0,
-              y: 0,
-              w: Math.round(window.innerWidth || 0),
-              h: Math.round(window.innerHeight || 0),
+              x: vgBox.x,
+              y: vgBox.y,
+              w: vgBox.w,
+              h: vgBox.h,
               mirror: !!mirVg,
               radius: 0,
               bg: '#000000'
             });
           } else {
             htmlEl.classList.remove('pb-ios-nativecam', 'pb-nativecam-stage', 'pb-nativecam-vg');
+            gbFrameNativeBox(false);
             nativeCamPostLayout({ visible: false, x: 0, y: 0, w: 0, h: 0, mirror: false, radius: 0, bg: nativeCamPageBgHex() });
           }
           nativeCamSyncPump();
@@ -81739,6 +81835,452 @@ function gbPicCss(p) {
   if (p.warm > 0) s += ' sepia(' + (p.warm / 50 * 0.25).toFixed(3) + ')';
   return s.trim();
 }
+// ---- Video guestbook frames: a picture on top of the message, in the saved video itself ----
+// off | ready (a design drawn here, with the event name) | own (the client's see-through PNGs; more than one = the next one for each guest).
+// Three recorders, one frame:
+//   browser, webcam, Android   the last thing drawn on the canvas that is recorded (vgFrame)
+//   laptop, Canon / Nikon HD   shown over live view, put in by FFmpeg afterwards (desktop/lib/spin.mjs, framePng)
+//   iPad / iPhone camera       shown by #vgFrameImg, put in by the app's recorder (NativeCameraBridge.swift, args.frame)
+// An uploaded frame is never stretched: the video is cropped to the frame's shape. A ready-made one is drawn in the video's own shape.
+// Pasted into the booth script. gbCleanFrame() runs before this file's `var`s are set, so it uses none of them.
+var gbFr = { turn: 0, key: '', made: null };
+function gbCleanFrame(f) {
+  f = f && typeof f === 'object' ? f : {};
+  var side = function (v) { return Math.max(16, Math.min(4096, Math.round(Number(v) || 0))); };
+  return {
+    mode: f.mode === 'ready' || f.mode === 'own' ? f.mode : 'off',
+    design: ['classic', 'gold', 'garden', 'party', 'film', 'ribbon'].indexOf(f.design) >= 0 ? f.design : 'classic',
+    items: (Array.isArray(f.items) ? f.items : []).filter(function (i) { return i && typeof i.id === 'string' && /^a[A-Za-z0-9]{8,32}$/.test(i.id); }).slice(0, 8)
+      .map(function (i) { return { id: i.id, name: String(i.name || 'Frame').replace(/[<>]/g, '').slice(0, 60), w: side(i.w), h: side(i.h) }; })
+  };
+}
+function gbFrameAssetIds() { return gbPrefs.frame.items.map(function (i) { return i.id; }); }
+// Can this device put a frame in the video? An iPad app from before frames cannot (its recorder ignores them).
+function gbFrameCan() {
+  if (vgUseNative()) return window.__PBCam.videoFrame === true;
+  return vgUseDslrMovie() || typeof HTMLCanvasElement.prototype.captureStream === 'function';
+}
+function gbFrameOn() { var f = gbPrefs.frame; return (f.mode === 'ready' || (f.mode === 'own' && f.items.length > 0)) && gbFrameCan(); }
+
+// ---- The ready-made designs. u = 1/100 of the short side, so they look the same at every size ----
+function gbFrameName(x, name, cx, cy, maxW, size, font, color) {
+  if (!name) return;
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = color;
+  for (var s = size; s > size * .4; s *= .93) { x.font = font.replace('$', Math.round(s) + 'px'); if (x.measureText(name).width <= maxW) break; }
+  x.fillText(name, cx, cy, maxW);
+}
+function gbFrameRing(x, w, h, b, bottom, color) {      // a border with a see-through middle
+  x.fillStyle = color; x.beginPath(); x.rect(0, 0, w, h); x.rect(b, b, w - 2 * b, h - b - bottom); x.fill('evenodd');
+}
+function gbFrameLeaf(x, cx, cy, len, ang, color) {
+  x.save(); x.translate(cx, cy); x.rotate(ang); x.fillStyle = color; x.beginPath(); x.moveTo(0, 0);
+  x.quadraticCurveTo(len * .5, -len * .28, len, 0); x.quadraticCurveTo(len * .5, len * .28, 0, 0); x.fill(); x.restore();
+}
+function gbFrameFlower(x, cx, cy, r, color, eye) {
+  for (var i = 0; i < 6; i++) { var a = i * Math.PI / 3; x.fillStyle = color; x.beginPath(); x.arc(cx + Math.cos(a) * r * .62, cy + Math.sin(a) * r * .62, r * .48, 0, 7); x.fill(); }
+  x.fillStyle = eye; x.beginPath(); x.arc(cx, cy, r * .34, 0, 7); x.fill();
+}
+function gbFrameDraw(design, x, w, h, name) {
+  var u = Math.min(w, h) / 100, i, serif = "600 $ 'Fraunces', Georgia, serif", script = "$ 'Great Vibes', 'Dancing Script', cursive", sans = "800 $ 'Manrope', sans-serif";
+  if (design === 'classic') {
+    gbFrameRing(x, w, h, 4 * u, name ? 15 * u : 4 * u, '#fffdf8');
+    x.strokeStyle = 'rgba(28,26,30,.25)'; x.lineWidth = Math.max(1, .25 * u); x.strokeRect(4 * u, 4 * u, w - 8 * u, h - (name ? 19 : 8) * u);
+    gbFrameName(x, name, w / 2, h - 7.4 * u, w - 16 * u, 7.5 * u, serif, '#1c1a1e');
+  } else if (design === 'gold') {
+    var gd = x.createLinearGradient(0, 0, w, h); gd.addColorStop(0, '#f4dc97'); gd.addColorStop(.5, '#b8862f'); gd.addColorStop(1, '#f4dc97');
+    if (name) { var sh = x.createLinearGradient(0, h - 30 * u, 0, h); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.65)'); x.fillStyle = sh; x.fillRect(0, h - 30 * u, w, 30 * u); }
+    x.strokeStyle = gd; x.lineWidth = 1.1 * u; x.strokeRect(3 * u, 3 * u, w - 6 * u, h - 6 * u);
+    x.lineWidth = .4 * u; x.strokeRect(5 * u, 5 * u, w - 10 * u, h - 10 * u);
+    gbFrameName(x, name, w / 2, h - 13 * u, w - 24 * u, 13 * u, script, '#f7e3aa');
+  } else if (design === 'garden') {
+    if (name) { x.fillStyle = 'rgba(255,253,248,.9)'; x.fillRect(0, h - 13 * u, w, 13 * u); gbFrameName(x, name, w / 2, h - 6.2 * u, w - 70 * u, 9.5 * u, script, '#4b5a3c'); }
+    [[0, 0, 1, 1], [w, 0, -1, 1], [0, h, 1, -1], [w, h, -1, -1]].forEach(function (c) {
+      x.save(); x.translate(c[0], c[1]); x.scale(c[2], c[3]);
+      for (var k = 0; k < 7; k++) gbFrameLeaf(x, 1 * u, 1 * u, (k % 2 ? 23 : 29) * u, k * Math.PI / 12, k % 2 ? '#8fa67a' : '#5f7a4d');
+      gbFrameFlower(x, 8 * u, 7 * u, 7 * u, '#f3c6c4', '#e6a23c'); gbFrameFlower(x, 19 * u, 5 * u, 4.6 * u, '#fff6ee', '#e6a23c'); gbFrameFlower(x, 5 * u, 18 * u, 4.6 * u, '#e79a98', '#fff1cf');
+      x.restore();
+    });
+  } else if (design === 'party') {
+    var cols = ['#ff5a5f', '#ffb400', '#22b8a6', '#4f7cff', '#c65bff'], rnd = fxNoise(77), n = 150;
+    for (i = 0; i < n; i++) {
+      var t = (rnd() + 1) / 2, d = (rnd() + 1) / 2, e = d * d * 11 * u, edge = i % 4, px = edge === 0 ? e : edge === 1 ? w - e : t * w, py = edge === 2 ? e : edge === 3 ? h - e : t * h;
+      x.save(); x.translate(px, py); x.rotate(rnd() * 3); x.fillStyle = cols[i % 5];
+      if (i % 3) x.fillRect(-1.1 * u, -.55 * u, 2.2 * u, 1.1 * u); else { x.beginPath(); x.arc(0, 0, .9 * u, 0, 7); x.fill(); }
+      x.restore();
+    }
+    if (name) {
+      x.font = '800 ' + Math.round(6 * u) + "px 'Manrope', sans-serif"; var pw = Math.min(w - 16 * u, x.measureText(name).width + 12 * u);
+      x.fillStyle = '#4f2bd9'; x.beginPath(); if (x.roundRect) x.roundRect((w - pw) / 2, h - 17 * u, pw, 11 * u, 5.5 * u); else x.rect((w - pw) / 2, h - 17 * u, pw, 11 * u); x.fill();
+      gbFrameName(x, name, w / 2, h - 11.3 * u, pw - 8 * u, 6 * u, sans, '#fff');
+    }
+  } else if (design === 'film') {
+    var tall = h > w, L = tall ? h : w, S = tall ? w : h;
+    x.save(); if (tall) { x.translate(w, 0); x.rotate(Math.PI / 2); }
+    x.fillStyle = '#121013'; x.fillRect(0, 0, L, 10 * u); x.fillRect(0, S - 10 * u, L, 10 * u);
+    x.fillStyle = '#f6f1ea'; var holes = Math.round(L / (9 * u)), step = L / holes;
+    for (i = 0; i < holes; i++) { x.fillRect((i + .5) * step - 2.2 * u, 3 * u, 4.4 * u, 4 * u); x.fillRect((i + .5) * step - 2.2 * u, S - 7 * u, 4.4 * u, 4 * u); }
+    x.restore();
+    if (name) { x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 2 * u; gbFrameName(x, name, w / 2, h - (tall ? 7 : 16) * u, w - 28 * u, 6.5 * u, serif, '#fff'); x.shadowBlur = 0; }
+  } else {
+    x.fillStyle = '#c93d27'; x.fillRect(0, h - 14 * u, w, 14 * u); x.fillStyle = '#1c1a1e'; x.fillRect(0, h - 15.4 * u, w, 1.4 * u);
+    gbFrameName(x, name, w / 2, h - 6.7 * u, w - 12 * u, 7.5 * u, sans, '#fff');
+  }
+}
+
+// The frame for a picture of w0 x h0: { el, a (shape), sig }, or null. An upload is used only for its own direction (landscape / portrait).
+function gbFramePick(w0, h0) {
+  if (!gbFrameOn() || !w0 || !h0) return null;
+  var f = gbPrefs.frame, wide = w0 >= h0;
+  if (f.mode === 'own') {
+    var fit = f.items.filter(function (i) { return (i.w >= i.h) === wide; }), it = fit.length ? fit[gbFr.turn % fit.length] : null, im = it && assetImg(it.id);
+    return im ? { el: im, a: it.w / it.h, sig: it.id } : null;
+  }
+  // The camera's own movie is 16:9, whatever shape its live view has.
+  var a = vgUseDslrMovie() ? (wide ? 16 / 9 : 9 / 16) : w0 / h0, H = wide ? 1080 : Math.round(1080 / a), W = wide ? Math.round(1080 * a) : 1080;
+  var key = [f.design, W, H, gbPrefs.event, gbFr.fonts || 0].join('|');
+  if (gbFr.key !== key) {
+    var c = gbFr.made || (gbFr.made = document.createElement('canvas')); c.width = W; c.height = H;
+    gbFrameDraw(f.design, c.getContext('2d'), W, H, gbPrefs.event);
+    gbFr.key = key; gbFrameFonts();
+  }
+  return { el: gbFr.made, a: a, sig: key };
+}
+// The lettering may still be loading the first time: draw again once it is here (once).
+function gbFrameFonts() {
+  if (gbFr.fonts || gbFr.asked || !document.fonts || !document.fonts.load) return;
+  gbFr.asked = true;
+  Promise.all(["600 40px 'Fraunces'", "40px 'Great Vibes'", "800 40px 'Manrope'"].map(function (f) { return document.fonts.load(f); }))
+    .then(function () { if (vg.state !== 'recording') { gbFr.fonts = 1; gbFrameSample(); try { if (vgIsOpen()) vgLookApply(); } catch (e) { } } }, function () { });
+}
+// The part of a w0 x h0 picture that is kept: the middle, in the frame's shape.
+function gbFrameCrop(w0, h0, a) { var w = Math.min(w0, h0 * a), h = w / a; return { x: (w0 - w) / 2, y: (h0 - h) / 2, w: w, h: h }; }
+// The frame as a PNG for the recorders outside the page, no bigger than the video will be.
+function gbFramePng(w0, h0, maxSide) {
+  var fr = gbFramePick(w0, h0); if (!fr) return '';
+  var L = Math.min(1920, maxSide || 1920), w = fr.a >= 1 ? L : L * fr.a, h = w / fr.a, sig = fr.sig + '@' + L;
+  if (gbFr.pngSig === sig) return gbFr.png;
+  var c = document.createElement('canvas'); c.width = Math.round(w / 2) * 2; c.height = Math.round(h / 2) * 2;
+  c.getContext('2d').drawImage(fr.el, 0, 0, c.width, c.height);
+  gbFr.png = c.toDataURL('image/png'); gbFr.pngSig = sig; c.width = c.height = 0;
+  return gbFr.png;
+}
+// iPad / iPhone app: the camera picture is behind the page, so the frame is a picture on the page. Answers where the camera goes.
+function gbFrameNativeBox(live) {
+  var im = document.getElementById('vgFrameImg'), W = Math.round(window.innerWidth || 0), H = Math.round(window.innerHeight || 0), box = { x: 0, y: 0, w: W, h: H };
+  var nw = (nativeCam && nativeCam.w) || (W >= H ? 1280 : 720), nh = (nativeCam && nativeCam.h) || (W >= H ? 720 : 1280), fr = live ? gbFramePick(nw, nh) : null;
+  im.hidden = !fr;
+  if (!fr) return box;
+  box.w = Math.round(Math.min(W, H * fr.a)); box.h = Math.round(box.w / fr.a); box.x = Math.round((W - box.w) / 2); box.y = Math.round((H - box.h) / 2);
+  if (im.dataset.sig !== fr.sig) { im.dataset.sig = fr.sig; im.src = gbFramePng(nw, nh, 1920); }
+  im.style.left = box.x + 'px'; im.style.top = box.y + 'px'; im.style.width = box.w + 'px'; im.style.height = box.h + 'px';
+  return box;
+}
+
+// ---- Setup > Extras > Video guestbook > Video frame ----
+// A small picture of the frame with a person behind it, landscape and portrait.
+function gbFrameSample() {
+  var f = gbPrefs.frame;
+  [['gbFrameWide', 320, 180], ['gbFrameTall', 135, 240]].forEach(function (s) {
+    var c = document.getElementById(s[0]), wide = s[1] > s[2], x, im = null, w = s[1] * 2, h = s[2] * 2;
+    if (f.mode === 'own') { var it = f.items.filter(function (i) { return (i.w >= i.h) === wide; })[0]; im = it && assetImg(it.id); if (it) { if (wide) h = Math.round(w * it.h / it.w); else w = Math.round(h * it.w / it.h); } }
+    c.hidden = f.mode === 'off' || (f.mode === 'own' && !im); if (c.hidden) return;
+    c.width = w; c.height = h; x = c.getContext('2d');
+    var g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#b9c7d3'); g.addColorStop(1, '#8b9aa8'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    var r = Math.min(w, h) * .17, cy = h * .42; x.fillStyle = '#5c6975'; x.beginPath(); x.arc(w / 2, cy, r, 0, 7); x.fill();
+    x.beginPath(); x.ellipse(w / 2, h, r * 2.2, h - cy - r * 1.15, 0, Math.PI, 0); x.fill();
+    if (im) x.drawImage(im, 0, 0, w, h); else gbFrameDraw(f.design, x, w, h, gbPrefs.event || 'Event name');
+  });
+  gbFrameFonts();
+}
+function gbFrameUi() {
+  var f = gbPrefs.frame, el = function (id) { return document.getElementById(id); }, note = '';
+  el('gbFrameMode').value = f.mode; el('gbFrameDesign').value = f.design;
+  el('gbFrameDesignRow').hidden = f.mode !== 'ready'; el('gbFrameOwn').hidden = f.mode !== 'own'; el('gbFrameTry').hidden = f.mode === 'off';
+  var list = el('gbFrameList'); list.replaceChildren();
+  f.items.forEach(function (it) {
+    var row = document.createElement('div'), n = document.createElement('span'), b = document.createElement('button');
+    row.className = 'snd-row'; n.className = 'snd-name'; n.textContent = it.name + ' (' + (it.w >= it.h ? 'landscape' : 'portrait') + ', ' + it.w + ' × ' + it.h + ')';
+    b.type = 'button'; b.className = 'link-btn'; b.textContent = 'Remove'; b.addEventListener('click', function () { gbPrefs.frame.items = gbPrefs.frame.items.filter(function (i) { return i.id !== it.id; }); gbFrameSave(); });
+    row.append(n, b); list.appendChild(row);
+  });
+  if (f.mode !== 'off') {
+    var can = true; try { can = gbFrameCan(); } catch (e) { }
+    if (!can) note = hasNativeCamBridge() ? 'Update the iPad app to save frames in videos. Until then this iPad records without the frame.' : 'This browser cannot add a frame to a video. Use Chrome, Edge or the app.';
+    else if (f.mode === 'ready') note = gbPrefs.event ? 'Shows the event name from Screen wording below.' : 'Type the event name in Screen wording below to show it on the frame.';
+    else if (f.items.length) {
+      var wide = f.items.some(function (i) { return i.w >= i.h; }), tall = f.items.some(function (i) { return i.w < i.h; });
+      note = !tall ? 'Only for landscape videos. If this device stands upright, add a portrait frame too.' : !wide ? 'Only for portrait videos. If this device lies sideways, add a landscape frame too.' : 'The booth uses the one that fits how the device is standing.';
+    }
+  }
+  el('gbFrameNote').textContent = note; el('gbFrameNote').hidden = !note;
+  gbFrameSample();
+}
+function gbFrameSave() { gbChanged(); gbFrameUi(); }
+// Is the middle see-through? A solid picture would hide the guest.
+function gbFrameClear(im) {
+  var c = document.createElement('canvas'); c.width = c.height = 30; var x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 30, 30);
+  var d = x.getImageData(9, 9, 12, 12).data, n = 0; for (var i = 3; i < d.length; i += 4) if (d[i] < 60) n++;
+  return n / 144 > .4;
+}
+function gbFrameInit() {
+  var file = document.getElementById('gbFrameFile');
+  document.getElementById('gbFrameMode').addEventListener('change', function () { gbPrefs.frame.mode = this.value; gbFrameSave(); });
+  document.getElementById('gbFrameDesign').addEventListener('change', function () { gbPrefs.frame.design = this.value; gbFrameSave(); });
+  document.getElementById('gbFrameTry').addEventListener('click', function () { document.getElementById('gbTuneBtn').click(); });
+  document.getElementById('gbFrameUp').addEventListener('click', function () { file.click(); });
+  file.addEventListener('change', async function () {
+    var fs = Array.prototype.slice.call(file.files || []); file.value = '';
+    for (var f of fs) {
+      if (gbPrefs.frame.items.length >= 8) { showToast('Up to 8 frames. Remove one first.', 4000); break; }
+      try {
+        if (!/png|webp/i.test((f.type || '') + ' ' + f.name)) throw new Error('Please choose a PNG with a see-through middle.');
+        var url = await readImageFile(f, 1920), im = new Image();
+        await new Promise(function (ok, no) { im.onload = ok; im.onerror = function () { no(new Error('That image could not be opened.')); }; im.src = url; });
+        var a = im.naturalWidth / im.naturalHeight;
+        if (a > 2.6 || a < .38) throw new Error('That picture is too long and thin for a video. Use 1920 × 1080 or 1080 × 1920.');
+        if (!gbFrameClear(im)) throw new Error('The middle of “' + f.name + '” is not see-through, so it would hide your guests. Save it as a PNG with an empty middle.');
+        var id = await addAsset(url, null, im);
+        gbPrefs.frame.items.push({ id: id, name: f.name.replace(/\.[a-z0-9]+$/i, ''), w: im.naturalWidth, h: im.naturalHeight });
+        gbFrameSave();
+      } catch (e) { showToast(e && e.message || 'That picture could not be used.', 6000); }
+    }
+  });
+}
+// ---- Video guestbook voice prompts: a welcome when the guest taps Record, a thank-you when they tap Save ----
+// Each prompt is one of:
+//   off     nothing is said (the default, and what older setups get)
+//   ready   a ready-made line, recorded once with ElevenLabs by photobooth4u (Admin > Guestbook voice lines). The booth never talks
+//           to ElevenLabs: it copies the finished MP3 into the setup, so it plays with no internet and follows the setup to every device
+//   text    the client's own words, said by the voice built into this device. Never sent anywhere
+//   own     the client's own recording (up to GB_SAY_MAX_S seconds)
+// The welcome always ends BEFORE recording starts, so it is never in the guest's video.
+// This file is pasted into the middle of the booth script, and cleanGbPrefs() runs before its `var`s are set: the functions called from
+// there (gbCleanVoice and what it calls) use no variable of this file.
+var GB_SAY_BASE = 'https://photobooth4u.netlify.app/api/guestbook-voice';
+var GB_SAY_MAX_S = 15;
+var GB_SAY_LEAD_MS = 2700;        // 3, 2, 1 starts this long before the voice ends
+var gbSay = { gen: 0, src: null, live: false, est: 0, buf: {}, list: null, loading: null, tried: 0 };
+
+function gbCleanSay(s) {
+  s = s && typeof s === 'object' ? s : {};
+  var id = function (v) { return typeof v === 'string' && /^a[A-Za-z0-9]{8,32}$/.test(v) ? v : ''; };
+  var word = function (v) { return typeof v === 'string' && /^[a-z0-9-]{1,40}$/.test(v) ? v : ''; };
+  var o = s.own && id(s.own.id) ? { id: id(s.own.id), name: String(s.own.name || 'My recording').replace(/[<>]/g, '').slice(0, 60) } : null;
+  var r = s.rec && id(s.rec.id) && word(s.rec.line) ? { id: id(s.rec.id), line: word(s.rec.line), key: word(s.rec.key) } : null;
+  return {
+    mode: ['ready', 'text', 'own'].indexOf(s.mode) >= 0 ? s.mode : 'off',
+    text: typeof s.text === 'string' ? s.text.replace(/[<>]/g, '').replace(/\s+/g, ' ').slice(0, 200) : '',
+    line: word(s.line), rec: r, own: o
+  };
+}
+function gbCleanVoice(v) {
+  v = v && typeof v === 'object' ? v : {};
+  return {
+    lang: v.lang === 'fil' ? 'fil' : 'en', who: v.who === 'm' ? 'm' : 'f',
+    vol: Math.max(20, Math.min(150, Math.round(Number(v.vol) || 100))), hi: gbCleanSay(v.hi), ty: gbCleanSay(v.ty)
+  };
+}
+// The sound files the setup needs (for the sync to other devices).
+function gbSayAssetIds() {
+  var v = gbPrefs.voice, out = [];
+  [v.hi, v.ty].forEach(function (s) { if (s.own) out.push(s.own.id); if (s.rec) out.push(s.rec.id); });
+  return out;
+}
+function gbSaySound(kind) { var s = gbPrefs.voice[kind]; return s.mode === 'own' && s.own ? s.own.id : s.mode === 'ready' && s.rec ? s.rec.id : ''; }
+function gbSayOn(kind) { var s = gbPrefs.voice[kind]; return s.mode === 'text' ? !!s.text.trim() : !!gbSaySound(kind); }
+
+// ---- Playing ----
+function gbSayStop() {
+  gbSay.gen++; gbSay.live = false;
+  var s = gbSay.src; gbSay.src = null;
+  if (s) { try { s.onended = null; s.stop(); } catch (e) { } }
+  if (gbSay.spoke) {
+    gbSay.spoke = false;
+    try { var V = voiceNative(); if (V) V.stop(); else { var ss = voiceSynth(); if (ss) ss.cancel(); } } catch (e) { }
+  }
+}
+// The device's own voices for a language. Not voicesFor(): that one can answer with the voices of a tablet guest screen.
+function gbTextVoice(lang) {
+  var all = [], V = voiceNative(), ss = V ? null : voiceSynth(), re = lang === 'fil' ? /^(fil|tl)([-_]|$)/i : /^en([-_]|$)/i;
+  try {
+    if (V) all = JSON.parse(V.voices(lang) || '[]').map(function (v) { return { name: String(v.name), lang: String(v.lang || ''), localService: !!v.local }; });
+    else if (ss) all = ss.getVoices() || [];
+  } catch (e) { }
+  all = Array.prototype.filter.call(all, function (v) { return re.test(v.lang || '') && (v.localService || navigator.onLine !== false); });
+  return all.length ? voiceHostPickBest(all, '', lang, 'lively') : null;
+}
+async function gbSayBuffer(id) {
+  if (gbSay.buf[id]) return gbSay.buf[id];
+  if (!ASSETS[id]) await Promise.race([ensureAssets([id]), wait(3000)]);
+  if (!ASSETS[id]) return null;
+  return (gbSay.buf[id] = await decodeAudio(audioCtx(), dataUrlBytes(ASSETS[id].url)));
+}
+// Read the files while the guest is still looking at the screen, so the voice starts the moment they tap.
+function gbSayPrep() { ['hi', 'ty'].forEach(function (k) { var id = gbSaySound(k); if (id) gbSayBuffer(id).catch(function () { }); }); }
+// Starts a prompt. Answers how long it takes in ms, or 0 when nothing is said: the guestbook then simply goes on.
+async function gbSayPlay(kind) {
+  gbSayStop();
+  if (!gbSayOn(kind)) return 0;
+  var gen = gbSay.gen, v = gbPrefs.voice, s = v[kind], vol = v.vol / 100;
+  var over = function () { if (gen === gbSay.gen) { gbSay.live = false; gbSay.src = null; } };
+  try {
+    if (s.mode === 'text') {
+      var tv = gbTextVoice(v.lang) || gbTextVoice('en'), V = voiceNative(), ss = V ? null : voiceSynth(), text = s.text.trim();
+      if (!tv) return 0;
+      // How long it will take is a guess. On the generous side: a second of quiet is better than the voice in the guest's video.
+      var est = Math.min(25000, Math.round(voiceHostEstimateMs(text, 1) * 1.25) + 700);
+      if (V) {
+        if (!(typeof V.speakStyled === 'function' ? V.speakStyled(text, tv.name, Math.min(1, vol), 1, 1) : V.speak(text, tv.name, Math.min(1, vol)))) return 0;
+        setTimeout(over, est);                     // the app does not say when it has finished
+      } else {
+        if (ss.speaking || ss.pending) ss.cancel();
+        if (ss.paused) ss.resume();
+        var u = gbSay.utter = new SpeechSynthesisUtterance(text);      // kept: Chrome forgets onend when the object is thrown away
+        u.voice = tv; u.lang = tv.lang; u.volume = Math.min(1, vol); u.onend = u.onerror = over;
+        ss.speak(u);
+      }
+      gbSay.live = true; gbSay.spoke = true;
+      return est;
+    }
+    var c = audioCtx(); if (!c) return 0;
+    if (c.state !== 'running') await Promise.race([c.resume(), wait(700)]);      // iPad: "interrupted" after the microphone opened
+    if (c.state !== 'running') return 0;
+    var b = await gbSayBuffer(gbSaySound(kind));
+    if (!b || gen !== gbSay.gen) return 0;
+    var src = c.createBufferSource(), g = c.createGain();
+    src.buffer = b; g.gain.value = vol; src.connect(g); g.connect(c.destination); src.onended = over;
+    gbSay.src = src; gbSay.live = true;
+    src.start(0, 0, GB_SAY_MAX_S);
+    return Math.round(Math.min(GB_SAY_MAX_S, b.duration) * 1000);
+  } catch (e) { console.error('Video guestbook voice:', e); over(); return 0; }
+}
+// Welcome (when it is on) and 3, 2, 1. False = the guest closed the screen meanwhile.
+async function vgCountIn() {
+  var on = function () { return vg.state === 'counting'; };
+  var skip = vg.heardAt && Date.now() - vg.heardAt < 60000;       // the same guest again (Retake): they have heard it
+  vg.heardAt = 0;
+  var ms = skip ? 0 : await gbSayPlay('hi');
+  if (!on()) { gbSayStop(); return false; }
+  if (ms) {
+    vgText(gbPrefs.title || 'Welcome!', 'Recording starts after 3, 2, 1.');
+    for (var until = Date.now() + ms - GB_SAY_LEAD_MS; Date.now() < until && gbSay.live;) { await wait(80); if (!on()) return false; }
+    vgText('Get ready…', '');
+  }
+  for (var n = 3; n >= 1; n--) { vgBig(String(n)); await wait(1000); if (!on()) return false; }
+  if (ms) {
+    for (var end = Date.now() + 12000; gbSay.live && Date.now() < end;) { await wait(80); if (!on()) return false; }      // a voice that is slower than guessed
+    gbSayStop();
+    await wait(250);                               // the sound in the room dies away
+  }
+  return on();
+}
+
+// ---- Ready-made lines: { lines: [{ id, kind, name, en, fil }], clips: { "<line>-<lang>-<f|m>": "<file key>" } } ----
+function gbSayUrl() { return /(^|--)photobooth4u\.netlify\.app$/.test(location.hostname) ? '/api/guestbook-voice' : GB_SAY_BASE; }
+function gbSayList() {
+  if (gbSay.list) return Promise.resolve(gbSay.list);
+  if (!gbSay.loading) {
+    gbSay.loading = fetch(gbSayUrl(), { signal: voiceClipTimeout(10000) }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (j) { gbSay.list = { lines: Array.isArray(j.lines) ? j.lines : [], clips: j.clips || {} }; return gbSay.list; })
+      .catch(function () { return null; }).then(function (l) { gbSay.loading = null; return l; });
+  }
+  return gbSay.loading;
+}
+function gbSayLines(kind) {
+  var v = gbPrefs.voice;
+  return gbSay.list ? gbSay.list.lines.filter(function (l) { return l.kind === kind && gbSay.list.clips[l.id + '-' + v.lang + '-' + v.who]; }) : [];
+}
+function gbBytesB64(ab) { var u = new Uint8Array(ab), s = ''; for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+// Copies the chosen line's recording into the setup.
+async function gbSayTake(kind) {
+  var v = gbPrefs.voice, s = v[kind], want = s.line + '-' + v.lang + '-' + v.who;
+  if (s.mode !== 'ready' || !s.line || (s.rec && s.rec.key === want)) return true;
+  var key = gbSay.list && gbSay.list.clips[want];
+  if (!key) return false;
+  var r = await fetch(gbSayUrl() + '?c=' + encodeURIComponent(key), { signal: voiceClipTimeout(20000) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  var id = await addAsset('data:audio/mpeg;base64,' + gbBytesB64(await r.arrayBuffer()));
+  v = gbPrefs.voice; s = v[kind];
+  if (s.line + '-' + v.lang + '-' + v.who !== want) return false;      // changed again while it was loading
+  s.rec = { id: id, line: s.line, key: want };
+  return true;
+}
+
+// ---- Setup > Extras > Video guestbook > Voice prompts ----
+function gbSayEl(kind, what) { return document.getElementById('gbSay' + (kind === 'hi' ? 'Hi' : 'Ty') + what); }
+function gbSaySave() { gbChanged(); gbSayUi(); }
+function gbSayUi() {
+  var v = gbPrefs.voice, any = false, ready = false, text = false;
+  ['hi', 'ty'].forEach(function (k) {
+    var s = v[k], el = function (w) { return gbSayEl(k, w); };
+    any = any || s.mode !== 'off'; ready = ready || s.mode === 'ready'; text = text || s.mode === 'text';
+    el('Mode').value = s.mode;
+    el('Line').hidden = s.mode !== 'ready'; el('Text').hidden = s.mode !== 'text'; el('Own').hidden = s.mode !== 'own';
+    if (document.activeElement !== el('Text')) el('Text').value = s.text;
+    el('Name').textContent = s.own ? s.own.name : 'No recording yet';
+    el('Play').hidden = !gbSayOn(k);
+    var note = '';
+    if (s.mode === 'ready') {
+      var lines = gbSayLines(k), sel = el('Line'), sig = lines.map(function (l) { return l.id + l[v.lang]; }).join('|');
+      if (sel.dataset.sig !== sig || !sel.options.length) {
+        sel.dataset.sig = sig; sel.replaceChildren();
+        [{ id: '', name: 'Choose a line' }].concat(lines).forEach(function (l) {
+          var o = document.createElement('option'); o.value = l.id; o.textContent = l.id ? l.name + ': ' + l[v.lang] : l.name; sel.appendChild(o);
+        });
+      }
+      sel.value = s.line; if (sel.selectedIndex < 0) sel.value = '';
+      var now = lines.filter(function (l) { return l.id === s.line; })[0];
+      note = now ? '“' + now[v.lang] + '”' : gbSay.loading ? 'Loading the lines…'
+        : !gbSay.list ? (s.rec ? 'Your chosen line is saved. Connect to the internet to pick another.' : 'Connect to the internet once to choose a line.')
+          : lines.length ? 'Choose what guests hear.' : 'No ready-made lines in this language and voice yet. Try another one, type your own words, or upload a recording.';
+    } else if (s.mode === 'text') {
+      note = (s.text.length > 160 ? 200 - s.text.length + ' letters left. ' : '') + 'Read by the voice built into this device.';
+    } else if (s.mode === 'own') note = 'MP3, WAV or M4A, up to ' + GB_SAY_MAX_S + ' seconds. Longer ones are cut.';
+    el('Note').textContent = note; el('Note').hidden = !note;
+  });
+  if (ready && !gbSay.list && !gbSay.loading && Date.now() - gbSay.tried > 60000) { gbSay.tried = Date.now(); gbSayList().then(function (l) { if (l) gbSayUi(); }); }
+  document.getElementById('gbSayOpts').hidden = !any;
+  document.getElementById('gbSayLang').value = v.lang; document.getElementById('gbSayWho').value = v.who;
+  document.getElementById('gbSayLangRow').hidden = !ready && !text; document.getElementById('gbSayWhoRow').hidden = !ready;
+  document.getElementById('gbSayCredit').hidden = !ready;
+  gbSlider('gbSayVol', v.vol, v.vol + '%');
+  var w = '';
+  if (text) {
+    if (!gbTextVoice(v.lang)) w = gbTextVoice('en') ? 'This device has no Filipino voice, so your words will be read by an English voice. Uploading a recording will sound better.' : 'This device has no built-in voice. Choose a ready-made line or upload a recording instead.';
+  }
+  document.getElementById('gbSayWarn').textContent = w; document.getElementById('gbSayWarn').hidden = !w;
+}
+async function gbSayReady() {
+  if (gbPrefs.voice.hi.mode !== 'ready' && gbPrefs.voice.ty.mode !== 'ready') return;
+  var p = gbSayList(); gbSayUi(); await p;
+  var bad = false;
+  for (var k of ['hi', 'ty']) { try { if (!(await gbSayTake(k)) && gbSay.list && gbPrefs.voice[k].line && !gbSayLines(k).length) gbPrefs.voice[k].rec = null; } catch (e) { bad = true; } }
+  if (bad) showToast('Could not download that line. Check the internet and choose it again.', 4500);
+  gbSaySave(); gbSayPrep();
+}
+function gbSayInit() {
+  var fileFor = 'hi', file = document.getElementById('gbSayFile');
+  ['hi', 'ty'].forEach(function (k) {
+    var on = function (w, ev, f) { gbSayEl(k, w).addEventListener(ev, f); };
+    on('Mode', 'change', function () { gbSayStop(); gbPrefs.voice[k].mode = this.value; gbSaySave(); gbSayReady(); });
+    on('Line', 'change', function () { gbSayStop(); gbPrefs.voice[k].line = this.value; if (!this.value) gbPrefs.voice[k].rec = null; gbSaySave(); gbSayReady(); });
+    on('Text', 'input', function () { gbPrefs.voice[k].text = this.value; gbSaySave(); });
+    on('Up', 'click', function () { unlockAudio(); fileFor = k; file.click(); });
+    on('Play', 'click', async function () { unlockAudio(); if (gbSay.live) return gbSayStop(); if (!(await gbSayPlay(k))) showToast('This device could not play it. Tap Play again.', 3500); });
+  });
+  file.addEventListener('change', async function () {
+    var f = file.files && file.files[0], k = fileFor; file.value = '';
+    if (!f) return;
+    try {
+      var id = await addAsset(await soundFileToWav(f, GB_SAY_MAX_S));
+      gbPrefs.voice[k].own = { id: id, name: f.name.replace(/\.[a-z0-9]+$/i, '') };
+      gbSaySave(); gbSayPlay(k);
+    } catch (e) { showToast(e && e.message || 'That sound could not be used.', 5000); }
+  });
+  document.getElementById('gbSayLang').addEventListener('change', function () { gbPrefs.voice.lang = this.value; gbSaySave(); gbSayReady(); });
+  document.getElementById('gbSayWho').addEventListener('change', function () { gbPrefs.voice.who = this.value; gbSaySave(); gbSayReady(); });
+  document.getElementById('gbSayVol').addEventListener('input', function () { gbPrefs.voice.vol = Number(this.value); gbSaySave(); });
+}
       // ---- Video guestbook settings (saved with the setup, so every device on the code gets them) ----
       // questions: up to 5, shown to guests one at a time; length: seconds a message may last; event/title/thanks: the words on the screen.
       var GB_LENGTHS = [15, 30, 60];
@@ -81748,7 +82290,8 @@ function gbPicCss(p) {
       // preview: the guest watches the recording before saving; retake: the guest may record again; qr: the QR code on the thank-you screen
       // (all three on by default; with preview AND retake off the message saves by itself when the guest taps Stop).
       var gbPrefs = { questions: [], length: 30, event: '', title: '', thanks: '', look: 'none', pick: true, mirror: true, preview: true, retake: true, qr: true,
-        pic: gbCleanPic(null), noise: 'std', level: true, mic: 100 };       // picture (guestbook-picture.js) and sound (guestbook-audio.js)
+        pic: gbCleanPic(null), noise: 'std', level: true, mic: 100,
+        voice: gbCleanVoice(null), frame: gbCleanFrame(null) };       // voice prompts (guestbook-prompts.js) and frame (guestbook-frame.js), picture (guestbook-picture.js) and sound (guestbook-audio.js)
       function cleanGbPrefs(p) {
         p = p && typeof p === 'object' ? p : {};
         var txt = function (v, n) { return typeof v === 'string' ? v.replace(/[<>]/g, '').trim().slice(0, n) : ''; };
@@ -81759,7 +82302,8 @@ function gbPicCss(p) {
           look: GB_LOOK_KEYS.indexOf(p.look) >= 0 ? p.look : 'none', pick: p.pick !== false, mirror: p.mirror !== false,
           preview: p.preview !== false, retake: p.retake !== false, qr: p.qr !== false,
           pic: gbCleanPic(p.pic), noise: ['off', 'std', 'strong'].indexOf(p.noise) >= 0 ? p.noise : 'std', level: p.level !== false,
-          mic: Math.max(50, Math.min(250, Math.round(Number(p.mic) || 100)))
+          mic: Math.max(50, Math.min(250, Math.round(Number(p.mic) || 100))),
+          voice: gbCleanVoice(p.voice), frame: gbCleanFrame(p.frame)
         };
       }
       function gbCardRefresh() {
@@ -81792,6 +82336,7 @@ function gbPicCss(p) {
           var el = document.getElementById(k[0]); if (el && el.checked !== gbPrefs[k[1]]) el.checked = gbPrefs[k[1]];
         });
         try { gbTuneRefresh(); } catch (e) { }
+        try { gbSayUi(); gbFrameUi(); } catch (e) { }
         var gws = document.getElementById('gbWelcomeShortcutToggle'); if (gws && gws.checked !== !!welcomeVgBtn) gws.checked = !!welcomeVgBtn;
         try { if (typeof syncWelcomeShortcutsUI === 'function') syncWelcomeShortcutsUI(); } catch (e) { }
         // Looks need canvas filters (Chrome / Android / Edge); without them the options are not shown.
@@ -100716,23 +101261,32 @@ function renderTabletBridgeSetup(info) {
         if (deskTimer || !(window.pb4u && window.pb4u.deskScan)) return;
         deskTimer = setInterval(deskPoll, 2500); deskPoll();
       }
+      // A photo that can't be read yet (another program still holds the file) is asked for again, less and less often. It counts as
+      // seen only once it is here, and it never holds up the photos after it.
+      var deskWait = {};
+      function deskNotYet(key) { return deskWait[key] && Date.now() < deskWait[key].at; }
+      function deskAgain(key) { var w = deskWait[key] || (deskWait[key] = { n: 0, at: 0 }); w.n++; w.at = Date.now() + Math.min(30000, 500 * Math.pow(2, Math.min(w.n, 6))); }
+      var deskPolling = false;
       async function deskPoll() {
-        if (!deskIsLeader()) return;
+        if (deskPolling || !deskIsLeader()) return;
+        deskPolling = true;
         try {
           var list = await window.pb4u.deskScan();
           for (var i = 0; i < list.length; i++) {
             var f = list[i], key = f.name + '|' + f.mtime;
-            if (deskSeen[key]) continue;
+            if (deskSeen[key] || deskNotYet(key)) continue;
             if (deskFirstScan) { deskSeen[key] = true; continue; }
             var prev = deskPrev[key];
             deskPrev[key] = f.size;
             if (prev !== f.size || f.size < 1024) continue;
-            deskSeen[key] = true;
-            var bytes = await window.pb4u.deskRead(f.name);
-            if (bytes) deskAdd(new Blob([bytes], { type: /\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg' }), f.name);
+            var bytes = await window.pb4u.deskRead(f.name).catch(function () { return null; });
+            if (!bytes || bytes.length === 0) { deskAgain(key); continue; }
+            deskSeen[key] = true; delete deskWait[key];
+            deskAdd(new Blob([bytes], { type: /\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg' }), f.name);
           }
           deskFirstScan = false;
         } catch (e) { }
+        deskPolling = false;
       }
       document.getElementById('deskWatchBtn').addEventListener('click', async function () {
         try {
@@ -105300,10 +105854,12 @@ function renderTabletBridgeSetup(info) {
         var list = await PBX.roveScan();
         for (var i = 0; i < list.length; i++) {
           var f = list[i], key = f.name + '|' + f.mtime;
-          if (roveSeen[key]) continue;
-          roveSeen[key] = true;
-          var bytes = await PBX.roveTake(f.name);
-          if (bytes) roveArrive(new Blob([bytes], { type: /\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg' }), f.name);
+          if (roveSeen[key] || deskNotYet('rove|' + key)) continue;
+          var bytes = null;
+          try { bytes = await PBX.roveTake(f.name); } catch (e) { }
+          if (!bytes || bytes.length === 0) { deskAgain('rove|' + key); continue; }
+          roveSeen[key] = true; delete deskWait['rove|' + key];
+          roveArrive(new Blob([bytes], { type: /\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg' }), f.name);
         }
       }
       async function rovePollWeb() {
@@ -108297,6 +108853,7 @@ async function gbAudioChain(raw, p, wantMeter) {
         }
         if (state === 'capturing') { showToast('Finish the session first.', 3000); return; }
         try { if (typeof stopPlaylistPlayback === 'function') stopPlaylistPlayback(); } catch (e) { }
+        vg.heardAt = 0; gbSayPrep();
         vg.look = ''; vg.lookOpen = false; vg.busy = false; vgCamBefore = null; vg.nativeRecording = false; vg.hasNativeMic = false; vg.dslrRecording = false; vg.dslrLiveFallback = false;
         if (vgUseNative()) {
           nativeCam.vgHold = true;
@@ -108338,6 +108895,7 @@ async function gbAudioChain(raw, p, wantMeter) {
         await vgLive(); vgOverlay.hidden = false; vgUi(); vgTuneStart();
       }
       function closeVg() {
+        gbSayStop();
         airClose();
         vgTuneEnd();
         if (vgCamVid) vgExpApply().then(vgExpUi); else vgExpRestore();
@@ -108474,6 +109032,7 @@ async function gbAudioChain(raw, p, wantMeter) {
             maxWidth: QD ? QD.w : 1920,
             bitrate: vgBitrate(),
             lutCube: vgLookCube(), sharp: gbPicSharp(gbPrefs.pic),
+            framePng: vgFx.frame ? gbFramePng(vgVideo.videoWidth || 1920, vgVideo.videoHeight || 1080, 1920) : '',
             noise: gbPrefs.noise, level: gbPrefs.level, mic: gbPrefs.mic
           });
           if (!finRes || !finRes.ok || !finRes.bytes) throw new Error((finRes && finRes.error) || 'Could not prepare HD video.');
@@ -108538,8 +109097,7 @@ async function gbAudioChain(raw, p, wantMeter) {
       async function vgCountdown() {
         vg.state = 'counting'; vgUi(); vgText('Get ready…', '');
         if (vgUseNative()) {
-          for (var n0 = 3; n0 >= 1; n0--) { if (vg.state !== 'counting') return; vgBig(String(n0)); await new Promise(function (r) { setTimeout(r, 1000); }); }
-          if (vg.state !== 'counting') return;
+          if (!(await vgCountIn())) return;
           if (!nativeCam.active) {
             try { await initCamera(cameraSelect.value || null); } catch (e) { }
             if (vg.state !== 'counting') return;
@@ -108548,8 +109106,7 @@ async function gbAudioChain(raw, p, wantMeter) {
           return;
         }
         try { await vgGetMic(); } catch (e) { }              // normally already open from when the screen opened
-        for (var n = 3; n >= 1; n--) { if (vg.state !== 'counting') return; vgBig(String(n)); await new Promise(function (r) { setTimeout(r, 1000); }); }
-        if (vg.state !== 'counting') return;
+        if (!(await vgCountIn())) return;
         try { await camEnsureLive(); } catch (e) { }          // the picture must be live right now, not resting
         try { await vgEnsureCamera(); } catch (e) { }         // ...and not dead (another app, a permission box, the phone sleeping): open it again if so
         if (vg.state !== 'counting') return;
@@ -108598,7 +109155,8 @@ async function gbAudioChain(raw, p, wantMeter) {
           vg.busy = true; vgUi();
           var startRes = null;
           try {
-            startRes = await window.__PBCam.startVideo({ maxWidth: maxWN, bitrate: bitrateN, mirror: mirSave, filter: nlkN.filter, softSkin: nlkN.soft });
+            startRes = await window.__PBCam.startVideo({ maxWidth: maxWN, bitrate: bitrateN, mirror: mirSave, filter: nlkN.filter, softSkin: nlkN.soft,
+              frame: gbFrameOn() ? gbFramePng(nativeCam.w || 1280, nativeCam.h || 720, 1920).split(',')[1] || '' : '' });
           } catch (e) { startRes = { ok: false }; }
           vg.busy = false;
           if (!startRes || !startRes.ok) {
@@ -108683,7 +109241,7 @@ async function gbAudioChain(raw, p, wantMeter) {
           vgVideo.srcObject = null; vgVideo.removeAttribute('src'); vgVideo.controls = false; vgVideo.muted = true; vgVideo.loop = false; vgVideo.style.transform = '';
         }
         // Nothing to watch and nothing to redo: there is nothing left for the guest to decide, so the message is saved straight away.
-        if (!gbSee && !gbAgain) return vgSave();
+        if (!gbSee && !gbAgain) { if (gbSayOn('ty')) gbSayPlay('ty'); return vgSave(); }
         vgText(vg.cut ? 'Stopped early (' + vg.cutSecs + ' s)' : (gbSee ? 'Happy with it?' : 'Message recorded'),
           vg.cut ? 'The recording stopped by itself. Save it as it is' + (gbAgain ? ', or tap Retake.' : '.')
             : gbSee ? (gbAgain ? 'Watch your message, then save it or record it again.' : 'Watch your message, then save it.')
@@ -108697,7 +109255,7 @@ async function gbAudioChain(raw, p, wantMeter) {
           var ext = /mp4/.test(vg.mime) ? '.mp4' : '.webm';
           var vgName = filePrefix() + nextSessionNumber() + '_guestbook' + deviceTag() + ext;
           var res = await quickUpload(vg.blob, vgName, 'file');
-          vg.state = 'done';
+          vg.state = 'done'; gbFr.turn++;          // the next guest gets the next frame
           if (ext === '.mp4' && typeof airItem === 'function') { vg.air = airItem(vg.blob, vgName); airSaved(vg.air, res.fileId); }      // iPhones cannot open .webm
           var box = vgEl('vgQr'); box.innerHTML = '';
           var showQr = !!res.url && gbPrefs.qr !== false;          // Setup can switch the QR code off (the video is still saved and in the gallery)
@@ -108711,13 +109269,14 @@ async function gbAudioChain(raw, p, wantMeter) {
       }
       async function vgMainClick() {
         if (vg.busy) return;
-        if (vg.state === 'idle' || vg.state === 'dslr-fallback') { vg.dslrLiveFallback = false; return vgCountdown(); }
+        if (vg.state === 'idle' || vg.state === 'dslr-fallback') { if (vg.state === 'dslr-fallback') vg.heardAt = Date.now(); vg.dslrLiveFallback = false; return vgCountdown(); }
         if (vg.state === 'recording') {
           if (vg.dslrRecording) return vgStopDslr('user');
           if (vg.nativeRecording) return vgStopNative('user');
           vg.stopBy = 'user'; try { vg.rec.stop(); } catch (e) { } return;
         }
         if (vg.tune && vg.state === 'review') { vgClearBlob(); vg.state = 'idle'; vgText(vgIdleTitle(), vgIdleSub()); await vgLive(); vgUi(); return; }
+        if (vg.state === 'review' && gbSayOn('ty')) { vgVideo.pause(); gbSayPlay('ty'); }      // not on a second try: they have heard it
         if (vg.state === 'review' || vg.state === 'failed') return vgSave();
         if (vg.state === 'done') { vgClearBlob(); vg.qi++; vg.look = ''; vg.lookOpen = false; vg.dslrLiveFallback = false; vg.state = 'idle'; vgText(vgIdleTitle(), vgIdleSub()); await vgLive(); vgUi(); }
       }
@@ -108730,6 +109289,7 @@ async function gbAudioChain(raw, p, wantMeter) {
         }
         if (vg.state !== 'review' && vg.state !== 'failed') return;
         if (gbPrefs.retake === false) return;          // Setup > After recording: retake is off
+        vg.heardAt = Date.now();
         vgClearBlob(); vg.dslrLiveFallback = false; vg.state = 'idle'; vgText(vgIdleTitle(), vgIdleSub()); await vgLive(); vgUi();
       }
       // ---- Camera care for the guestbook screen ----
@@ -109023,8 +109583,10 @@ async function gbAudioChain(raw, p, wantMeter) {
           var Q = VG_Q[vgQuality()];
           var autoStartCap = vgLowPower() ? 1280 : 1920;
           var cap = Q ? Q.cap : (vgFx.cap || autoStartCap);
-          var k = Math.min(1, cap / Math.max(w0, h0));
-          var w = Math.max(2, Math.round((w0 * k) / 2) * 2), h = Math.max(2, Math.round((h0 * k) / 2) * 2);
+          if (vg.state !== 'recording') vgFx.frame = gbFramePick(w0, h0);          // one frame for the whole message
+          var fr = vgFx.frame, cr = fr ? gbFrameCrop(w0, h0, fr.a) : { x: 0, y: 0, w: w0, h: h0 };
+          var k = Math.min(1, cap / Math.max(cr.w, cr.h));
+          var w = Math.max(2, Math.round((cr.w * k) / 2) * 2), h = Math.max(2, Math.round((cr.h * k) / 2) * 2);
           if ((cv.width !== w || cv.height !== h) && vg.state !== 'recording') { cv.width = w; cv.height = h; }   // never resize while recording
           w = cv.width; h = cv.height;
           var x = vgFx.ctx;
@@ -109033,7 +109595,7 @@ async function gbAudioChain(raw, p, wantMeter) {
             // The guestbook's own picture settings and the look in one table: drawn plain, then coloured once.
             var pl = gbPicLut(vgFx.pic, vgLookParts(d)), grain = vgLutInfo && vgLutInfo.fx && vgLutInfo.fx.grain;
             var pfx = { vig: 0, leakMode: 0, grain: grain ? grain / 255 : 0, seed: ((ts * 0.015) % 97) + 1, sharp: gbPicSharp(vgFx.pic) };
-            var put = function () { if (vgFx.flip) { x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(v, 0, 0, w, h); x.restore(); } else x.drawImage(v, 0, 0, w, h); };
+            var put = function () { if (vgFx.flip) { x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(v, cr.x, cr.y, cr.w, cr.h, 0, 0, w, h); x.restore(); } else x.drawImage(v, cr.x, cr.y, cr.w, cr.h, 0, 0, w, h); };
             if (!vgFx.cheap) put();
             if (vgFx.cheap || typeof lutApplyToCanvasWebgl !== 'function' || !lutApplyToCanvasWebgl(cv, pl.data, pl.keySig, 1, false, pfx)) {
               var fcss = (gbPicCss(vgFx.pic) + ' ' + (d.cssFallback || d.css || '')).trim();
@@ -109045,24 +109607,25 @@ async function gbAudioChain(raw, p, wantMeter) {
           var cssStr = vgLutInfo ? (d.css && d.lutKey && !d.cssFallback ? '' : (d.css || '')) : (d.cssFallback || d.css || '');
           var hasCss = !!(cssStr && cssStr !== 'none');
           if (hasCss) x.filter = cssStr;
-          if (vgFx.flip) { x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(v, 0, 0, w, h); x.restore(); } else x.drawImage(v, 0, 0, w, h);
+          if (vgFx.flip) { x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(v, cr.x, cr.y, cr.w, cr.h, 0, 0, w, h); x.restore(); } else x.drawImage(v, cr.x, cr.y, cr.w, cr.h, 0, 0, w, h);
           if (hasCss) x.filter = 'none';
           if (vgLutInfo && vgLutInfo.data && typeof lutApplyToCanvasWebgl === 'function') {
             var vgGlFx = (vgLutInfo.fx && vgLutInfo.fx.grain) ? { vig: 0, leakMode: 0, grain: vgLutInfo.fx.grain / 255, seed: ((ts * 0.015) % 97) + 1 } : null;
             if (!lutApplyToCanvasWebgl(cv, vgLutInfo.data, vgLutInfo.keySig, vgLutInfo.strength, false, vgGlFx) && (d.cssFallback || d.css)) {
               // WebGL unavailable fallback: redraw with CSS look
               x.filter = d.cssFallback || d.css;
-              if (vgFx.flip) { x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(v, 0, 0, w, h); x.restore(); } else x.drawImage(v, 0, 0, w, h);
+              if (vgFx.flip) { x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(v, cr.x, cr.y, cr.w, cr.h, 0, 0, w, h); x.restore(); } else x.drawImage(v, cr.x, cr.y, cr.w, cr.h, 0, 0, w, h);
               x.filter = 'none';
             }
           }
           }
           if (d.fx && d.fx.length) d.fx.forEach(function (t) { vgLayer(x, w, h, t); });
+          if (fr) x.drawImage(fr.el, 0, 0, w, h);          // last: looks and mirroring never touch the frame
           if (vgFx.capTrack && vg.state === 'recording') { try { vgFx.capTrack.requestFrame(); } catch (e) { } }
           // Skip the first 6 warm-up frames before measuring frame cost so GPU shader/texture startup doesn't falsely downscale HD.
           if ((vgFx.warm || 0) < 6) { vgFx.warm = (vgFx.warm || 0) + 1; return; }
           vgFx.ms = vgFx.ms ? vgFx.ms * 0.9 + (performance.now() - t0) * 0.1 : (performance.now() - t0); vgFx.n++;
-          var floorCap = vgLowPower() ? 854 : 1280;
+          var floorCap = vgLowPower() || fr ? 854 : 1280;          // a frame is never dropped, so with one the video gets smaller first
           if (vgFx.n >= 24 && vg.state !== 'recording' && vgFx.ms > 28 && !Q) {      // only on Auto when missing 30 fps
             vgFx.n = 0; vgFx.ms = 0;
             var curCap = vgFx.cap || autoStartCap;
@@ -109078,6 +109641,7 @@ async function gbAudioChain(raw, p, wantMeter) {
         if (vgUseNative()) {
           vgUnsched();
           vgFx.on = false;
+          vgOverlay.classList.toggle('framed', gbFrameOn());
           cv.hidden = true;
           vgVideo.style.opacity = '';
           try { if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (e) { }
@@ -109087,14 +109651,17 @@ async function gbAudioChain(raw, p, wantMeter) {
         var live = !vgOverlay.hidden && (vg.state === 'idle' || vg.state === 'counting' || vg.state === 'recording' || vg.state === 'dslr-fallback') && !!vgVideo.srcObject;
         // When using native DSLR 1080p movie mode, mirror is applied in FFmpeg — skip the 2D canvas loop unless a live visual look is active!
         var dslrNative = vgUseDslrMovie();
-        var flip = !!(!dslrNative && gbPrefs.mirror && vgCanFilter() && vgMirror());
+        var frame = gbFrameOn();
+        vgOverlay.classList.toggle('framed', frame);
+        // With a frame the mirroring is done in the drawing (the frame's words must not be mirrored). DSLR movie: this picture is only the preview.
+        var flip = !!(frame && dslrNative ? vgMirror() : !dslrNative && gbPrefs.mirror && (frame || vgCanFilter()) && vgMirror());
         var pic = gbPicOn(gbPrefs.pic) && !vgFx.forceOff && typeof HTMLCanvasElement.prototype.captureStream === 'function' ? gbPrefs.pic : null;
-        var on = !!(live && (vgLookHas(d) || flip || pic));
+        var on = !!(live && (vgLookHas(d) || flip || pic || frame));
         if (vg.state === 'recording' && vgFx.on !== on) return;      // never switch the picture while recording
         vgFx.def = on ? (d || {}) : null; vgFx.on = on; vgFx.flip = flip; vgFx.pic = on ? pic : null;
         cv.hidden = !on;
         vgVideo.style.opacity = on ? '0.001' : '';   // keep video decoding without double-compositing underneath canvas
-        cv.style.transform = on && vgMirror() && !flip ? 'scaleX(-1)' : '';      // flipped in the picture itself, or only on screen
+        cv.style.transform = on && vgMirror() && !flip && !frame ? 'scaleX(-1)' : '';      // flipped in the picture itself, or only on screen
         if (on && !vgFx.raf && !vgFx.vf) { vgFx.warm = 0; vgFx.last = 0; vgSched(); }
         if (!on) vgUnsched();
       }
@@ -109238,6 +109805,7 @@ async function gbAudioChain(raw, p, wantMeter) {
       [['gbEvent', 'event'], ['gbTitle', 'title'], ['gbThanks', 'thanks']].forEach(function (k) {
         vgEl(k[0]).addEventListener('input', function () { gbPrefs[k[1]] = this.value.replace(/[<>]/g, ''); gbChanged(); });
       });
+      gbSayInit(); gbFrameInit();
 // ---- Video guestbook only: the client's own choice in Setup > Extras > Video guestbook, or fixed per code in Admin ----
 // The booth is a video guestbook and nothing else, so photos and video messages never mix. Every way to start a photo session (the Welcome screen, Start, the keyboard, a
 // clicker, a guest screen) ends in beginGuestFlow, and there it opens the guestbook instead. Setup keeps Camera, Guestbook, Share
@@ -109313,7 +109881,7 @@ function gboTick() {
   if (vg.state !== gboWatch.st) { gboWatch.st = vg.state; gboWatch.at = Date.now(); return; }
   var s = (Date.now() - gboWatch.at) / 1000;
   if (vg.state === 'idle') { if (!vg.busy && s >= GBO_IDLE_S) closeVg(); }
-  else if (vg.state === 'done') { if (s >= (vgEl('vgQr').hidden ? GBO_THANKS_S : GBO_QR_S)) { vg.qi++; closeVg(); } }      // the next guest gets the next question
+  else if (vg.state === 'done') { if (!gbSay.live && s >= (vgEl('vgQr').hidden ? GBO_THANKS_S : GBO_QR_S)) { vg.qi++; closeVg(); } }      // the next guest gets the next question
   else if (vg.state === 'review') { if (s >= Math.max(GBO_IDLE_S, vgMaxS() * 2)) vgSave(); }
   else if (vg.state === 'dslr-fallback') { if (s >= GBO_IDLE_S * 2) closeVg(); }
 }
@@ -141283,6 +141851,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           if (typeof resBrand !== 'undefined' && resBrand && (id === resBrand.bgId || id === resBrand.bgPortId || id === resBrand.qrBgId || id === resBrand.qrBgPortId || id === resBrand.logoId || id === resBrand.footerId) && typeof syncResBrandAll === 'function') {
             try { syncResBrandAll(false); } catch (e) { }
           }
+          try { if (gbFrameAssetIds().indexOf(id) >= 0) { gbFrameSample(); if (vgIsOpen()) vgLookApply(); } } catch (e) { }
           if (typeof onLutAssetLoaded === 'function') {
             try { onLutAssetLoaded(id); } catch (e) { }
           }
@@ -141484,6 +142053,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         if (typeof fx !== 'undefined' && fx) { if (fx.sShut) ids.push(fx.sShut.id); if (fx.sTick) ids.push(fx.sTick.id); }
         if (brand) { if (brand.c.id) ids.push(brand.c.id); if (brand.w.id) ids.push(brand.w.id); }
         if (signLogo.id) ids.push(signLogo.id);
+        gbSayAssetIds().concat(gbFrameAssetIds()).forEach(function (id) { ids.push(id); });
         if (typeof attractPosterId !== 'undefined' && attractPosterId) ids.push(attractPosterId);
         if (typeof camOverlayId !== 'undefined' && camOverlayId) ids.push(camOverlayId);
         if (typeof resBrand !== 'undefined' && resBrand) {

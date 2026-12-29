@@ -800,6 +800,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
               capture: function() { return callCam('capture'); },
               prepareAudio: function() { return callCam('prepareAudio'); },
               releaseAudio: function() { return callCam('releaseAudio'); },
+              videoFrame: true,      // startVideo takes `frame` (PNG, base64): put in the video by the recorder
               startVideo: function(opts) { return callCam('startVideo', opts || {}); },
               stopVideo: function() { return callCam('stopVideo'); },
               layout: function(opts) {
@@ -3563,7 +3564,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 let mir = (args["mirror"] as? Bool) ?? false
                 let f = (args["filter"] as? String) ?? "none"
                 let soft = (args["softSkin"] as? Bool) ?? false
-                NativeCameraBridge.shared.startVideoRecording(maxWidth: maxW, bitrate: br, mirror: mir, filter: f, softSkin: soft) { res in
+                NativeCameraBridge.shared.startVideoRecording(maxWidth: maxW, bitrate: br, mirror: mir, filter: f, softSkin: soft, framePng: (args["frame"] as? String) ?? "") { res in
                     reply(res)
                 }
             case "stopVideo":

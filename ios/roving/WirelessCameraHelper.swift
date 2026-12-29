@@ -68,6 +68,17 @@ final class WirelessCameraHelper {
     private var saveToCard = true
     private var lastError = ""
 
+    // Photos announced over PTP/IP that are not here yet. Kept here so they outlive a dropped connection.
+    private let ptpPhotos = RovePhotoQueue<UInt32>()
+    private var ptpIp = ""
+    private var ptpListBroke = false                // this camera hung up while listing its card: don't ask again
+    // The camera dropped off the Wi-Fi by itself (not by the Disconnect button): connect again when it is back.
+    private var droppedCam: DiscoveredCamera?
+    private var nextReconnectAt: TimeInterval = 0
+    private var reconnectTries = 0
+    private var reconnecting = false
+    private let connectLock = NSLock()              // one connection attempt at a time
+
     private var discoveredMap: [String: DiscoveredCamera] = [:]
     private var scanning = false
 
@@ -431,16 +442,86 @@ final class WirelessCameraHelper {
     }
 
     func connect(_ cam: DiscoveredCamera) -> (Bool, String) {
+        connectLock.lock(); defer { connectLock.unlock() }
+        lock.lock()
+        droppedCam = nil
+        if cam.ip != ptpIp {                        // another camera
+            ptpIp = cam.ip
+            ptpListBroke = false
+            ptpPhotos.forget()
+        }
+        lock.unlock()
+        return openCamera(cam)
+    }
+
+    /// Called again and again by the roving worker: brings a camera back that dropped off the Wi-Fi. Never waits for it.
+    func reconnectIfDropped() {
+        let now = ProcessInfo.processInfo.systemUptime
+        lock.lock()
+        if droppedCam == nil, let p = ptpSession, !p.isAlive(), let cam = activeCam {
+            disconnectLocked()
+            ptpPhotos.connectionLost()
+            droppedCam = cam
+            reconnectTries = 0
+            nextReconnectAt = now + 1.5
+        }
+        guard let cam = droppedCam, !reconnecting, now >= nextReconnectAt else { lock.unlock(); return }
+        reconnecting = true
+        lock.unlock()
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            // A quick knock first: a camera that is still off is not worth a long wait.
+            if Self.tcpProbe(ip: cam.ip, port: cam.port > 0 ? cam.port : Self.ptpIpPort, timeoutSec: 1.2) {
+                self.connectLock.lock()
+                self.lock.lock()
+                let wanted = self.droppedCam?.id == cam.id
+                self.lock.unlock()
+                if wanted {
+                    let ok = self.openCamera(cam).0
+                    self.lock.lock()
+                    if self.droppedCam == nil { self.disconnectLocked() }       // Disconnect was tapped meanwhile
+                    else if ok { self.droppedCam = nil }
+                    self.lock.unlock()
+                }
+                self.connectLock.unlock()
+            }
+            self.lock.lock()
+            self.reconnectTries += 1
+            self.nextReconnectAt = ProcessInfo.processInfo.systemUptime + min(15.0, 2.0 + Double(self.reconnectTries))
+            self.reconnecting = false
+            self.lock.unlock()
+        }
+    }
+
+    /// Something the photographer should know about missing photos; "" when all is well.
+    func notice() -> String {
+        let n = ptpPhotos.notice()
+        if !n.isEmpty { return n }
+        lock.lock()
+        let c = ccapiSession, s = sonySession, g = goproSession
+        lock.unlock()
+        return c?.photos.notice() ?? s?.photos.notice() ?? g?.photos.notice() ?? ""
+    }
+
+    private func openCamera(_ cam: DiscoveredCamera) -> (Bool, String) {
         lock.lock()
         disconnectLocked()
+        let listCard = !ptpListBroke
         let keepCard = saveToCard
         lock.unlock()
 
         do {
             switch cam.proto {
             case .ptpIp:
-                let s = PtpIpSession(ip: cam.ip, port: cam.port, saveToCard: keepCard)
-                try s.open()
+                var s = PtpIpSession(ip: cam.ip, port: cam.port, saveToCard: keepCard, photos: ptpPhotos, listCard: listCard)
+                do { try s.open() } catch {
+                    let broke = s.listBroke
+                    s.close()
+                    guard broke else { throw error }
+                    lock.lock(); ptpListBroke = true; lock.unlock()             // connect without the list then
+                    s = PtpIpSession(ip: cam.ip, port: cam.port, saveToCard: keepCard, photos: ptpPhotos, listCard: false)
+                    do { try s.open() } catch { s.close(); throw error }
+                }
                 let resolved = DiscoveredCamera(
                     ip: cam.ip,
                     port: cam.port,
@@ -520,6 +601,7 @@ final class WirelessCameraHelper {
 
     func disconnect() {
         lock.lock()
+        droppedCam = nil
         disconnectLocked()
         lock.unlock()
     }
@@ -601,10 +683,7 @@ final class WirelessCameraHelper {
     func pollNewPhotos() -> [Data] {
         var out: [Data] = []
         ftpLock.lock()
-        if !ftpPhotos.isEmpty {
-            out.append(contentsOf: ftpPhotos)
-            ftpPhotos.removeAll()
-        }
+        if !ftpPhotos.isEmpty { out.append(ftpPhotos.removeFirst()) }           // one at a time, so a burst never fills the memory
         ftpLock.unlock()
 
         lock.lock()
@@ -729,6 +808,23 @@ final class WirelessCameraHelper {
         setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
         setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
         return s
+    }
+
+    fileprivate static func setReadTimeout(_ sock: Int32, seconds: Int) {
+        guard sock >= 0 else { return }
+        var tv = timeval()
+        tv.tv_sec = numericCast(seconds)
+        setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+    }
+
+    /// The next photo of an HTTP camera. One that does not come through stays on the list and is asked for again.
+    fileprivate static func nextHttpPhoto(_ photos: RovePhotoQueue<String>, url: (String) -> String) -> [Data] {
+        while let item = photos.next() {
+            let (code, data) = httpGetData(url(item.key), timeout: 15.0)
+            if code == 200 && isValidJpeg(data) { photos.saved(item, bytes: data.count); return [data] }
+            photos.failed(item)
+        }
+        return []
     }
 
     fileprivate static func tcpProbe(ip: String, port: Int, timeoutSec: TimeInterval) -> Bool {
@@ -892,13 +988,18 @@ private final class PtpIpSession {
     private var txId: UInt32 = 1
     private var brand: Brand = .generic
     private var ops = Set<UInt16>()
-    private var knownHandles = Set<UInt32>()
+    private let photos: RovePhotoQueue<UInt32>
+    private let listCard: Bool
+    private(set) var listBroke = false
+    private var lastListAt: TimeInterval = 0
     private var liveViewActive = false
 
     private(set) var displayName = ""
     private(set) var brandName = ""
 
-    init(ip: String, port: Int, saveToCard: Bool) {
+    init(ip: String, port: Int, saveToCard: Bool, photos: RovePhotoQueue<UInt32>, listCard: Bool) {
+        self.photos = photos
+        self.listCard = listCard
         self.ip = ip
         self.port = port
         self.saveToCard = saveToCard
@@ -972,7 +1073,26 @@ private final class PtpIpSession {
         }
 
         alive = true
+        // Before remote control starts: what is on the card? A Sony shows its card only when it is not remote controlled.
+        if brand != .sony && listCard { try catchUpLocked() }
         initVendorModeLocked()
+        guard alive else {
+            throw NSError(domain: "PtpIp", code: -4, userInfo: [NSLocalizedDescriptionKey: "The camera hung up while connecting"])
+        }
+    }
+
+    /// First connection: remember what is on the card. Back after a drop: the photos taken meanwhile go on the list.
+    private func catchUpLocked() throws {
+        WirelessCameraHelper.setReadTimeout(cmdSock, seconds: 30)       // a full card takes a while to list
+        defer { WirelessCameraHelper.setReadTimeout(cmdSock, seconds: 8) }
+        do {
+            guard let onCard = try listObjectHandlesLocked() else { return }
+            let n = photos.catchUp(camera: displayName, onCard: onCard)
+            if n == 0, let last = onCard.last, let i = try objectInfoLocked(last) { photos.noteDate(i.date) }
+        } catch {
+            listBroke = true                                            // the next connection works without the list
+            throw error
+        }
     }
 
     func close() {
@@ -982,10 +1102,11 @@ private final class PtpIpSession {
     }
 
     private func closeLocked() {
+        let answers = alive
         alive = false
         liveViewActive = false
         if cmdSock >= 0 {
-            _ = try? sendOpLocked(0x1003) // CloseSession
+            if answers { _ = try? sendOpLocked(0x1003) } // CloseSession
             Darwin.close(cmdSock)
             cmdSock = -1
         }
@@ -1010,9 +1131,7 @@ private final class PtpIpSession {
                 _ = try? sendOpLocked(0x9201, params: [3, 0, 0])
             }
         case .nikon, .generic:
-            if let hs = try? listObjectHandlesLocked() {
-                knownHandles = Set(hs)
-            }
+            break
         }
     }
 
@@ -1148,40 +1267,78 @@ private final class PtpIpSession {
     // MARK: Vendor Event Polling
 
     private func pollCanonEventsLocked() -> [Data] {
-        guard let r = try? sendOpLocked(0x9116), r.code == Self.ptpOk, r.data.count >= 8 else { return [] }
-        var out: [Data] = []
+        guard let r = try? sendOpLocked(0x9116) else { return [] }
         var off = 0
         while off + 8 <= r.data.count {
             let sz = Int(readLE32(r.data, off))
             let ev = readLE32(r.data, off + 4)
             if sz < 8 || off + sz > r.data.count { break }
-            if (ev == 0xC186 || ev == 0xC1A7) && sz >= 20 {
+            // Saved on the card (C181, C1A7), or waiting in the camera's memory (C186; C1A9 / C1B8 on newer bodies). Same layout as over USB.
+            let onCard = ev == 0xC181 || ev == 0xC1A7
+            let inMemory = ev == 0xC186 || ev == 0xC1A9 || ev == 0xC1B8
+            if (onCard || inMemory) && sz >= 20 {
                 let handle = readLE32(r.data, off + 8)
-                let fmt = readLE16(r.data, off + 16)
-                if fmt == 0x3801 || fmt == 0x3808 || fmt == 0 {
-                    if let d = downloadCanonObjectLocked(handle: handle) { out.append(d) }
-                } else if ev == 0xC1A7 {
-                    _ = try? sendOpLocked(0x9117, params: [handle]) // Cancel transfer for RAW
-                }
+                let fmt = readLE16(r.data, off + (onCard ? 0x10 : 0x0C))
+                let sizeAt = onCard ? 0x1C : 0x14
+                let size = sizeAt + 4 <= sz ? Int(readLE32(r.data, off + sizeAt)) : 0
+                if handle != 0 && fmt != 0x3001 { photos.add(handle, format: fmt, size: size <= WirelessCameraHelper.maxJpegBytes ? size : 0, ram: inMemory) }
             }
             off += sz
         }
-        return out
+        return nextPhotoLocked()
     }
 
-    private func downloadCanonObjectLocked(handle: UInt32) -> Data? {
-        if let r = try? sendOpLocked(0x9107, params: [handle]), r.code == Self.ptpOk, WirelessCameraHelper.isValidJpeg(r.data) {
-            _ = try? sendOpLocked(0x9117, params: [handle])
-            return r.data
-        }
-        if let r = try? sendOpLocked(0x1009, params: [handle]), r.code == Self.ptpOk, WirelessCameraHelper.isValidJpeg(r.data) {
-            return r.data
-        }
-        return nil
+    /// Format, size and when the photo was taken. Nil when the camera can't say right now.
+    private func objectInfoLocked(_ h: UInt32) throws -> (format: UInt16, size: Int, date: String)? {
+        let oi = try sendOpLocked(0x1008, params: [h])
+        guard oi.code == Self.ptpOk, oi.data.count >= 12 else { return nil }
+        var p = 52
+        _ = readPtpString(oi.data, &p)                                  // file name
+        let size = Int(readLE32(oi.data, 8))
+        return (readLE16(oi.data, 4), size <= WirelessCameraHelper.maxJpegBytes ? size : 0, String(readPtpString(oi.data, &p).prefix(15)))
+    }
+
+    private func releaseLocked(_ item: RovePhotoQueue<UInt32>.Item, taken: Bool) {
+        if brand == .canon && item.ram { _ = try? sendOpLocked(taken ? 0x9117 : 0x9118, params: [item.key]) }      // TransferComplete / CancelTransfer
+    }
+
+    /// The next photo on the list that can be fetched now, one at a time so a burst never fills the memory.
+    /// It leaves the list only when it is here, or is not a JPEG. A lost connection costs it nothing: it waits for the next one.
+    private func nextPhotoLocked() -> [Data] {
+        do {
+            while alive, let item = photos.next() {
+                let h = item.key
+                var date = ""
+                if item.format == 0 || item.size == 0 || item.fromCard {
+                    if let i = brand == .canon && item.ram ? nil : try objectInfoLocked(h) {
+                        if i.format != 0 { item.format = i.format }
+                        item.size = i.size
+                        date = i.date
+                    } else if !item.ram && (item.fromCard || item.tries < 4) { photos.failed(item); continue }      // still writing the card
+                }
+                if item.fromCard && !photos.wanted(size: item.size, date: date) { photos.skipped(item); continue }
+                if item.format != 0x3801 && item.format != 0x3808 && item.format != 0 {     // RAW, video, folder: stays on the card
+                    releaseLocked(item, taken: false)
+                    photos.skipped(item, raw: item.format != 0x3001)
+                    continue
+                }
+                var r = try sendOpLocked(brand == .canon ? 0x9107 : 0x1009, params: [h])
+                if brand == .canon && !(r.code == Self.ptpOk && WirelessCameraHelper.isValidJpeg(r.data) && r.data.count >= item.size) {
+                    r = try sendOpLocked(0x1009, params: [h])
+                }
+                if r.code == Self.ptpOk && WirelessCameraHelper.isValidJpeg(r.data) && item.whole(r.data) {
+                    photos.saved(item, bytes: r.data.count)
+                    photos.noteDate(date)
+                    releaseLocked(item, taken: true)
+                    return [r.data]
+                }
+                if photos.failed(item) { releaseLocked(item, taken: false) }
+            }
+        } catch { }                                                     // connection lost
+        return []
     }
 
     private func pollNikonEventsLocked() -> [Data] {
-        var handles: [UInt32] = []
         if ops.contains(0x90C7), let r = try? sendOpLocked(0x90C7), r.code == Self.ptpOk, r.data.count >= 2 {
             let cnt = Int(readLE16(r.data, 0))
             var off = 2
@@ -1190,21 +1347,12 @@ private final class PtpIpSession {
                 let param = readLE32(r.data, off + 2)
                 off += 6
                 if (code == 0x4002 || code == 0xC101) && param != 0 {
-                    handles.append(param)
+                    photos.add(param)
                 }
             }
         }
-        var out: [Data] = []
-        for h in handles {
-            if let r = try? sendOpLocked(0x1009, params: [h]), r.code == Self.ptpOk, WirelessCameraHelper.isValidJpeg(r.data) {
-                out.append(r.data)
-            }
-            knownHandles.insert(h)
-        }
-        if out.isEmpty {
-            out.append(contentsOf: pollGenericHandlesLocked())
-        }
-        return out
+        let out = nextPhotoLocked()
+        return out.isEmpty ? pollGenericHandlesLocked() : out
     }
 
     private func pollSonyLocked() -> [Data] {
@@ -1237,20 +1385,19 @@ private final class PtpIpSession {
     }
 
     private func pollGenericHandlesLocked() -> [Data] {
-        guard let all = try? listObjectHandlesLocked() else { return [] }
-        var out: [Data] = []
-        for h in all where !knownHandles.contains(h) {
-            knownHandles.insert(h)
-            if let r = try? sendOpLocked(0x1009, params: [h]), r.code == Self.ptpOk, WirelessCameraHelper.isValidJpeg(r.data) {
-                out.append(r.data)
-            }
+        let now = ProcessInfo.processInfo.systemUptime
+        if alive && photos.waiting() == 0 && now - lastListAt >= 1.2 {
+            lastListAt = now
+            if !photos.knowsCard() { try? catchUpLocked() }             // it would not list the card when it was connected
+            else if let all = (try? listObjectHandlesLocked()) ?? nil { for h in all { photos.addUnseen(h) } }
         }
-        return out
+        return nextPhotoLocked()
     }
 
-    private func listObjectHandlesLocked() throws -> [UInt32] {
+    /// Every JPEG on the card; nil when the camera won't say.
+    private func listObjectHandlesLocked() throws -> [UInt32]? {
         let r = try sendOpLocked(0x1007, params: [0xFFFFFFFF, 0x3801, 0])
-        guard r.code == Self.ptpOk, r.data.count >= 4 else { return [] }
+        guard r.code == Self.ptpOk, r.data.count >= 4 else { return nil }
         let cnt = min(Int(readLE32(r.data, 0)), (r.data.count - 4) / 4)
         var out: [UInt32] = []
         out.reserveCapacity(cnt)
@@ -1320,6 +1467,7 @@ private final class PtpIpSession {
                     }
                 case Self.pktCmdResp:
                     let code: UInt16 = body.count >= 2 ? readLE16(body, 0) : 0x2002
+                    photos.contact()
                     return PtpResp(code: code, data: rxData)
                 default:
                     continue
@@ -1449,13 +1597,15 @@ private final class PtpIpSession {
     }
 }
 
+// MARK: - Photos announced by the camera that are not on the phone yet
+
 // MARK: - 2. Canon CCAPI HTTP/JSON Session (:8080)
 
 private final class CcapiSession {
     let baseUrl: String
     private(set) var displayName = "Canon CCAPI"
     private var alive = false
-    private var seenUrls = Set<String>()
+    let photos = RovePhotoQueue<String>()
 
     init(baseUrl: String) { self.baseUrl = baseUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/")) }
     func isAlive() -> Bool { alive }
@@ -1514,21 +1664,16 @@ private final class CcapiSession {
     func pollNewPhotos() -> [Data] {
         guard alive else { return [] }
         let (code, body) = WirelessCameraHelper.httpGetText("\(baseUrl)/ccapi/ver100/event/polling", timeout: 1.8)
-        guard code == 200, let d = body.data(using: .utf8),
-              let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
-              let added = j["addedcontents"] as? [String] else { return [] }
-        var out: [Data] = []
-        for u in added {
-            let low = u.lowercased()
-            if !low.hasSuffix(".jpg") && !low.hasSuffix(".jpeg") { continue }
-            if !seenUrls.insert(u).inserted { continue }
-            let full = u.hasPrefix("http") ? u : "\(baseUrl)\(u)"
-            let (dc, data) = WirelessCameraHelper.httpGetData(full, timeout: 15.0)
-            if dc == 200 && WirelessCameraHelper.isValidJpeg(data) {
-                out.append(data)
+        guard code == 200 else { return [] }       // out of reach right now: what waits keeps its tries
+        if let d = body.data(using: .utf8),
+           let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+           let added = j["addedcontents"] as? [String] {
+            for u in added {
+                let low = u.lowercased()
+                if low.hasSuffix(".jpg") || low.hasSuffix(".jpeg") { photos.add(u) }
             }
         }
-        return out
+        return WirelessCameraHelper.nextHttpPhoto(photos) { $0.hasPrefix("http") ? $0 : "\(baseUrl)\($0)" }
     }
 }
 
@@ -1539,6 +1684,7 @@ private final class SonyHttpSession {
     private(set) var displayName = "Sony Wi-Fi Camera"
     private var alive = false
     private var liveUrl = ""
+    let photos = RovePhotoQueue<String>()
 
     init(endpointUrl: String) { self.endpointUrl = endpointUrl }
     func isAlive() -> Bool { alive }
@@ -1606,10 +1752,25 @@ private final class SonyHttpSession {
             throw NSError(domain: "SonyHttp", code: code, userInfo: [NSLocalizedDescriptionKey: "Sony camera did not return photo URL"])
         }
         let (dc, data) = WirelessCameraHelper.httpGetData(imgUrl, timeout: 15.0)
-        return (dc == 200 && WirelessCameraHelper.isValidJpeg(data)) ? data : nil
+        guard dc == 200 && WirelessCameraHelper.isValidJpeg(data) else { photos.addUnseen(imgUrl); return nil }     // asked for again with the next poll
+        photos.savedDirect(imgUrl, bytes: data.count)
+        return data
     }
 
-    func pollNewPhotos() -> [Data] { return [] }
+    /// Photos taken with the camera's own button.
+    func pollNewPhotos() -> [Data] {
+        guard alive else { return [] }
+        let (code, body) = WirelessCameraHelper.httpPostJson(endpointUrl, body: #"{"method":"getEvent","params":[false],"id":6,"version":"1.0"}"#, timeout: 2.5)
+        guard code == 200 else { return [] }                            // out of reach right now
+        if let d = body.data(using: .utf8),
+           let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+           let res = j["result"] as? [Any] {
+            for case let item as [String: Any] in res where item["type"] as? String == "takePicture" {
+                for u in (item["takePictureUrl"] as? [String]) ?? [] where !u.isEmpty { photos.addUnseen(u) }
+            }
+        }
+        return WirelessCameraHelper.nextHttpPhoto(photos) { $0 }
+    }
 }
 
 // MARK: - 4. GoPro Wi-Fi HTTP Session (10.5.5.9:8080)
@@ -1617,7 +1778,7 @@ private final class SonyHttpSession {
 private final class GoProSession {
     let baseUrl: String
     private var alive = false
-    private var seen = Set<String>()
+    let photos = RovePhotoQueue<String>()
 
     init(ip: String) { self.baseUrl = "http://\(ip):8080" }
     func isAlive() -> Bool { alive }
@@ -1629,7 +1790,7 @@ private final class GoProSession {
             throw NSError(domain: "GoPro", code: code, userInfo: [NSLocalizedDescriptionKey: "GoPro did not answer on \(baseUrl)"])
         }
         alive = true
-        for f in listJpegs() { seen.insert(f) }
+        if let l = listJpegs() { photos.catchUp(camera: baseUrl, onCard: l) }
     }
 
     func battery() -> Int {
@@ -1653,22 +1814,18 @@ private final class GoProSession {
 
     func pollNewPhotos() -> [Data] {
         guard alive else { return [] }
-        var out: [Data] = []
-        for path in listJpegs() where !seen.contains(path) {
-            seen.insert(path)
-            let (dc, data) = WirelessCameraHelper.httpGetData("\(baseUrl)/videos/DCIM/\(path)", timeout: 15.0)
-            if dc == 200 && WirelessCameraHelper.isValidJpeg(data) {
-                out.append(data)
-            }
+        if let l = listJpegs() {
+            if photos.knowsCard() { for path in l { photos.addUnseen(path) } } else { photos.catchUp(camera: baseUrl, onCard: l) }
         }
-        return out
+        return WirelessCameraHelper.nextHttpPhoto(photos) { "\(baseUrl)/videos/DCIM/\($0)" }
     }
 
-    private func listJpegs() -> [String] {
+    /// Nil when the camera did not answer.
+    private func listJpegs() -> [String]? {
         let (code, body) = WirelessCameraHelper.httpGetText("\(baseUrl)/gopro/media/list", timeout: 3.0)
         guard code == 200, let d = body.data(using: .utf8),
               let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
-              let media = j["media"] as? [[String: Any]] else { return [] }
+              let media = j["media"] as? [[String: Any]] else { return nil }
         var out: [String] = []
         for folder in media {
             let dir = (folder["d"] as? String) ?? ""
@@ -1694,6 +1851,7 @@ private final class EmbeddedFtpServer {
     private(set) var boundPort: UInt16 = 0
     private var listenSock: Int32 = -1
     private var running = false
+    private var cutOff: [String: Int] = [:]      // file name -> how often it came in incomplete
     private let lock = NSLock()
 
     init(port: UInt16, user: String, pass: String, onPhoto: @escaping (Data) -> Void) {
@@ -1870,6 +2028,7 @@ private final class EmbeddedFtpServer {
                     continue
                 }
                 sendLine("150 Opening binary data connection")
+                var whole = true
                 let ds = pasvListen
                 pasvListen = -1
                 var pfd = pollfd(fd: ds, events: Int16(POLLIN), revents: 0)
@@ -1895,13 +2054,19 @@ private final class EmbeddedFtpServer {
                         }
                         Darwin.close(dataSock)
                         let low = arg.lowercased()
-                        if (low.hasSuffix(".jpg") || low.hasSuffix(".jpeg") || low.isEmpty) && WirelessCameraHelper.isValidJpeg(rx) {
-                            onPhoto(rx)
+                        if low.hasSuffix(".jpg") || low.hasSuffix(".jpeg") || low.isEmpty {
+                            lock.lock()
+                            let times = cutOff[arg] ?? 0
+                            // Cut off half way: say so, and the camera sends it again. "Complete" would lose the photo.
+                            whole = low.isEmpty || times >= 5 || (WirelessCameraHelper.isValidJpeg(rx) && RoveJpeg.hasEnd(rx))
+                            cutOff[arg] = whole ? nil : times + 1
+                            lock.unlock()
+                            if whole && WirelessCameraHelper.isValidJpeg(rx) { onPhoto(rx) }
                         }
                     }
                 }
                 Darwin.close(ds)
-                sendLine("226 Transfer complete")
+                sendLine(whole ? "226 Transfer complete" : "426 Connection closed; transfer aborted")
 
             case "QUIT":
                 sendLine("221 Goodbye")

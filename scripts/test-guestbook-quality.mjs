@@ -19,7 +19,7 @@ const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? 
 const ctx = { console, setTimeout, window: {}, localStorage: store() };
 vm.createContext(ctx);
 vm.runInContext(src('camera/lut-engine.js').replace(/typeof window !== 'undefined' \? window : null/, 'globalThis'), ctx);
-vm.runInContext(src('camera/guestbook-picture.js') + '\n' + src('sound/guestbook-audio.js') + '\n' + cut('var GB_LENGTHS = [15, 30, 60];', 'function gbCardRefresh()'), ctx);
+vm.runInContext(src('camera/guestbook-picture.js') + '\n' + src('camera/guestbook-frame.js') + '\n' + src('sound/guestbook-prompts.js') + '\n' + src('sound/guestbook-audio.js') + '\n' + cut('var GB_LENGTHS = [15, 30, 60];', 'function gbCardRefresh()'), ctx);
 const J = (x) => JSON.parse(JSON.stringify(x));
 {
   const old = J(ctx.cleanGbPrefs({ questions: ['Hi'], length: 60, look: 'warm' }));

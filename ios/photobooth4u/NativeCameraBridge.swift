@@ -292,6 +292,7 @@ final class NativeCameraBridge: NSObject, AVCapturePhotoCaptureDelegate, AVCaptu
     private var isRecordingVideo: Bool = false
     private var recFrameInFlight: Bool = false
     private var recDirectPassthrough: Bool = false
+    private var recFrameImage: CIImage?          // the client's frame, already in the video's size
 
     private let shotsLock = NSLock()
     private var shotSeq = 0
@@ -1383,6 +1384,7 @@ final class NativeCameraBridge: NSObject, AVCapturePhotoCaptureDelegate, AVCaptu
         let rFilter = recFilter
         let rSoft = recSoftSkin
         let directPass = recDirectPassthrough
+        let rFrame = recFrameImage
         let busyFrame = recFrameInFlight
         let canDispatch = activeRec && writer != nil && vIn != nil && adaptor != nil && rw > 1 && rh > 1 && !directPass && !busyFrame && !(started && lastPts.isValid && CMTimeSubtract(pts, lastPts).seconds < 0.029)
         if canDispatch {
@@ -1428,15 +1430,23 @@ final class NativeCameraBridge: NSObject, AVCapturePhotoCaptureDelegate, AVCaptu
                 var img = NativeCameraBridge.orientImage(CIImage(cvPixelBuffer: pb), rotationAngle: rot)
                 let sx = targetRect.width / max(1, img.extent.width)
                 let sy = targetRect.height / max(1, img.extent.height)
+                let kx = rFrame == nil ? sx : max(sx, sy)          // with a frame: fill its shape from the middle
+                let ky = rFrame == nil ? sy : max(sx, sy)
+                let offX = (targetRect.width - img.extent.width * kx) / 2
+                let offY = (targetRect.height - img.extent.height * ky) / 2
                 img = img
                     .transformed(by: CGAffineTransform(translationX: -img.extent.origin.x, y: -img.extent.origin.y))
-                    .transformed(by: CGAffineTransform(scaleX: sx, y: sy))
+                    .transformed(by: CGAffineTransform(scaleX: kx, y: ky))
+                    .transformed(by: CGAffineTransform(translationX: offX, y: offY))
                     .cropped(to: targetRect)
                 if rMir {
                     img = img.oriented(.upMirrored)
                 }
                 if rFilter != "none" || rSoft {
                     img = self.recFilterChain.apply(to: img, filter: rFilter, softSkin: rSoft)
+                }
+                if let fr = rFrame {
+                    img = fr.composited(over: img)          // last: never mirrored or coloured
                 }
                 self.recCiContext.render(img, to: dstPb, bounds: targetRect, colorSpace: NativeCameraBridge.srgbColorSpace)
             }
@@ -1987,7 +1997,7 @@ final class NativeCameraBridge: NSObject, AVCapturePhotoCaptureDelegate, AVCaptu
 
     // MARK: - Hardware H.264/AAC MP4 Recording (Video Guestbook)
 
-    func startVideoRecording(maxWidth: Int, bitrate: Int, mirror: Bool, filter: String, softSkin: Bool, completion: @escaping ([String: Any]) -> Void) {
+    func startVideoRecording(maxWidth: Int, bitrate: Int, mirror: Bool, filter: String, softSkin: Bool, framePng: String = "", completion: @escaping ([String: Any]) -> Void) {
         sessionQueue.async { [weak self] in
             guard let self = self else { return }
             guard self.session.isRunning else {
@@ -2011,12 +2021,31 @@ final class NativeCameraBridge: NSObject, AVCapturePhotoCaptureDelegate, AVCaptu
             let sh = curH > 0 ? curH : 720
             let lowRamCap = NativeCameraBridge.isLowRamDevice ? min(maxWidth, 1440) : maxWidth
             let cap = max(480, lowRamCap)
-            let longest = max(sw, sh)
+            // With a frame the video takes the frame's shape: the middle of the picture is kept, nothing is stretched.
+            let frameSource: CIImage? = framePng.isEmpty ? nil
+                : Data(base64Encoded: framePng, options: .ignoreUnknownCharacters).flatMap { CIImage(data: $0) }.flatMap { $0.extent.width > 1 && $0.extent.height > 1 ? $0 : nil }
+            var cropW = Double(sw), cropH = Double(sh)
+            if let fr = frameSource {
+                let shape = Double(fr.extent.width / fr.extent.height)
+                cropW = min(Double(sw), Double(sh) * shape)
+                cropH = cropW / shape
+            }
+            let longest = max(Int(cropW.rounded()), Int(cropH.rounded()))
             let scale = longest > cap ? Double(cap) / Double(longest) : 1.0
-            let rw = max(2, (Int((Double(sw) * scale).rounded()) / 2) * 2)
-            let rh = max(2, (Int((Double(sh) * scale).rounded()) / 2) * 2)
+            let rw = max(2, (Int((cropW * scale).rounded()) / 2) * 2)
+            let rh = max(2, (Int((cropH * scale).rounded()) / 2) * 2)
             let cleanFilter = filter.isEmpty ? "none" : filter
-            let canPassthrough = !mirror && cleanFilter == "none" && !softSkin && rawBufW > 0 && rawBufH > 0 && rawBufW % 2 == 0 && rawBufH % 2 == 0 && abs(scale - 1.0) < 0.001
+            let canPassthrough = frameSource == nil && !mirror && cleanFilter == "none" && !softSkin && rawBufW > 0 && rawBufH > 0 && rawBufW % 2 == 0 && rawBufH % 2 == 0 && abs(scale - 1.0) < 0.001
+
+            // Drawn once at the video's size, so each picture only has to be laid over.
+            var frameImage: CIImage?
+            if let fr = frameSource {
+                let target = CGRect(x: 0, y: 0, width: rw, height: rh)
+                let sized = fr
+                    .transformed(by: CGAffineTransform(translationX: -fr.extent.origin.x, y: -fr.extent.origin.y))
+                    .transformed(by: CGAffineTransform(scaleX: target.width / fr.extent.width, y: target.height / fr.extent.height))
+                frameImage = self.recCiContext.createCGImage(sized, from: target).map { CIImage(cgImage: $0) } ?? sized
+            }
 
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("pb4u-vg-\(UUID().uuidString).mp4")
             try? FileManager.default.removeItem(at: url)
@@ -2103,6 +2132,7 @@ final class NativeCameraBridge: NSObject, AVCapturePhotoCaptureDelegate, AVCaptu
                 self.recSoftSkin = softSkin
                 self.recFrameInFlight = false
                 self.recDirectPassthrough = canPassthrough
+                self.recFrameImage = frameImage
                 self.isRecordingVideo = true
                 self.recLock.unlock()
 
@@ -2136,6 +2166,7 @@ final class NativeCameraBridge: NSObject, AVCapturePhotoCaptureDelegate, AVCaptu
             let started = self.recSessionStarted
             self.recFrameInFlight = false
             self.recDirectPassthrough = false
+            self.recFrameImage = nil
             self.assetWriter = nil
             self.writerVideoInput = nil
             self.writerAdaptor = nil
@@ -2207,6 +2238,7 @@ final class NativeCameraBridge: NSObject, AVCapturePhotoCaptureDelegate, AVCaptu
         recLock.lock()
         recFrameInFlight = false
         recDirectPassthrough = false
+        recFrameImage = nil
         assetWriter = nil
         writerVideoInput = nil
         writerAdaptor = nil

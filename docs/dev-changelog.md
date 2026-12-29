@@ -35,6 +35,28 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-29 - Video guestbook: voice prompts and frames (not released yet)
+
+- **Ask (owner, for a client):** pick up the phone, tap start, hear a welcome, record, tap save, hear a thank-you. Plus frames like dslrBooth.
+- **Voice (`protected/src/sound/guestbook-prompts.js`, `gbPrefs.voice`):** per prompt off / ready / text / own. `vgCountIn()` plays the welcome, then 3-2-1, and waits for the voice to end before recording. Any failure plays nothing and the guestbook goes on. Not repeated for a retake within a minute.
+- **ElevenLabs (owner's decision):** only for lines we record. Admin, Phoebe AI Support settings, Guestbook voice lines: "Record missing lines" calls `gbvoicerecord` once per line, language and voice (9 lines, 36 recordings, about 2,300 credits). Stored in the Blobs store `guestbookvoice`; the key has a hash of the words and voice, so changed words need a new recording and the same words are never paid twice. `GET /api/guestbook-voice` is read-only. Typed words use the device's own voice.
+- **The chosen MP3 is copied into the setup** as an asset, so it plays offline and syncs. `MAX_SOUND` in `setup.mjs` went from 600,000 to 960,000 for a 15 s WAV upload.
+- **Frames (`protected/src/camera/guestbook-frame.js`, `gbPrefs.frame`):** six drawn designs or up to 8 own PNGs, which rotate per guest. The video is cropped to an uploaded frame's shape, never stretched. Browser, webcam and Android: drawn on the recorded canvas. Laptop DSLR movie: FFmpeg overlay (`framePng` in `finalizeGuestbookVideo`). iPad: `recFrameImage` in `NativeCameraBridge.swift`; `__PBCam.videoFrame` tells the page the app can do it, older apps record without a frame.
+- **Tests:** `scripts/test-guestbook-voice-frame.mjs`. Not tried on real devices: iPad (sound while the microphone is held, 1080p with a frame), Android tablets, a real DSLR.
+
+---
+
+## 2026-12-29 - Roving: photos that stayed on the SD card (unreleased; target Roving Android, Roving iOS, Laptop; `UsbCameraHelper.kt` / `IccCameraHelper.swift` are shared, so also main Android and iPad)
+
+- **Report (client, Messenger):** some roving photos never reach roving's saved photos; they printed them from the camera's SD card or took the picture again. The client used an iPad. Camera model and cable / Wi-Fi not known.
+- **Cause (read from the code, reproduced with a simulated camera, not on hardware):** the camera announces a photo once and the app forgot it when (1) its download failed, which also dropped the rest of the burst; (2) the camera dropped off and came back (cable, Wi-Fi, sleep): what was shot meanwhile was treated as old; (3) after sleep the USB session was dead (`0x2003`) while the app still showed the camera as connected; (4) the app's shutter was used right after the camera's own button; (5) live view was on. Over Wi-Fi a dropped camera was also never reconnected.
+- **Android:** new `RovePhotoQueue.kt`: announced photos stay listed until saved (12 tries). On reconnect within 3 h the card is compared with before, checked by date and size so old photos and duplicates stay out. One photo at a time. Dead USB session and dropped Wi-Fi camera reconnect by themselves. FTP answers `426` for a cut-off file. On-screen notice for RAW-only, given-up and caught-up photos. Studio copy is also kept while the laptop is out of reach.
+- **iPad / iPhone:** the same list, `RovePhotoQueue.swift` (in both targets): retries by cable and Wi-Fi, catch-up after a reconnect, a dead USB session and a dropped Wi-Fi camera reconnect by themselves, photos fetched during live view, one at a time, own shots kept when the app's shutter is used, FTP `426`, notices, studio copy while the laptop is out of reach. Photos only iPadOS reports (`didAdd`; Fujifilm, Olympus and as a fallback Nikon / Canon) are asked for again when their download fails, also in the first 3 seconds. A photo reported both ways is handed over once (`RoveJpeg.mark`). Sony over the old Wi-Fi API now also sends the photos of the camera's own button (`getEvent`).
+- **Laptop (`booth.src.html`):** `deskPoll` (watched folder) and `rovePollLaptop` marked a photo as seen before it was read, so a file still locked by another program was lost. Now it counts as seen once it is here, and one bad file does not hold up the rest.
+- **Checks:** simulated Nikon and Canon over USB and PTP/IP. Android 29 cases (old code lost photos in 15, new in 0) and 36 random runs. iPad: the real Swift files built on Linux with a stand-in for ImageCaptureCore, 40 cases (old lost photos in 24, new in 0) and 16 random runs. `scripts/test-roving-no-lost-photos.mjs` also runs the two laptop functions. **Not tried with a real camera.** Sony, CCAPI, GoPro and FTP were not simulated.
+
+---
+
 ## Unreleased (2026-12-29) - DNP: tiny strips, 2x6 reprints, and reprints cut by the wrong template (simulated only, NOT tried on a real DNP)
 
 - **Report:** client photo of a DNP print: a two-strip 4x6 design came out 2x3 in, in the middle of the 4x6 sheet, cut through. Which setting they used is not known.

@@ -1946,6 +1946,11 @@ class MainActivity : AppCompatActivity() {
                 intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
             }
             Log.i("PBMainActivity", "USB device attached: ${dev?.productName ?: dev?.deviceName}")
+            // Android opens this screen for a plugged-in printer or camera, and that closes the roving screen above it
+            // (singleTask). The photographer was in roving, so go back there: it finds the printer or camera by itself.
+            if (RovingBridgeActivity.openScreen?.get() != null) {
+                try { startActivity(Intent(this, RovingBridgeActivity::class.java)) } catch (e: Exception) { Log.w("PBMainActivity", "back to roving", e) }
+            }
             if (::webView.isInitialized && !webViewDestroyed) {
                 try {
                     webView.evaluateJavascript(

@@ -120,6 +120,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     private val lpdJobSeq = AtomicInteger(0)
     @Volatile private var probeTotal = 0
     private var usbReceiver: BroadcastReceiver? = null
+    /** Called when the "allow this app to use the USB device?" prompt was answered (roving screen: read the printer again). */
+    @Volatile var onUsbPermission: (() -> Unit)? = null
 
     @JavascriptInterface
     fun isAvailable(): Boolean = true
@@ -1451,6 +1453,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
 
     private val usb: UsbManager? = activity.getSystemService(Context.USB_SERVICE) as? UsbManager
     private val usbAsked = HashSet<String>()
+    private val usbPending = ConcurrentHashMap<String, Long>()   // prompts on screen now: a new search must not stack a second one
     private val usbWaiters = ConcurrentHashMap<String, CountDownLatch>()
     private val usbEntries = ConcurrentHashMap<String, Entry>()
     private val usbDeviceLocks = ConcurrentHashMap<String, Any>()
@@ -1577,6 +1580,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             override fun onReceive(c: Context?, i: Intent?) {
                 val d = i?.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE) ?: return
                 usbWaiters.remove(d.deviceName)?.countDown()
+                usbPending.remove(d.deviceName)
+                try { onUsbPermission?.invoke() } catch (_: Exception) {}
             }
         }
         usbReceiver = rx
@@ -2589,7 +2594,10 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
 
     private fun usbAsk(d: UsbDevice) {
         val m = usb ?: return
+        val open = usbPending[d.deviceName]
+        if (open != null && android.os.SystemClock.elapsedRealtime() - open < 60_000L) return
         if (!synchronized(usbAsked) { usbAsked.add(d.deviceName) }) return
+        usbPending[d.deviceName] = android.os.SystemClock.elapsedRealtime()
         activity.runOnUiThread { try { m.requestPermission(d, usbPermIntent()) } catch (e: Exception) { Log.w(TAG, "usb permission", e) } }
     }
 
@@ -2667,6 +2675,21 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         if (m.hasPermission(d)) return "granted"
         activity.runOnUiThread { try { m.requestPermission(d, usbPermIntent()) } catch (e: Exception) { Log.w(TAG, "usb permission", e) } }
         return "asked"
+    }
+
+    fun isUsbPrinter(d: UsbDevice): Boolean = try { usbIsPrinter(d) } catch (_: Exception) { false }
+
+    /** True when a printer is on the USB port right now. */
+    fun hasUsbPrinter(): Boolean = try { usb?.deviceList?.values?.any { usbIsPrinter(it) } == true } catch (_: Exception) { false }
+
+    /** Drops what was remembered about an unplugged device: Android can give its address to a different printer next. */
+    fun forgetUsbDevice(deviceName: String) {
+        synchronized(usbAsked) { usbAsked.remove(deviceName) }
+        usbPending.remove(deviceName)
+        usbIds.remove(deviceName)
+        escprCache.remove(deviceName)
+        usbIdProbed.remove(deviceName)
+        usbEntries.remove("usb:$deviceName")
     }
 
     private fun usbFind(id: String): UsbDevice =

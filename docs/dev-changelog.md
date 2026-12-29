@@ -4,6 +4,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-29 - Android roving: a USB printer connects by itself (goes out with the next Android and Roving DSLR Bridge version)
+
+- **Report (client):** in roving, the USB printer had to be removed and added again before the app saw it.
+- **Cause:** the roving screen only searched for printers when it opened, when the Wi-Fi changed, or in the Printers tab. Nothing watched the USB port. A replugged or restarted printer gets a new `/dev/bus/usb/...` address, but the old one was never taken off the list, so the app stayed on it. A laptop desk or old Wi-Fi printer the app had chosen itself also blocked the USB printer.
+- **Fix:** `RovingPrinterManager` listens for USB attached / detached and for the Allow answer, and reads only the USB port (`refreshUsb`). Unplugged printers leave the list. The rules for which printer is used are in `RovingPrinterChoice.kt`: a printer the person tapped stays while it is there; otherwise the cable wins.
+- **Back to roving:** plugging USB in can open `MainActivity` (its USB filter), which closes the roving screen above it. `MainActivity.onNewIntent` now opens roving again.
+- **Test:** `android/tests/roving-printer/run.sh`. Not tried with a real printer yet. iPhone / iPad have no USB printing, so nothing changed there.
+
+---
+
 ## 2026-12-28 - Video guestbook only: the choice is only in Extras now (goes out with laptop 1.1.208, Android 1.2.129, iPad 1.1.133)
 
 - **Ask (owner):** the two tabs at the top of Setup ("Use this device as") look weird; keep the choice in 5 Extras only.

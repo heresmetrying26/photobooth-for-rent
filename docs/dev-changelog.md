@@ -4,6 +4,20 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-29 - 360: devices come back by themselves after a lost connection (NOT released, NOT tested on real devices)
+
+- **Report (client):** in 360 mode the devices disconnect, then the screen sharing is lost. Devices and network not known. "Screen sharing" was read as the Sharing Station or the TV wall. Faults found by reading the code, not from a log of that event.
+- **360 Arm Cam on iPhone / iPad (`SpinArmSceneDelegate.swift`):** the share server was never opened again after the app was in the background (lock, call, other app). iOS can take the listening socket then, with no error on it. The booth app's `SceneDelegate` already did this; the standalone 360 app did not.
+- **Android (`LanRoute.kt`, `SpinArmActivity.kt`):** calls to the Laptop 360 Desk used Android's default network, which is mobile data when the booth Wi-Fi has no internet: "Reconnecting" for ever. They now use the Wi-Fi / Ethernet network whose range holds the laptop's address. Roving had this since long. Also a Wi-Fi lock while the 360 screen is open, and the server is started again when Android closed the booth page behind the 360 screen (`MainActivity.onDestroy` stops it).
+- **Clips to the laptop, iPhone / iPad:** a clip that failed 4 times waited for "Retry pending". It now goes again when the laptop answers (10 s later at the earliest). A clip the laptop refused (4xx) still needs the button.
+- **Sharing Station page (3 copies: `desktop/lib/photos.mjs`, Android and iOS `station.html`):** said "Live" while nothing answered. After 3 missed polls it shows a red "Connection lost. Reconnecting" bar, asks at once when it wakes up, and draws the previews again. The laptop copy also gets the 6 s limit per request that the other two had.
+- **TV wall:** a clip that failed to load never fired `ended`, so the wall stayed dark until the next guest's video. The next clip now starts when the booth answers. Laptop wall: 6 s limit too.
+- **Not solved:** a station tablet that goes to sleep (a plain http page may not keep the screen on; the guide now says how to set it), and a phone that gets another address (scan the Station QR again).
+- **Checked:** `scripts/test-station-reconnect.mjs` runs the station pages and the laptop wall in a browser with the server closed and opened again.
+- **Needs new versions of:** 360 Arm Cam Android and iOS, Android, iPad, Desktop. No version numbers changed here, no client notes yet.
+
+---
+
 ## 2026-12-28 - Video guestbook only: the choice is only in Extras now (goes out with laptop 1.1.208, Android 1.2.129, iPad 1.1.133)
 
 - **Ask (owner):** the two tabs at the top of Setup ("Use this device as") look weird; keep the choice in 5 Extras only.

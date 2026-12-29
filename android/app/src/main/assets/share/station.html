@@ -778,6 +778,9 @@
         height: 170px
       }
     }
+    .lost-bar{display:none;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;max-width:92vw;padding:12px 20px;border-radius:16px;background:#B3261E;color:#fff;font-size:15px;font-weight:700;line-height:1.35;text-align:center;z-index:1000;box-shadow:0 8px 30px rgba(0,0,0,.5);pointer-events:none}
+    .link-lost .pulse{background:#B3261E;box-shadow:0 0 8px #B3261E}
+    .link-lost .standby-status{visibility:hidden}
   </style>
   <script src="/qr.js"></script>
 </head>
@@ -795,6 +798,7 @@
   </header>
 
   <div class="pending-bar" id="stPending" role="status"></div>
+  <div class="lost-bar" id="stLost" role="status"></div>
 
   <div class="controls" id="stControls">
     <div class="tabs">
@@ -1439,22 +1443,44 @@
       });
     }
 
+    var missedPolls = 0, lostAt = 0;
+    // The booth stopped answering (asleep, another app open, or one of the two devices left the Wi-Fi). The page used to stay
+    // on "Live" with old content, so nobody could tell. It keeps asking by itself; this only says so and clears when it answers.
+    function setLink(ok) {
+      var bar = document.getElementById('stLost');
+      var wasLost = missedPolls >= 3;
+      missedPolls = ok ? 0 : missedPolls + 1;
+      var lost = missedPolls >= 3;
+      if (lost && !wasLost) lostAt = Date.now();
+      document.body.classList.toggle('link-lost', lost);
+      if (bar) {
+        bar.style.display = lost ? 'block' : 'none';
+        if (lost) bar.textContent = Date.now() - lostAt < 20000
+          ? 'Connection to the booth lost. Reconnecting…'
+          : 'Still reconnecting. Check that both devices are on the same Wi-Fi and the booth app is open. If it stays like this, scan the Station QR again.';
+      }
+      if (lost) document.getElementById('stCount').textContent = 'Reconnecting…';
+      // Previews that failed to load while it was away stay broken until the grid is drawn again.
+      if (wasLost && !lost && isGalleryMode && !activeItem) render();
+    }
+
     async function poll() {
       if (pollBusy) return;
       pollBusy = true;
+      var j = null;
       try {
         var listUrl = (PINNED && SLUG) ? ('/station/' + encodeURIComponent(SLUG) + '/list') : '/station/list';
         // A request lost to a Wi-Fi hiccup could hang for a minute or more, and pollBusy held back every poll after it,
         // so the iPad showed new videos late. Give up after 6 s; the next poll runs 1.6 s later.
         var ctl = (typeof AbortController === 'function') ? new AbortController() : null;
         var killer = ctl ? setTimeout(function () { ctl.abort(); }, 6000) : null;
-        var j;
         try {
           var r = await fetch(listUrl, ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' });
           j = await r.json();
         } finally {
           if (killer) clearTimeout(killer);
         }
+        setLink(true);
         if (j && j.ok && Array.isArray(j.files)) {
           renderPending(j.pending);
           var nextWifi = (j.wifi && j.wifi.ssid) ? { ssid: String(j.wifi.ssid), pass: String(j.wifi.pass || '') } : null;
@@ -1538,12 +1564,17 @@
             }
           }
         }
-      } catch (e) { }
+      } catch (e) {
+        if (!j) setLink(false);   // no answer; an error further down is not a lost connection
+      }
       finally { pollBusy = false; }
     }
 
     poll();
     setInterval(poll, 1600);
+    // The station was asleep or in another app: ask at once, not at the next tick.
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+    window.addEventListener('online', poll);
   </script>
 </body>
 

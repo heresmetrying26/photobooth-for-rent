@@ -2775,6 +2775,9 @@ h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em;white-space:now
   .modal-media video,.modal-media img{max-width:100%;max-height:100%;width:auto;height:auto}
   .qr-frame img{width:170px;height:170px}
 }
+.lost-bar{display:none;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;max-width:92vw;padding:12px 20px;border-radius:16px;background:#B3261E;color:#fff;font-size:15px;font-weight:700;line-height:1.35;text-align:center;z-index:1000;box-shadow:0 8px 30px rgba(0,0,0,.5);pointer-events:none}
+.link-lost .pulse{background:#B3261E;box-shadow:0 0 8px #B3261E}
+.link-lost .standby-status{visibility:hidden}
 </style>
 ${QR_JS_CODE ? `<script>${QR_JS_CODE}</script>` : `<script src="/qr.js"></script>`}
 </head>
@@ -2785,6 +2788,7 @@ ${QR_JS_CODE ? `<script>${QR_JS_CODE}</script>` : `<script src="/qr.js"></script
     <h1>${esc(evName)}</h1>
     <div class="badge">📱 Sharing Station</div>
   </div>
+  <div class="lost-bar" id="stLost" role="status"></div>
   <div class="stat"><button type="button" class="mode-btn" id="stModeBtn">Gallery</button><span class="pulse"></span><span id="stCount">Live</span></div>
 </header>
 
@@ -3211,13 +3215,43 @@ document.querySelectorAll('.tab').forEach(function(t){
 });
 
 var pollBusy = false;
+var missedPolls = 0, lostAt = 0;
+// The booth stopped answering (asleep, another app open, or one of the two devices left the Wi-Fi). The page used to stay
+// on "Live" with old content, so nobody could tell. It keeps asking by itself; this only says so and clears when it answers.
+function setLink(ok) {
+  var bar = document.getElementById('stLost');
+  var wasLost = missedPolls >= 3;
+  missedPolls = ok ? 0 : missedPolls + 1;
+  var lost = missedPolls >= 3;
+  if (lost && !wasLost) lostAt = Date.now();
+  document.body.classList.toggle('link-lost', lost);
+  if (bar) {
+    bar.style.display = lost ? 'block' : 'none';
+    if (lost) bar.textContent = Date.now() - lostAt < 20000
+      ? 'Connection to the booth laptop lost. Reconnecting…'
+      : 'Still reconnecting. Check that this device is on the booth Wi-Fi and the laptop is awake with the app open.';
+  }
+  if (lost) document.getElementById('stCount').textContent = 'Reconnecting…';
+  // Previews that failed to load while it was away stay broken until the grid is drawn again.
+  if (wasLost && !lost && isGalleryMode && !activeItem) render();
+}
+
 async function poll() {
   if (pollBusy) return;
   pollBusy = true;
+  var j = null;
   try {
     var listUrl = (PINNED && SLUG) ? ('/station/' + encodeURIComponent(SLUG) + '/list') : '/station/list';
-    var r = await fetch(listUrl, { cache: 'no-store' });
-    var j = await r.json();
+    // A request lost to a Wi-Fi hiccup can hang for a minute or more, and pollBusy holds back every poll after it.
+    var ctl = (typeof AbortController === 'function') ? new AbortController() : null;
+    var killer = ctl ? setTimeout(function () { ctl.abort(); }, 6000) : null;
+    try {
+      var r = await fetch(listUrl, ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' });
+      j = await r.json();
+    } finally {
+      if (killer) clearTimeout(killer);
+    }
+    setLink(true);
     if (j && j.ok && Array.isArray(j.files)) {
       if (!PINNED && j.slug && j.slug !== SLUG) {
         SLUG = j.slug;
@@ -3278,12 +3312,17 @@ async function poll() {
         }
       }
     }
-  } catch(e) {}
+  } catch(e) {
+    if (!j) setLink(false);   // no answer; an error further down is not a lost connection
+  }
   finally { pollBusy = false; }
 }
 
 poll();
 setInterval(poll, 1600);
+// The station was asleep or in another app: ask at once, not at the next tick.
+document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+window.addEventListener('online', poll);
 </script>
 </body>
 </html>`;
@@ -3399,6 +3438,8 @@ function playIndex(idx) {
   var item = playlist[curIdx];
   vid.classList.remove('visible');
   setTimeout(function(){
+    clipFailed = false;
+    clipMoved();
     vid.src = item.url;
     vid.play().catch(function(){});
     vid.classList.add('visible');
@@ -3410,14 +3451,37 @@ vid.addEventListener('ended', function(){
   playIndex(curIdx + 1);
 });
 
+// A TV that lost the Wi-Fi for a moment: the clip fails or stops halfway, 'ended' never comes, and the wall stayed dark until
+// the next guest's video. Now the next clip starts as soon as the laptop answers again.
+var clipFailed = false, clipMovedAt = 0;
+function clipMoved() { clipMovedAt = Date.now(); }
+vid.addEventListener('error', function () { if (vid.getAttribute('src')) clipFailed = true; });
+['loadstart', 'progress', 'timeupdate', 'playing'].forEach(function (n) { vid.addEventListener(n, clipMoved); });
+function resumeWall() {
+  if (!playlist.length || !vid.getAttribute('src')) return;
+  var stuck = !vid.paused && !vid.ended && clipMovedAt && Date.now() - clipMovedAt > 20000;
+  if (clipFailed || stuck) playIndex(curIdx + 1);
+}
+
+// One lost request must not hold the wall for minutes.
+async function getJson(url, ms) {
+  var ctl = (typeof AbortController === 'function') ? new AbortController() : null;
+  var killer = ctl ? setTimeout(function () { ctl.abort(); }, ms) : null;
+  try {
+    var r = await fetch(url, ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' });
+    return await r.json();
+  } finally {
+    if (killer) clearTimeout(killer);
+  }
+}
+
 var feedBusy = false;
 async function pollFeed() {
   if (feedBusy) return;
   feedBusy = true;
   try {
     var feedUrl = (PINNED && SLUG) ? ('/wall/' + encodeURIComponent(SLUG) + '/feed') : '/wall/feed';
-    var r = await fetch(feedUrl, { cache: 'no-store' });
-    var j = await r.json();
+    var j = await getJson(feedUrl, 6000);
     if (j && j.cue) renderCue(j.cue);
     if (!PINNED && j && j.ok && j.slug && j.slug !== SLUG) {
       SLUG = j.slug;
@@ -3455,19 +3519,24 @@ async function pollFeed() {
         }, 6000);
         curIdx = 0;
         playIndex(0);
+      } else {
+        resumeWall();
       }
     }
   } catch(e) {}
   finally { feedBusy = false; }
 }
 
+var cueBusy = false;
 async function pollCue() {
+  if (cueBusy) return;
+  cueBusy = true;
   try {
     var cueUrl = (PINNED && SLUG) ? ('/wall/' + encodeURIComponent(SLUG) + '/cue') : '/wall/cue';
-    var r = await fetch(cueUrl, { cache: 'no-store' });
-    var j = await r.json();
+    var j = await getJson(cueUrl, 3000);
     if (j && j.ok && j.cue) renderCue(j.cue);
   } catch(e) {}
+  finally { cueBusy = false; }
 }
 
 function wakeTop() {

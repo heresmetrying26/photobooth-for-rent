@@ -3,6 +3,7 @@ import UIKit
 class SpinArmSceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     var window: UIWindow?
+    private var wasBackgrounded = false
 
     func scene(
         _ scene: UIScene,
@@ -26,6 +27,7 @@ class SpinArmSceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func sceneDidBecomeActive(_ scene: UIScene) {
         UIApplication.shared.isIdleTimerDisabled = true
+        reopenShareServerIfNeeded()
         if let gate = window?.rootViewController as? SpinArmGateViewController {
             gate.performBackgroundCheckinIfNeeded()
         }
@@ -33,5 +35,19 @@ class SpinArmSceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func sceneWillEnterForeground(_ scene: UIScene) {
         UIApplication.shared.isIdleTimerDisabled = true
+        reopenShareServerIfNeeded()
+    }
+
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        wasBackgrounded = true
+    }
+
+    /// iOS can take the listening socket away while the app is in the background (phone locked, a call, another app), and the
+    /// socket shows no error afterwards. The Sharing Station then never got an answer again until this app was closed and
+    /// opened. The booth app already does the same in its SceneDelegate.
+    private func reopenShareServerIfNeeded() {
+        guard wasBackgrounded else { return }
+        wasBackgrounded = false
+        LocalShareServer.shared.ensureListening(forceRestart: true)
     }
 }

@@ -419,6 +419,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         override fun run() {
             if (isFinishing || isDestroyed) return
             refreshOnlineStatus()
+            // The booth page behind this screen was closed by Android and stopped the server with it: the Sharing Station lost us.
+            if (store.sharePort <= 0) PBLocal.ensureShareServer(applicationContext)
             if (spinVisible) mainHandler.postDelayed(this, 1000L)
         }
     }
@@ -469,6 +471,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
         store = PBLocal.ensureActive(applicationContext)
         PBLocal.ensureShareServer(applicationContext)
+        holdWifi()
         SpinDiag.init(this)
         watchGoProCable()
         SpinDiag.log("360 screen opened, v" + AppUpdater.installedVersion(this))
@@ -546,7 +549,22 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
     }
 
+    private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
+
+    /** Keeps the Wi-Fi out of power saving while the 360 screen is open: the Sharing Station and the laptop talk to this phone all evening. */
+    @Suppress("DEPRECATION")
+    private fun holdWifi() {
+        try {
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager ?: return
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                else android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            wifiLock = wm.createWifiLock(mode, "photobooth4u:Spin360").apply { setReferenceCounted(false); acquire() }
+        } catch (_: Exception) { }
+    }
+
     override fun onDestroy() {
+        try { wifiLock?.release() } catch (_: Exception) { }
+        wifiLock = null
         unregisterThermalGuard()
         stopHeartbeat()
         recClockRunnable?.let { mainHandler.removeCallbacks(it) }
@@ -2268,7 +2286,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             var obj: JSONObject? = null
             var conn: HttpURLConnection? = null
             try {
-                conn = (URL("$baseSendUrl/arm-state").openConnection() as HttpURLConnection).apply {
+                conn = LanRoute.open(applicationContext, "$baseSendUrl/arm-state").apply {
                     requestMethod = "POST"
                     connectTimeout = 4500
                     readTimeout = 4500
@@ -2286,7 +2304,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                     }
                 } else if (code == 404 || code == 405) {
                     try { conn.disconnect() } catch (_: Exception) { }
-                    conn = (URL("$baseSendUrl/hello?r=1").openConnection() as HttpURLConnection).apply {
+                    conn = LanRoute.open(applicationContext, "$baseSendUrl/hello?r=1").apply {
                         connectTimeout = 4500
                         readTimeout = 4500
                     }
@@ -2428,8 +2446,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             var ok = false
             var conn: HttpURLConnection? = null
             try {
-                val u = URL("$sendUrl/upload?name=${Uri.encode(next.name)}")
-                conn = (u.openConnection() as HttpURLConnection).apply {
+                conn = LanRoute.open(applicationContext, "$sendUrl/upload?name=${Uri.encode(next.name)}").apply {
                     requestMethod = "POST"
                     connectTimeout = 12000
                     readTimeout = 120000

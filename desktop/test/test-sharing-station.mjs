@@ -267,6 +267,7 @@ try {
         getAttribute: (k) => attrs.get(k) || null,
         removeAttribute: (k) => { attrs.delete(k); if (k === 'src') el.src = ''; },
         addEventListener: () => {},
+        body: makeEl('body'),
         querySelectorAll: () => [],
         focus: () => {},
         select: () => {},
@@ -286,7 +287,7 @@ try {
     ['stModeBtn', 'stControls', 'stGrid', 'standbyView', 'wrongEventBar', 'stCount',
      'modal', 'mMedia', 'mQr', 'mQrNote', 'mDl', 'mShareTitle', 'mShareDescription',
      'mSessionPills', 'mLinkInput', 'mLinkBox', 'mShareMsg', 'mWaInput', 'mMailInput',
-     'mCopyLink', 'mWaBtn', 'mMailBtn', 'mClose', 'mDone', 'mBar', 'mSec', 'mShareFile',
+     'mCopyLink', 'mWaBtn', 'mMailBtn', 'mClose', 'mDone', 'mBar', 'mSec', 'mShareFile', 'mReady', 'stLost',
      'wallVid', 'waitMsg', 'newBadge', 'topBar', 'muteBtn', 'fsBtn', 'cueOverlay',
      'cueText', 'cueSub', 'wallQr', 'wallEvName'].forEach(getEl);
     const h1 = makeEl('h1', initialTitle);
@@ -343,6 +344,8 @@ try {
         querySelector: (sel) => (sel === 'header h1' ? h1 : null),
         querySelectorAll: () => [],
         createElement: (tag) => makeEl(tag),
+        addEventListener: () => {},
+        body: makeEl('body'),
         execCommand: () => false
       },
       fetch: (u, opts) => {

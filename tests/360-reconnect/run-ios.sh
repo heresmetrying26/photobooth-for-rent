@@ -10,7 +10,7 @@ start() { xcrun simctl launch "$SIM" $ID; }
 clip() { stop; mkdir -p "$(D)/standalone"; cp "$O/spin.mp4" "$(D)/standalone/raw_360_$(date +%s).mp4"; }
 
 echo "##### 0. phone alone, first video on the Sharing Station"
-flow 1-activate; setup "app activated" $?
+flow 1-activate; setup "app activated" $?; [ $broken = 1 ] && finish
 clip; start; sleep 15; ctl open; wait_for 480 station "s.files===1"; setup "Sharing Station shows the video" $?
 
 echo "##### 1. the Wi-Fi drops for 25 seconds"

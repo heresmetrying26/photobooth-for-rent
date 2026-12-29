@@ -3,14 +3,16 @@
 export PHONE_PORT=9000; . tests/360-reconnect/common.sh; ID=com.photobooth4u.spinarm
 adb root; sleep 5; adb wait-for-device; adb install -r -g "$1"; adb install -r -g "$2"
 adb logcat -G 16M; (adb logcat -v time > logcat.txt) & LOG=$!
-adb shell settings put secure show_ime_with_hard_keyboard 0; adb shell settings put global hide_error_dialogs 1; sleep 40
+adb shell settings put secure show_ime_with_hard_keyboard 0; adb shell settings put global hide_error_dialogs 1; adb shell settings put secure anr_show_background 0
+# The simulated phone is slow after starting, and its home screen then "isn't responding" on top of the app
+sleep 45; adb shell am force-stop com.google.android.apps.nexuslauncher
 adb forward tcp:9000 tcp:47777
 flow() { local f=$1; if "$HOME/.maestro/bin/maestro" test "$O/android/$f.yaml" > "log-$f-$RANDOM.txt" 2>&1; then echo "flow $f ok"; else echo "flow $f FAILED"; tail -20 $(ls -t log-$f-*.txt | head -1); adb exec-out screencap -p > "fail-$f-$RANDOM.png"; return 1; fi; }
 front() { adb shell monkey -p $ID -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; }
 shot() { adb exec-out screencap -p > "$1.png"; }
 
 echo "##### 0. phone alone, first video on the Sharing Station"
-flow 1-activate && flow 3-spin; setup "app activated and a video recorded" $?
+flow 1-activate && flow 3-spin; setup "app activated and a video recorded" $?; [ $broken = 1 ] && finish
 ctl open; wait_for 20 station "s.files===1"; setup "Sharing Station shows the video" $?
 
 echo "##### 1. the Wi-Fi drops for 25 seconds"
@@ -21,7 +23,7 @@ wait_for 20 station "!s.lost&&/item/.test(s.count)"; result "Wi-Fi back: Sharing
 flow 3-spin; wait_for 30 station "s.files===2"; result "the next guest's video arrives after the Wi-Fi drop" $?
 
 echo "##### 2. another app, then the phone locked, 60 seconds"
-adb shell input keyevent HOME; sleep 3; adb shell am start -a android.settings.SETTINGS > /dev/null; sleep 5; adb shell input keyevent 223; sleep 50
+adb shell am start -a android.settings.SETTINGS > /dev/null; sleep 5; adb shell input keyevent 223; sleep 50
 adb shell input keyevent 224; adb shell wm dismiss-keyguard; sleep 2; front; sleep 6; shot a2-back
 wait_for 20 station "!s.lost&&/item/.test(s.count)"; result "back from the lock screen: Sharing Station works" $?
 flow 3-spin; wait_for 30 station "s.files===3"; result "the next guest's video arrives after the lock" $?

@@ -67,7 +67,7 @@ jobs:
   iphone:
     strategy: { fail-fast: false, matrix: { app: [old, new] } }
     name: iPhone ${{ matrix.app }}
-    runs-on: macos-15-intel
+    runs-on: ${{ matrix.app == 'new' && 'macos-15-intel' || 'macos-15' }}      # two kinds of Mac: often only one has free machines
     timeout-minutes: 120
     env: { APP: '${{ matrix.app }}' }
     steps:
@@ -81,7 +81,7 @@ jobs:
           node tests/360-online-phone/patch.mjs ios http://127.0.0.1:8131 "$(node tests/360-online-phone/server.mjs pubkey)"
           node tests/360-reconnect/patch-ios.mjs
           xcodebuild -project ios/photobooth4u.xcodeproj -scheme SpinArm360 -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
             MARKETING_VERSION=9.9.9 build > xcodebuild.log 2>&1 || { grep -E "error:|BUILD FAILED" xcodebuild.log | sort -u | head -30; exit 1; }
       - name: Tools
         run: |
@@ -89,7 +89,7 @@ jobs:
           curl -fsSL https://get.maestro.mobile.dev | bash
       - name: On a simulated iPhone
         run: |
-          export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+          export JAVA_HOME="${JAVA_HOME_17_X64:-${JAVA_HOME_17_arm64:-$JAVA_HOME}}"
           SIM=$(xcrun simctl list devices available -j | node -pe 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const a=Object.entries(d).filter(([k])=>/iOS/.test(k)).flatMap(([k,v])=>v.map(x=>({k,...x})));(a.find(x=>/^iPhone 16$/.test(x.name))||a.find(x=>/^iPhone 1[5-7]/.test(x.name))||a.find(x=>/iPhone/.test(x.name))).udid')
           xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" -b | tail -1
           export SIM; bash tests/360-reconnect/run-ios.sh "$(find build -name SpinArm360.app -type d | head -1)"

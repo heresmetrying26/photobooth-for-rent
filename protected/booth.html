@@ -80369,7 +80369,18 @@ function setShotTrigger(v) {
       }
       // A real photo size is chosen and it fits on this paper: the photo prints at that size, in the middle of the sheet.
       function sizedPhoto() {
-        return printPrefs.fit === 'size' && !!printPrefs.photoSize && photoSizeChoices().includes(printPrefs.photoSize);
+        return printPrefs.fit === 'size' && !!printPrefs.photoSize && photoSizeChoices().includes(printPrefs.photoSize) && !sizeIsCutStrips();
+      }
+      // Photo size 2x6 with a 4x6 design that already holds two strips, on a printer that cuts: each strip IS 2x6 once the sheet is cut, so
+      // the design fills the sheet. It used to be squeezed whole into 2x6 (2x3 in, in the middle, then cut through; DNP client, 2026-12-29).
+      function sizeIsCutStrips() {
+        try {
+          if (printPrefs.photoSize !== '2x6' || !printSize || !isDoubleStripDesign()) return false;
+          const p = paperFor(printSize);
+          if (!p || Math.abs(p.w - 101.6) > 3 || Math.abs(p.h - 152.4) > 3) return false;
+          const wp = (typeof wifiForSize === 'function' ? wifiForSize(printSize) : null) || (typeof wifiPrinter !== 'undefined' ? wifiPrinter : null);
+          return printerCutsStripSheet(scopedPrinterName || printerFor(printSize), wp && !wp.dialog ? wp : null);
+        } catch (e) { return false; }
       }
       function printSharpHint(v) { return {
         soft: 'Smoothest. For grainy photos from a dark room, or a softer look on skin.',
@@ -82173,11 +82184,12 @@ function gbPicCss(p) {
         if (b) b.innerHTML = html;
         refreshOnlineStationModeUI();
       }
-      async function sendToStation(pages, paper, copies) {
+      // twoUp: a reprint says itself if its page is two strips to cut; left out, the template on the screen decides.
+      async function sendToStation(pages, paper, copies, twoUp) {
         const group = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         const autoTwoUp4x6 = Array.isArray(pages) && pages.some(c => c && c._pbAutoTwoUp4x6);
-        const isTwoUp = !!(autoTwoUp4x6 || (typeof stripTwoUp === 'function' && stripTwoUp(printSize) && (typeof sizedPhoto !== 'function' || !sizedPhoto())));
-        const routeKey = autoTwoUp4x6 ? 'strip:4x6' : (printSize ? printerKey(printSize) : '');
+        const isTwoUp = !!(autoTwoUp4x6 || (typeof twoUp === 'boolean' ? twoUp : (typeof stripTwoUp === 'function' && stripTwoUp(printSize) && (typeof sizedPhoto !== 'function' || !sizedPhoto()))));
+        const routeKey = autoTwoUp4x6 ? 'strip:4x6' : !printSize ? '' : typeof twoUp === 'boolean' ? (twoUp ? 'strip:' : '') + printSize : printerKey(printSize);
         const sendW = autoTwoUp4x6 ? 101.6 : paper.w;
         const sendH = autoTwoUp4x6 ? 152.4 : paper.h;
         const sendName = paper.name + (isTwoUp && !/strip/i.test(paper.name || '') ? ' \u00b7 2\u00d76 strips' : '');
@@ -109810,6 +109822,16 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         pnSheetsOut = 0;
         return r;
       }
+      function reprintOnCutSheet(paper, route) {
+        if (!paper || paper.receipt || paper.w > 60 || Math.abs(paper.h - 152.4) > 6) return false;
+        if (route.indexOf('helper:') === 0) return printerCutsStripSheet(route.slice(7), null);
+        if (route.indexOf('wifi:') === 0) return printerCutsStripSheet('', reprintFindWifiPrinter(route));
+        return false;
+      }
+      // A reprint's page is two strips to be cut in two. Judged by the photo being printed, never by the template open on the booth.
+      function reprintIsTwoUp(cv, paper, single) {
+        return !!(cv && cv.width && cv.height && cv.width / cv.height < 0.45 && !single && !paper.receipt && paper.w / paper.h >= 0.5);
+      }
       async function pnRunSend(cv, opts) {
         opts = opts || {};
         var hasBoothPrint = !!printSettings();
@@ -109829,6 +109851,10 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         if (route === 'dialog' && opts.fromExternalTab && !(window.__PBPrint && typeof window.__PBPrint.print === 'function')) {
           return { ok: true, useBrowserPrint: true, paper: { w: paper.w, h: paper.h, name: paper.name }, msg: 'Opening print dialog…' };
         }
+        // 2x6 strips are cut from a 4x6 sheet on a printer that cuts (DNP, HiTi...): a reprint is made on that sheet, as the session's print was.
+        // On a 2x6 page it came out as one strip in the middle of the sheet, or a two-strip sheet shrunk to 2x3 in (2026-12-29).
+        var askedSize = sizeKey, stripSheet = reprintOnCutSheet(paper, route);
+        if (stripSheet) { sizeKey = '4x6'; paper = paperFor('4x6'); }
         for (var w = 0; (printing || pbGuestPrintNext()) && w < 100; w++) await new Promise(function (r) { setTimeout(r, 300); });      // a guest's own print goes first
         if (printing) return { ok: false, error: 'The booth is busy printing. Try again.' };
         var wantCopies = opts.copies != null ? opts.copies : (printPrefs && printPrefs.copies) || 1;
@@ -109885,7 +109911,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
 
           // 1. Print Station
           if (route === 'station') {
-            await sendToStation(pages, paper, n);
+            await sendToStation(pages, paper, n, !asKeys && reprintIsTwoUp(cv, paper, singleOpt));
             var stMsg = 'Sent to the print station (' + label + ').';
             showToast(stMsg, 4000);
             return { ok: true, msg: stMsg };
@@ -109950,10 +109976,10 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
             var targetHelperName = isLanQueueRoute ? '' : helperName;
             var isStripImg = cv && cv.width && cv.height && (cv.width / cv.height < 0.45);
             var cutSheet = opts.cut === true && !isStripImg && sizeKey === '4x6' && printerCutsStripSheet(targetHelperName, null);      // two strips saved as one sheet
-            var twoUpFlag = cutSheet || (!asKeys && !singleOpt && isStripImg && !paper.receipt && paper.w / paper.h >= 0.5);
+            var twoUpFlag = cutSheet || (!asKeys && reprintIsTwoUp(cv, paper, singleOpt));
             var hOpt = { sizeKey: sizeKey, twoUp: twoUpFlag, reprint: true };
             // The same mark as on the session's page, so the driver gets the same cut paper.
-            if (cutSheet) all.forEach(function (c) { if (c) c._pbAutoTwoUp4x6 = true; });
+            if (cutSheet || (stripSheet && twoUpFlag)) { all.forEach(function (c) { if (c) c._pbAutoTwoUp4x6 = true; }); hOpt.sizeKey = askedSize; }
             if (paper.receipt && opts.thermalQuality) hOpt.quality = opts.thermalQuality;
             if (lanStationActive()) hOpt.copies = n;
             var sent = await printChunks(lanStationActive() ? pages : all, paper, targetHelperName, hOpt);
@@ -109974,6 +110000,10 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
             var wp = reprintFindWifiPrinter(route);
             if (!wp) return { ok: false, error: 'That Wi-Fi / USB printer is not connected right now. Tap Refresh or choose another printer.' };
             var wo = wifiOpts(wp);
+            // A DNP on USB cuts the sheet when stripCut is set. wifiOpts reads it from the template open on the booth, so a strip reprint could
+            // come out uncut and a 4R photo cut in half. A two-strip 4x6 sheet looks like a 4R: still cut when such a template is open.
+            var wStrip = cv && cv.width / cv.height < 0.45;
+            wo.stripCut = asKeys ? false : wStrip ? reprintIsTwoUp(cv, paper, singleOpt) : !!(opts.cut === true || (sizeKey === '4x6' && isDoubleStripDesign()));
             var wRun = function () { return printViaWifi(all, paper, wp, wo); };
             var wFail = function (wErr) { showToast((wp.usb ? 'USB' : 'Wi-Fi') + ' print failed: ' + ((wErr && wErr.message) || wErr) + '.', 6000); };
             if (wp.usb && pwAuto && !pwUsbHere(wp) && pwHoldUsb(wp, label, wRun, wFail)) {

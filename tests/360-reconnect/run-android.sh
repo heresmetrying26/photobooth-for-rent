@@ -8,7 +8,8 @@ adb shell settings put secure show_ime_with_hard_keyboard 0; adb shell settings 
 sleep 45; adb shell am force-stop com.google.android.apps.nexuslauncher
 adb forward tcp:9000 tcp:47777
 flow() { local f=$1; if "$HOME/.maestro/bin/maestro" test "$O/android/$f.yaml" > "log-$f-$RANDOM.txt" 2>&1; then echo "flow $f ok"; else echo "flow $f FAILED"; tail -20 $(ls -t log-$f-*.txt | head -1); adb exec-out screencap -p > "fail-$f-$RANDOM.png"; return 1; fi; }
-front() { adb shell monkey -p $ID -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; }
+front() { adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $ID/com.photobooth4u.booth.SpinArmGateActivity > /dev/null; }      # what a tap on the app icon sends
+top() { adb shell dumpsys activity activities | grep -m1 -oE "ResumedActivity.*" | grep -oE "[A-Za-z0-9_.]+/[A-Za-z0-9_.]+" | head -1; }
 shot() { adb exec-out screencap -p > "$1.png"; }
 
 echo "##### 0. phone alone, first video on the Sharing Station"
@@ -25,7 +26,10 @@ flow 3-spin; wait_for 30 station "s.files===2"; result "the next guest's video a
 echo "##### 2. another app, then the phone locked, 60 seconds"
 adb shell am start -a android.settings.SETTINGS > /dev/null; sleep 5; adb shell input keyevent 223; sleep 50
 adb shell input keyevent 224; adb shell wm dismiss-keyguard; sleep 2; front; sleep 6; shot a2-back
-adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity:" | grep -q SpinArmActivity; result "app opened again with its icon: the 360 camera is still there" $?
+echo "on top: $(top)"; top | grep -qE "SpinArmActivity|SpinQuickShareActivity"; result "phone unlocked and the app icon tapped: the 360 screen is still there" $?
+n=0; for i in 1 2 3; do adb shell am start -a android.settings.SETTINGS > /dev/null; sleep 4; b=$(top); front; sleep 4; a=$(top); echo "  $b -> icon -> $a"; echo "$a" | grep -qE "SpinArmActivity|SpinQuickShareActivity" && n=$((n+1)); done
+[ $n = 3 ]; result "another app, then the app icon, three times: the 360 screen is still there ($n of 3)" $?
+top | grep -q Gate && { "$HOME/.maestro/bin/maestro" test "$T/open-again.yaml" > log-open.txt 2>&1 || tail -8 log-open.txt; }      # go on with the story
 wait_for 20 station "!s.lost&&/item/.test(s.count)"; result "back from the lock screen: Sharing Station works" $?
 flow 3-spin; wait_for 30 station "s.files>=3"; result "the next guest's video arrives after the lock" $?
 ctl 'shot?name=a2-station' > /dev/null
@@ -61,14 +65,14 @@ wait_for 60 desk "s.clips.length>$B"; result "and the clip arrives by itself" $?
 echo "##### 6. booth app: Android closes the booth page behind the 360 screen"
 BID=com.photobooth4u.booth
 # "Don't keep activities": Android closes every screen that is covered, as it does when it is short of memory. Read only at start-up.
-adb shell settings put global always_finish_activities 1; adb shell setprop sys.boot_completed 0; adb shell stop; sleep 3; adb shell start
+adb shell settings put global always_finish_activities 1; sleep 10; adb shell sync; adb shell setprop sys.boot_completed 0; adb shell stop; sleep 3; adb shell start
 for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
 sleep 40; adb shell am force-stop com.google.android.apps.nexuslauncher; adb shell wm dismiss-keyguard
 adb shell am start -n $BID/.MainActivity > /dev/null; sleep 25
 curl -s -m 5 http://127.0.0.1:9000/station/list | grep -q '"ok"'; setup "booth app shares on the Wi-Fi" $?
 adb shell am start -n $BID/.SpinArmActivity; sleep 15; shot a6-booth-360
 adb shell dumpsys activity activities > act.txt; grep -E "Hist .*photobooth4u" act.txt | sort -u | head -4
-grep -A60 "Hist .*booth/.MainActivity" act.txt | grep -m1 -E "state=|mState=" ; grep -A60 "Hist .*booth/.MainActivity" act.txt | grep -m1 "state=" | grep -q DESTROY; setup "the booth page behind it is closed" $?
+grep -A60 "Hist .*booth/.MainActivity" act.txt | grep -m1 -E "state=|mState=" ; grep -A60 "Hist .*booth/.MainActivity" act.txt | grep -m1 "state=" | grep -q DESTROY; closed=$?
 ok=1; for i in 1 2 3 4 5 6 7 8; do curl -s -m 5 http://127.0.0.1:9000/station/list | grep -q '"ok"' && ok=0 && break; sleep 2; done
-result "Sharing Station still gets answers with the booth page closed" $ok
+if [ $closed = 0 ]; then result "Sharing Station still gets answers with the booth page closed" $ok; else echo "NOT SIMULATED: this Android kept the booth page open, so the restart of its server was not tried"; fi
 finish

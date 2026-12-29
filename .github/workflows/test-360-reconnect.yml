@@ -67,7 +67,7 @@ jobs:
   iphone:
     strategy: { fail-fast: false, matrix: { app: [old, new] } }
     name: iPhone ${{ matrix.app }}
-    runs-on: ${{ matrix.app == 'new' && 'macos-15-intel' || 'macos-15' }}      # two kinds of Mac: often only one has free machines
+    runs-on: macos-15-intel      # macos-15 often has no free machines
     timeout-minutes: 120
     env: { APP: '${{ matrix.app }}' }
     steps:

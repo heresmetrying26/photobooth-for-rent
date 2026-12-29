@@ -22,7 +22,7 @@ jobs:
           - os: windows-latest
             target: --win
             files: desktop/dist/*.exe
-          - os: macos-latest
+          - os: macos-15       # macos-latest had no free machine for 1.1.207 and 1.1.208 (same as ios.yml)
             target: --mac
             files: desktop/dist/*.dmg
     runs-on: ${{ matrix.os }}
@@ -59,6 +59,15 @@ jobs:
           node scripts/prepare.mjs
           ./build/ffmpeg/ffmpeg.exe -version | awk 'NR==1{print}'
           npx electron-builder --win --publish never
+      # The release SOP in CLAUDE.md, on this Windows computer (as in desktop-windows.yml): the installer is not attached unless these pass.
+      - name: Camera worker check
+        if: matrix.os == 'windows-latest'
+        working-directory: .
+        run: node scripts/test-camera-worker-start.mjs
+      - name: Start-up check
+        if: matrix.os == 'windows-latest'
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts\smoke-test.ps1
       # Microsoft Store package: its own step, so a Store packaging problem never stops the normal installer or the release.
       - name: Build Microsoft Store package (appx)
         if: matrix.os == 'windows-latest'
@@ -69,7 +78,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npx electron-builder --win appx --x64 --publish never
       - name: Build Mac installers (Apple Silicon + Intel, each with native ffmpeg)
-        if: matrix.os == 'macos-latest'
+        if: matrix.os == 'macos-15'
         env:
           PB4U_LICENSE_PUB: ${{ secrets.PB4U_LICENSE_PUB }}
           PB4U_REQUIRE_FFMPEG: '1'
@@ -102,7 +111,7 @@ jobs:
           ls -lh dist/*.dmg
           ls dist/*-mac-arm64.dmg dist/*-mac-x64.dmg
       # The Mac app drives Canon cameras itself through the "usb" package: make sure it loads here and shipped inside the app.
-      - if: matrix.os == 'macos-latest'
+      - if: matrix.os == 'macos-15'
         run: |
           node -e "const u=require('usb'); console.log('usb loads on', process.platform, process.arch, '- devices seen:', u.getDeviceList().length)"
           find dist -path '*usb/prebuilds*' -name '*.node' | head -5 || true

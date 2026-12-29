@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.209', date: '2026-12-29' },
   { version: '1.1.208', date: '2026-12-28' },
   { version: '1.1.207', date: '2026-12-28' },
   { version: '1.1.206', date: '2026-12-26' },
@@ -316,6 +317,7 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
+  { version: '1.1.209', date: '2026-12-29', tag: 'desktop-v1.1.209' },
   { version: '1.1.208', date: '2026-12-28', tag: 'desktop-v1.1.208' },
   { version: '1.1.207', date: '2026-12-28', tag: 'desktop-v1.1.207' },
   { version: '1.1.206', date: '2026-12-26', tag: 'desktop-v1.1.206' },
@@ -534,18 +536,66 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-29', title: 'iPad & iPhone 1.1.134: AirDrop button for guests', for: ['ipad'], ipad: '1.1.134',
+    date: '2026-12-29', title: 'Laptop app 1.1.209: voices and frames for the Video guestbook, and strip prints at the right size', for: ['app'], app: '1.1.209',
+    items: [
+      '🎙️ New for the Video guestbook: a voice can welcome guests before the countdown and thank them after they save. It is never in their video. Open Setup, 5 Extras, Video guestbook, then Voice prompts. Type your own words or upload a recording of up to 15 seconds.',
+      '⏳ Ready-made voices are in the list too. They need internet the first time you choose one. If the list is still empty, please check again later or use your own words or recording.',
+      '🖼️ New for the Video guestbook: put a frame on every video. Choose one of six designs, or upload your own (up to 8). With several of your own, each guest gets the next one. Voices and frames are off until you turn them on.',
+      '✂️ Fixed: on a printer that cuts the sheet, such as DNP, two-strip prints no longer come out tiny in the middle of the paper when Photo size on paper is 2×6.',
+      '🔁 Fixed: reprints on 2×6 paper now come out at the right size and are cut like the first print. A two-strip sheet from an older event prints whole, so please cut that one by hand.',
+      '📷 Fixed: roving photos and photos from a watched folder are no longer skipped when the file was still being saved. The booth tries again until the photo is in.',
+      '✅ Fixed: when you choose No QR, the QR code is now hidden on a wide (landscape) screen too.',
+      '🍎 On a Mac, this version also brings everything new in 1.1.207 and 1.1.208.',
+      '🧪 This has not been tried on a real booth or DNP printer yet. Before an event, please record one test message, and print and reprint one strip.'
+    ]
+  },
+  {
+    date: '2026-12-29', title: 'Android 1.2.130: voices and frames for the Video guestbook, printers that reconnect, and roving photos that all arrive', for: ['android'], android: '1.2.130',
+    items: [
+      '🎙️ New for the Video guestbook: a voice can welcome guests before the countdown and thank them after they save. It is never in their video. Open Setup, 5 Extras, Video guestbook, then Voice prompts. Type your own words or upload a recording of up to 15 seconds.',
+      '⏳ Ready-made voices are in the list too. They need internet the first time you choose one. If the list is still empty, please check again later or use your own words or recording.',
+      '🖼️ New for the Video guestbook: put a frame on every video. Choose one of six designs, or upload your own (up to 8). With several of your own, each guest gets the next one. Voices and frames are off until you turn them on.',
+      '🔌 Fixed: a saved USB printer that was unplugged or switched off now reconnects by itself. You do not need to remove it and add it again.',
+      '📷 Fixed: roving photos no longer stay behind on the camera’s SD card. The app keeps trying until each photo is saved, and gets the ones taken while the camera was disconnected.',
+      '✂️ Fixed: on a printer that cuts the sheet, such as DNP, two-strip prints no longer come out tiny in the middle of the paper when Photo size on paper is 2×6.',
+      '🔁 Fixed: a reprint is now cut by the photo you are printing, not by the template that is open. To reprint an older two-strip sheet and have it cut, open a two-strip template first.',
+      '✅ Fixed: when you choose No QR, the QR code is now hidden on a wide (landscape) screen too.',
+      '🧪 This has not been tried on a real tablet, camera or printer yet. Before an event, please record one test message, unplug your printer and plug it in again, then print one photo and one strip.'
+    ]
+  },
+  {
+    date: '2026-12-29', title: 'iPad & iPhone 1.1.134: AirDrop button for guests, voices and frames for the Video guestbook, and printers that reconnect', for: ['ipad'], ipad: '1.1.134',
     items: [
       '📲 New: guests with an iPhone can AirDrop their photo and GIF straight from the booth, even with no internet. The button is on the result screen, and on the thank-you screen of the Video guestbook.',
       '⚙️ To turn it on: open Setup, 7 Session, Result & QR, then QR, timer & sharing, and tick AirDrop button for guests. It is off until you turn it on. The same switch is in 5 Extras, Video guestbook.',
       '👋 Guests who are not in your contacts must set AirDrop to Everyone for 10 Minutes on their iPhone. The booth shows them how. On newer iPhones they may also be asked for an AirDrop code. Android guests still use the QR code.',
+      '🎙️ New for the Video guestbook: a voice can welcome guests before the countdown and thank them after they save. It is never in their video. Open Setup, 5 Extras, Video guestbook, then Voice prompts. Type your own words or upload a recording of up to 15 seconds.',
+      '⏳ Ready-made voices are in the list too. They need internet the first time you choose one. If the list is still empty, please check again later or use your own words or recording.',
+      '🖼️ New for the Video guestbook: put a frame on every video. Choose one of six designs, or upload your own (up to 8). With several of your own, each guest gets the next one. Voices and frames are off until you turn them on.',
+      '🖨️ Fixed: a saved printer now reconnects by itself after it was switched off or got a new Wi-Fi address. You do not need to remove it and add it again.',
+      '✂️ Fixed: on a printer that cuts the sheet, such as DNP, two-strip prints no longer come out tiny in the middle of the paper when Photo size on paper is 2×6.',
       '✅ Fixed: when you choose No QR, the QR code is now hidden on a wide (landscape) screen too.',
-      '🧪 AirDrop has not been tried on a real iPad yet. Before an event, please send one test photo to an iPhone, with Guided Access on if you use it.'
+      '🧪 These changes have not been tried on a real iPad yet. Before an event, please send one AirDrop photo to an iPhone (with Guided Access on if you use it), record one test message, and make one print.'
     ]
   },
   {
-    date: '2026-12-29', title: 'Website booth: No QR now hides the QR code on every screen', for: ['website'],
+    date: '2026-12-29', title: 'Roving DSLR Bridge 1.1.16 (Android) and 1.0.12 (iPhone & iPad): no more photos left on the SD card, and printers that reconnect', for: ['android', 'ipad'],
     items: [
+      '📷 Fixed: some photos stayed on the camera’s SD card and never reached the app. The app now keeps trying until each photo is saved, by cable and by Wi-Fi.',
+      '🔄 If the camera disconnects or goes to sleep, it reconnects by itself, and the app gets the photos you took in the meantime. This works for up to 3 hours after a disconnect.',
+      '🔔 The app now tells you when a photo could not be copied, or when the camera saves RAW only. Set the camera to JPEG or RAW + JPEG.',
+      '🖨️ Fixed: a saved printer works again after it was switched off or unplugged. You do not need to remove it and add it again.',
+      '💾 When the laptop is out of reach, a full-size copy of each photo is now kept on the phone or tablet.',
+      '⬇️ To update, install the new version from the Downloads page.',
+      '🧪 This was tested with a simulated Canon and Nikon only, not a real camera or printer. Before an event, please take about 10 test photos, unplug the camera once, and make one print.'
+    ]
+  },
+  {
+    date: '2026-12-29', title: 'Website booth: voices and frames for the Video guestbook, and No QR on every screen', for: ['website'],
+    items: [
+      '🎙️ New for the Video guestbook: a voice can welcome guests before the countdown and thank them after they save. It is never in their video. Open Setup, 5 Extras, Video guestbook, then Voice prompts. Type your own words or upload a recording of up to 15 seconds.',
+      '⏳ Ready-made voices are in the list too. They need internet the first time you choose one. If the list is still empty, please check again later or use your own words or recording.',
+      '🖼️ New for the Video guestbook: put a frame on every video. Choose one of six designs, or upload your own (up to 8). With several of your own, each guest gets the next one. Voices and frames are off until you turn them on.',
       '✅ Fixed: when you choose No QR in Setup, 7 Session, Result & QR, the QR code is now hidden on laptops and landscape tablets too. Before, it was only hidden on narrow screens.',
       '📲 New on iPad and iPhone: an AirDrop button for guests. Turn it on in Setup, 7 Session, Result & QR, then QR, timer & sharing.'
     ]

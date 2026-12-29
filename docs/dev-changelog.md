@@ -4,6 +4,19 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-29 - AirDrop button for photos, GIFs and video guestbook messages on iPad (not released yet)
+
+- **Ask (owner, for a client):** guests AirDrop their photo from the iPad, like a booth they saw. Photos, GIF and video guestbook.
+- **Setup:** one setting `airdropOn` (setup field `airdrop`, off by default) with two switches, `#airdropToggle` (Result & QR) and `#gbAirdrop` (Video guestbook, After recording). Hidden where there is no AirDrop (`airCan()`).
+- **`protected/src/ui/airdrop.js`:** `#resAirBtn` in the result buttons (classic, icon tiles, top icons, pop-up) and `#vgAir` on the guestbook thank-you screen. A file is offered as soon as it is made (`airPut`), before upload. Hidden during Print first and with Sharing Station.
+- **Next-guest timer** stops while the panel is open and starts again after it closes. After 3 minutes (`AIR_MAX_MS`) the panel is closed. `gboTick` waits too.
+- **iPad app (`ViewController.swift`, `pbShare`):** opens `UIActivityViewController` with every activity Apple lets an app exclude taken out. Offline it shares the saved file by its fileId; otherwise the page sends base64. There is no public API to open AirDrop directly.
+- **Older iPad app, Safari:** falls back to `navigator.share` (full panel, "sent" is not known).
+- **Not covered:** solo shots (still on the QR page), the second guest screen, 360 (has its own Save / AirDrop button).
+- **Test:** `scripts/test-airdrop.mjs`. Not tried on a real iPad: check AirDrop with Guided Access on, and the iOS 26.2 AirDrop code.
+
+---
+
 ## 2026-12-28 - Video guestbook only: the choice is only in Extras now (goes out with laptop 1.1.208, Android 1.2.129, iPad 1.1.133)
 
 - **Ask (owner):** the two tabs at the top of Setup ("Use this device as") look weird; keep the choice in 5 Extras only.

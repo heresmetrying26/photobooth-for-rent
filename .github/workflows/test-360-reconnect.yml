@@ -20,7 +20,7 @@ jobs:
     strategy: { fail-fast: false, matrix: { app: [old, new] } }
     name: Android ${{ matrix.app }}
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 100
     env: { ANDROID_HOME: /usr/local/lib/android/sdk, APP: '${{ matrix.app }}' }
     steps:
       - uses: actions/checkout@v4

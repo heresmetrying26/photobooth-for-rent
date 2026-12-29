@@ -11,6 +11,9 @@ wait_for() { local end=$((SECONDS+$1)); while [ $SECONDS -lt $end ]; do is "$2" 
 # result <what> <0|1> : a check on the app.   setup <what> <0|1> : the simulation itself was not as intended, so its checks mean nothing
 result() { if [ "$2" = 0 ]; then echo "RESULT $APP | PASS | $1"; else echo "RESULT $APP | FAIL | $1"; bad=1; ctl station; echo; [ -n "$LAPTOP" ] && ctl desk; echo; fi; }
 setup() { if [ "$2" = 0 ]; then echo "SETUP ok: $1"; else echo "SETUP BROKEN: $1"; broken=1; fi; }
+# guest <what> <station|picture> [via] : scans the QR, opens it, plays and saves the video.   qr_is <what> <picture> <js test on s> : only reads it
+guest() { local s; s=$(curl -s -m 90 "$C/scan?from=$2&via=$3"); echo "  $s"; echo "$s" | node -e "const s=JSON.parse(require('fs').readFileSync(0));process.exit(s.opens&&s.plays&&s.saved>20000?0:1)"; result "$1" $?; }
+qr_is() { local s; s=$(curl -s -m 30 "$C/scan?from=$2&read=1"); echo "  $s"; echo "$s" | node -e "const s=JSON.parse(require('fs').readFileSync(0));process.exit(($3)?0:1)"; result "$1" $?; }
 # laptop desk must have been heard less than 4 s ago
 FRESH='s.at&&s.now-s.at<4000'
 finish() {

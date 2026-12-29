@@ -554,6 +554,8 @@ class SpinQuickShareActivity : AppCompatActivity() {
         override fun run() {
             if (isFinishing || isDestroyed) return
             val store = PBLocal.ensureActive(this@SpinQuickShareActivity)
+            // Android closed the booth page behind this screen, and the server went with it: the QR would open nothing.
+            if (store.sharePort <= 0) PBLocal.ensureShareServer(applicationContext)
             val lan = store.lanBase()
             val event = if (wholeEvent) store.spinEventLinks(slug) else null
             // This video's page on the booth Wi-Fi: the same path as when the screen opened, on today's address.

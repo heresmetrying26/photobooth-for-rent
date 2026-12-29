@@ -24,7 +24,10 @@ sleep 30; start; sleep 5; shot i2-back
 wait_for 25 station "!s.lost&&/item/.test(s.count)"; result "back in the app: Sharing Station works" $?; ctl 'shot?name=i2-station' > /dev/null
 
 echo "##### 3. the app closed and opened, next guest's video"
-clip; start; wait_for 480 station "s.files===2"; result "the next guest's video arrives" $?
+clip; flow 3-qr; setup "QR screen open" $?; wait_for 60 station "s.files===2"; result "the next guest's video arrives" $?
+V=http://127.0.0.1:47777; shot q3-qr; guest "QR on the phone: a guest opens, plays and saves the video" q3-qr $V; guest "QR on the Sharing Station: the same" station
+xcrun simctl launch "$SIM" com.apple.mobilesafari; sleep 12; xcrun simctl launch "$SIM" $ID; sleep 5; shot q4-qr-back
+guest "another app and back: the QR on the phone still works" q4-qr-back $V; guest "and the one on the Sharing Station" station
 
 echo "##### 4. paired with the laptop, which is away for a minute while a clip waits"
 stop; LAPTOP=1; P=$(ctl laptop | node -pe 'JSON.parse(require("fs").readFileSync(0)).path')

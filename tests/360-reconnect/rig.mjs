@@ -4,7 +4,7 @@
 // Control on :8140   /open  /station  /shot?name=  /laptop?start=1  /desk  /cmd?c=start  /cut?link=station|laptop  /join?link=...
 import http from 'node:http';
 import net from 'node:net';
-import { mkdirSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,6 +28,37 @@ const does = {
   },
   station: () => page.evaluate(() => { const l = document.getElementById('stLost'); return { count: document.getElementById('stCount').textContent, lost: !!l && l.style.display === 'block', files: files.length }; }),
   async shot(q) { await page.screenshot({ path: q.get('name') + '.png' }); return { ok: true }; },
+  // A guest: reads a QR (?from=station, or ?from=<picture of the phone's screen>), opens it at phone size, plays the video and saves it.
+  // The phone's own Wi-Fi address cannot be reached from this machine, so ?via=<origin> stands in for it.
+  async scan(q) {
+    const jsQR = req('jsqr'), from = q.get('from'); let code = null;
+    if (from === 'station') {
+      const i = await page.evaluate(async () => {
+        openModal(files[0]); const m = document.getElementById('mQr'); await m.decode();
+        const c = document.createElement('canvas'); c.width = m.naturalWidth; c.height = m.naturalHeight; const x = c.getContext('2d'); x.drawImage(m, 0, 0);
+        return { w: c.width, h: c.height, d: [...x.getImageData(0, 0, c.width, c.height).data] };
+      });
+      code = jsQR(new Uint8ClampedArray(i.d), i.w, i.h);
+    } else {
+      const p = req('pngjs').PNG.sync.read(readFileSync(from + '.png'));
+      for (const f of [1, 2, 3]) {
+        const w = Math.floor(p.width / f), h = Math.floor(p.height / f), d = new Uint8ClampedArray(w * h * 4);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let k = 0; k < 4; k++) d[(y * w + x) * 4 + k] = p.data[(y * f * p.width + x * f) * 4 + k];
+        if ((code = jsQR(d, w, h))) break;
+      }
+    }
+    if (!code) return { qr: '' };
+    const u = new URL(code.data), out = { qr: code.data, host: u.hostname, opens: false, plays: false, saved: 0 };
+    if (q.get('read')) return out;
+    const c = await browser.newContext({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true, acceptDownloads: true });
+    try {
+      const g = await c.newPage(), r = await g.goto((q.get('via') || u.origin) + u.pathname + u.search, { timeout: 15000 }); out.opens = r.status() === 200;
+      out.plays = await g.waitForFunction(() => { const v = document.querySelector('video'); return v && v.currentTime > 0.2; }, null, { timeout: 20000 }).then(() => true, () => false);
+      const [f] = await Promise.all([g.waitForEvent('download', { timeout: 20000 }), g.locator('a[href*="dl=1"]').first().click()]);
+      const b = readFileSync(await f.path()); out.saved = b.toString('latin1', 4, 8) === 'ftyp' ? b.length : 0;
+    } catch (e) { out.error = String(e).split('\n')[0]; } finally { await c.close(); }
+    return out;
+  },
   async laptop() {
     photos = await import('../../desktop/lib/photos.mjs');
     const d = mkdtempSync(join(tmpdir(), 'laptop-')); mkdirSync(join(d, 'photos'));

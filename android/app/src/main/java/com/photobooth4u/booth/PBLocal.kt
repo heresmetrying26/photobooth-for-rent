@@ -166,7 +166,9 @@ class PBLocal(private val ctx: Context) {
                 if (name.startsWith("wlan") || name.startsWith("swlan") || name.startsWith("ap") || name.startsWith("eth")) score += 2
                 if (name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("tun") ||
                     name.startsWith("ppp") || name.startsWith("dummy") || name.startsWith("v4-") ||
-                    name.startsWith("clat") || name.startsWith("tap")
+                    name.startsWith("clat") || name.startsWith("tap") ||
+                    // mobile data has other names on Unisoc, Intel and some other phones: guests can never open a QR with that address
+                    name.startsWith("seth") || name.startsWith("wwan") || name.startsWith("pdp") || name.startsWith("usb_rmnet")
                 ) score -= 10
                 if (score > bestScore) {
                     bestScore = score

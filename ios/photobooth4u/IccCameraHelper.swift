@@ -209,6 +209,9 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
     private var eosVals: [UInt16: UInt32] = [:]
     private var eosAvail: [UInt16: [UInt32]] = [:]
     private var canonNew: [(handle: UInt32, event: UInt32, format: UInt16, size: UInt32)] = []
+    // Roving: the photographer's own shots, announced while live view or the app's shutter was busy. Fetched with the next poll.
+    private var roveCanonLater: [(handle: UInt32, event: UInt32, format: UInt16, size: UInt32)] = []
+    private var roveNikonLater: [UInt32] = []
     private var liveAt: UInt64 = 0
     private var canonLiveOffAt: UInt64 = 0
     private var keepAt: UInt64 = 0
@@ -1122,6 +1125,8 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         eosVals.removeAll()
         eosAvail.removeAll()
         canonNew.removeAll()
+        roveCanonLater.removeAll()
+        roveNikonLater.removeAll()
         gotFrame = false
         canonLiveOffAt = 0
         lastPollEvents = 0
@@ -1884,7 +1889,9 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         if !live { try nikonLiveOn() }
         if nowMs() - nikonEventAt > 3000 && has(0x90C7) {
             nikonEventAt = nowMs()
-            if let seen = try? nikonEvents(), pressOn { pressHandles.append(contentsOf: seen) }
+            if let seen = try? nikonEvents() {
+                if pressOn { pressHandles.append(contentsOf: seen) } else if rovingMode { roveNikonLater.append(contentsOf: seen) }
+            }
         }
         let t0 = nowMs()
         var restarts = 0
@@ -1951,7 +1958,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
                 _ = try? nikonAf()
             }
         }
-        _ = try? nikonEvents()
+        if let seen = try? nikonEvents(), rovingMode { roveNikonLater.append(contentsOf: seen) }
 
         var r: UInt16
         let captureToCard = keepOnCard && has(0x9207) && hasNikonStorageCard()
@@ -2679,6 +2686,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
                 Thread.sleep(forTimeInterval: 0.04)
             }
         }
+        if rovingMode { roveCanonLater.append(contentsOf: canonNew) }
         canonNew.removeAll()
 
         let shutter = nowMs()
@@ -2760,6 +2768,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
                     Thread.sleep(forTimeInterval: 0.35)
                 }
                 try canonPoll()
+                if rovingMode { roveCanonLater.append(contentsOf: canonNew) }
                 canonNew.removeAll()
             } else {
                 log("EOS: still no photo \(nowMs() - ew) ms after shutter. Trying fallback shutter")
@@ -3441,7 +3450,15 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
 
         var photos: [Data] = []
         for o in targets {
-            let b = try canonDownloadObject(handle: o.handle, sizeIn: o.size, isRam: isCanonRamEvent(o.event), notes: &notes)
+            // One photo that does not come through must not take the others of a burst with it.
+            let b: Data
+            do {
+                b = try canonDownloadObject(handle: o.handle, sizeIn: o.size, isRam: isCanonRamEvent(o.event), notes: &notes)
+            } catch {
+                log("Canon roving download failed: \(error)")
+                if (error as? CamErr)?.code == "GONE" && photos.isEmpty { throw error }
+                continue
+            }
             if b.count > 4 && b[0] == 0xFF && b[1] == 0xD8 {
                 downloadedHandles.insert(o.handle)
                 photos.append(b)
@@ -3462,6 +3479,10 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             _ = try? op(0x911D)
             keepAt = nowMs()
         }
+        if !roveCanonLater.isEmpty {
+            canonNew.insert(contentsOf: roveCanonLater, at: 0)
+            roveCanonLater.removeAll()
+        }
         guard !canonNew.isEmpty else { return [] }
         let files = canonNew.filter { $0.format != 0x3001 }
         canonNew.removeAll()
@@ -3470,7 +3491,9 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
     }
 
     private func nikonPollNew(extra: [UInt32] = []) throws -> [Data] {
-        let handles = try extra + nikonEvents()
+        let later = roveNikonLater
+        roveNikonLater.removeAll()
+        let handles = try extra + later + nikonEvents()
         guard !handles.isEmpty else { return [] }
 
         var jpegs: [UInt32] = []
@@ -3513,7 +3536,14 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         var photos: [Data] = []
         for h in chosen {
             var notes = ["handle \(hex32(h))"]
-            let img = try downloadObject(handle: h, sizeIn: 0, notes: &notes)
+            let img: Data
+            do {
+                img = try downloadObject(handle: h, sizeIn: 0, notes: &notes)
+            } catch {
+                log("Nikon roving download failed: \(error)")
+                if (error as? CamErr)?.code == "GONE" && photos.isEmpty { throw error }
+                continue
+            }
             log("Nikon roving download: \(notes.joined(separator: "; "))")
             if img.count > 4 && img[0] == 0xFF && img[1] == 0xD8 {
                 photos.append(img)

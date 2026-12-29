@@ -2406,6 +2406,7 @@ final class RovingBridgeViewController: UIViewController,
         var lastBatteryAt: TimeInterval = 0
         var cachedBattery = -1
         var lastUiKey = ""
+        var lastLivePollAt: TimeInterval = 0
         while isWorkerActive(token: token) && !Thread.current.isCancelled {
             autoreleasepool {
                 let saveCard = currentSaveToCard()
@@ -2471,13 +2472,16 @@ final class RovingBridgeViewController: UIViewController,
                     }
                 }
 
-                if usbConnected && !lvBusy {
+                // During live view too, only less often so the picture stays smooth.
+                let pollNow = !lvBusy || now - lastLivePollAt >= 0.8
+                if pollNow && lvBusy { lastLivePollAt = now }
+                if usbConnected && pollNow {
                     let photos = cam.pollNewPhotos()
                     for jpeg in photos where !jpeg.isEmpty {
                         enqueueCapturedPhoto(jpeg)
                     }
                 }
-                if !lvBusy && (wifiConnected || ftpOn) {
+                if pollNow && (wifiConnected || ftpOn) {
                     let wPhotos = wirelessCamera.pollNewPhotos()
                     for jpeg in wPhotos where !jpeg.isEmpty {
                         enqueueCapturedPhoto(jpeg)

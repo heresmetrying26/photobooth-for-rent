@@ -61,6 +61,8 @@ class UsbCameraHelper(private val ctx: Context) {
         private const val OK = 0x2001
         private const val SESSION_OPEN = 0x201E
         private const val BUSY = 0x2019
+        private const val SESSION_NOT_OPEN = 0x2003
+        private const val DEAD_AFTER = 24            // roving: how many bad points before the camera is opened again
         private const val NOTREADY = 0xA102   // Canon: "not ready yet, ask again"
         private const val EOS_AF_MODE = 0xD108   // Canon lens AF/MF switch (3 = MF)
         private const val EOS_AVAIL_SHOTS = 0xD11B   // Canon remaining shots (0 when SaveTo=Host until 0x911A is sent)
@@ -133,6 +135,11 @@ class UsbCameraHelper(private val ctx: Context) {
     private var diag = ""
     @Volatile private var rovingMode = false
     @Volatile private var rovingSaveToCard = false
+    private val rove = RovePhotoQueue<Int>()            // roving: photos announced by the camera, not on the phone yet
+    private val roveReady = ArrayList<ByteArray>()      // roving: fetched already, not handed over yet
+    private var roveBad = 0                             // roving: answers in a row that say the session is dead
+    private var roveHadNews = false                     // roving: this connection has answered properly
+    private var newsCode = OK                           // the camera's last answer to "any news?"
     private var keepOnCard = false
 
     // Canon
@@ -745,6 +752,7 @@ class UsbCameraHelper(private val ctx: Context) {
     /** The camera is gone (or about to be handed back): forget it without talking to it. */
     private fun closeUsb() {
         releaseUsb()
+        rove.connectionLost(); roveBad = 0; roveHadNews = false
         live = false; nikon = false; canon = false; sony = false; sonyAt = -1L; sonyVer = 2; sonyDestBlocked = false; lastShutterMs = 0L
         canonToHost = false; canonHostGaveUp = false; canonHostWorked = false; canonDestOrig = SAVETO_CARD
         canonLiveOffAt = 0L; lastPollEvents = 0; eosAvail.clear()
@@ -784,6 +792,7 @@ class UsbCameraHelper(private val ctx: Context) {
         }
         rovingMode = roving
         keepOnCard = wantCard
+        if (!roving) { rove.forget(); roveReady.clear() }
         val all = usb.deviceList.values.filter { isCamera(it) }
         if (all.isEmpty()) {
             if (usb.deviceList.values.any { it.vendorId == VENDOR_DJI }) throw CamErr("NOCAMERA", "The DJI Osmo is plugged in, but the tablet app cannot remote-control it as a DSLR. $DJI_HINT")
@@ -840,6 +849,8 @@ class UsbCameraHelper(private val ctx: Context) {
         val s = transact(0x1002, intArrayOf(1))                                   // OpenSession
         if (s.code != OK && s.code != SESSION_OPEN) throw CamErr("ERROR", "The camera would not start a session (${hex(s.code)}). Switch it off and on, then try again.")
         if (!readInfo()) return null
+        // Before the camera is switched to remote control: what is on its card? (photos taken while it was disconnected)
+        val onCard = if (roving && (nikon || canon)) roveListCard() else null
         if (nikon) {
             camName = (if (camMaker.startsWith("Nikon", ignoreCase = true)) "Nikon " else "$camMaker ") + camModel.replace("NIKON", "").replace("Nikon", "").trim()
             log("Opened $camName")
@@ -853,6 +864,7 @@ class UsbCameraHelper(private val ctx: Context) {
             log("Opened $camName")
             prepareSony()
         } else return null
+        if (roving) roveOpened(onCard)
         return infoJson()
     }
 
@@ -1273,7 +1285,7 @@ class UsbCameraHelper(private val ctx: Context) {
             // Ensure Nikon body controls / physical shutter remain unlocked for roving shooting (D5300/D5600/Z-series)
             try { op(0x90C2, 0) } catch (e: CamErr) { throw e } catch (_: Exception) { }
         }
-        if (rovingMode) { try { nikonEvents() } catch (e: CamErr) { throw e } catch (_: Exception) { } }
+        if (rovingMode) { try { roveOpenNews.addAll(nikonEvents()) } catch (e: CamErr) { throw e } catch (_: Exception) { } }
     }
 
     private fun startLive() {
@@ -1337,6 +1349,7 @@ class UsbCameraHelper(private val ctx: Context) {
         val l = ArrayList<Int>()
         if (!has(0x90C7)) return l
         val r = opRead(0x90C7)
+        newsCode = r.code
         val d = r.bytes
         if (r.code == OK && d.size >= 2) {
             val cnt = le16(d, 0)
@@ -1375,6 +1388,7 @@ class UsbCameraHelper(private val ctx: Context) {
             log("Photo download: $cd")
             if (img.size > 4 && img[0] == 0xFF.toByte() && img[1] == 0xD8.toByte()) {
                 out.add(img)
+                if (rovingMode && pick != SDRAM_HANDLE) rove.savedDirect(pick, img.size)
                 if (out.size >= maxPhotos) break
             }
         }
@@ -1383,14 +1397,6 @@ class UsbCameraHelper(private val ctx: Context) {
 
     private fun nikonDownloadHandles(handles: List<Int>, cachedFmt: Map<Int, Int>? = null): ByteArray? =
         nikonCollectJpegs(handles, maxPhotos = 1, cachedFmt = cachedFmt).firstOrNull()
-
-    private fun nikonPollNewList(): List<ByteArray> {
-        val handles = nikonEvents()
-        if (handles.isEmpty()) return emptyList()
-        return nikonCollectJpegs(handles)
-    }
-
-    private fun nikonPollNew(): ByteArray? = nikonPollNewList().firstOrNull()
 
     private fun nikonCapture(): ByteArray {
         val t0 = now()
@@ -1405,7 +1411,7 @@ class UsbCameraHelper(private val ctx: Context) {
                 }
             } catch (e: CamErr) { throw e } catch (_: Exception) { }
         }
-        try { nikonEvents() } catch (e: CamErr) { throw e } catch (_: Exception) { }      // drain old events
+        try { val old = nikonEvents(); if (rovingMode) roveTakeNikon(old) } catch (e: CamErr) { throw e } catch (_: Exception) { }      // drain old events
         val lagSw = now()
         val captureToCard = keepOnCard && has(0x9207) && hasStorageCard()
         var useCardOp = captureToCard
@@ -1467,6 +1473,7 @@ class UsbCameraHelper(private val ctx: Context) {
         }
         if (handles.isEmpty() && !shotToCard) handles.add(SDRAM_HANDLE)               // the photo in the camera's memory
         val cd = StringBuilder("handles " + handles.joinToString(",") { Integer.toHexString(it).uppercase() })
+        if (rovingMode) roveTakeNikon(handles.filter { it != SDRAM_HANDLE })      // what does not come now is fetched later
         val img = nikonDownloadHandles(handles, cachedFmt = checkedFmt)
         if (img == null || img.size < 4) throw CamErr("CAPTURE", "The photo didn't come through from the camera ($cd). Make sure Image quality is JPEG or RAW+JPEG.")
         if (!(img[0] == 0xFF.toByte() && img[1] == 0xD8.toByte())) throw CamErr("CAPTURE", "The camera saved a RAW photo. Set Image quality to JPEG or RAW + JPEG on the camera.")
@@ -1588,6 +1595,7 @@ class UsbCameraHelper(private val ctx: Context) {
         pollAt = now()
         lastPollEvents = 0
         val r = opRead(0x9116)
+        newsCode = r.code
         val d = r.data
         if (r.code != OK || d == null) return
         var off = 0
@@ -1808,6 +1816,7 @@ class UsbCameraHelper(private val ctx: Context) {
             canonSingleShot()
             canonAspect32()
         } else {
+            for (o in canonNew) if (o[2] != 0x3001L && !isCanonRamEvent(o[1])) roveOpenNews.add(o[0].toInt())
             canonNew.clear()
         }
         try { canonSwitchToHost() } catch (e: CamErr) { throw e } catch (e: Exception) { log("Save to Host not set: ${e.message}") }
@@ -1995,6 +2004,7 @@ class UsbCameraHelper(private val ctx: Context) {
                 if (b.size > 4 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte()) {
                     downloadedHandles.add(o[0])
                     out.add(b)
+                    if (rovingMode && !isCanonRamEvent(o[1])) rove.savedDirect(o[0].toInt(), b.size)
                     if (out.size >= maxPhotos) break
                 }
             }
@@ -2032,8 +2042,6 @@ class UsbCameraHelper(private val ctx: Context) {
         if (files.isEmpty()) return emptyList()
         return canonCollectJpegs(files)
     }
-
-    private fun canonPollNew(): ByteArray? = canonPollNewList().firstOrNull()
 
     // Two-stage DSLR shutter release: half press (1), short wait/poll for focus, full press (2), release (2), poll, release (1).
     private fun canonHalfFull(lensMf: Boolean, skipAf: Boolean, lvStillOn: Boolean = false): Int {
@@ -2096,6 +2104,7 @@ class UsbCameraHelper(private val ctx: Context) {
                 Thread.sleep(40)
             }
         }
+        if (rovingMode) roveTakeCanon()          // the photographer's own shots from a moment ago
         canonNew.clear()
         val lagSw = now()
         val oldEos = !has(0x9128)
@@ -2171,7 +2180,9 @@ class UsbCameraHelper(private val ctx: Context) {
                     canonLiveOff()
                     Thread.sleep(350)
                 }
-                canonPoll(); canonNew.clear()
+                canonPoll()
+                if (rovingMode) roveTakeCanon()
+                canonNew.clear()
             } else {
                 log("EOS: still no photo ${now() - e0} ms after shutter. Trying fallback shutter")
             }
@@ -2229,6 +2240,7 @@ class UsbCameraHelper(private val ctx: Context) {
             canonToCard(true)
         }
         val cd = StringBuilder((if (ramPhoto) "sent to tablet " else "on card ") + "files " + files.joinToString(",") { java.lang.Long.toHexString(it[0]).uppercase() + "/" + java.lang.Long.toHexString(it[2]).uppercase() })
+        if (rovingMode) for (o in files) if (!isCanonRamEvent(o[1])) rove.add(o[0].toInt(), o[2].toInt(), o[3].toInt())      // what does not come now is fetched later
         val img = canonDownloadFiles(files)
         if (img == null) {
             if (ramPhoto && canonToHost && !canonHostWorked) {
@@ -2538,7 +2550,8 @@ class UsbCameraHelper(private val ctx: Context) {
         // A photo left in the camera's memory by an earlier attempt would be handed over instead of this one.
         for (k in 0 until 4) {
             if (sonyVal(sonyProps(), 0xD215) < 0x8000) break
-            downloadObject(SONY_PHOTO, 0, StringBuilder())
+            val old = downloadObject(SONY_PHOTO, 0, StringBuilder())
+            if (rovingMode && old.size > 4 && old[0] == 0xFF.toByte() && old[1] == 0xD8.toByte()) roveReady.add(old)      // the photographer's own shot
             log("Cleared an old photo from the camera's memory")
         }
         // Half press, full press (the camera focuses, then shoots).
@@ -2625,6 +2638,7 @@ class UsbCameraHelper(private val ctx: Context) {
     private fun sonyPollNewList(): List<ByteArray> {
         val out = ArrayList<ByteArray>()
         val p = sonyProps()
+        newsCode = if (p.isEmpty()) 0 else OK
         val mem = sonyVal(p, 0xD215)
         if (mem >= 0x8000) {
             for (k in 0 until 4) {
@@ -2639,14 +2653,12 @@ class UsbCameraHelper(private val ctx: Context) {
                 }
                 val img = downloadObject(SONY_PHOTO, size, cd)
                 log("Sony roving photo download: $cd")
-                if (img.size > 4 && img[0] == 0xFF.toByte() && img[1] == 0xD8.toByte()) out.add(img)
+                if (img.size > 4 && img[0] == 0xFF.toByte() && img[1] == 0xD8.toByte()) { out.add(img); break }     // the next one with the next question
                 if (sonyVal(sonyProps(), 0xD215) < 0x8000) break
             }
         }
         return out
     }
-
-    private fun sonyPollNew(): ByteArray? = sonyPollNewList().firstOrNull()
 
     // ================================================================ Roving DSLR Bridge Public API
 
@@ -2689,22 +2701,157 @@ class UsbCameraHelper(private val ctx: Context) {
         }
     }
 
-    /**
-     * Polls the camera for all newly captured JPEG photos (handles burst shots cleanly).
-     */
-    fun pollNewPhotos(): List<ByteArray> = synchronized(lock) {
-        if (conn == null) return emptyList()
-        try {
-            if (canon) canonPollNewList()
-            else if (sony) sonyPollNewList()
-            else nikonPollNewList()
-        } catch (e: Exception) {
-            log("pollNewPhotos: ${e.message}")
-            emptyList()
-        }
+    // ---------- roving: every photo the camera announces reaches the phone (RovePhotoQueue) ----------
+    private val roveOpenNews = ArrayList<Int>()         // announced while the camera was being opened
+
+    private fun roveTakeNikon(handles: List<Int>) { for (h in handles) rove.add(h, ram = h == SDRAM_HANDLE) }
+
+    private fun roveTakeCanon() {
+        for (o in canonNew) if (o[2] != 0x3001L) rove.add(o[0].toInt(), o[2].toInt(), o[3].toInt(), isCanonRamEvent(o[1]))
+        canonNew.clear()
     }
 
-    fun pollNewPhoto(): ByteArray? = pollNewPhotos().firstOrNull()
+    /** The numbers of all JPEGs on the card (of all files when the camera can't sort them); null when it won't say. */
+    private fun roveListCard(): List<Int>? {
+        for (fmt in intArrayOf(0x3801, 0)) {
+            try {
+                val r = opRead(0x1007, ALL_ONES, fmt, 0)
+                val d = r.bytes
+                if (r.code != OK || d.size < 4) continue
+                val n = minOf(u32(d, 0), ((d.size - 4) / 4).toLong()).toInt()
+                return List(n) { le(d, 4 + it * 4) }.filter { it != SDRAM_HANDLE }
+            } catch (e: CamErr) { if (e.code == "GONE") throw e } catch (_: Exception) { }
+        }
+        return null
+    }
+
+    private fun roveOpened(onCard: List<Int>?) {
+        roveBad = 0
+        if (onCard != null) {
+            val n = rove.catchUp("$camMaker $camModel", onCard)
+            log("Roving: ${onCard.size} photos on the card" + (if (n > 0) ", $n taken while the camera was away" else ""))
+            // The date of the newest one there tells its photos from those on another card.
+            onCard.lastOrNull()?.let { if (n == 0) roveInfo(it)?.let { i -> rove.noteDate(i.date) } }
+            for (h in roveOpenNews) if (h != SDRAM_HANDLE && h !in onCard) rove.add(h)
+        }
+        roveOpenNews.clear()
+    }
+
+    private class RoveInfo(val fmt: Int, val size: Int, val date: String)
+
+    /** ObjectInfo: format, size and when the photo was taken. Null when the camera can't say right now. */
+    private fun roveInfo(handle: Int): RoveInfo? {
+        val r = opRead(0x1008, handle)
+        val d = r.bytes
+        if (r.code != OK || d.size < 12) return null
+        var date = ""
+        if (d.size > 53) {
+            val at = 53 + (d[52].toInt() and 0xFF) * 2             // after the file name
+            if (at < d.size) {
+                val n = d[at].toInt() and 0xFF
+                val sb = StringBuilder()
+                for (k in 0 until n) { val o = at + 1 + k * 2; if (o + 2 > d.size) break; val c = le16(d, o); if (c != 0) sb.append(c.toChar()) }
+                date = sb.toString().take(15)
+            }
+        }
+        return RoveInfo(le16(d, 4), saneSize(u32(d, 8)).toInt(), date)
+    }
+
+    private fun roveRelease(item: RovePhotoQueue.Item<Int>, taken: Boolean) {
+        if (!canon || !item.ram) return
+        try { opRetry(if (!taken && has(0x9118)) 0x9118 else 0x9117, item.key) } catch (e: CamErr) { if (e.code == "GONE") throw e } catch (_: Exception) { }
+    }
+
+    /** One try at one photo. Null: not this time (it stays on the list), or it is nothing for the phone. */
+    private fun roveFetch(item: RovePhotoQueue.Item<Int>): ByteArray? {
+        val h = item.key
+        val cd = StringBuilder("roving ${Integer.toHexString(h).uppercase()}, try ${item.tries + 1}")
+        try {
+            var date = ""
+            if (item.fmt == 0 || item.size == 0 || item.fromCard) {
+                val i = if (canon && item.ram) null else roveInfo(h)
+                if (i != null) {
+                    if (i.fmt != 0) item.fmt = i.fmt
+                    if (i.size > 0) item.size = i.size
+                    date = i.date
+                } else if (!item.ram && (item.fromCard || item.tries < 4)) {      // busy writing the card: ask again in a moment
+                    rove.failed(item)
+                    return null
+                }
+            }
+            if (item.fromCard && !rove.wanted(item.size, date)) { rove.skipped(item); return null }
+            if (h != SDRAM_HANDLE && isRawObjectFormat(item.fmt)) {
+                log("Roving: skipped ${Integer.toHexString(h).uppercase()} (format ${hex(item.fmt)}, stays on the card)")
+                roveRelease(item, false)
+                rove.skipped(item, raw = item.fmt != 0x3001)
+                return null
+            }
+            val img = if (canon) canonDownloadObject(h, item.size, item.ram, cd) else downloadObject(h, item.size, cd)
+            log("Photo download: $cd")
+            val whole = item.whole(img)
+            if (whole && RovePhotoQueue.isJpeg(img)) {
+                rove.saved(item, img.size)
+                rove.noteDate(date)
+                roveRelease(item, true)
+                return img
+            }
+            if (whole) { roveRelease(item, false); rove.skipped(item, raw = true); return null }      // all of it, and not a JPEG
+        } catch (e: CamErr) {
+            if (e.code == "GONE") throw e
+            log("$cd: ${e.message}")
+        } catch (e: OutOfMemoryError) {
+            log("$cd: phone memory is full right now")
+        }
+        if (rove.failed(item)) { log("$cd: given up"); roveRelease(item, false) }
+        return null
+    }
+
+    /**
+     * The next new photo, or null. One at a time, so a burst never fills the phone's memory.
+     * A camera that slept can stay listed on USB with a dead session: then it is closed here and the caller opens it again.
+     */
+    fun pollNewPhoto(): ByteArray? = synchronized(lock) {
+        if (roveReady.isNotEmpty()) return@synchronized roveReady.removeAt(0)
+        if (conn == null) return@synchronized null
+        var img: ByteArray? = null
+        val t0 = now()
+        try {
+            newsCode = OK
+            if (sony) img = sonyPollNewList().firstOrNull()
+            else if (canon) {
+                canonKeep()
+                if (canonToHost) {
+                    val av = eosVals[EOS_AVAIL_SHOTS]
+                    if (av == null || av < 100L) { try { canonSendCapacity() } catch (e: CamErr) { throw e } catch (_: Exception) { } }
+                }
+                canonPoll()
+                roveTakeCanon()
+            } else roveTakeNikon(nikonEvents())
+            if (newsCode == OK || newsCode == BUSY || newsCode == NOTREADY) { roveBad = 0; roveHadNews = true; rove.contact() }
+            else if (newsCode == SESSION_NOT_OPEN) roveBad += 12
+            else if (roveHadNews) roveBad++         // it did answer before, and now it doesn't
+        } catch (e: Exception) {
+            log("pollNewPhoto: ${e.message}")
+            roveBad += if (now() - t0 > 8000L) DEAD_AFTER else 8
+        }
+        if (roveBad >= DEAD_AFTER) {
+            log("Roving: the camera is plugged in but its session is dead. Connecting again")
+            recoverNext = canon
+            closeCamera()
+            return@synchronized null
+        }
+        try {
+            while (img == null && conn != null && !sony) {
+                val item = rove.next() ?: break
+                img = roveFetch(item)
+            }
+        } catch (e: Exception) { log("pollNewPhoto: ${e.message}") }
+        if (img != null && canon) live = false      // a Canon often leaves live view after a photo: the next frame request starts it again
+        img
+    }
+
+    /** Something the photographer should know about missing photos; "" when all is well. */
+    fun rovingNotice(): String = rove.notice()
 
     /**
      * Manually triggers camera capture and returns JPEG bytes.

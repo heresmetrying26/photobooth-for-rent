@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-29 - Roving: photos that stayed on the SD card (unreleased; target Roving Android, Roving iOS; `UsbCameraHelper.kt` / `IccCameraHelper.swift` are shared, so also main Android and iPad)
+
+- **Report (client, Messenger):** some roving photos never reach roving's saved photos; they printed them from the camera's SD card or took the picture again. Camera, phone and connection not known (USB printer on the phone, so most likely Android).
+- **Cause (read from the code, reproduced with a simulated camera, not on hardware):** the camera announces a photo once and the app forgot it when (1) its download failed, which also dropped the rest of the burst; (2) the camera dropped off and came back (cable, Wi-Fi, sleep): what was shot meanwhile was treated as old; (3) after sleep the USB session was dead (`0x2003`) while the app still showed the camera as connected; (4) the app's shutter was used right after the camera's own button; (5) live view was on. Over Wi-Fi a dropped camera was also never reconnected.
+- **Android:** new `RovePhotoQueue.kt`: announced photos stay listed until saved (12 tries). On reconnect within 3 h the card is compared with before, checked by date and size so old photos and duplicates stay out. One photo at a time. Dead USB session and dropped Wi-Fi camera reconnect by themselves. FTP answers `426` for a cut-off file. On-screen notice for RAW-only, given-up and caught-up photos. Studio copy is also kept while the laptop is out of reach.
+- **iOS:** retry list for Wi-Fi cameras, photos fetched during live view, one bad file no longer drops a burst, own shots kept when the app's shutter is used. **Not on iOS:** catch-up after a disconnect and Wi-Fi auto-reconnect.
+- **Checks:** simulated Nikon and Canon over USB and PTP/IP, 29 cases: old code lost photos in 15, new in 0. `scripts/test-roving-no-lost-photos.mjs`. Not tried with a real camera; Sony, CCAPI, GoPro and FTP paths were not simulated.
+
 ## 2026-12-28 - Video guestbook only: the choice is only in Extras now (goes out with laptop 1.1.208, Android 1.2.129, iPad 1.1.133)
 
 - **Ask (owner):** the two tabs at the top of Setup ("Use this device as") look weird; keep the choice in 5 Extras only.

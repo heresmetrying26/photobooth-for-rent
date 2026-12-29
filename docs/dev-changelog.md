@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-29 - iPad roving: a saved printer works without picking it again (goes out with the next Roving DSLR Bridge for iPhone & iPad)
+
+- **Report (client, on an iPad):** the roving printer had to be removed and added again, also over USB.
+- **Cause (from reading the code, not reproduced on an iPad):** roving printed to the saved AirPrint address without `contactPrinter` first, which the booth app does. It also kept a Wi-Fi printer's old IP address, and never looked again when a printer was switched on later.
+- **Fix:** `reachAirPrint` contacts the printer before every job and check, then tries its Bonjour name. `checkActivePrinter` follows a Wi-Fi printer to its new address by name. The search runs again when the app comes back, and every 20 seconds while there is no printer or it does not answer.
+- **iPadOS 27:** developers report that `print(to:)` prints only the first job when a print controller is used again (developer.apple.com/forums/thread/843641). Roving now makes a new `UIPrintInteractionController` for every job. The booth app (`ViewController.swift`) still uses `.shared`.
+- **USB on iPad:** iPadOS only shows AirPrint printers there, and gives apps no plugged-in event for them.
+- **Laptop:** checked, no change. `/print` lists the printers again when the name is missing, so a replugged printer prints straight away (tried with stand-in printer commands, not on Windows).
+
+---
+
 ## 2026-12-29 - Android roving: a USB printer connects by itself (goes out with the next Android and Roving DSLR Bridge version)
 
 - **Report (client):** in roving, the USB printer had to be removed and added again before the app saw it.

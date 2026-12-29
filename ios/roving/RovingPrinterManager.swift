@@ -191,6 +191,9 @@ final class RovingPrinterManager {
     private(set) var printJobs: [PrintJob] = []
 
     private var scanning = false
+    private var seenAt: [String: Date] = [:]          // when each Wi-Fi printer last answered
+    private var missing = false                       // the printer in use did not answer the last check
+    private var airprintJob: UIPrintInteractionController?   // kept while its job runs
     private var draining = false
 
     private(set) var activeTarget: PrinterTarget?
@@ -328,6 +331,16 @@ final class RovingPrinterManager {
         return scanning
     }
 
+    /// The printer in use is off, unplugged or on another Wi-Fi. It is looked for again until it answers.
+    func activeMissing() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return activeTarget != nil && missing
+    }
+
+    private func setMissing(_ v: Bool) {
+        lock.lock(); missing = v; lock.unlock()
+    }
+
     func getDiscoveredTargets() -> [PrinterTarget] {
         lock.lock(); defer { lock.unlock() }
         return targetsMap.values.sorted {
@@ -373,14 +386,18 @@ final class RovingPrinterManager {
 
     func selectTarget(_ target: PrinterTarget?) {
         lock.lock()
+        let samePrinter = target != nil && activeTarget?.kind == target?.kind && activeTarget?.name == target?.name
         activeTarget = target
+        missing = false
         lock.unlock()
         if let t = target {
             if t.kind == .laptopStation {
                 if !t.subPrinterName.isEmpty { stationPrinter = t.subPrinterName }
                 if !t.hostName.isEmpty { stationHostname = t.hostName }
             }
-            if t.isThermal && !paperFor(activePaperKey).isReceipt {
+            if samePrinter {
+                // same printer at a new address: leave the paper the person set
+            } else if t.isThermal && !paperFor(activePaperKey).isReceipt {
                 let low = t.name.lowercased()
                 activePaperKey = (low.contains("58") || low.contains("mp210") || low.contains("p50") || low.contains("c19")) ? "58mm" : "80mm"
             } else if !t.isThermal && paperFor(activePaperKey).isReceipt {
@@ -579,6 +596,7 @@ final class RovingPrinterManager {
             self.collectBluetoothPrinter()
 
             _ = grp.wait(timeout: .now() + 5.0)
+            self.checkActivePrinter(myIp: myIp)
             self.autoSelectBestPrinter(myIp: myIp)
             self.notifyChanged()
         }
@@ -661,8 +679,97 @@ final class RovingPrinterManager {
         )
         lock.lock()
         targetsMap[target.id] = target
+        seenAt[target.id] = Date()
         lock.unlock()
         return target
+    }
+
+    // MARK: - Is the saved printer still there?
+
+    /// Asks the printer in use whether it is there. A Wi-Fi printer that came back at a new address is followed by its name.
+    private func checkActivePrinter(myIp: String) {
+        lock.lock()
+        let current = activeTarget
+        let busy = printJobs.contains(where: { $0.status == .printing })
+        lock.unlock()
+        guard let cur = current, !busy else { return }     // a printer in the middle of a job may not answer
+        switch cur.kind {
+        case .wifiDirect, .wifiLan:
+            if probeAndRegisterNetworkPrinter(ip: cur.address, bonjourName: "", myIp: myIp, timeout: 1.5) != nil {
+                setMissing(false)
+                return
+            }
+            lock.lock()
+            let moved = targetsMap.values.first(where: {
+                $0.id != cur.id && ($0.kind == .wifiLan || $0.kind == .wifiDirect)
+                    && $0.name.caseInsensitiveCompare(cur.name) == .orderedSame
+                    && Date().timeIntervalSince(seenAt[$0.id] ?? .distantPast) < 30
+            })
+            if moved != nil { targetsMap[cur.id] = nil }
+            // Only when the person has not picked another printer while this was asking
+            let stillCurrent = activeTarget?.id == cur.id
+            if stillCurrent && moved == nil { missing = true }
+            lock.unlock()
+            if let m = moved, stillCurrent { selectTarget(m) }
+        case .airprint:
+            let there = reachAirPrint(cur) != nil
+            lock.lock()
+            if activeTarget?.id == cur.id || (there && activeTarget?.kind == .airprint) { missing = !there }
+            lock.unlock()
+        default:
+            setMissing(false)
+        }
+    }
+
+    /// iPadOS must be asked to contact a printer made from a saved address before it can print to it (Apple: UIPrinter.contactPrinter).
+    /// Without this a saved AirPrint printer, Wi-Fi or on the USB cable, only worked after it was picked again.
+    private func contactAirPrint(_ url: URL, timeout: TimeInterval = 8.0) -> UIPrinter? {
+        let sema = DispatchSemaphore(value: 0)
+        let box = NSLock()
+        var result: UIPrinter?
+        DispatchQueue.main.async {
+            let printer = UIPrinter(url: url)
+            printer.contactPrinter { available in
+                box.lock(); if available { result = printer }; box.unlock()
+                sema.signal()
+            }
+        }
+        _ = sema.wait(timeout: .now() + timeout)
+        box.lock(); defer { box.unlock() }
+        return result
+    }
+
+    /// The AirPrint printer at its saved address, or at the address its name has now. nil when it is off or unplugged. Not on the main thread.
+    private func reachAirPrint(_ t: PrinterTarget) -> UIPrinter? {
+        guard let url = URL(string: t.address) else { return nil }
+        if let p = contactAirPrint(url) { return p }
+        let want = t.name.lowercased()
+        guard !want.isEmpty,
+              let hit = IppNet.discoverBonjourPrinters(serviceTypes: ["_ipp._tcp"], wait: 2.0).first(where: { $0.name.lowercased() == want }),
+              let newUrl = URL(string: "ipp://\(hit.ip):\(hit.port)/ipp/print"), newUrl != url,
+              let p = contactAirPrint(newUrl) else { return contactAirPrint(url) }   // once more: the first knock can be what wakes it
+        let moved = PrinterTarget(
+            id: "airprint:\(newUrl.absoluteString)", name: t.name, kind: .airprint, address: newUrl.absoluteString,
+            subPrinterName: "", hostName: "", isThermal: false, isWifiDirect: false, needsPin: false,
+            hasIpp: true, hasLpd: false, hasRaw: false, isEpsonL: false, isL8050: false, isSelphy: t.isSelphy, btProto: ""
+        )
+        lock.lock()
+        targetsMap[t.id] = nil
+        targetsMap[moved.id] = moved
+        let isCurrent = activeTarget?.id == t.id
+        lock.unlock()
+        if isCurrent {
+            airprintUrlString = moved.address
+            selectTarget(moved)
+        }
+        return p
+    }
+
+    /// Where a waiting job's printer is now: it may have come back at a new address after the job was made.
+    private func currentTarget(for t: PrinterTarget) -> PrinterTarget {
+        lock.lock(); defer { lock.unlock() }
+        if targetsMap[t.id] == nil, let a = activeTarget, a.kind == t.kind, a.name.caseInsensitiveCompare(t.name) == .orderedSame { return a }
+        return t
     }
 
     private func collectBluetoothPrinter() {
@@ -833,7 +940,8 @@ final class RovingPrinterManager {
         lock.unlock()
         guard !all.isEmpty else { return }
 
-        if let cur = cur, let exact = all.first(where: { $0.id == cur.id }) {
+        // A printer that no longer answers must not hold the place of the one this iPad is joined to (Wi-Fi Direct, below)
+        if let cur = cur, !activeMissing(), let exact = all.first(where: { $0.id == cur.id }) {
             lock.lock(); activeTarget = exact; lock.unlock()
             return
         }
@@ -998,7 +1106,7 @@ final class RovingPrinterManager {
     // MARK: - 1. Wi-Fi & Wi-Fi Direct Print (ESC/P-R Epson L8050, IPP Canon SELPHY/HP/Brother, Raw :9100 Thermal)
 
     private func printToWifiPrinter(job: PrintJob, paper: PaperSize, jpeg: Data) -> (Bool, String) {
-        let t = job.target
+        let t = currentTarget(for: job.target)
         let ip = t.address
         do {
             // A. Network Thermal (:9100)
@@ -1070,34 +1178,40 @@ final class RovingPrinterManager {
     // MARK: - 2. Silent Native AirPrint (UIPrinter)
 
     private func printToAirPrint(job: PrintJob, jpeg: Data) -> (Bool, String) {
-        guard let url = URL(string: job.target.address) else {
-            return (false, "Invalid AirPrint printer URL")
+        guard let printer = reachAirPrint(currentTarget(for: job.target)) else {
+            setMissing(true)
+            return (false, "\(job.target.name) did not answer. Check that it is on and its cable or Wi-Fi is connected, then tap Retry.")
         }
-        let printer = UIPrinter(url: url)
-        var allOk = true
-        var lastErr = ""
+        setMissing(false)
 
         for _ in 0..<job.copies {
             let sema = DispatchSemaphore(value: 0)
+            let box = NSLock()
+            var ok = false
+            var err = "AirPrint canceled or printer unavailable"
             DispatchQueue.main.async {
-                let ctrl = UIPrintInteractionController.shared
+                // A new controller for every job: on iPadOS 27 a used one (also .shared) accepts the next job and never prints it
+                let ctrl = UIPrintInteractionController()
+                self.airprintJob = ctrl
                 let info = UIPrintInfo(dictionary: nil)
                 info.outputType = .photo
                 info.jobName = job.label
                 ctrl.printInfo = info
                 ctrl.printingItem = jpeg
-                ctrl.print(to: printer) { _, completed, error in
-                    if !completed {
-                        allOk = false
-                        lastErr = error?.localizedDescription ?? "AirPrint canceled or printer unavailable"
-                    }
+                let started = ctrl.print(to: printer) { _, completed, error in
+                    box.lock()
+                    ok = completed
+                    if let e = error { err = e.localizedDescription }
+                    box.unlock()
                     sema.signal()
                 }
+                if !started { sema.signal() }
             }
             if sema.wait(timeout: .now() + 60.0) == .timedOut {
                 return (false, "AirPrint timed out")
             }
-            if !allOk { return (false, lastErr) }
+            box.lock(); let done = ok, why = err; box.unlock()
+            if !done { return (false, why) }
         }
         return (true, "")
     }

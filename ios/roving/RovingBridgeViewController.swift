@@ -126,6 +126,7 @@ final class RovingBridgeViewController: UIViewController,
     private var drainQueued = false
     private var isDraining = false
     private var consecutiveUploadFails = 0
+    private var ingestWaiting = 0       // photos fetched from the camera, not written to the iPad yet
     private var retryWorkItem: DispatchWorkItem?
 
     private let activeTaskLock = NSLock()
@@ -2406,7 +2407,9 @@ final class RovingBridgeViewController: UIViewController,
         var lastBatteryAt: TimeInterval = 0
         var cachedBattery = -1
         var lastUiKey = ""
+        var lastLivePollAt: TimeInterval = 0
         while isWorkerActive(token: token) && !Thread.current.isCancelled {
+            var gotPhoto = false
             autoreleasepool {
                 let saveCard = currentSaveToCard()
                 if lastAppliedSaveCard != saveCard {
@@ -2471,19 +2474,33 @@ final class RovingBridgeViewController: UIViewController,
                     }
                 }
 
-                if usbConnected && !lvBusy {
-                    let photos = cam.pollNewPhotos()
+                // New photos, one at a time. During live view too, only less often so the picture stays smooth. When the iPad is still
+                // saving the last few, the rest waits in the camera.
+                stateLock.lock()
+                let busySaving = ingestWaiting >= 3
+                stateLock.unlock()
+                let pollNow = !busySaving && (!lvBusy || now - lastLivePollAt >= 0.8)
+                if pollNow && lvBusy { lastLivePollAt = now }
+                if pollNow {
+                    var photos = cam.pollNewPhotos()            // also just after the cable came out: what is here already
+                    if wifiConnected || ftpOn { photos.append(contentsOf: wirelessCamera.pollNewPhotos()) }
                     for jpeg in photos where !jpeg.isEmpty {
+                        gotPhoto = true
                         enqueueCapturedPhoto(jpeg)
                     }
+                    if gotPhoto && lvBusy { lastLivePollAt = 0 }
                 }
-                if !lvBusy && (wifiConnected || ftpOn) {
-                    let wPhotos = wirelessCamera.pollNewPhotos()
-                    for jpeg in wPhotos where !jpeg.isEmpty {
-                        enqueueCapturedPhoto(jpeg)
+                wirelessCamera.reconnectIfDropped()
+                let usbNotice = cam.rovingNotice()
+                let photoNotice = usbNotice.isEmpty ? wirelessCamera.notice() : usbNotice
+                if !photoNotice.isEmpty {
+                    DispatchQueue.main.async { [weak self] in
+                        self?.lastSentLabel.text = "\u{26A0}\u{FE0F} \(photoNotice)"
+                        self?.showToast(photoNotice)
                     }
                 }
             }
+            if gotPhoto { continue }
             Thread.sleep(forTimeInterval: 0.2)
         }
     }
@@ -2867,8 +2884,15 @@ final class RovingBridgeViewController: UIViewController,
     // MARK: - Capture Ingest & Upload Drain
 
     private func enqueueCapturedPhoto(_ bytes: Data) {
+        stateLock.lock()
+        ingestWaiting += 1
+        stateLock.unlock()
         ingestQueue.async { [weak self] in
-            self?.handlePhotoCaptured(bytes)
+            guard let self = self else { return }
+            autoreleasepool { self.handlePhotoCaptured(bytes) }
+            self.stateLock.lock()
+            self.ingestWaiting -= 1
+            self.stateLock.unlock()
         }
     }
 
@@ -2882,7 +2906,10 @@ final class RovingBridgeViewController: UIViewController,
         let directPrinterNow = (printerManager.activeTarget != nil && printerManager.activeTarget?.kind != .laptopDesk)
         let studioShowingNow = (studioOverlay?.isStudioVisible() == true)
         var needStudioCopy = currentKeepStudioCopy() || currentTarget.isEmpty
-        if currentPickToSend() || directPrinterNow || studioShowingNow { needStudioCopy = true }
+        stateLock.lock()
+        let laptopAway = consecutiveUploadFails > 0     // the photo must be here to look at and print
+        stateLock.unlock()
+        if currentPickToSend() || directPrinterNow || studioShowingNow || laptopAway { needStudioCopy = true }
         let shotUrl: URL? = needStudioCopy ? saveStudioShotFile(bytes) : nil
         if let su = shotUrl {
             studioOverlay?.onNewPhotoCaptured(url: su, defaultBrightness: 0)

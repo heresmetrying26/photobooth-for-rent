@@ -534,6 +534,23 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-29', title: 'iPad & iPhone 1.1.134: AirDrop button for guests', for: ['ipad'], ipad: '1.1.134',
+    items: [
+      '📲 New: guests with an iPhone can AirDrop their photo and GIF straight from the booth, even with no internet. The button is on the result screen, and on the thank-you screen of the Video guestbook.',
+      '⚙️ To turn it on: open Setup, 7 Session, Result & QR, then QR, timer & sharing, and tick AirDrop button for guests. It is off until you turn it on. The same switch is in 5 Extras, Video guestbook.',
+      '👋 Guests who are not in your contacts must set AirDrop to Everyone for 10 Minutes on their iPhone. The booth shows them how. On newer iPhones they may also be asked for an AirDrop code. Android guests still use the QR code.',
+      '✅ Fixed: when you choose No QR, the QR code is now hidden on a wide (landscape) screen too.',
+      '🧪 AirDrop has not been tried on a real iPad yet. Before an event, please send one test photo to an iPhone, with Guided Access on if you use it.'
+    ]
+  },
+  {
+    date: '2026-12-29', title: 'Website booth: No QR now hides the QR code on every screen', for: ['website'],
+    items: [
+      '✅ Fixed: when you choose No QR in Setup, 7 Session, Result & QR, the QR code is now hidden on laptops and landscape tablets too. Before, it was only hidden on narrow screens.',
+      '📲 New on iPad and iPhone: an AirDrop button for guests. Turn it on in Setup, 7 Session, Result & QR, then QR, timer & sharing.'
+    ]
+  },
+  {
     date: '2026-12-28', title: 'Laptop app 1.1.208: Video guestbook only is now in Extras', for: ['app'], app: '1.1.208',
     items: [
       '🎥 Changed: Video guestbook only is now in one place. Open Setup, 5 Extras, Video guestbook and tick Video guestbook only (no photos). The two buttons at the top of Setup are gone.',

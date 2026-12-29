@@ -8249,6 +8249,38 @@
     body.gb-only.booth-locked #vgOverlay .qs-top { padding-right: 52px; }
     body.gb-only.booth-locked #lockIcon { z-index: 9720; }
     body.gb-only #pinModal { z-index: 9730; }
+    /* ---- AirDrop (ui/airdrop.js) ---- */
+    #qrSection #resAirBtn:not(.rb-tilebtn) {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 18px;
+      background: #0a6fdb;
+      color: #fff;
+      border: 0;
+    }
+    #qrSection #resAirBtn[hidden], #vgAir[hidden], .air-set[hidden], .air-tip[hidden] { display: none !important; }
+    #qrSection #resAirBtn:disabled { opacity: .6; }
+    #resAirBtn .ic { width: 26px; height: 26px; flex: 0 0 auto; }
+    #resAirBtn .rb-tile { background: #0a6fdb; color: #fff; }
+    #resAirBtn .rb-tile .ic { width: 58%; height: 58%; }
+    #resAirBtn .air-t { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; text-align: left; }
+    #resAirBtn .air-t small { font-size: 12px; font-weight: 700; opacity: .9; }
+    #vgAir { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: #0a6fdb; }
+    #vgAir .ic { width: 24px; height: 24px; }
+    /* What the guest does on their own phone: on top of the screen for as long as Apple's panel is open */
+    .air-tip {
+      position: fixed; z-index: 9990; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%);
+      width: max-content; max-width: min(620px, 92vw); box-sizing: border-box; padding: 14px 22px; border-radius: 18px;
+      background: #fff; color: #1c1a1e; box-shadow: 0 14px 40px rgba(0, 0, 0, .35);
+      font: 600 16px/1.4 'Manrope', sans-serif; text-align: center; pointer-events: none;
+    }
+    .air-tip b { font-weight: 800; }
+    /* Landscape side card: three buttons in one row squeeze the words, so AirDrop gets its own row */
+    @media (orientation: landscape) and (min-width: 861px) {
+      #qrSection .result-actions:has(#resAirBtn:not([hidden]):not(.rb-tilebtn)) { flex-wrap: wrap; }
+      #qrSection #resAirBtn:not(.rb-tilebtn) { flex: 1 0 100%; }
+    }
     /* Video guestbook: guests record a short message */
     .vg-ov {
       z-index: 9710;
@@ -24581,6 +24613,16 @@ html.fs-open .toast { z-index: 2147483000; }
       background: var(--line);
     }
 
+    /* Setup, "Hide the QR code": the guest sees the photo and Done / Print only, no QR code. On every screen size: this sat in the
+       860 px block below, so laptops and landscape tablets still showed the QR. */
+    #qrSection.qr-off #qrResults,
+    #qrSection.qr-off #qrHint,
+    #qrSection.qr-off #qrNote,
+    #qrSection.qr-off #shareSlot,
+    #qrSection.qr-off #printFirstHold {
+      display: none !important;
+    }
+
     @media (max-width:860px) {
       .app-shell .panel #qrSection:not(.hidden) {
         display: grid;
@@ -24596,14 +24638,6 @@ html.fs-open .toast { z-index: 2147483000; }
       }
 
       #qrSection.hidden {
-        display: none !important;
-      }
-
-      /* Setup, "Hide the QR code": the guest sees the photo and Done / Print only, no QR code. */
-      #qrSection.qr-off #qrResults,
-      #qrSection.qr-off #qrHint,
-      #qrSection.qr-off #shareSlot,
-      #qrSection.qr-off #printFirstHold {
         display: none !important;
       }
 
@@ -29282,6 +29316,7 @@ html.fs-open .toast { z-index: 2147483000; }
     }
     body.in-session.in-result.rb-mode-top #printQuickBtn { order: 1; }
     body.in-session.in-result.rb-mode-top #resScanTileBtn { order: 2; }
+    body.in-session.in-result.rb-mode-top #resAirBtn { order: 2; }
     body.in-session.in-result.rb-mode-top #resultDoneBtn { order: 3; }
 
     /* Overlap guards on live Main Booth Result screen */
@@ -35637,6 +35672,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
               <p class="panel-hint" style="margin:4px 0 0;">Turn off both the preview and Retake and the message saves by
                 itself the moment the guest taps Stop. Turn off the QR code and the guest only sees your thank-you
                 message (the video still goes to your gallery).</p>
+              <div class="air-set" hidden>
+                <label class="switch-row"><span>AirDrop button for guests</span><input type="checkbox" id="gbAirdrop"></label>
+                <p class="panel-hint" style="margin:4px 0 0;">iPhone guests can send the video straight to their phone, with no internet.
+                  The same switch as on the Result &amp; QR screen, so it also covers photos and GIFs.</p>
+              </div>
             </div>
 
             <div class="fb-card">
@@ -36651,6 +36691,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
           </div>
           <p class="panel-hint" id="qrPopHint" style="margin:2px 0 8px;">Shows the finished picture on its own first,
             then opens a big pop-up with the QR code (or Print &amp; Done when No QR is chosen).</p>
+          <div class="air-set" hidden>
+            <label class="switch-row"><span>AirDrop button for guests</span><input type="checkbox" id="airdropToggle"></label>
+            <p class="panel-hint" style="margin:2px 0 8px;">iPhone guests can send their photo and GIF straight to their phone, with no
+              internet. Also adds the button to the Video guestbook. Android guests still use the QR code. Not shown with Sharing Station.</p>
+          </div>
           <div class="qr-guide-box" id="qrGuideBox">
             <p class="sub-label" style="margin:0 0 6px;">Help guests get their copy</p>
             <div id="qrWifiStepWrap">
@@ -38877,6 +38922,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
           <div class="result-actions" id="resultActions">
             <button type="button" class="rb-tilebtn" id="resScanTileBtn" hidden></button>
             <button type="button" class="rb-tilebtn" id="resDeleteSessBtn" aria-label="Delete session"><span class="rb-tile"><svg viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></span></button>
+            <button type="button" id="resAirBtn" hidden></button>
             <span class="rb-tile-break" id="rbTileBreak" aria-hidden="true"></span>
             <button type="button" class="result-customize" id="resultCustomizeBtn">✨ Edit Design &amp; Framing</button>
             <button type="button" class="result-done" id="resultDoneBtn">✓ Done · Next Guest</button>
@@ -40350,6 +40396,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
     </div>
   </div>
   <div class="toast" id="toast"></div>
+  <div class="air-tip" id="airTip" role="status" hidden><b>On your iPhone:</b> open Control Center, touch and hold AirDrop, choose <b>Everyone for 10 Minutes</b>. Then tap your name here.</div>
   <div id="camOpeningNote" role="status" hidden style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99990;pointer-events:none;white-space:nowrap;padding:14px 26px;border-radius:999px;background:rgba(0,0,0,.8);color:#fff;font:600 20px/1.3 Manrope,Arial,sans-serif;">Opening camera&#8230;</div>
   <div id="printArea"></div>
   <!-- Rush ID & Photo Print station: only used at /rush/ (see "Rush ID & Photo Print station" in the script) -->
@@ -41829,7 +41876,8 @@ If you want to offset all timestamps of a track such that the first one is zero,
       <p class="vg-sub" id="vgSub"></p>
       <div class="vg-qr" id="vgQr" hidden></div>
       <div class="vg-row"><button type="button" class="cap-go" id="vgMain">Record a message</button><button
-          type="button" class="cap-go alt" id="vgSecond" hidden>Retake</button></div>
+          type="button" class="cap-go alt" id="vgSecond" hidden>Retake</button><button
+          type="button" class="cap-go" id="vgAir" hidden>AirDrop</button></div>
     </div>
   </div>
   <div class="desk-studio-ov" id="deskOverlay" data-desk-tab="deskSecQueue" hidden role="dialog" aria-label="Photographer desk">
@@ -47663,6 +47711,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
             pbReleaseCanvas(flat);
             throw new Error('The photo could not be made because this device is short of memory. Close other apps, or restart the app.');
           }
+          if (opts && opts.onBlob) opts.onBlob(blob, filename);      // AirDrop: ready before it is uploaded
           // Online: the uploaded file is a little smaller (same pixels). The laptop copy and the backup folder keep the better one above.
           if (!LOCALSHARE && driveReady()) { try { upBlob = await pbCanvasBlob(flat, 'image/jpeg', upHead ? upHead.q : upJpegQuality()); } catch (e) { upBlob = null; } }
           const cutFrame = myFrame;
@@ -48721,6 +48770,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         var soloSourceShots = shotCanvases;
         var saveSoloLater = saveSoloPhotos && Array.isArray(soloSourceShots) && soloSourceShots.every(Boolean);
         var soloSessionNum = sessionNumber || 1;
+        airWant('photo');
         qrSlot('photo', isBoth ? 'Your photo & GIF' : 'Your photo', isBoth ? 'Saving your photo & GIF…' : 'Saving your photo…');
         // Guests get a working QR straight away: the event's All photos page,
         // swapped for their own photo's QR as soon as the upload finishes. (The offline app has no extra
@@ -48751,7 +48801,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
         let result = null, lastError = null;
         const onRetry = () => { if (myGeneration !== qrGeneration) return; if (evFolder) setCap('All photos \u00b7 weak internet, still uploading\u2026'); else failQrSlot('photo', 'Weak internet. Trying again\u2026'); };
         let printKept = null; const printKeptP = new Promise(function (r) { printKept = r; });
-        const saveP = uploadLayoutForQR(currentLayout, onRetry, { photoman: isPhotoman, onKept: printKept });
+        const saveP = uploadLayoutForQR(currentLayout, onRetry, {
+          photoman: isPhotoman, onKept: printKept,
+          onBlob: function (b, name) { if (myGeneration === qrGeneration && state === 'result') airPut('photo', b, name); }
+        });
         _pbActiveSavePromise = saveP;
         // Register the solo-save job before awaiting the composite upload, but do not clone the
         // full-size shots until that upload finishes and the guest-facing QR screen has painted.
@@ -48771,6 +48824,8 @@ If you want to offset all timestamps of a track such that the first one is zero,
         if (plainJob) { try { saveNoFilterStripAsync(plainJob); } catch (e) { } }
         clearTimeout(slowTimer);
         if (myGeneration !== qrGeneration) return null;
+        if (result && result.fileId) airSaved(air.got.photo, result.fileId);
+        airBad('photo');      // only when no picture was made at all
         if (!result && lastError && lastError.queued && !isPermanentUploadError(lastError)) {
           // Kept on this device; it uploads later. Give the guest the event's
           // All photos QR instead, where their photo will appear.
@@ -53085,6 +53140,7 @@ async function encodeMp4(framesObj, opts) {
         src.split = gifSplitWanted(src);
         src.twoQr = src.split && !(typeof gvActive === 'function' && gvActive());
         _gifHeld.push(src);
+        airWant('gif'); if (src.split) airWant('gif2');
         gifPendingSession = src.session;
         // Add a GIF QR slot next to any existing photo slot.
         var existing = qrResults.querySelector('.qr-result[data-kind="gif"]');
@@ -53142,6 +53198,7 @@ async function encodeMp4(framesObj, opts) {
             await gifJobBody(src, isBoth, gvInstant, onScreen, capSetter('gif'));
           }
         } finally {
+          if (onScreen()) { airBad('gif'); airBad('gif2'); }
           if (_gifSrc === src || (_gifSrc && _gifSrc.parent === src)) _gifSrc = null;
           var hi = _gifHeld.indexOf(src); if (hi >= 0) _gifHeld.splice(hi, 1);
           if (gifPendingSession === src.session) gifPendingSession = 0;
@@ -53419,6 +53476,8 @@ async function encodeMp4(framesObj, opts) {
         var gifFilename = (typeof filePrefix === 'function' ? filePrefix() : '') +
           src.session + '_gif' + (src.half === 2 ? '_2' : '') +
           (typeof deviceTag === 'function' ? deviceTag() : '') + (isMp4Out ? '.mp4' : '.gif');
+        var airKind = src.half === 2 ? 'gif2' : 'gif';
+        if (onScreen() && state === 'result') airPut(airKind, blob, gifFilename);
         var dest = { folderKey: (typeof rawFolderKey === 'function' ? rawFolderKey() : ''), subfolder: (typeof driveSubfolder === 'function' ? driveSubfolder() : '') };
         if (APP_ONLINE) saveDesktopLocalCopy(blob, gifFilename, dest);
         try { await saveToBackupFolder(blob, gifFilename, {}); } catch (e) { }
@@ -53433,6 +53492,7 @@ async function encodeMp4(framesObj, opts) {
           console.error(outWord + ' upload failed' + (gifKept ? ' (kept on this device, will retry)' : '') + ':', e);
         }
 
+        if (onScreen() && gifResult && gifResult.fileId) airSaved(air.got[airKind], gifResult.fileId);
         if (isBoth) {
           if (gifResult && gifResult.fileId) {
             if (onScreen()) showToast(src.half ? (outWord + ' ' + src.half + ' of 2 saved') : (isMp4Out ? 'Photo & GIF video saved' : 'Photo & GIF saved'));
@@ -58566,7 +58626,8 @@ async function encodeMp4(framesObj, opts) {
         if (bs) bs.classList.toggle('hidden', isCapturing || !backupDir);
         if (canBackupFolder !== undefined && !isCapturing) refreshBackupUI();
         actionsSection.classList.toggle('hidden', isCapturing);
-        shareBtn.classList.add('hidden');   // Share removed: guests use the QR
+        shareBtn.classList.add('hidden');   // Share removed: guests use the QR, or AirDrop (ui/airdrop.js)
+        airRefresh();
 
         const showQr = hasAllShots && !isCapturing;
         qrSection.classList.toggle('hidden', !showQr);
@@ -92469,8 +92530,152 @@ function renderTabletBridgeSetup(info) {
       function pbNoFilterFlush() {
         if (_pbNoFilterJob && state === 'result') { try { pbNoFilterMake(_pbNoFilterJob); } catch (e) { console.warn('No-filter strip not made:', e); } }
       }
+      // ---- AirDrop: guests send their photo, GIF or video message straight to their iPhone (iPad / iPhone booths, 2026-12-29) ----
+      // Off by default: Setup > Result & QR, or the Video guestbook card (one switch, shown in both places). The QR code stays as it is.
+      //   iPad app      window.__PBShare (ViewController.swift, pbShare) opens Apple's share panel with everything but AirDrop taken out
+      //                 that Apple lets an app take out. No app can skip that panel or read who is nearby.
+      //   older iPad app, Safari    navigator.share, the same panel with all its other choices.
+      // Each file is offered the moment it is made, so AirDrop also works with no Wi-Fi or internet at all.
+      var AIR_MAX_MS = 180000;      // a guest who walks away with the panel open must not lock the booth
+      var AIR_SVG = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7.9 20.1a9.2 9.2 0 1 1 8.2 0"/><path d="M9.2 16.4a5.2 5.2 0 1 1 5.6 0"/><path d="M12 13l4.2 7.6H7.8z" fill="currentColor" stroke="none"/></svg>';
+      var airdropOn = false;        // saved with the setup
+      var air = { want: {}, got: {}, bad: {}, open: null, can: null };
+      function airNative() { return !!(window.__PBShare && typeof window.__PBShare.share === 'function'); }
+      function airCan() {
+        if (airNative()) return true;
+        if (air.can !== null) return air.can;
+        air.can = false;
+        try {
+          var ua = navigator.userAgent || '';
+          var apple = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+          air.can = !!(apple && navigator.share && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'photo.jpg', { type: 'image/jpeg' })] }));
+        } catch (e) { }
+        return air.can;
+      }
+      function airReady() { return !!(airdropOn && airCan()); }
+      function airBusy() { return !!(air && air.open); }
+
+      // ---- The files of the guest on screen. kind: 'photo' | 'gif' | 'gif2' ----
+      function airWant(kind) { air.want[kind] = true; air.got[kind] = null; air.bad[kind] = false; airRefresh(); }
+      function airPut(kind, blob, name) {
+        if (!air.want[kind] || !blob) return;
+        air.got[kind] = airItem(blob, name); airRefresh();
+      }
+      function airItem(blob, name) { return { blob: blob, name: String(name || 'photo.jpg'), type: String(blob.type || '').split(';')[0], file: '' }; }
+      // Saved on this iPad: the app shares the saved file itself, so the page can let go of its copy (3 GB iPads).
+      function airSaved(item, fileId) {
+        if (item && LOCALSHARE && airNative() && String(fileId || '').indexOf('/') > 0) { item.file = String(fileId); item.blob = null; }
+      }
+      function airBad(kind) { if (air.want[kind] && !air.got[kind]) { air.bad[kind] = true; airRefresh(); } }
+      function airClear() { air.want = {}; air.got = {}; air.bad = {}; airClose(); airRefresh(); }
+      function airClose() { if (air.open) air.open('closed'); }
+
+      // ---- The button on the result screen ----
+      function airState() {
+        var kinds = Object.keys(air.want), got = kinds.filter(function (k) { return air.got[k]; });
+        var wait = kinds.filter(function (k) { return !air.got[k] && !air.bad[k]; });
+        var show = airReady() && state === 'result' && (got.length > 0 || wait.length > 0) && !printFirstHolding
+          && !(typeof shareStationOn !== 'undefined' && shareStationOn);
+        var note = '';
+        if (got.length && kinds.length > 1) {
+          var gifs = got.filter(function (k) { return k !== 'photo'; }).length, gifWord = gifs > 1 ? gifs + ' GIFs' : 'GIF';
+          note = !air.got.photo ? gifWord : (gifs ? 'Photo + ' + gifWord : 'Photo');
+          if (wait.length) note += ' \u00b7 ' + (gifs || !air.want.photo ? 'one more coming' : 'GIF coming');
+        }
+        return { show: show, items: got.map(function (k) { return air.got[k]; }), note: note };
+      }
+      function airRefresh() {
+        var b = document.getElementById('resAirBtn'); if (!b || !air) return;      // (updateUI also runs before this file has)
+        var s = airState();
+        b.hidden = !s.show;
+        if (!s.show) return;
+        var ready = s.items.length > 0, word = airBusy() ? 'Sharing\u2026' : ready ? 'AirDrop' : 'Getting ready\u2026';
+        var tile = document.body.classList.contains('rb-mode-icon') || document.body.classList.contains('rb-mode-top');
+        b.disabled = !ready || airBusy();
+        b.classList.toggle('rb-tilebtn', tile);
+        b.setAttribute('aria-label', word + (s.note ? ', ' + s.note : ''));
+        b.innerHTML = tile
+          ? '<span class="rb-h">AirDrop</span><span class="rb-tile">' + AIR_SVG + '</span><span class="rb-c">' + (ready ? s.note : word) + '</span>'
+          : AIR_SVG + '<span class="air-t">' + word + (s.note ? '<small>' + s.note + '</small>' : '') + '</span>';
+      }
+
+      // ---- Sharing ----
+      // Resolves when the panel is closed: 'sent', 'closed' (cancelled, or unknown in Safari) or 'failed'.
+      function airShare(items) {
+        if (air.open || !items.length) return Promise.resolve('closed');
+        return new Promise(function (resolve) {
+          var timer = 0;
+          var end = function (how) {
+            if (air.open !== end) return;
+            air.open = null; clearTimeout(timer);
+            document.getElementById('airTip').hidden = true;
+            if (how === 'closed' && airNative()) { try { window.__PBShare.close(); } catch (e) { } }
+            resolve(how);
+          };
+          air.open = end;
+          timer = setTimeout(function () { end('closed'); }, AIR_MAX_MS);
+          document.getElementById('airTip').hidden = false;
+          var p;
+          try { p = airNative() ? airShareNative(items, function () { return air.open === end; }) : airShareWeb(items); } catch (e) { p = Promise.reject(e); }
+          p.then(end, function (e) {
+            if (e && e.name === 'AbortError') return end('closed');      // the guest closed the panel
+            console.error('AirDrop:', e); end('failed');
+          });
+        });
+      }
+      function airShareWeb(items) {      // called straight from the tap: Safari refuses it after any wait
+        return navigator.share({ files: items.map(function (i) { return new File([i.blob], i.name, { type: i.type }); }) }).then(function () { return 'closed'; });
+      }
+      async function airShareNative(items, still) {
+        var list = [];
+        for (var i = 0; i < items.length; i++) {
+          list.push(items[i].file ? { file: items[i].file, name: items[i].name } : { b64: await blobToBase64(items[i].blob), name: items[i].name });
+        }
+        if (!still()) return 'closed';
+        var r = JSON.parse(await window.__PBShare.share(list) || '{}');
+        if (!r.ok) throw new Error(r.error || 'The share panel did not open');
+        return r.sent ? 'sent' : 'closed';
+      }
+
+      (function () {
+        var b = document.getElementById('resAirBtn'), acts = document.getElementById('resultActions');
+        if (!b || !acts) return;
+        b.addEventListener('click', async function (e) {
+          e.stopPropagation();
+          var s = airState();
+          if (!s.show || !s.items.length || airBusy()) return;
+          clearTimeout(resultTimer); runResultTimerBar(0);      // no "next guest" while someone is choosing their phone
+          var sharing = airShare(s.items); airRefresh();
+          var how = await sharing;
+          airRefresh();
+          if (state !== 'result') return;
+          if (how === 'sent') showToast('Sent! Check your iPhone.', 4000);
+          else if (how === 'failed') showToast('AirDrop did not open.' + (hideQrOn ? ' Please try again.' : ' Please scan the QR code instead.'), 5000);
+          scheduleResultReset();
+        });
+      })();
+
+      // ---- Setup: one setting, two switches ----
+      function airSetupUI() {
+        ['airdropToggle', 'gbAirdrop'].forEach(function (id) {
+          var el = document.getElementById(id); if (!el) return;
+          el.checked = airdropOn;
+          var box = el.closest('.air-set'); if (box) box.hidden = !airCan();      // a laptop or Android booth has no AirDrop
+        });
+        airRefresh();
+      }
+      ['airdropToggle', 'gbAirdrop'].forEach(function (id) {
+        var el = document.getElementById(id); if (!el) return;
+        el.addEventListener('change', function () {
+          airdropOn = el.checked; airSetupUI();
+          if (typeof vgUi === 'function') try { vgUi(); } catch (e) { }
+          if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        });
+      });
+      airSetupUI();
       function scheduleResultReset() {
         clearTimeout(resultTimer);
+        if (typeof airBusy === 'function' && airBusy()) { runResultTimerBar(0); return; }      // starts again when the AirDrop panel closes
         runResultTimerBar(resultReviewSec || 0);
         if (!resultReviewSec) return;
         var printWaitMs = 0;
@@ -92487,6 +92692,7 @@ function renderTabletBridgeSetup(info) {
       function resetForNextGuest(keepCamAwake, opts) {
         var prevState = state;
         try { hideResultRating(); } catch (e) { }
+        try { airClear(); } catch (e) { }
         _pbAutoPrintPendingUntil = 0;
         try {
           if (typeof pbClearResultAnimations === 'function') pbClearResultAnimations();
@@ -104985,7 +105191,7 @@ function renderTabletBridgeSetup(info) {
           if (queueCount) scheduleQueue(1500);
           if (drive.folderUrl) rememberFolderUrl(drive.folderUrl);
           registerEvent(drive.folderUrl || getCachedFolderUrl(), true);
-          return { queued: false, url: fileShareUrl(drive.fileId, own) || '' };
+          return { queued: false, url: fileShareUrl(drive.fileId, own) || '', fileId: drive.fileId };
         }
         return { queued: false, url: await uploadToLitterbox(blob, filename, '1h') };
       }
@@ -107997,6 +108203,7 @@ async function gbAudioChain(raw, p, wantMeter) {
         second.hidden = !(((st === 'review' || st === 'failed') && gbPrefs.retake !== false && !vg.tune) || st === 'dslr-fallback');
         main.disabled = st === 'counting' || st === 'saving' || st === 'processing';
         vgQUi();
+        if (typeof vgAirUi === 'function') vgAirUi();
         try { vgLooksUi(); vgLookApply(); vgBadgeUpdate(); } catch (e) { }
         main.textContent = st === 'idle' ? 'Record a message'
           : st === 'recording' ? 'Stop'
@@ -108008,6 +108215,22 @@ async function gbAudioChain(raw, p, wantMeter) {
           : st === 'done' ? 'Next guest'
           : 'Get ready…';
         second.textContent = st === 'dslr-fallback' ? 'Use Live View instead' : st === 'failed' ? 'Record again' : 'Retake';
+      }
+      function vgAirUi() {
+        var b = vgEl('vgAir'), on = vg.state === 'done' && !!vg.air && airReady();
+        b.hidden = !on;
+        if (!on) return;
+        b.disabled = airBusy();
+        b.innerHTML = AIR_SVG + (airBusy() ? 'Sharing\u2026' : 'AirDrop');
+      }
+      async function vgAirClick() {
+        if (vg.state !== 'done' || !vg.air || airBusy()) return;
+        var item = vg.air, sharing = airShare([item]); vgAirUi();
+        var how = await sharing;
+        vgAirUi();
+        if (vg.air !== item || vg.state !== 'done') return;      // the next guest is here
+        if (how === 'sent') vgText(gbPrefs.thanks || 'Thank you!', 'Sent! Check your iPhone.');
+        else if (how === 'failed') vgText(gbPrefs.thanks || 'Thank you!', 'AirDrop did not open. ' + (vgEl('vgQr').hidden ? 'Please try again.' : 'Please scan the QR code instead.'));
       }
       // The question for this guest: shown before and while recording. Each guest gets the next one in turn.
       function vgQUi() {
@@ -108023,7 +108246,7 @@ async function gbAudioChain(raw, p, wantMeter) {
         vgUi();
       }
       function vgBig(t, rec) { var b = vgEl('vgBig'); b.hidden = !t; b.textContent = t || ''; b.classList.toggle('rec', !!rec); }
-      function vgClearBlob() { if (vg.url) { try { URL.revokeObjectURL(vg.url); } catch (e) { } } vg.url = ''; vg.blob = null; }
+      function vgClearBlob() { if (vg.url) { try { URL.revokeObjectURL(vg.url); } catch (e) { } } vg.url = ''; vg.blob = null; vg.air = null; }
       async function vgLive() {        // back to the live camera
         vgVideo.pause(); vgVideo.removeAttribute('src'); vgVideo.controls = false; vgVideo.muted = true; vgVideo.loop = false;
         if (vgUseNative()) {
@@ -108115,6 +108338,7 @@ async function gbAudioChain(raw, p, wantMeter) {
         await vgLive(); vgOverlay.hidden = false; vgUi(); vgTuneStart();
       }
       function closeVg() {
+        airClose();
         vgTuneEnd();
         if (vgCamVid) vgExpApply().then(vgExpUi); else vgExpRestore();
         vgMicChainClose();
@@ -108471,8 +108695,10 @@ async function gbAudioChain(raw, p, wantMeter) {
         vg.state = 'saving'; vgText('Saving your message…', 'This takes a few seconds.'); vgUi();
         try {
           var ext = /mp4/.test(vg.mime) ? '.mp4' : '.webm';
-          var res = await quickUpload(vg.blob, filePrefix() + nextSessionNumber() + '_guestbook' + deviceTag() + ext, 'file');
+          var vgName = filePrefix() + nextSessionNumber() + '_guestbook' + deviceTag() + ext;
+          var res = await quickUpload(vg.blob, vgName, 'file');
           vg.state = 'done';
+          if (ext === '.mp4' && typeof airItem === 'function') { vg.air = airItem(vg.blob, vgName); airSaved(vg.air, res.fileId); }      // iPhones cannot open .webm
           var box = vgEl('vgQr'); box.innerHTML = '';
           var showQr = !!res.url && gbPrefs.qr !== false;          // Setup can switch the QR code off (the video is still saved and in the gallery)
           if (showQr) { var im = document.createElement('img'); im.src = qrImageUrl(res.url); im.alt = 'QR code for your message'; box.appendChild(im); }
@@ -108913,6 +109139,7 @@ async function gbAudioChain(raw, p, wantMeter) {
       vgEl('vgClose').addEventListener('click', closeVg);
       vgEl('vgMain').addEventListener('click', vgMainClick);
       vgEl('vgSecond').addEventListener('click', vgRetake);
+      vgEl('vgAir').addEventListener('click', vgAirClick);
       vgEl('vgQNext').addEventListener('click', function () { if (vg.state === 'idle') { vg.qi++; vgQUi(); } });
 
       // ---- Video guestbook words and length, in Setup -> Extras ----
@@ -109082,6 +109309,7 @@ async function gbOnlyStart() {
 function gboTick() {
   if (!vgIsOpen() || !gbOnly()) { clearInterval(gboTimer); gboTimer = null; return; }
   if (vg.tune) return;                           // the owner is adjusting the picture
+  if (typeof airBusy === 'function' && airBusy()) { gboWatch.at = Date.now(); return; }      // a guest is choosing their phone (it closes by itself, see AIR_MAX_MS)
   if (vg.state !== gboWatch.st) { gboWatch.st = vg.state; gboWatch.at = Date.now(); return; }
   var s = (Date.now() - gboWatch.at) / 1000;
   if (vg.state === 'idle') { if (!vg.busy && s >= GBO_IDLE_S) closeVg(); }
@@ -117797,6 +118025,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
           }
           var brk = document.getElementById('rbTileBreak');
           if (brk) brk.classList.toggle('on', fl.isIcon && !tileDone);
+          airRefresh();
           if (inRes) rbWatchOnScreen(qs, window);
         } catch (e) { }
       }
@@ -138128,7 +138357,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, framesOnly: !!guestFramesOnly, choiceDir: guestChoiceDir !== 'auto' ? guestChoiceDir : undefined, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, shotTrigger: shotNoCountdown() ? shotTrigger : undefined, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
-          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, mallExtra: mallExtraRounds, mallTime: mallTimeLimitSec, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, sessUi: sessUiAuto ? 'auto' : sessUiPct, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrWifiStep: qrWifiStepOn || undefined, qrNoteOn: qrNoteOn || undefined, qrNote: qrNoteText || undefined, qrCard: qrCardSize === 'l' ? 'l' : undefined, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
+          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, mallExtra: mallExtraRounds, mallTime: mallTimeLimitSec, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, sessUi: sessUiAuto ? 'auto' : sessUiPct, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, airdrop: airdropOn, qrPopDelay: qrPopDelay, qrWifiStep: qrWifiStepOn || undefined, qrNoteOn: qrNoteOn || undefined, qrNote: qrNoteText || undefined, qrCard: qrCardSize === 'l' ? 'l' : undefined, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
           shareStation: shareStationOn, shareStationHandoff: shareStationHandoff, shareStationPrivacy: shareStationPrivacy,
           outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifThemeId: gifThemeId, gifCustomFrame: (typeof cleanGifCustomFrame === 'function' ? cleanGifCustomFrame(gifCustomFrame) : null), gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSplit: gifSplit, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifPic: gifPic, gifCam: gifCam, gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
           backdropPreset: pendingCustom ? 'custom' : backdropPreset, backdropColor: backdropColor, elementsChoice: elementsChoice,
@@ -138356,6 +138585,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           try { if (typeof syncFilmAlwaysOnUI === 'function') syncFilmAlwaysOnUI(); } catch (e) { }
           if (typeof s.qrPop === 'boolean') { qrPopOn = s.qrPop; refreshQrPopUI(); }
           if (typeof s.hideQr === 'boolean') { hideQrOn = s.hideQr; refreshQrPopUI(); }
+          if (typeof s.airdrop === 'boolean') { airdropOn = s.airdrop; airSetupUI(); }
           applyQrGuideSetup(s);
           if (typeof s.qrPopDelay === 'number') { qrPopDelay = Math.max(0, Math.min(15, s.qrPopDelay)); setSelectValue('qrPopDelaySelect', qrPopDelay); }
           if (s.cdPos === 'top' || s.cdPos === 'center' || s.cdPos === 'bottom') {

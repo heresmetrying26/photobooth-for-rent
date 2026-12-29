@@ -69,6 +69,7 @@ async function gbOnlyStart() {
 function gboTick() {
   if (!vgIsOpen() || !gbOnly()) { clearInterval(gboTimer); gboTimer = null; return; }
   if (vg.tune) return;                           // the owner is adjusting the picture
+  if (typeof airBusy === 'function' && airBusy()) { gboWatch.at = Date.now(); return; }      // a guest is choosing their phone (it closes by itself, see AIR_MAX_MS)
   if (vg.state !== gboWatch.st) { gboWatch.st = vg.state; gboWatch.at = Date.now(); return; }
   var s = (Date.now() - gboWatch.at) / 1000;
   if (vg.state === 'idle') { if (!vg.busy && s >= GBO_IDLE_S) closeVg(); }

@@ -7,6 +7,12 @@ name: Desktop app
 
 on:
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Release this version (for example 1.2.114). Leave empty to only build. Run on branch main.'
+        required: false
+        default: ''
+        type: string
   push:
     tags: ['desktop-v*', '!desktop-v1.1.133', '!desktop-v1.1.204']
 
@@ -31,6 +37,13 @@ jobs:
         working-directory: desktop
     steps:
       - uses: actions/checkout@v4
+      - name: Work out the release tag (tag push, or Run workflow with a version)
+        shell: bash
+        working-directory: .
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.release_version }}
+        run: |
+          bash .github/scripts/release-tag.sh desktop-v "$(sed -n 's/^  "version": "\(.*\)",*$/\1/p' desktop/package.json | head -n 1)"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -126,8 +139,10 @@ jobs:
           name: photobooth4u-microsoft-store
           path: desktop/dist/*.appx
           if-no-files-found: warn
-      - if: startsWith(github.ref, 'refs/tags/desktop-v')
+      - if: env.RELEASE_TAG != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
           files: ${{ matrix.files }}
           make_latest: false

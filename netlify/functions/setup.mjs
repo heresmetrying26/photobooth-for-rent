@@ -40,7 +40,7 @@ const MAX_ASSET_BATCH_BYTES = 4400000; // safely below Netlify Functions' 6 MB H
 const IMAGE_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const ASSET_IMAGE_RE = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;   // uploaded pictures may also be small animated GIFs
 // Own shutter / countdown sounds (WAV) and trimmed 360 booth music loops (M4A / AAC / MP3).
-const MAX_SOUND = 600000;
+const MAX_SOUND = 960000;            // 15 s of a guestbook voice recording (mono 22 kHz WAV) is ~882,000
 const SOUND_RE = /^data:audio\/wav;base64,[A-Za-z0-9+/=]+$/;
 const MAX_MUSIC = 3900000;           // ~2.9 MB binary (~45s 128kbps AAC M4A is ~700 KB; stays well below Netlify's 6 MB payload cap)
 const MUSIC_RE = /^data:audio\/(mp4|x-m4a|m4a|aac|mpeg|mp3);base64,[A-Za-z0-9+/=]+$/;

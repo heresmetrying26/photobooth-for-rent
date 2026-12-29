@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-29 - "No QR" now hides the QR on laptops and landscape tablets (not released yet)
+
+- **Cause:** the `#qrSection.qr-off` rule that hides the QR sat inside `@media (max-width:860px)`, so wider screens kept showing it. Both No QR modes, laptop, Android and iPad.
+- **Fix:** the rule moved out of that block (`booth.src.html`); it also hides the operator's own QR note. `scripts/test-no-qr-guest-screens.mjs` checks it is outside any screen-size block.
+
+---
+
 ## 2026-12-29 - AirDrop button for photos, GIFs and video guestbook messages on iPad (not released yet)
 
 - **Ask (owner, for a client):** guests AirDrop their photo from the iPad, like a booth they saw. Photos, GIF and video guestbook.

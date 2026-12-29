@@ -24473,6 +24473,16 @@
       background: var(--line);
     }
 
+    /* Setup, "Hide the QR code": the guest sees the photo and Done / Print only, no QR code. On every screen size: this sat in the
+       860 px block below, so laptops and landscape tablets still showed the QR. */
+    #qrSection.qr-off #qrResults,
+    #qrSection.qr-off #qrHint,
+    #qrSection.qr-off #qrNote,
+    #qrSection.qr-off #shareSlot,
+    #qrSection.qr-off #printFirstHold {
+      display: none !important;
+    }
+
     @media (max-width:860px) {
       .app-shell .panel #qrSection:not(.hidden) {
         display: grid;
@@ -24488,14 +24498,6 @@
       }
 
       #qrSection.hidden {
-        display: none !important;
-      }
-
-      /* Setup, "Hide the QR code": the guest sees the photo and Done / Print only, no QR code. */
-      #qrSection.qr-off #qrResults,
-      #qrSection.qr-off #qrHint,
-      #qrSection.qr-off #shareSlot,
-      #qrSection.qr-off #printFirstHold {
         display: none !important;
       }
 

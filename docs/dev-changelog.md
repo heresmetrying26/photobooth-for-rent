@@ -15,14 +15,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-29 - "No QR" now hides the QR on laptops and landscape tablets (not released yet)
+## 2026-12-29 - "No QR" now hides the QR on laptops and landscape tablets (goes out with iPad 1.1.134; the next laptop and Android versions)
 
 - **Cause:** the `#qrSection.qr-off` rule that hides the QR sat inside `@media (max-width:860px)`, so wider screens kept showing it. Both No QR modes, laptop, Android and iPad.
 - **Fix:** the rule moved out of that block (`booth.src.html`); it also hides the operator's own QR note. `scripts/test-no-qr-guest-screens.mjs` checks it is outside any screen-size block.
 
 ---
 
-## 2026-12-29 - AirDrop button for photos, GIFs and video guestbook messages on iPad (not released yet)
+## 2026-12-29 - AirDrop button for photos, GIFs and video guestbook messages on iPad (goes out with iPad 1.1.134)
 
 - **Ask (owner, for a client):** guests AirDrop their photo from the iPad, like a booth they saw. Photos, GIF and video guestbook.
 - **Setup:** one setting `airdropOn` (setup field `airdrop`, off by default) with two switches, `#airdropToggle` (Result & QR) and `#gbAirdrop` (Video guestbook, After recording). Hidden where there is no AirDrop (`airCan()`).
@@ -31,6 +31,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **iPad app (`ViewController.swift`, `pbShare`):** opens `UIActivityViewController` with every activity Apple lets an app exclude taken out. Offline it shares the saved file by its fileId; otherwise the page sends base64. There is no public API to open AirDrop directly.
 - **Older iPad app, Safari:** falls back to `navigator.share` (full panel, "sent" is not known).
 - **Not covered:** solo shots (still on the QR page), the second guest screen, 360 (has its own Save / AirDrop button).
+- **Version:** iPad & iPhone 1.1.134 (build 143), not tagged yet.
 - **Test:** `scripts/test-airdrop.mjs`. Not tried on a real iPad: check AirDrop with Guided Access on, and the iOS 26.2 AirDrop code.
 
 ---

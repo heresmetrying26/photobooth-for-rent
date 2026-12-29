@@ -73,7 +73,7 @@ function gboTick() {
   if (vg.state !== gboWatch.st) { gboWatch.st = vg.state; gboWatch.at = Date.now(); return; }
   var s = (Date.now() - gboWatch.at) / 1000;
   if (vg.state === 'idle') { if (!vg.busy && s >= GBO_IDLE_S) closeVg(); }
-  else if (vg.state === 'done') { if (s >= (vgEl('vgQr').hidden ? GBO_THANKS_S : GBO_QR_S)) { vg.qi++; closeVg(); } }      // the next guest gets the next question
+  else if (vg.state === 'done') { if (!gbSay.live && s >= (vgEl('vgQr').hidden ? GBO_THANKS_S : GBO_QR_S)) { vg.qi++; closeVg(); } }      // the next guest gets the next question
   else if (vg.state === 'review') { if (s >= Math.max(GBO_IDLE_S, vgMaxS() * 2)) vgSave(); }
   else if (vg.state === 'dslr-fallback') { if (s >= GBO_IDLE_S * 2) closeVg(); }
 }

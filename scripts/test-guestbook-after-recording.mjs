@@ -36,7 +36,7 @@ assert(/guestbook: cleanGbPrefs\(gbPrefs\)/.test(html), 'the guestbook settings 
 console.log('PASS: built page has the three After recording switches and saves them with the setup');
 
 // ---- 2. Real code in a mocked page ----
-const prefsCode = readFileSync(new URL('../protected/src/camera/guestbook-picture.js', import.meta.url), 'utf8') + '\n' + extractRange('var GB_LENGTHS = [15, 30, 60];', 'function gbCardRefresh()');
+const prefsCode = ['camera/guestbook-picture.js', 'camera/guestbook-frame.js', 'sound/guestbook-prompts.js'].map((f) => readFileSync(new URL('../protected/src/' + f, import.meta.url), 'utf8')).join('\n') + '\n' + extractRange('var GB_LENGTHS = [15, 30, 60];', 'function gbCardRefresh()');
 const uiCode = extractRange('function vgUi() {', '// The question for this guest');
 const flowCode = extractRange('async function vgReview() {', 'async function vgMainClick()');
 const retakeCode = extractRange('async function vgRetake() {', '// ---- Camera care for the guestbook screen ----');

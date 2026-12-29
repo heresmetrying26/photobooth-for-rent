@@ -1763,7 +1763,7 @@ export const GUIDE_SECTIONS = [
     "pageUrl": "/how-to-video-guestbook/",
     "guide": "Video guestbook guide",
     "heading": "Set it up for the event",
-    "text": "Part 2 · In Setup\nSet it up for the event\nOpen Setup → 5 Extras → Video guestbook . The settings are in five cards. Nothing is required: with everything left alone, guests simply talk for 30 seconds.\n1 Prompts\nType up to 5 questions , one per line (for example \"Best advice for the couple?\"). Each guest sees one question and can tap Another question ; the next guest starts on the next one. Leave it empty and guests just talk.\n2 Recording & look\nChoose the message length , the video quality and the look . Part 3 explains every choice.\n3 Picture, sound and camera\nThis card holds one button, Open video camera settings . It takes you to Camera → Settings → Video guestbook , where video has its own brightness, colour, noise removal and camera exposure, separate from your photos. Part 4 explains it.\n4 After recording\nThree switches decide whether guests can watch their message, retake it and see the QR code. All three are on to start with.\n5 Screen wording\nType the event name (for example \"Anna & Ben's Wedding\"), the heading and the thank-you message . If you leave them empty guests see \"Leave a video message\" and \"Thank you!\".\n6 Welcome screen button (optional)\nAt the bottom of the same card, switch on Show shortcut on Welcome screen to put a Video Message button next to Start, so guests can begin without touching Setup. It's off until you switch it on, and it's the same switch as Video Guestbook button in step 7 Welcome.\nWhat is saved where\nMost things are saved with your code, so every device on the code gets the same questions, wording, switches, picture and sound settings. These are saved on that one device only, because they depend on the device and its camera: Video quality , the DSLR options , the camera exposure for video and the Microphone choice."
+    "text": "Part 2 · In Setup\nSet it up for the event\nOpen Setup → 5 Extras → Video guestbook . The settings are in seven cards. Nothing is required: with everything left alone, guests simply talk for 30 seconds.\n1 Prompts\nType up to 5 questions , one per line (for example \"Best advice for the couple?\"). Each guest sees one question and can tap Another question ; the next guest starts on the next one. Leave it empty and guests just talk.\n2 Recording & look\nChoose the message length , the video quality and the look . Part 3 explains every choice.\n3 Picture, sound and camera\nThis card holds one button, Open video camera settings . It takes you to Camera → Settings → Video guestbook , where video has its own brightness, colour, noise removal and camera exposure, separate from your photos. Part 4 explains it.\n4 After recording\nThree switches decide whether guests can watch their message, retake it and see the QR code. All three are on to start with.\n5 Voice prompts (optional)\nA voice can welcome guests before the 3, 2, 1 and thank them when they save. Choose a ready-made line (English or Tagalog, female or male), type your own words for this device's built-in voice to read, or upload your own recording of up to 15 seconds. Tap Play to hear it. The recording starts only after the welcome ends, so the voice is never in the guest's video.\n6 Video frame (optional)\nPuts a frame on every saved message. Choose a ready-made design , which shows your event name, or upload your own PNG with a see-through middle: 1920 × 1080 for a landscape booth, 1080 × 1920 for a portrait one. Add several and each guest gets the next one. Tap Try it with the camera to check it. On an iPad, frames need the newest app version.\n7 Screen wording\nType the event name (for example \"Anna & Ben's Wedding\"), the heading and the thank-you message . If you leave them empty guests see \"Leave a video message\" and \"Thank you!\".\n8 Welcome screen button (optional)\nAt the bottom of the same card, switch on Show shortcut on Welcome screen to put a Video Message button next to Start, so guests can begin without touching Setup. It's off until you switch it on, and it's the same switch as Video Guestbook button in step 7 Welcome.\nWhat is saved where\nMost things are saved with your code, so every device on the code gets the same questions, wording, switches, picture and sound settings. These are saved on that one device only, because they depend on the device and its camera: Video quality , the DSLR options , the camera exposure for video and the Microphone choice."
   },
   {
     "url": "/how-to-video-guestbook/#video",
@@ -2302,7 +2302,9 @@ export const LIVE_UI_SECTIONS = [
       "2 · Recording & look",
       "3 · Picture, sound and camera",
       "4 · After recording",
-      "5 · Screen wording"
+      "5 · Voice prompts",
+      "6 · Video frame",
+      "7 · Screen wording"
     ],
     "drawers": [],
     "switches": [
@@ -2376,7 +2378,11 @@ export const LIVE_UI_SECTIONS = [
       "Noir",
       "+ Add LUT (.cube)",
       "Rename LUT",
-      "Remove LUT"
+      "Remove LUT",
+      "Upload",
+      "Play",
+      "Upload a frame",
+      "Try it with the camera"
     ]
   },
   {

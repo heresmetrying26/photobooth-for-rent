@@ -120,7 +120,7 @@ function makeBooth(pb, opt = {}) {
     stepTabs: [], welcomeOverlay: el(), refreshExtrasTabs() { }, refreshDeskBtn() { }, syncWelcomeShortcutsUI() { }, refreshPayBadge() { }, scheduleWelcomeRender() { }, refreshWelcome() { },
     Date: { now: () => now }, setInterval: (f) => { timers.push(f); return timers.length; }, clearInterval: (i) => { if (i) timers[i - 1] = null; }, setTimeout() { },
     vgOverlay: Object.assign(el(), { hidden: true }), vgIsOpen: () => !c.vgOverlay.hidden, vgEl: () => qr, vgMaxS: () => opt.len || 30,
-    vg: { state: 'idle', qi: 0, busy: false, tune: false }, gbPrefs: { qr: true, event: '' },
+    vg: { state: 'idle', qi: 0, busy: false, tune: false }, gbSay: { live: null }, gbPrefs: { qr: true, event: '' },
     openVg: async () => { if (opt.noCamera) return; log.opened++; c.vg.state = 'idle'; c.vgOverlay.hidden = false; },
     closeVg: () => { log.closed++; c.vgOverlay.hidden = true; c.vg.state = 'idle'; },
     vgSave: () => { log.saved++; c.vg.state = 'done'; },

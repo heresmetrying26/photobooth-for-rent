@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-29 - Video guestbook: voice prompts and frames (not released yet)
+
+- **Ask (owner, for a client):** pick up the phone, tap start, hear a welcome, record, tap save, hear a thank-you. Plus frames like dslrBooth.
+- **Voice (`protected/src/sound/guestbook-prompts.js`, `gbPrefs.voice`):** per prompt off / ready / text / own. `vgCountIn()` plays the welcome, then 3-2-1, and waits for the voice to end before recording. Any failure plays nothing and the guestbook goes on. Not repeated for a retake within a minute.
+- **ElevenLabs (owner's decision):** only for lines we record. Admin, Phoebe AI Support settings, Guestbook voice lines: "Record missing lines" calls `gbvoicerecord` once per line, language and voice (9 lines, 36 recordings, about 2,300 credits). Stored in the Blobs store `guestbookvoice`; the key has a hash of the words and voice, so changed words need a new recording and the same words are never paid twice. `GET /api/guestbook-voice` is read-only. Typed words use the device's own voice.
+- **The chosen MP3 is copied into the setup** as an asset, so it plays offline and syncs. `MAX_SOUND` in `setup.mjs` went from 600,000 to 960,000 for a 15 s WAV upload.
+- **Frames (`protected/src/camera/guestbook-frame.js`, `gbPrefs.frame`):** six drawn designs or up to 8 own PNGs, which rotate per guest. The video is cropped to an uploaded frame's shape, never stretched. Browser, webcam and Android: drawn on the recorded canvas. Laptop DSLR movie: FFmpeg overlay (`framePng` in `finalizeGuestbookVideo`). iPad: `recFrameImage` in `NativeCameraBridge.swift`; `__PBCam.videoFrame` tells the page the app can do it, older apps record without a frame.
+- **Tests:** `scripts/test-guestbook-voice-frame.mjs`. Not tried on real devices: iPad (sound while the microphone is held, 1080p with a frame), Android tablets, a real DSLR.
+
+---
+
 ## 2026-12-29 - "No QR" now hides the QR on laptops and landscape tablets (not released yet)
 
 - **Cause:** the `#qrSection.qr-off` rule that hides the QR sat inside `@media (max-width:860px)`, so wider screens kept showing it. Both No QR modes, laptop, Android and iPad.

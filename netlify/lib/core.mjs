@@ -807,6 +807,8 @@ export const camDiagStore = () => getStore({ name: 'camdiag', consistency: 'stro
 // Live iPad/tablet hang diagnostic sessions (see functions/ipaddiag.mjs & public/ipad-debug/).
 export const ipadDiagStore = () => getStore({ name: 'ipaddiag', consistency: 'strong' });
 // AI support chat sessions and client-uploaded concern photos (see functions/support.mjs & lib/support.mjs).
+// Recorded voice lines for the video guestbook (see lib/guestbook-voice.mjs).
+export const guestbookVoiceStore = () => getStore({ name: 'guestbookvoice', consistency: 'strong' });
 export const supportStore = () => getStore({ name: 'support', consistency: 'strong' });
 // Guests asking for a print from the online gallery (see functions/printreq.mjs): one document per gallery folder.
 export const printReqStore = () => getStore({ name: 'printreq', consistency: 'strong' });

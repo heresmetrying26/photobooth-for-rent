@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Network
 
 // MARK: - IPP over HTTP (Wi-Fi & Wi-Fi Direct photo printers: Canon SELPHY, Epson, HP, Brother, Liene, DNP WCM Plus)
@@ -817,5 +818,43 @@ enum IppNet {
         }
         _ = grp.wait(timeout: .now() + 4.0)
         return out
+    }
+}
+
+// MARK: - Saved AirPrint printer (booth and roving)
+
+/// iPadOS must be asked to contact a printer made from a saved address before it can print to it (Apple: UIPrinter.contactPrinter).
+enum SavedAirPrint {
+    /// The printer when it answers, else nil. Not on the main thread.
+    private static func contact(_ url: URL, timeout: TimeInterval = 8.0) -> UIPrinter? {
+        let sema = DispatchSemaphore(value: 0)
+        let box = NSLock()
+        var result: UIPrinter?
+        DispatchQueue.main.async {
+            let printer = UIPrinter(url: url)
+            printer.contactPrinter { available in
+                box.lock(); if available { result = printer }; box.unlock()
+                sema.signal()
+            }
+        }
+        _ = sema.wait(timeout: .now() + timeout)
+        box.lock(); defer { box.unlock() }
+        return result
+    }
+
+    /// The printer at its saved address, or at the address its name has now (the router gave it a new one). The address that
+    /// answered comes back with it, to save. nil when it is off, unplugged or on another Wi-Fi. Not on the main thread.
+    static func reach(url: URL, name: String) -> (printer: UIPrinter, url: URL)? {
+        if let p = contact(url) { return (p, url) }
+        let want = name.lowercased()
+        if !want.isEmpty,
+           let hit = IppNet.discoverBonjourPrinters(serviceTypes: ["_ipp._tcp"], wait: 2.0).first(where: { $0.name.lowercased() == want }),
+           let moved = URL(string: "ipp://\(hit.ip):\(hit.port)/ipp/print"), moved != url,
+           let p = contact(moved) {
+            return (p, moved)
+        }
+        // Once more: the first knock can be what wakes a sleeping printer
+        if let p = contact(url) { return (p, url) }
+        return nil
     }
 }

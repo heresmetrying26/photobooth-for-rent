@@ -9,7 +9,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Report (client):** in 360 mode the devices disconnect, then the screen sharing is lost. Devices and network not known. "Screen sharing" was read as the Sharing Station or the TV wall. Faults found by reading the code, not from a log of that event.
 - **360 Arm Cam on iPhone / iPad (`SpinArmSceneDelegate.swift`):** the share server was never opened again after the app was in the background (lock, call, other app). iOS can take the listening socket then, with no error on it. The booth app's `SceneDelegate` already did this; the standalone 360 app did not.
 - **Android (`LanRoute.kt`, `SpinArmActivity.kt`):** calls to the Laptop 360 Desk used Android's default network, which is mobile data when the booth Wi-Fi has no internet: "Reconnecting" for ever. They now use the Wi-Fi / Ethernet network whose range holds the laptop's address. Roving had this since long. Also a Wi-Fi lock while the 360 screen is open, and the server is started again when Android closed the booth page behind the 360 screen (`MainActivity.onDestroy` stops it).
-- **360 Arm Cam on Android, icon tapped again (`make-spinarm-variant.mjs`):** found by the simulation. The first page was `singleTask`, so opening another app and coming back with the app icon closed the 360 camera (and QR) screen; paired phones dropped off the laptop. Now `singleTop`.
+- **360 Arm Cam on Android, icon tapped again (`make-spinarm-variant.mjs`):** the simulation once showed the first page instead of the 360 camera after coming back with the app icon. The first page was `singleTask`, now `singleTop`; with it the 360 screen stayed 4 times out of 4. How often it happened before is not established.
 - **Clips to the laptop, iPhone / iPad:** a clip that failed 4 times waited for "Retry pending". It now goes again when the laptop answers (10 s later at the earliest). A clip the laptop refused (4xx) still needs the button.
 - **Sharing Station page (3 copies: `desktop/lib/photos.mjs`, Android and iOS `station.html`):** said "Live" while nothing answered. After 3 missed polls it shows a red "Connection lost. Reconnecting" bar, asks at once when it wakes up, and draws the previews again. The laptop copy also gets the 6 s limit per request that the other two had.
 - **TV wall:** a clip that failed to load never fired `ended`, so the wall stayed dark until the next guest's video. The next clip now starts when the booth answers. Laptop wall: 6 s limit too.
@@ -17,6 +17,92 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Checked:** `scripts/test-station-reconnect.mjs` runs the station pages and the laptop wall in a browser with the server closed and opened again.
 - **Simulated (`tests/360-reconnect`, GitHub Actions > Test 360 reconnect):** the app before and after this fix on a simulated Android phone and iPhone, with a Sharing Station and the real laptop share server.
 - **Needs new versions of:** 360 Arm Cam Android and iOS, Android, iPad, Desktop. No version numbers changed here, no client notes yet.
+
+---
+
+## 2026-12-29 - Booth on iPad and Android: printer reconnect (goes out with the next booth versions)
+
+- **Ask (owner):** fix the roving printer problem in the booth too, where it exists.
+- **iPad:** the booth already contacted its saved AirPrint printer. New: it also looks for it by name at a new address (`SavedAirPrint.reach` in `IppNetPrint.swift`, shared with roving), makes a new print controller for every job (iPadOS 27, see the roving entry), and opens the print sheet when iPadOS does not start the silent print instead of waiting 60 seconds.
+- **Android:** the booth already followed a replugged USB printer (`wifiRelink`) and held prints for it. New: it hears every USB printer, also when Android gives the event to another app; a job made with the old address goes to the same model at its new one (`usbFind`); and what was remembered about an unplugged device is dropped.
+- **Not tried** on a real iPad, tablet or printer.
+- `roving-ios.yml` builds on `macos-15`, like `ios.yml`: `macos-latest` had no free machine.
+
+---
+
+## 2026-12-29 - iPad roving: a saved printer works without picking it again (goes out with the next Roving DSLR Bridge for iPhone & iPad)
+
+- **Report (client, on an iPad):** the roving printer had to be removed and added again, also over USB.
+- **Cause (from reading the code, not reproduced on an iPad):** roving printed to the saved AirPrint address without `contactPrinter` first, which the booth app does. It also kept a Wi-Fi printer's old IP address, and never looked again when a printer was switched on later.
+- **Fix:** `reachAirPrint` contacts the printer before every job and check, then tries its Bonjour name. `checkActivePrinter` follows a Wi-Fi printer to its new address by name. The search runs again when the app comes back, and every 20 seconds while there is no printer or it does not answer.
+- **iPadOS 27:** developers report that `print(to:)` prints only the first job when a print controller is used again (developer.apple.com/forums/thread/843641). Roving now makes a new `UIPrintInteractionController` for every job. The booth app (`ViewController.swift`) still uses `.shared`.
+- **USB on iPad:** iPadOS only shows AirPrint printers there, and gives apps no plugged-in event for them.
+- **Laptop:** checked, no change. `/print` lists the printers again when the name is missing, so a replugged printer prints straight away (tried with stand-in printer commands, not on Windows).
+
+---
+
+## 2026-12-29 - Android roving: a USB printer connects by itself (goes out with the next Android and Roving DSLR Bridge version)
+
+- **Report (client):** in roving, the USB printer had to be removed and added again before the app saw it.
+- **Cause:** the roving screen only searched for printers when it opened, when the Wi-Fi changed, or in the Printers tab. Nothing watched the USB port. A replugged or restarted printer gets a new `/dev/bus/usb/...` address, but the old one was never taken off the list, so the app stayed on it. A laptop desk or old Wi-Fi printer the app had chosen itself also blocked the USB printer.
+- **Fix:** `RovingPrinterManager` listens for USB attached / detached and for the Allow answer, and reads only the USB port (`refreshUsb`). Unplugged printers leave the list. The rules for which printer is used are in `RovingPrinterChoice.kt`: a printer the person tapped stays while it is there; otherwise the cable wins.
+- **Back to roving:** plugging USB in can open `MainActivity` (its USB filter), which closes the roving screen above it. `MainActivity.onNewIntent` now opens roving again.
+- **Test:** `android/tests/roving-printer/run.sh`. Not tried with a real printer yet. iPhone / iPad have no USB printing, so nothing changed there.
+
+---
+
+## 2026-12-29 - Video guestbook: voice prompts and frames (not released yet)
+
+- **Ask (owner, for a client):** pick up the phone, tap start, hear a welcome, record, tap save, hear a thank-you. Plus frames like dslrBooth.
+- **Voice (`protected/src/sound/guestbook-prompts.js`, `gbPrefs.voice`):** per prompt off / ready / text / own. `vgCountIn()` plays the welcome, then 3-2-1, and waits for the voice to end before recording. Any failure plays nothing and the guestbook goes on. Not repeated for a retake within a minute.
+- **ElevenLabs (owner's decision):** only for lines we record. Admin, Phoebe AI Support settings, Guestbook voice lines: "Record missing lines" calls `gbvoicerecord` once per line, language and voice (9 lines, 36 recordings, about 2,300 credits). Stored in the Blobs store `guestbookvoice`; the key has a hash of the words and voice, so changed words need a new recording and the same words are never paid twice. `GET /api/guestbook-voice` is read-only. Typed words use the device's own voice.
+- **The chosen MP3 is copied into the setup** as an asset, so it plays offline and syncs. `MAX_SOUND` in `setup.mjs` went from 600,000 to 960,000 for a 15 s WAV upload.
+- **Frames (`protected/src/camera/guestbook-frame.js`, `gbPrefs.frame`):** six drawn designs or up to 8 own PNGs, which rotate per guest. The video is cropped to an uploaded frame's shape, never stretched. Browser, webcam and Android: drawn on the recorded canvas. Laptop DSLR movie: FFmpeg overlay (`framePng` in `finalizeGuestbookVideo`). iPad: `recFrameImage` in `NativeCameraBridge.swift`; `__PBCam.videoFrame` tells the page the app can do it, older apps record without a frame.
+- **Tests:** `scripts/test-guestbook-voice-frame.mjs`. Not tried on real devices: iPad (sound while the microphone is held, 1080p with a frame), Android tablets, a real DSLR.
+
+---
+
+## 2026-12-29 - Roving: photos that stayed on the SD card (unreleased; target Roving Android, Roving iOS, Laptop; `UsbCameraHelper.kt` / `IccCameraHelper.swift` are shared, so also main Android and iPad)
+
+- **Report (client, Messenger):** some roving photos never reach roving's saved photos; they printed them from the camera's SD card or took the picture again. The client used an iPad. Camera model and cable / Wi-Fi not known.
+- **Cause (read from the code, reproduced with a simulated camera, not on hardware):** the camera announces a photo once and the app forgot it when (1) its download failed, which also dropped the rest of the burst; (2) the camera dropped off and came back (cable, Wi-Fi, sleep): what was shot meanwhile was treated as old; (3) after sleep the USB session was dead (`0x2003`) while the app still showed the camera as connected; (4) the app's shutter was used right after the camera's own button; (5) live view was on. Over Wi-Fi a dropped camera was also never reconnected.
+- **Android:** new `RovePhotoQueue.kt`: announced photos stay listed until saved (12 tries). On reconnect within 3 h the card is compared with before, checked by date and size so old photos and duplicates stay out. One photo at a time. Dead USB session and dropped Wi-Fi camera reconnect by themselves. FTP answers `426` for a cut-off file. On-screen notice for RAW-only, given-up and caught-up photos. Studio copy is also kept while the laptop is out of reach.
+- **iPad / iPhone:** the same list, `RovePhotoQueue.swift` (in both targets): retries by cable and Wi-Fi, catch-up after a reconnect, a dead USB session and a dropped Wi-Fi camera reconnect by themselves, photos fetched during live view, one at a time, own shots kept when the app's shutter is used, FTP `426`, notices, studio copy while the laptop is out of reach. Photos only iPadOS reports (`didAdd`; Fujifilm, Olympus and as a fallback Nikon / Canon) are asked for again when their download fails, also in the first 3 seconds. A photo reported both ways is handed over once (`RoveJpeg.mark`). Sony over the old Wi-Fi API now also sends the photos of the camera's own button (`getEvent`).
+- **Laptop (`booth.src.html`):** `deskPoll` (watched folder) and `rovePollLaptop` marked a photo as seen before it was read, so a file still locked by another program was lost. Now it counts as seen once it is here, and one bad file does not hold up the rest.
+- **Checks:** simulated Nikon and Canon over USB and PTP/IP. Android 29 cases (old code lost photos in 15, new in 0) and 36 random runs. iPad: the real Swift files built on Linux with a stand-in for ImageCaptureCore, 40 cases (old lost photos in 24, new in 0) and 16 random runs. `scripts/test-roving-no-lost-photos.mjs` also runs the two laptop functions. **Not tried with a real camera.** Sony, CCAPI, GoPro and FTP were not simulated.
+
+---
+
+## Unreleased (2026-12-29) - DNP: tiny strips, 2x6 reprints, and reprints cut by the wrong template (simulated only, NOT tried on a real DNP)
+
+- **Report:** client photo of a DNP print: a two-strip 4x6 design came out 2x3 in, in the middle of the 4x6 sheet, cut through. Which setting they used is not known.
+- **How it was checked:** the booth's own page code on real canvases in Chromium, 6 designs x 5 papers x photo size / fill / 1 strip / alignment / reprint, over the Windows driver rules (DS-RX1 paper list), Mac paper list, desktop direct USB (`encodeDnpJob`) and the Android path (same page and cut flag; `DnpJob.kt` itself was read, not run).
+- **Fix 1:** Photo size on paper = 2x6 with a two-strip 4x6 design on a printer that cuts now fills the sheet (`sizeIsCutStrips` in `sizedPhoto`). 4R photos, 2x6 templates, other sizes and printers that do not cut are unchanged.
+- **Fix 2:** a reprint on 2x6 paper to a cutting printer is made on the 4x6 sheet (`reprintOnCutSheet`), like the session print. Before: one strip in the middle of the sheet, or a two-strip sheet at 2x3 in. The driver slot saved for 2x6 is still used. A 4x6 picture not known to be two strips is printed whole and not cut.
+- **Fix 3:** Android USB DNP and online print station reprints took "cut" from the template open on the booth (`wifiOpts`, `sendToStation`): a strip could stay uncut and a 4R photo be cut in half. Now judged by the photo (`reprintIsTwoUp`).
+- **Not covered:** a two-strip 4x6 sheet looks like a 4R. On Android it is cut only while such a template is open; from an older event on the laptop it prints whole. With the online print station, 2x6 paper still goes out as a 2x6 page: use 4R there.
+- **Tests:** new `scripts/test-dnp-strip-size.mjs` (7).
+
+---
+
+## 2026-12-29 - "No QR" now hides the QR on laptops and landscape tablets (goes out with iPad 1.1.134; the next laptop and Android versions)
+
+- **Cause:** the `#qrSection.qr-off` rule that hides the QR sat inside `@media (max-width:860px)`, so wider screens kept showing it. Both No QR modes, laptop, Android and iPad.
+- **Fix:** the rule moved out of that block (`booth.src.html`); it also hides the operator's own QR note. `scripts/test-no-qr-guest-screens.mjs` checks it is outside any screen-size block.
+
+---
+
+## 2026-12-29 - AirDrop button for photos, GIFs and video guestbook messages on iPad (goes out with iPad 1.1.134)
+
+- **Ask (owner, for a client):** guests AirDrop their photo from the iPad, like a booth they saw. Photos, GIF and video guestbook.
+- **Setup:** one setting `airdropOn` (setup field `airdrop`, off by default) with two switches, `#airdropToggle` (Result & QR) and `#gbAirdrop` (Video guestbook, After recording). Hidden where there is no AirDrop (`airCan()`).
+- **`protected/src/ui/airdrop.js`:** `#resAirBtn` in the result buttons (classic, icon tiles, top icons, pop-up) and `#vgAir` on the guestbook thank-you screen. A file is offered as soon as it is made (`airPut`), before upload. Hidden during Print first and with Sharing Station.
+- **Next-guest timer** stops while the panel is open and starts again after it closes. After 3 minutes (`AIR_MAX_MS`) the panel is closed. `gboTick` waits too.
+- **iPad app (`ViewController.swift`, `pbShare`):** opens `UIActivityViewController` with every activity Apple lets an app exclude taken out. Offline it shares the saved file by its fileId; otherwise the page sends base64. There is no public API to open AirDrop directly.
+- **Older iPad app, Safari:** falls back to `navigator.share` (full panel, "sent" is not known).
+- **Not covered:** solo shots (still on the QR page), the second guest screen, 360 (has its own Save / AirDrop button).
+- **Version:** iPad & iPhone 1.1.134 (build 143), not tagged yet.
+- **Test:** `scripts/test-airdrop.mjs`. Not tried on a real iPad: check AirDrop with Guided Access on, and the iOS 26.2 AirDrop code.
 
 ---
 

@@ -75,7 +75,7 @@ jobs:
         with: { fetch-depth: 0 }
       - name: The app before the fix
         if: matrix.app == 'old'
-        run: git checkout "$OLD" -- ios
+        run: rm -rf ios && git checkout "$OLD" -- ios
       - name: Build the 360 Arm Cam app for the rehearsal server
         run: |
           node tests/360-online-phone/patch.mjs ios http://127.0.0.1:8131 "$(node tests/360-online-phone/server.mjs pubkey)"

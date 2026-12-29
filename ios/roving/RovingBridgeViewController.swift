@@ -126,6 +126,7 @@ final class RovingBridgeViewController: UIViewController,
     private var drainQueued = false
     private var isDraining = false
     private var consecutiveUploadFails = 0
+    private var ingestWaiting = 0       // photos fetched from the camera, not written to the iPad yet
     private var retryWorkItem: DispatchWorkItem?
 
     private let activeTaskLock = NSLock()
@@ -136,6 +137,7 @@ final class RovingBridgeViewController: UIViewController,
 
     private let wirelessCamera = WirelessCameraHelper()
     private let printerManager = RovingPrinterManager()
+    private var printerTimer: Timer?
     private var studioOverlay: RovingStudioOverlay!
     private var lastAutoDiscoverAt: TimeInterval = 0
 
@@ -279,6 +281,13 @@ final class RovingBridgeViewController: UIViewController,
         registerAppLifecycleObservers()
         lastAutoDiscoverAt = Date().timeIntervalSince1970
         printerManager.startAutoDiscovery()
+        // No printer yet, or it stopped answering: keep looking, so switching it on is enough
+        printerTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
+            guard let self = self, UIApplication.shared.applicationState == .active else { return }
+            if self.printerManager.activeTarget == nil || self.printerManager.activeMissing() {
+                self.printerManager.startAutoDiscovery()
+            }
+        }
         let savedDesk = currentTargetUrl()
         if !savedDesk.isEmpty {
             syncDeskPrinterState(savedDesk)
@@ -307,6 +316,7 @@ final class RovingBridgeViewController: UIViewController,
     }
 
     deinit {
+        printerTimer?.invalidate()
         stopWorker()
         stopNetworkMonitors()
         wirelessCamera.shutdown()
@@ -341,6 +351,11 @@ final class RovingBridgeViewController: UIViewController,
         UIApplication.shared.isIdleTimerDisabled = true
         IccCameraHelper.shared.startCameraBrowserOnly()
         startWorker()
+        // The printer may have been switched off, replugged or given a new address while the app was away
+        if Date().timeIntervalSince1970 - lastAutoDiscoverAt >= 5.0 {
+            lastAutoDiscoverAt = Date().timeIntervalSince1970
+            printerManager.startAutoDiscovery()
+        }
         refreshStudioDashboardUi()
         studioOverlay?.refreshAllUi()
         if pocketLockActive {
@@ -615,7 +630,10 @@ final class RovingBridgeViewController: UIViewController,
         let q = printerManager.pendingQueueCount()
         let autoTxt = printerManager.autoPrintEnabled ? " · Auto-Print ON" : " · Tap-to-Print"
         let qTxt = q > 0 ? " · Queue: \(q)" : ""
-        if let pr = t, !pr.needsPin {
+        if let pr = t, printerManager.activeMissing() {
+            studioPrinterStatusLabel.text = "\(pr.name) is not answering. Check that it is on and connected; it comes back by itself."
+            studioPrinterStatusLabel.textColor = UIColor(hex: "#F87171")
+        } else if let pr = t, !pr.needsPin {
             studioPrinterStatusLabel.text = "● Connected: \(pr.name) (\(pr.badge()))\(autoTxt)\(qTxt)"
             studioPrinterStatusLabel.textColor = UIColor(hex: "#6EE7B7")
         } else if printerManager.isScanning() {
@@ -2406,7 +2424,9 @@ final class RovingBridgeViewController: UIViewController,
         var lastBatteryAt: TimeInterval = 0
         var cachedBattery = -1
         var lastUiKey = ""
+        var lastLivePollAt: TimeInterval = 0
         while isWorkerActive(token: token) && !Thread.current.isCancelled {
+            var gotPhoto = false
             autoreleasepool {
                 let saveCard = currentSaveToCard()
                 if lastAppliedSaveCard != saveCard {
@@ -2471,19 +2491,33 @@ final class RovingBridgeViewController: UIViewController,
                     }
                 }
 
-                if usbConnected && !lvBusy {
-                    let photos = cam.pollNewPhotos()
+                // New photos, one at a time. During live view too, only less often so the picture stays smooth. When the iPad is still
+                // saving the last few, the rest waits in the camera.
+                stateLock.lock()
+                let busySaving = ingestWaiting >= 3
+                stateLock.unlock()
+                let pollNow = !busySaving && (!lvBusy || now - lastLivePollAt >= 0.8)
+                if pollNow && lvBusy { lastLivePollAt = now }
+                if pollNow {
+                    var photos = cam.pollNewPhotos()            // also just after the cable came out: what is here already
+                    if wifiConnected || ftpOn { photos.append(contentsOf: wirelessCamera.pollNewPhotos()) }
                     for jpeg in photos where !jpeg.isEmpty {
+                        gotPhoto = true
                         enqueueCapturedPhoto(jpeg)
                     }
+                    if gotPhoto && lvBusy { lastLivePollAt = 0 }
                 }
-                if !lvBusy && (wifiConnected || ftpOn) {
-                    let wPhotos = wirelessCamera.pollNewPhotos()
-                    for jpeg in wPhotos where !jpeg.isEmpty {
-                        enqueueCapturedPhoto(jpeg)
+                wirelessCamera.reconnectIfDropped()
+                let usbNotice = cam.rovingNotice()
+                let photoNotice = usbNotice.isEmpty ? wirelessCamera.notice() : usbNotice
+                if !photoNotice.isEmpty {
+                    DispatchQueue.main.async { [weak self] in
+                        self?.lastSentLabel.text = "\u{26A0}\u{FE0F} \(photoNotice)"
+                        self?.showToast(photoNotice)
                     }
                 }
             }
+            if gotPhoto { continue }
             Thread.sleep(forTimeInterval: 0.2)
         }
     }
@@ -2867,8 +2901,15 @@ final class RovingBridgeViewController: UIViewController,
     // MARK: - Capture Ingest & Upload Drain
 
     private func enqueueCapturedPhoto(_ bytes: Data) {
+        stateLock.lock()
+        ingestWaiting += 1
+        stateLock.unlock()
         ingestQueue.async { [weak self] in
-            self?.handlePhotoCaptured(bytes)
+            guard let self = self else { return }
+            autoreleasepool { self.handlePhotoCaptured(bytes) }
+            self.stateLock.lock()
+            self.ingestWaiting -= 1
+            self.stateLock.unlock()
         }
     }
 
@@ -2882,7 +2923,10 @@ final class RovingBridgeViewController: UIViewController,
         let directPrinterNow = (printerManager.activeTarget != nil && printerManager.activeTarget?.kind != .laptopDesk)
         let studioShowingNow = (studioOverlay?.isStudioVisible() == true)
         var needStudioCopy = currentKeepStudioCopy() || currentTarget.isEmpty
-        if currentPickToSend() || directPrinterNow || studioShowingNow { needStudioCopy = true }
+        stateLock.lock()
+        let laptopAway = consecutiveUploadFails > 0     // the photo must be here to look at and print
+        stateLock.unlock()
+        if currentPickToSend() || directPrinterNow || studioShowingNow || laptopAway { needStudioCopy = true }
         let shotUrl: URL? = needStudioCopy ? saveStudioShotFile(bytes) : nil
         if let su = shotUrl {
             studioOverlay?.onNewPhotoCaptured(url: su, defaultBrightness: 0)

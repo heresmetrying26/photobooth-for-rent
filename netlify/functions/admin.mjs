@@ -9,6 +9,7 @@ import { setupsStore, setupKeyFor } from '../lib/core.mjs';
 import { ownerId, eventKeyOf, getAcct, acctPublic, acctKey, payStore, unseal, pm, listJSON, usedMap, batchView, createBatch, batchKey, KEY_RE } from '../lib/pay.mjs';
 import { cleanEventName, cleanDeviceLabel, sendMail, codeEmail, upgradeEmail, PLAN_DEVICES, EMAIL_RE, emailsOf, setEmails, parseEmailEntries, logEmailChange, REVOKE_REASONS, eventsStore, getShutdown, setShutdown, trashDriveFolder, isDriveUrl, AGREEMENT_VERSION, SUBHOOK_EVENTS } from '../lib/core.mjs';
 import { printerDiagStore, camDiagStore } from '../lib/core.mjs';
+import { voiceList, saveLines, recordLine } from '../lib/guestbook-voice.mjs';
 import { replaceLifetimeCode } from '../lib/replace.mjs';
 import { buildBackup, backupName, runDriveBackup } from '../lib/backup.mjs';
 import { licenceFor, activateOn, saveMap, dropMap, licenceReady, MID_RE, DEVICE_MODES, effectiveCodeMode, effectiveDeviceMode, spin360ModeOf, over360Of, setOver360, readTrialDevice, clearTrialDevice } from '../lib/license.mjs';
@@ -1399,6 +1400,17 @@ export default safe(async (req, context) => {
       } catch (e) {
         return json({ error: 'Could not load ElevenLabs voices: ' + (e.message || 'Unknown error') }, 502);
       }
+    }
+
+    // Ready-made voice lines for the video guestbook: the list, a changed list, and recording one line with ElevenLabs
+    case 'gbvoicelist': return json({ ok: true, ...(await voiceList()) });
+    case 'gbvoicesave': {
+      try { return json({ ok: true, ...(await saveLines(b.lines)) }); }
+      catch (e) { return json({ error: e.message }, 400); }
+    }
+    case 'gbvoicerecord': {
+      try { return json({ ok: true, ...(await recordLine({ id: b.id, lang: b.lang, who: b.who })) }); }
+      catch (e) { return json({ error: 'Not recorded: ' + (e.message || 'Unknown error') }, 502); }
     }
 
     case 'testelevenvoice': { // live audio preview of Phoebe's greeting via ElevenLabs

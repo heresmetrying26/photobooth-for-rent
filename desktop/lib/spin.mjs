@@ -292,12 +292,18 @@ export function guestbookAudioFilters({ noise = 'off', level = false, mic = 100 
 
 // Builds ffmpeg arguments for finalizing a DSLR Video Guestbook clip into a fast-starting, iPhone-safe 1080p H.264 MP4.
 // lutPath: the guestbook's look and picture settings as a .cube file; sharp: 0..0.9; noise / level / mic: Setup > Video guestbook > Sound.
-export function buildGuestbookFfmpegArgs({ inputPath, audioPath = '', outPath, mirror = false, maxWidth = 1920, bitrate = 5000000, encoder = 'libx264', hasInputAudio = true, lutPath = '', sharp = 0, noise = 'off', level = false, mic = 100 }) {
+export function buildGuestbookFfmpegArgs({ inputPath, audioPath = '', outPath, mirror = false, maxWidth = 1920, bitrate = 5000000, encoder = 'libx264', hasInputAudio = true, lutPath = '', sharp = 0, noise = 'off', level = false, mic = 100, framePath = '', frameW = 0, frameH = 0 }) {
   const maxW = Math.max(480, Math.min(1920, Math.round(Number(maxWidth) || 1920)));
   const bps = Math.max(1200000, Math.min(12000000, Math.round(Number(bitrate) || 5000000)));
   const maxRate = Math.round(bps * 1.35);
   const bufSize = Math.round(bps * 2);
-  const vfParts = [`scale='if(gt(iw,${maxW}),${maxW},trunc(iw/2)*2)':-2:flags=lanczos`];
+  // A frame (see-through PNG): the video is cropped to its shape and made exactly its size, then the frame goes on last, so mirroring
+  // and looks never touch it.
+  const framed = !!(framePath && frameW > 1 && frameH > 1);
+  const fk = framed ? Math.min(1, maxW / Math.max(frameW, frameH)) : 1, fw = Math.round(frameW * fk / 2) * 2, fh = Math.round(frameH * fk / 2) * 2;
+  const vfParts = framed
+    ? [`crop='min(iw,ih*${fw}/${fh})':'min(ih,iw*${fh}/${fw})'`, `scale=${fw}:${fh}:flags=lanczos`, 'setsar=1']
+    : [`scale='if(gt(iw,${maxW}),${maxW},trunc(iw/2)*2)':-2:flags=lanczos`];
   if (mirror) vfParts.push('hflip');
   const sharpAmt = Math.max(0, Math.min(0.9, Number(sharp) || 0));
   if (sharpAmt) vfParts.push(`unsharp=5:5:${(sharpAmt * 1.1).toFixed(2)}:5:5:0`);
@@ -306,10 +312,14 @@ export function buildGuestbookFfmpegArgs({ inputPath, audioPath = '', outPath, m
 
   const args = ['-hide_banner', '-y', '-i', inputPath];
   if (audioPath) args.push('-i', audioPath);
-  args.push('-map', '0:v:0');
+  if (framed) args.push('-i', framePath);
+  args.push('-map', framed ? '[vout]' : '0:v:0');
   if (audioPath) args.push('-map', '1:a:0');
   else if (hasInputAudio) args.push('-map', '0:a:0?');
-  args.push('-vf', vfParts.join(','));
+  if (framed) {
+    args.push('-filter_complex', `[0:v:0]${vfParts.join(',')}[vid];[${audioPath ? 2 : 1}:v:0]scale=${fw}:${fh}:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuva420p[frm];` +
+      '[vid][frm]overlay=0:0:format=yuv420:eof_action=repeat,format=yuv420p[vout]');
+  } else args.push('-vf', vfParts.join(','));
 
   if (encoder === 'h264_nvenc') {
     args.push('-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '21', '-b:v', String(bps), '-maxrate', String(maxRate), '-bufsize', String(bufSize), '-pix_fmt', 'yuv420p');
@@ -338,7 +348,7 @@ export function buildGuestbookFfmpegArgs({ inputPath, audioPath = '', outPath, m
 }
 
 // Finalizes a native DSLR movie (.MOV / .MP4) captured for Video Guestbook into a crisp, web/iPhone-ready 1080p MP4.
-export async function finalizeGuestbookVideo({ moviePath, audioBytes = null, audioExt = '.webm', mirror = false, maxWidth = 1920, bitrate = 5000000, lutCube = '', sharp = 0, noise = 'off', level = false, mic = 100 } = {}) {
+export async function finalizeGuestbookVideo({ moviePath, audioBytes = null, audioExt = '.webm', mirror = false, maxWidth = 1920, bitrate = 5000000, lutCube = '', sharp = 0, noise = 'off', level = false, mic = 100, framePng = '' } = {}) {
   const src = String(moviePath || '').trim();
   if (!src || !existsSync(src)) return { ok: false, error: 'Recorded DSLR video file was not found.' };
   const bin = await findFfmpeg();
@@ -348,12 +358,20 @@ export async function finalizeGuestbookVideo({ moviePath, audioBytes = null, aud
   mkdirSync(workDir, { recursive: true });
   const stamp = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
   const outPath = join(workDir, 'vg-' + stamp + '.mp4');
-  let audioPath = '', lutPath = '';
+  let audioPath = '', lutPath = '', framePath = '', frameW = 0, frameH = 0;
   try {
     const info = await probe(src).catch(() => ({ width: 1920, height: 1080, duration: 0, hasAudio: true }));
     if (typeof lutCube === 'string' && lutCube.length < 4000000 && /^(TITLE[^\n]*\n)?LUT_3D_SIZE \d+\n/.test(lutCube)) {
       lutPath = join(workDir, 'vg-' + stamp + '.cube');
       writeFileSync(lutPath, lutCube);
+    }
+    if (typeof framePng === 'string' && framePng.length < 12000000 && framePng.startsWith('data:image/png;base64,')) {
+      const png = Buffer.from(framePng.slice(22), 'base64');
+      if (png.length > 33 && png.readUInt32BE(0) === 0x89504e47) {
+        framePath = join(workDir, 'vg-frame-' + stamp + '.png');
+        writeFileSync(framePath, png);
+        frameW = png.readUInt32BE(16); frameH = png.readUInt32BE(20);
+      }
     }
     if (audioBytes && (audioBytes.byteLength || audioBytes.length)) {
       const ext = /^\.[a-z0-9]{2,5}$/i.test(String(audioExt || '')) ? String(audioExt) : '.webm';
@@ -374,7 +392,7 @@ export async function finalizeGuestbookVideo({ moviePath, audioBytes = null, aud
         bitrate,
         encoder: enc,
         hasInputAudio: info.hasAudio !== false,
-        lutPath, sharp, noise, level, mic
+        lutPath, sharp, noise, level, mic, framePath, frameW, frameH
       });
       const r = await run(bin, args, { timeout: 180000 });
       if (r.code === 0 && existsSync(outPath) && statSync(outPath).size > 2048) {
@@ -387,17 +405,22 @@ export async function finalizeGuestbookVideo({ moviePath, audioBytes = null, aud
     if (!existsSync(outPath) || statSync(outPath).size <= 2048) {
       // A corrupt/empty laptop mic capture, or a picture / sound setting this ffmpeg cannot do: retry once with the camera's own
       // picture and audio as they are, so the guest never loses their clip.
-      const fallbackArgs = buildGuestbookFfmpegArgs({
-        inputPath: src,
-        audioPath: '',
-        outPath,
-        mirror: !!mirror,
-        maxWidth,
-        bitrate,
-        encoder: 'libx264',
-        hasInputAudio: info.hasAudio !== false
-      });
-      const rf = await run(bin, fallbackArgs, { timeout: 180000 });
+      // The frame is kept if it can be, and left out only when that fails too.
+      let rf = { code: 1, err: '' };
+      for (const withFrame of framePath ? [true, false] : [false]) {
+        rf = await run(bin, buildGuestbookFfmpegArgs({
+          inputPath: src,
+          audioPath: '',
+          outPath,
+          mirror: !!mirror,
+          maxWidth,
+          bitrate,
+          encoder: 'libx264',
+          hasInputAudio: info.hasAudio !== false,
+          ...(withFrame ? { framePath, frameW, frameH } : {})
+        }), { timeout: 180000 });
+        if (rf.code === 0 && existsSync(outPath) && statSync(outPath).size > 2048) break;
+      }
       if (rf.code === 0 && existsSync(outPath) && statSync(outPath).size > 2048) {
         usedEncoder = 'libx264';
       } else {
@@ -425,6 +448,7 @@ export async function finalizeGuestbookVideo({ moviePath, audioBytes = null, aud
     try { if (existsSync(outPath)) unlinkSync(outPath); } catch { /* ignore */ }
     try { if (audioPath && existsSync(audioPath)) unlinkSync(audioPath); } catch { /* ignore */ }
     try { if (lutPath && existsSync(lutPath)) unlinkSync(lutPath); } catch { /* ignore */ }
+    try { if (framePath && existsSync(framePath)) unlinkSync(framePath); } catch { /* ignore */ }
     try { if (existsSync(src) && src.includes('pb4u-vg-movie')) unlinkSync(src); } catch { /* ignore */ }
   }
 }

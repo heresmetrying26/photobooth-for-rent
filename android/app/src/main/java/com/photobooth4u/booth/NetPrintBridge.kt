@@ -120,6 +120,9 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     private val lpdJobSeq = AtomicInteger(0)
     @Volatile private var probeTotal = 0
     private var usbReceiver: BroadcastReceiver? = null
+    private var usbWatch: BroadcastReceiver? = null
+    /** Called when the "allow this app to use the USB device?" prompt was answered (roving screen: read the printer again). */
+    @Volatile var onUsbPermission: (() -> Unit)? = null
 
     @JavascriptInterface
     fun isAvailable(): Boolean = true
@@ -148,6 +151,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         holdMulticast(false)
         try { usbReceiver?.let { activity.unregisterReceiver(it) } } catch (_: Exception) {}
         usbReceiver = null
+        try { usbWatch?.let { activity.unregisterReceiver(it) } } catch (_: Exception) {}
+        usbWatch = null
         try { pool.shutdownNow() } catch (_: Exception) {}
         try { scanPool.shutdownNow() } catch (_: Exception) {}
         try { resolveTimer.shutdownNow() } catch (_: Exception) {}
@@ -1451,6 +1456,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
 
     private val usb: UsbManager? = activity.getSystemService(Context.USB_SERVICE) as? UsbManager
     private val usbAsked = HashSet<String>()
+    private val usbKnown = ConcurrentHashMap<String, Pair<Int, Int>>()   // address -> vendor + product id, kept after unplugging
+    private val usbPending = ConcurrentHashMap<String, Long>()   // prompts on screen now: a new search must not stack a second one
     private val usbWaiters = ConcurrentHashMap<String, CountDownLatch>()
     private val usbEntries = ConcurrentHashMap<String, Entry>()
     private val usbDeviceLocks = ConcurrentHashMap<String, Any>()
@@ -1577,12 +1584,39 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             override fun onReceive(c: Context?, i: Intent?) {
                 val d = i?.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE) ?: return
                 usbWaiters.remove(d.deviceName)?.countDown()
+                usbPending.remove(d.deviceName)
+                try { onUsbPermission?.invoke() } catch (_: Exception) {}
             }
         }
         usbReceiver = rx
         val f = IntentFilter(usbPermAction)
         if (Build.VERSION.SDK_INT >= 33) activity.registerReceiver(rx, f, Context.RECEIVER_NOT_EXPORTED)
         else activity.registerReceiver(rx, f)
+        if (webView != null) watchUsbForBooth()
+    }
+
+    /**
+     * Booth page: Android tells only the app it opens for a USB device ([MainActivity.onNewIntent]), and not when another app is the
+     * tablet's choice or the box was dismissed. This hears every printer, so the booth finds a replugged one at once.
+     * (The roving screen has its own watch, in RovingPrinterManager.)
+     */
+    private fun watchUsbForBooth() {
+        val rx = object : BroadcastReceiver() {
+            @Suppress("DEPRECATION")
+            override fun onReceive(c: Context?, i: Intent?) {
+                val d = i?.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE) ?: return
+                if (!isUsbPrinter(d)) return
+                if (i.action == UsbManager.ACTION_USB_DEVICE_DETACHED) { forgetUsbDevice(d.deviceName); return }
+                val wv = webView ?: return
+                wv.post { try { wv.evaluateJavascript("window.dispatchEvent(new CustomEvent('pb-usb-attached', { detail: { printer: true } }));", null) } catch (_: Throwable) {} }
+            }
+        }
+        val f = IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED).apply { addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) }
+        try {
+            if (Build.VERSION.SDK_INT >= 33) activity.registerReceiver(rx, f, Context.RECEIVER_NOT_EXPORTED)
+            else activity.registerReceiver(rx, f)
+            usbWatch = rx
+        } catch (e: Exception) { Log.w(TAG, "usb watch", e) }
     }
 
     private fun usbIfaces(d: UsbDevice): List<UsbInterface> = (0 until d.interfaceCount).map { d.getInterface(it) }
@@ -2589,7 +2623,10 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
 
     private fun usbAsk(d: UsbDevice) {
         val m = usb ?: return
+        val open = usbPending[d.deviceName]
+        if (open != null && android.os.SystemClock.elapsedRealtime() - open < 60_000L) return
         if (!synchronized(usbAsked) { usbAsked.add(d.deviceName) }) return
+        usbPending[d.deviceName] = android.os.SystemClock.elapsedRealtime()
         activity.runOnUiThread { try { m.requestPermission(d, usbPermIntent()) } catch (e: Exception) { Log.w(TAG, "usb permission", e) } }
     }
 
@@ -2628,6 +2665,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 Log.i(TAG, "brother usb %04x:%04x ifaces=[%s] id=%s".format(d.vendorId, d.productId, usbIfacesSummary(d), bid ?: "(unreadable)"))
             }
             val id = "usb:" + d.deviceName
+            usbKnown[id] = d.vendorId to d.productId
             val epsonModelName = if (epsonL) (EpsonLModels.match(d, usbIds[d.deviceName]) ?: "")
                 else if (escp2) (EpsonEscp2Models.match(d) ?: "")
                 else ""
@@ -2669,8 +2707,25 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         return "asked"
     }
 
+    fun isUsbPrinter(d: UsbDevice): Boolean = try { usbIsPrinter(d) } catch (_: Exception) { false }
+
+    /** True when a printer is on the USB port right now. */
+    fun hasUsbPrinter(): Boolean = try { usb?.deviceList?.values?.any { usbIsPrinter(it) } == true } catch (_: Exception) { false }
+
+    /** Drops what was remembered about an unplugged device: Android can give its address to a different printer next. */
+    fun forgetUsbDevice(deviceName: String) {
+        synchronized(usbAsked) { usbAsked.remove(deviceName) }
+        usbPending.remove(deviceName)
+        usbIds.remove(deviceName)
+        escprCache.remove(deviceName)
+        usbIdProbed.remove(deviceName)
+        usbEntries.remove("usb:$deviceName")
+    }
+
     private fun usbFind(id: String): UsbDevice =
         usb?.deviceList?.values?.firstOrNull { "usb:" + it.deviceName == id }
+            // Replugged or switched off and on: the same printer model at a new address (only when there is exactly one)
+            ?: usbKnown[id]?.let { (v, p) -> usb?.deviceList?.values?.filter { it.vendorId == v && it.productId == p && usbIsPrinter(it) }?.singleOrNull() }
             ?: throw IllegalStateException("The USB printer was disconnected. Reconnect and select it again.")
 
     /** Blocks (up to 30 s) until Android's "allow this app to use the USB device?" prompt has been answered. */

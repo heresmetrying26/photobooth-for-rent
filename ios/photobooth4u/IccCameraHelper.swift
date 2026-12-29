@@ -166,14 +166,15 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         return matched
     }
 
-    private func passiveWatchState() -> (active: Bool, brandName: String, openedAt: UInt64) {
+    private func passiveWatchState() -> (active: Bool, watching: Bool, brandName: String, openedAt: UInt64) {
         let now = nowMs()
         stateLock.lock()
         let ready = cachedRovingPassive && (cachedCatalogReady || (rovingPassiveOpenedAt > 0 && now >= rovingPassiveOpenedAt + 3000))
         let bName = cachedRovingBrand
         let openedAt = rovingPassiveOpenedAt
+        let watching = cachedRovingPassive
         stateLock.unlock()
-        return (ready, bName, openedAt)
+        return (ready, watching, bName, openedAt)
     }
 
     // ---- Open camera state (accessed only on camQueue) ----
@@ -209,6 +210,14 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
     private var eosVals: [UInt16: UInt32] = [:]
     private var eosAvail: [UInt16: [UInt32]] = [:]
     private var canonNew: [(handle: UInt32, event: UInt32, format: UInt16, size: UInt32)] = []
+    // Roving: every photo the camera announced stays on this list until it is here (RovePhotoQueue). It outlives a lost connection.
+    private let rove = RovePhotoQueue<UInt32>()
+    private var roveReady: [Data] = []              // fetched already, not handed over yet
+    private var roveOpenNews: [UInt32] = []         // announced while the camera was being opened
+    private var roveBad = 0                         // answers in a row that say the session is dead
+    private var roveHadNews = false                 // this connection has answered properly
+    private var roveMarks: [String] = []            // the last photos handed over: iPadOS can report the same one a second time
+    private var newsCode: UInt16 = 0
     private var liveAt: UInt64 = 0
     private var canonLiveOffAt: UInt64 = 0
     private var keepAt: UInt64 = 0
@@ -246,6 +255,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
     private var genericPendingFile: ICCameraFile?
     private var passiveRovingPhotos: [Data] = []
     private var passiveInFlightFiles: [String: URL] = [:]
+    private var passiveTries: [String: Int] = [:]
 
     // PTP Transaction ID
     private var ptpTid: UInt32 = 1
@@ -743,13 +753,17 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         // Passive roving watch: primary capture path for Olympus / Fujifilm / Pentax / Generic PTP,
         // and delayed fallback for Nikon (D5300/D5600 MTP) / Canon if ImageCaptureCore consumes ObjectAdded before GetEvent.
         let pw = passiveWatchState()
-        guard pw.active else { return }
+        guard pw.watching else { return }
+        // While iPadOS still lists the card (the first seconds) only a photo dated right now is a new one.
+        let latest = Date(timeIntervalSinceNow: 60)
         let cutoffDate = Date(timeIntervalSince1970: Double(pw.openedAt) / 1000.0 - 8.0)
         let jpegs = files.filter { file in
             let n = (file.name ?? "").lowercased()
             guard n.hasSuffix(".jpg") || n.hasSuffix(".jpeg") else { return false }
             if let created = file.creationDate {
-                if created < cutoffDate { return false }
+                if created < cutoffDate || (!pw.active && created > latest) { return false }
+            } else if !pw.active {
+                return false
             } else if pw.brandName == "canon" || pw.brandName == "nikon" {
                 // Require creationDate on Canon/Nikon fallback so initial catalog items lacking dates never trigger
                 return false
@@ -758,46 +772,60 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         }
         guard !jpegs.isEmpty else { return }
 
-        let tempDir = FileManager.default.temporaryDirectory
         let isActiveBrand = (pw.brandName == "canon" || pw.brandName == "nikon")
         for picked in jpegs {
             let expectedSize = Int(picked.fileSize)
             if isActiveBrand && expectedSize > 0 && wasRecentlyDeliveredActive(size: expectedSize) {
                 continue
             }
-            let enqueueDownload = { [weak self, weak camera] in
-                guard let self = self, let cam = camera else { return }
-                let still = self.passiveWatchState()
-                guard still.active else { return }
-                if isActiveBrand && expectedSize > 0 && self.wasRecentlyDeliveredActive(size: expectedSize) {
-                    return
-                }
-                let origName = picked.name ?? "capture.jpg"
-                let uniqueName = "rove_\(self.nowMs())_\(origName)"
-                let destUrl = tempDir.appendingPathComponent(uniqueName)
-                let key = "\(origName)#\(picked.fileSize)"
-                self.genericLock.lock()
-                self.passiveInFlightFiles[key] = destUrl
-                self.genericLock.unlock()
-
-                let options: [ICDownloadOption: Any] = [
-                    .downloadsDirectoryURL: tempDir,
-                    .saveAsFilename: uniqueName,
-                    .overwrite: true
-                ]
-                cam.requestDownloadFile(
-                    picked,
-                    options: options,
-                    downloadDelegate: self,
-                    didDownloadSelector: #selector(self.didDownloadFile(_:error:options:contextInfo:)),
-                    contextInfo: nil
-                )
-            }
             if isActiveBrand {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.85, execute: enqueueDownload)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { [weak self, weak camera] in
+                    if let cam = camera { self?.passiveDownload(picked, from: cam) }
+                }
             } else {
-                enqueueDownload()
+                passiveDownload(picked, from: camera)
             }
+        }
+    }
+
+    private func passiveDownload(_ picked: ICCameraFile, from cam: ICCameraDevice) {
+        let still = passiveWatchState()
+        guard still.watching else { return }
+        let expectedSize = Int(picked.fileSize)
+        if (still.brandName == "canon" || still.brandName == "nikon") && expectedSize > 0 && wasRecentlyDeliveredActive(size: expectedSize) {
+            return
+        }
+        let origName = picked.name ?? "capture.jpg"
+        let uniqueName = "rove_\(nowMs())_\(origName)"
+        let tempDir = FileManager.default.temporaryDirectory
+        genericLock.lock()
+        passiveInFlightFiles["\(origName)#\(picked.fileSize)"] = tempDir.appendingPathComponent(uniqueName)
+        genericLock.unlock()
+
+        let options: [ICDownloadOption: Any] = [
+            .downloadsDirectoryURL: tempDir,
+            .saveAsFilename: uniqueName,
+            .overwrite: true
+        ]
+        cam.requestDownloadFile(
+            picked,
+            options: options,
+            downloadDelegate: self,
+            didDownloadSelector: #selector(didDownloadFile(_:error:options:contextInfo:)),
+            contextInfo: nil
+        )
+    }
+
+    /// A photo iPadOS reported did not download: again in a moment, up to 8 times. (Unplugged: the card is compared after the reconnect.)
+    private func passiveRetry(_ file: ICCameraFile, key: String) {
+        genericLock.lock()
+        let n = (passiveTries[key] ?? 0) + 1
+        passiveTries[key] = n <= 8 ? n : nil
+        genericLock.unlock()
+        guard n <= 8, let cam = file.device as? ICCameraDevice, isCameraStillPresent(cam) else { return }
+        log("Passive roving photo failed, try \(n): \(file.name ?? "photo")")
+        DispatchQueue.main.asyncAfter(deadline: .now() + min(8.0, 0.25 * pow(2.0, Double(n)))) { [weak self, weak cam] in
+            if let cam = cam { self?.passiveDownload(file, from: cam) }
         }
     }
 
@@ -837,6 +865,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
 
         guard error == nil else {
             if let u = passiveUrl { try? FileManager.default.removeItem(at: u) }
+            passiveRetry(file, key: key)
             return
         }
         let tempDir = FileManager.default.temporaryDirectory
@@ -857,10 +886,12 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             }
             genericLock.lock()
             passiveRovingPhotos.append(data)
+            passiveTries[key] = nil
             genericLock.unlock()
             log("Passive roving photo received: \(file.name ?? "photo") (\(data.count / 1024) KB)")
         } else {
             try? FileManager.default.removeItem(at: targetUrl)
+            passiveRetry(file, key: key)
         }
     }
 
@@ -1116,12 +1147,17 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         live = false
         setupNote = ""
         diag = ""
+        let wasRoving = rovingMode
+        if wasRoving { rove.connectionLost() }
         rovingMode = false
         keepOnCard = false
         lastBatteryPollAt = 0
         eosVals.removeAll()
         eosAvail.removeAll()
         canonNew.removeAll()
+        roveOpenNews.removeAll()
+        roveBad = 0
+        roveHadNews = false
         gotFrame = false
         canonLiveOffAt = 0
         lastPollEvents = 0
@@ -1141,14 +1177,15 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         setCachedBattery(-1)
         setPassiveWatch(enabled: false, catalogReady: false)
         genericLock.lock()
-        passiveRovingPhotos.removeAll()
+        if !wasRoving { passiveRovingPhotos.removeAll() }       // roving: they are here already, the next poll hands them over
         passiveInFlightFiles.removeAll()
         genericLock.unlock()
     }
 
-    private func closeCamera() {
+    /// dead: the camera no longer answers, so don't wait for it to say goodbye.
+    private func closeCamera(dead: Bool = false) {
         if let cam = activeCamera {
-            do {
+            if !dead {
                 if brand == .nikon && live {
                     _ = try? op(0x9202)
                 } else if brand == .canon {
@@ -1223,6 +1260,10 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
     private func openCamera(fresh: Bool, classic: Bool, roving: Bool = false, saveToCard: Bool = false) throws -> [String: Any] {
         classicNikon = classic
         if fresh { recoverNext = true }
+        if !roving {
+            rove.forget()
+            roveReady.removeAll()
+        }
         let wantCard = roving ? rovingSaveToCard : saveToCard
 
         if let ac = activeCamera {
@@ -1333,6 +1374,9 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
 
         setupNote = ""
         live = false
+        roveOpenNews.removeAll()
+        // Before remote control starts: what is on the card? A Sony shows its card only when it is not remote controlled.
+        let onCard = roving && brand != .sony ? try roveListCard() : nil
         switch brand {
         case .nikon:
             let cleanModel = camModel.replacingOccurrences(of: "NIKON", with: "").replacingOccurrences(of: "Nikon", with: "").trimmingCharacters(in: .whitespaces)
@@ -1364,6 +1408,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         } else {
             setPassiveWatch(enabled: false, brandName: "", catalogReady: false)
         }
+        if roving { roveOpened(onCard) }
         setCachedCamera(open: true, name: camName)
         let bat = batteryNow()
         setCachedBattery(bat)
@@ -1781,7 +1826,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             }
             if rovingMode {
                 if ops.contains(0x90C2) { _ = try? op(0x90C2, 0) }
-                _ = try? nikonEvents()
+                if let seen = try? nikonEvents() { roveOpenNews.append(contentsOf: seen) }
                 live = false
                 afRefusedLogged = false
                 return
@@ -1865,6 +1910,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         var handles: [UInt32] = []
         guard has(0x90C7) else { return handles }
         let r = try opRead(0x90C7)
+        newsCode = r.code
         guard r.code == PTP_OK && r.data.count >= 2 else { return handles }
         let cnt = Int(le16(r.data, 0))
         var o = 2
@@ -1884,7 +1930,9 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         if !live { try nikonLiveOn() }
         if nowMs() - nikonEventAt > 3000 && has(0x90C7) {
             nikonEventAt = nowMs()
-            if let seen = try? nikonEvents(), pressOn { pressHandles.append(contentsOf: seen) }
+            if let seen = try? nikonEvents() {
+                if pressOn { pressHandles.append(contentsOf: seen) } else if rovingMode { roveTakeNikon(seen) }
+            }
         }
         let t0 = nowMs()
         var restarts = 0
@@ -1951,7 +1999,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
                 _ = try? nikonAf()
             }
         }
-        _ = try? nikonEvents()
+        if let seen = try? nikonEvents(), rovingMode { roveTakeNikon(seen) }
 
         var r: UInt16
         let captureToCard = keepOnCard && has(0x9207) && hasNikonStorageCard()
@@ -2034,6 +2082,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             throw CamErr("CAPTURE", "The photo didn't come through from the camera (no file announced). Check the SD card isn't full or locked.")
         }
 
+        if rovingMode { roveTakeNikon(handles.filter { $0 != SDRAM_HANDLE }) }      // what does not come now is fetched later
         var pick = handles[0]
         if handles.count > 1 {
             for h in handles {
@@ -2060,6 +2109,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         if !(img[0] == 0xFF && img[1] == 0xD8) {
             throw CamErr("CAPTURE", "The camera saved a RAW photo. Set Image quality to JPEG on the camera.")
         }
+        if rovingMode && pick != SDRAM_HANDLE { rove.savedDirect(pick, bytes: img.count) }
         log("Photo \(img.count / 1024) KB in \(nowMs() - t0) ms")
         return img
     }
@@ -2123,6 +2173,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         pollAt = nowMs()
         lastPollEvents = 0
         let r = try opRead(0x9116)
+        newsCode = r.code
         guard r.code == PTP_OK && !r.data.isEmpty else { return }
         let d = r.data
         var off = 0
@@ -2396,6 +2447,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             try canonSingleShot()
             try canonAspect32()
         } else {
+            for o in canonNew where o.format != 0x3001 && !isCanonRamEvent(o.event) { roveOpenNews.append(o.handle) }
             canonNew.removeAll()
         }
         do {
@@ -2679,6 +2731,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
                 Thread.sleep(forTimeInterval: 0.04)
             }
         }
+        if rovingMode { roveTakeCanon() }
         canonNew.removeAll()
 
         let shutter = nowMs()
@@ -2760,6 +2813,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
                     Thread.sleep(forTimeInterval: 0.35)
                 }
                 try canonPoll()
+                if rovingMode { roveTakeCanon() }
                 canonNew.removeAll()
             } else {
                 log("EOS: still no photo \(nowMs() - ew) ms after shutter. Trying fallback shutter")
@@ -2827,6 +2881,9 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
 
         let ramPhoto = files.contains { isCanonRamEvent($0.event) }
         let cardPhoto = files.contains { !isCanonRamEvent($0.event) }
+        if rovingMode {         // what does not come now is fetched later
+            for o in files where !isCanonRamEvent(o.event) { rove.add(o.handle, format: o.format, size: Int(o.size)) }
+        }
         if canonToHost && !ramPhoto && cardPhoto {
             log("The camera reported the photo on its card although it was set to iPad memory: putting it back on the card")
             canonToCard(giveUp: true)
@@ -2842,6 +2899,10 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         var downloadedHandle: UInt32 = 0
         defer {
             for o in files where isCanonRamEvent(o.event) {
+                if rovingMode && o.handle != downloadedHandle && (o.format == 0x3801 || o.format == 0) {
+                    rove.add(o.handle, format: o.format, size: Int(o.size), ram: true)      // the photographer's own shot, a moment before
+                    continue
+                }
                 let doneOp: UInt16 = (o.handle != downloadedHandle && has(0x9118)) ? 0x9118 : 0x9117
                 _ = try? opRetry(doneOp, o.handle)
             }
@@ -2851,6 +2912,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             if b.count > 4 && b[0] == 0xFF && b[1] == 0xD8 {
                 img = b
                 downloadedHandle = o.handle
+                if rovingMode && !isCanonRamEvent(o.event) { rove.savedDirect(o.handle, bytes: b.count) }
                 break
             }
         }
@@ -3195,7 +3257,8 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         for _ in 0..<4 {
             if sonyVal(try sonyProps(), code: 0xD215) < 0x8000 { break }
             var junk: [String] = []
-            _ = try? downloadObject(handle: SONY_PHOTO, sizeIn: 0, notes: &junk)
+            let old = try? downloadObject(handle: SONY_PHOTO, sizeIn: 0, notes: &junk)
+            if rovingMode, let old = old, RoveJpeg.isJpeg(old) { roveReady.append(old) }        // the photographer's own shot
         }
 
         let shutter = nowMs()
@@ -3441,7 +3504,15 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
 
         var photos: [Data] = []
         for o in targets {
-            let b = try canonDownloadObject(handle: o.handle, sizeIn: o.size, isRam: isCanonRamEvent(o.event), notes: &notes)
+            // One photo that does not come through must not take the others of a burst with it.
+            let b: Data
+            do {
+                b = try canonDownloadObject(handle: o.handle, sizeIn: o.size, isRam: isCanonRamEvent(o.event), notes: &notes)
+            } catch {
+                log("Canon roving download failed: \(error)")
+                if (error as? CamErr)?.code == "GONE" && photos.isEmpty { throw error }
+                continue
+            }
             if b.count > 4 && b[0] == 0xFF && b[1] == 0xD8 {
                 downloadedHandles.insert(o.handle)
                 photos.append(b)
@@ -3513,7 +3584,14 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         var photos: [Data] = []
         for h in chosen {
             var notes = ["handle \(hex32(h))"]
-            let img = try downloadObject(handle: h, sizeIn: 0, notes: &notes)
+            let img: Data
+            do {
+                img = try downloadObject(handle: h, sizeIn: 0, notes: &notes)
+            } catch {
+                log("Nikon roving download failed: \(error)")
+                if (error as? CamErr)?.code == "GONE" && photos.isEmpty { throw error }
+                continue
+            }
             log("Nikon roving download: \(notes.joined(separator: "; "))")
             if img.count > 4 && img[0] == 0xFF && img[1] == 0xD8 {
                 photos.append(img)
@@ -3522,11 +3600,11 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         return photos
     }
 
-    private func sonyPollNew() throws -> [Data] {
+    /// Fetched photos go to roveReady at once, so an error on the next one can't take them along.
+    private func sonyPollNew() throws {
         let p = try sonyProps()
-        guard sonyVal(p, code: 0xD215) >= 0x8000 else { return [] }
+        guard sonyVal(p, code: 0xD215) >= 0x8000 else { return }
 
-        var photos: [Data] = []
         for _ in 0..<4 {
             let info = try sonyInfo()
             var notes = ["sony_poll; info \(hex(info.code)) fmt \(hex(info.fmt)) \(info.size) B"]
@@ -3539,12 +3617,131 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             }
             let img = try downloadObject(handle: SONY_PHOTO, sizeIn: info.size, notes: &notes)
             log("Sony roving download: \(notes.joined(separator: "; "))")
-            if img.count > 4 && img[0] == 0xFF && img[1] == 0xD8 {
-                photos.append(img)
-            }
+            if RoveJpeg.isJpeg(img) { roveReady.append(img) }
             if sonyVal(try sonyProps(), code: 0xD215) < 0x8000 { break }
         }
-        return photos
+    }
+
+    // MARK: - Roving: every photo the camera announces reaches the iPad (RovePhotoQueue)
+
+    private func roveTakeNikon(_ handles: [UInt32]) { for h in handles { rove.add(h, ram: h == SDRAM_HANDLE) } }
+
+    private func roveTakeCanon() {
+        for o in canonNew where o.format != 0x3001 { rove.add(o.handle, format: o.format, size: Int(o.size), ram: isCanonRamEvent(o.event)) }
+        canonNew.removeAll()
+    }
+
+    /// The numbers of all JPEGs on the card (of all files when the camera can't sort them); nil when it won't say.
+    private func roveListCard() throws -> [UInt32]? {
+        for fmt: UInt32 in [0x3801, 0] {
+            do {
+                let r = try opRead(0x1007, 0xFFFFFFFF, fmt, 0)
+                guard r.code == PTP_OK && r.data.count >= 4 else { continue }
+                let n = min(Int(le32(r.data, 0)), (r.data.count - 4) / 4)
+                return (0..<n).map { le32(r.data, 4 + $0 * 4) }.filter { $0 != SDRAM_HANDLE }
+            } catch let e as CamErr {
+                if e.code == "GONE" { throw e }
+            }
+        }
+        return nil
+    }
+
+    private func roveOpened(_ onCard: [UInt32]?) {
+        roveBad = 0
+        if let list = onCard {
+            let n = rove.catchUp(camera: "\(camMaker) \(camModel)", onCard: list)
+            log("Roving: \(list.count) photos on the card\(n > 0 ? ", \(n) added while the camera was away" : "")")
+            // The date of the newest one there tells its photos from those on another card.
+            if n == 0, let last = list.last, let i = try? roveInfo(last) { rove.noteDate(i.date) }
+            let known = Set(list)
+            for h in roveOpenNews where h != SDRAM_HANDLE && !known.contains(h) { rove.add(h) }
+        } else {
+            for h in roveOpenNews where h != SDRAM_HANDLE { rove.add(h) }
+        }
+        roveOpenNews.removeAll()
+    }
+
+    /// ObjectInfo: format, size and when the photo was taken. Nil when the camera can't say right now.
+    private func roveInfo(_ handle: UInt32) throws -> (format: UInt16, size: Int, date: String)? {
+        let r = try opRead(0x1008, handle)
+        let d = r.data
+        guard r.code == PTP_OK && d.count >= 12 else { return nil }
+        var date = ""
+        if d.count > 53 {
+            let at = 53 + Int(d[52]) * 2            // after the file name
+            if at < d.count {
+                for k in 0..<Int(d[at]) {
+                    let o = at + 1 + k * 2
+                    if o + 2 > d.count { break }
+                    let c = le16(d, o)
+                    if c != 0, let u = Unicode.Scalar(c) { date.unicodeScalars.append(u) }
+                }
+                date = String(date.prefix(15))
+            }
+        }
+        let size = le32(d, 8)
+        return (le16(d, 4), size > 0x10000000 ? 0 : Int(size), date)
+    }
+
+    private func roveRelease(_ item: RovePhotoQueue<UInt32>.Item, taken: Bool) {
+        guard brand == .canon && item.ram else { return }
+        _ = try? opRetry(!taken && has(0x9118) ? 0x9118 : 0x9117, item.key)
+    }
+
+    /// One try at one photo. Nil: not this time (it stays on the list), or it is nothing for the iPad.
+    private func roveFetch(_ item: RovePhotoQueue<UInt32>.Item) throws -> Data? {
+        let h = item.key
+        var notes = ["roving \(hex32(h)), try \(item.tries + 1)"]
+        do {
+            var date = ""
+            if item.format == 0 || item.size == 0 || item.fromCard {
+                if let i = brand == .canon && item.ram ? nil : try roveInfo(h) {
+                    if i.format != 0 { item.format = i.format }
+                    if i.size > 0 { item.size = i.size }
+                    date = i.date
+                } else if !item.ram && (item.fromCard || item.tries < 4) {      // busy writing the card: ask again in a moment
+                    rove.failed(item)
+                    return nil
+                }
+            }
+            if item.fromCard && !rove.wanted(size: item.size, date: date) { rove.skipped(item); return nil }
+            if h != SDRAM_HANDLE && item.format != 0 && item.format != 0x3801 && item.format != 0x3808 {      // RAW, video, folder
+                log("Roving: skipped \(hex32(h)) (format \(hex(item.format)), stays on the card)")
+                roveRelease(item, taken: false)
+                rove.skipped(item, raw: item.format != 0x3001)
+                return nil
+            }
+            let img = brand == .canon
+                ? try canonDownloadObject(handle: h, sizeIn: UInt32(item.size), isRam: item.ram, notes: &notes)
+                : try downloadObject(handle: h, sizeIn: UInt32(item.size), notes: &notes)
+            log("Photo download: \(notes.joined(separator: "; "))")
+            let whole = item.whole(img)
+            if whole {
+                let jpeg = RoveJpeg.isJpeg(img)
+                roveRelease(item, taken: jpeg)
+                if !jpeg { rove.skipped(item, raw: true); return nil }          // all of it, and not a JPEG
+                rove.saved(item, bytes: img.count)
+                rove.noteDate(date)
+                return img
+            }
+        } catch let e as CamErr {
+            if e.code == "GONE" { throw e }
+            log("\(notes[0]): \(e.message)")
+        }
+        if rove.failed(item) {
+            log("\(notes[0]): given up")
+            roveRelease(item, taken: false)
+        }
+        return nil
+    }
+
+    /// False when this very photo was handed over a moment ago (the camera's news and iPadOS' own can both report it).
+    private func roveIsNew(_ jpeg: Data) -> Bool {
+        let m = RoveJpeg.mark(jpeg)
+        if roveMarks.contains(m) { return false }
+        roveMarks.append(m)
+        if roveMarks.count > 300 { roveMarks.removeFirst(100) }
+        return true
     }
 
     // MARK: - The camera's own shutter button in the booth
@@ -3727,58 +3924,102 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         }
     }
 
-    /// Polls the tethered camera for any new photos taken with the physical shutter button.
+    /// The next new photo taken with the camera's own button: none, or one at a time, so a burst never fills the memory.
+    /// A camera that slept can stay listed on USB with a dead session: then it is closed here and the caller opens it again.
     func pollNewPhotos() -> [Data] {
         if isCapturing() { return [] }
         return camQueue.sync {
-            guard let ac = activeCamera else { return [] }
-            guard isCameraStillPresent(ac) else {
-                resetCameraState()
-                return []
+            for p in passivePollNew() {
+                rove.noteSaved(bytes: p.count)
+                roveReady.append(p)
             }
-            do {
-                var photos: [Data]
-                switch brand {
-                case .canon:
-                    photos = try canonPollNew()
-                    for p in photos { recordActiveDelivery(size: p.count) }
-                    photos.append(contentsOf: passivePollNew())
-                case .nikon:
-                    photos = try nikonPollNew()
-                    for p in photos { recordActiveDelivery(size: p.count) }
-                    photos.append(contentsOf: passivePollNew())
-                case .sony:
-                    photos = try sonyPollNew()
-                case .olympus, .generic:
-                    photos = passivePollNew()
-                case .none:
-                    photos = []
-                }
-                let now = nowMs()
-                if photos.isEmpty && now >= lastBatteryPollAt + 10_000 {
-                    setCachedBattery(batteryNow())
-                    lastBatteryPollAt = now
-                }
-                return photos
-            } catch let e as CamErr {
-                log("pollNewPhotos: \(e.message)")
-                if e.code == "GONE" {
-                    resetCameraState()
-                }
-                return []
-            } catch {
-                log("pollNewPhotos: \(error.localizedDescription)")
-                return []
+            if let ac = activeCamera, !isCameraStillPresent(ac) { resetCameraState() }
+            if roveReady.isEmpty && activeCamera != nil && rovingMode { roveLook() }
+            while !roveReady.isEmpty {
+                let p = roveReady.removeFirst()
+                if roveIsNew(p) { return [p] }
             }
+            return []
         }
     }
+
+    private func roveLook() {
+        let t0 = nowMs()
+        do {
+            newsCode = PTP_OK
+            switch brand {
+            case .canon:
+                if canonToHost && (eosVals[EOS_AVAIL_SHOTS] ?? 0) < 100 { _ = try? canonSendCapacity() }
+                try canonPoll()
+                if nowMs() - keepAt > 10_000 {
+                    _ = try? op(0x911D)
+                    keepAt = nowMs()
+                }
+                roveTakeCanon()
+            case .nikon: roveTakeNikon(try nikonEvents())
+            case .sony: try sonyPollNew()
+            case .olympus, .generic, .none:                 // iPadOS reports their photos (didAdd). Here only: does it still answer?
+                if nowMs() - keepAt > 10_000 {
+                    keepAt = nowMs()
+                    newsCode = try opRead(0x1001).code
+                }
+            }
+            if newsCode == PTP_OK || newsCode == PTP_BUSY || newsCode == PTP_NOTREADY {
+                roveBad = 0
+                roveHadNews = true
+                rove.contact()
+            } else if newsCode == 0x2003 {
+                roveBad += 12
+            } else if roveHadNews {
+                roveBad += 1                                // it did answer before, and now it doesn't
+            }
+        } catch let e as CamErr {
+            log("pollNewPhotos: \(e.message)")
+            if e.code == "GONE" { resetCameraState(); return }
+            roveBad += nowMs() - t0 > 8000 ? 24 : 8
+        } catch {
+            log("pollNewPhotos: \(error.localizedDescription)")
+        }
+        if roveBad >= 24 {
+            log("Roving: the camera is plugged in but its session is dead. Connecting again")
+            recoverNext = brand == .canon
+            closeCamera(dead: true)
+            return
+        }
+        do {
+            while roveReady.isEmpty, let item = rove.next() {
+                if let img = try roveFetch(item) {
+                    recordActiveDelivery(size: img.count)
+                    roveReady.append(img)
+                    if brand == .canon { live = false }     // a Canon often leaves live view after a photo: the next frame request starts it again
+                }
+            }
+        } catch let e as CamErr {
+            log("pollNewPhotos: \(e.message)")
+            if e.code == "GONE" { resetCameraState(); return }
+        } catch {
+            log("pollNewPhotos: \(error.localizedDescription)")
+        }
+        let now = nowMs()
+        if roveReady.isEmpty && activeCamera != nil && now >= lastBatteryPollAt + 10_000 {
+            setCachedBattery(batteryNow())
+            lastBatteryPollAt = now
+        }
+    }
+
+    /// Something the photographer should know about missing photos; "" when all is well.
+    func rovingNotice() -> String { rove.notice() }
 
     func triggerRovingCapture() throws -> Data {
         setCapturing(true)
         defer { setCapturing(false) }
         do {
             return try camQueue.sync {
-                try self.capturePhoto(classic: false)
+                let img = try self.capturePhoto(classic: false)
+                self.recordActiveDelivery(size: img.count)
+                self.rove.noteSaved(bytes: img.count)
+                _ = self.roveIsNew(img)
+                return img
             }
         } catch let e as CamErr {
             throw NSError(domain: "IccCameraHelper", code: e.httpStatus, userInfo: [NSLocalizedDescriptionKey: e.message])

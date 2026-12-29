@@ -33,7 +33,7 @@ function booth(over = {}) {
     plainResult: null, flipbookResult: null, _pbActiveSavePromise: null, printFirstHolding: false, lastRenderedFolderUrl: null, GIF_SOON_NOTE: '', qrResults: el(),
     pbDrawableReady: (x) => !!(x && x.width > 0), pbReleaseCanvas() { }, pbClearShotTileCache() { }, wait, pbLowMemDevice: () => false,
     isPhotomanSave: () => false, pbOpenGuestFilesGate: () => null, qrSlot() { }, getCachedFolderUrl: () => null, gvActive: () => false, guestRender() { }, failQrSlot() { },
-    fillQrSlot() { }, showToast: (m) => log.push('toast: ' + m), driveErrorText: (e) => e.message, usbLog() { }, fileShareUrl: () => '', isPermanentUploadError: () => false,
+    fillQrSlot() { }, airWant() { }, airPut() { }, airSaved() { }, airBad() { }, air: { got: {} }, showToast: (m) => log.push('toast: ' + m), driveErrorText: (e) => e.message, usbLog() { }, fileShareUrl: () => '', isPermanentUploadError: () => false,
     filePrefix: () => '', deviceTag: () => '', rawFolderKey: () => 'Event', driveSubfolder: () => '', pbCanvasBlob: async () => ({}), offlineJpegQuality: () => 1,
     stampTrialMark() { }, applyFilterToCanvas() { }, composeCanvas: (k, cv, shots) => log.push('drawn again ' + k + ' ' + shots.map((s) => s.k).join('+')),
     saveSoloBlob: async (b, name) => log.push('saved ' + name), saveSoloPhotosAsync: async () => { log.push('solo shots looked after'); },

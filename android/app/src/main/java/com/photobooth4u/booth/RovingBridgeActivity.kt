@@ -92,6 +92,8 @@ import java.util.concurrent.atomic.AtomicInteger
 class RovingBridgeActivity : AppCompatActivity() {
 
     companion object {
+        /** The roving screen that is open now (MainActivity: plugging in USB must not close it for good). */
+        @Volatile var openScreen: java.lang.ref.WeakReference<RovingBridgeActivity>? = null
         private const val TAG = "RovingBridge"
         private const val PREFS = "photobooth_roving"
         private const val KEY_URL = "target_laptop_url"
@@ -163,6 +165,8 @@ class RovingBridgeActivity : AppCompatActivity() {
     @Volatile private var defaultBrightness: Int = 0
     @Volatile private var saveToCardEnabled: Boolean = false
     @Volatile private var keepStudioCopyEnabled: Boolean = false
+    private val ingestWaiting = java.util.concurrent.atomic.AtomicInteger(0)   // photos fetched from the camera, not written to the phone yet
+    private var lastLivePollAt = 0L
     private var sentPhotosCount: Int = 0
 
     // UI elements
@@ -359,6 +363,7 @@ class RovingBridgeActivity : AppCompatActivity() {
             rovingLic = AppLicence(applicationContext)
             if (!rovingLic!!.status().ok) { openLicenceGate(); return }
         }
+        openScreen = java.lang.ref.WeakReference(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         cleanOldThumbnails()
@@ -459,6 +464,8 @@ class RovingBridgeActivity : AppCompatActivity() {
             }
         }
         startWorker()
+        // The USB "Allow" box, or the printer being switched on while the phone slept, may have changed what is on the cable
+        if (::printerManager.isInitialized) printerManager.refreshUsb()
         refreshStudioDashboardUi()
         if (::studioController.isInitialized) studioController.refreshAllUi()
         if (pendingCount() > 0) {
@@ -506,6 +513,7 @@ class RovingBridgeActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (openScreen?.get() === this) openScreen = null
         if (licenceBlocked) { super.onDestroy(); return }
         stopWorker()
         mainHandler.removeCallbacks(retryRunnable)
@@ -1722,6 +1730,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         val autoTxt = if (printerManager.autoPrintEnabled) " · Auto-Print ON" else " · Tap-to-Print"
         val qTxt = if (q > 0) " · Queue: $q" else ""
         studioPrinterStatusText.text = when {
+            t != null && printerManager.activeUsbMissing() && !printerManager.isScanning() -> "🖨️ ${t.name} is unplugged or off. Plug it in and it connects by itself."
             t != null && !t.needsPin -> "🖨️ Auto-Connected: ${t.name} (${t.badge()})$autoTxt$qTxt"
             printerManager.isScanning() -> "🔍 Finding Wi-Fi, Wi-Fi Direct (Epson/SELPHY), USB, Bluetooth & Laptop printers…"
             else -> "🖨️ No printer connected yet — connect to Epson/SELPHY Wi-Fi Direct, booth Wi-Fi, Bluetooth, or Laptop"
@@ -3724,17 +3733,27 @@ class RovingBridgeActivity : AppCompatActivity() {
                         }
                     }
 
-                    if (usbConnected && !lvBusy) {
-                        // Drain all newly captured JPEGs (including burst clicks) from USB camera
-                        val photos = cam.pollNewPhotos()
-                        if (photos.isNotEmpty()) {
+                    // New photos, one at a time. During live view too, only less often so the picture stays smooth. When the phone is still
+                    // saving the last few, the rest waits in the camera.
+                    val pollNow = ingestWaiting.get() < 3 && (!lvBusy || nowMs - lastLivePollAt >= 800L)
+                    if (pollNow && lvBusy) lastLivePollAt = nowMs
+                    if (usbConnected && pollNow) {
+                        val jpegBytes = cam.pollNewPhoto()
+                        if (jpegBytes != null && jpegBytes.isNotEmpty()) {
                             drainedAny = true
-                            for (jpegBytes in photos) {
-                                if (jpegBytes.isNotEmpty()) enqueueCapturedPhoto(jpegBytes)
-                            }
+                            if (lvBusy) lastLivePollAt = 0L
+                            enqueueCapturedPhoto(jpegBytes)
                         }
                     }
-                    if (::wirelessCamera.isInitialized && !lvBusy && (wirelessConnected || ftpActive || folderActive)) {
+                    if (::wirelessCamera.isInitialized) wirelessCamera.reconnectIfDropped()
+                    val photoNotice = cam.rovingNotice().ifEmpty { if (::wirelessCamera.isInitialized) wirelessCamera.notice() else "" }
+                    if (photoNotice.isNotEmpty()) mainHandler.post {
+                        if (!isFinishing && !isDestroyed) {
+                            lastSentText.text = "⚠️ $photoNotice"
+                            Toast.makeText(this, photoNotice, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    if (::wirelessCamera.isInitialized && pollNow && (wirelessConnected || ftpActive || folderActive)) {
                         val wPhotos = wirelessCamera.pollNewPhotos()
                         if (wPhotos.isNotEmpty()) {
                             drainedAny = true
@@ -4375,9 +4394,19 @@ class RovingBridgeActivity : AppCompatActivity() {
 
     private fun enqueueCapturedPhoto(bytes: ByteArray) {
         if (ingestExecutor.isShutdown) return
-        ingestExecutor.execute {
-            handlePhotoCaptured(bytes)
-        }
+        ingestWaiting.incrementAndGet()
+        try {
+            ingestExecutor.execute {
+                try {
+                    handlePhotoCaptured(bytes)
+                } catch (e: Throwable) {                 // also OutOfMemoryError: the next photos must still be saved
+                    Log.e(TAG, "Saving a photo failed", e)
+                    mainHandler.post { if (!isFinishing && !isDestroyed) lastSentText.text = "⚠️ A photo could not be saved. Check the camera's SD card." }
+                } finally {
+                    ingestWaiting.decrementAndGet()
+                }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) { ingestWaiting.decrementAndGet() }
     }
 
     private fun triggerDebouncedPrinterDiscovery() {
@@ -4401,7 +4430,8 @@ class RovingBridgeActivity : AppCompatActivity() {
             printerManager.activeTarget != null &&
             printerManager.activeTarget?.kind != RovingPrinterManager.TargetKind.LAPTOP_DESK
         val studioOpenNow = ::studioController.isInitialized && studioController.isVisible()
-        val needStudioCopy = keepStudioCopyEnabled || currentTarget.isEmpty() || isPickMode || directPrinterNow || studioOpenNow
+        val needStudioCopy = keepStudioCopyEnabled || currentTarget.isEmpty() || isPickMode || directPrinterNow || studioOpenNow ||
+            consecutiveUploadFails > 0      // the laptop is out of reach: the photo must be here to look at and print
         val studioShotFile = if (needStudioCopy) saveStudioShotFile(bytes) else null
         val studioOrientHint = try {
             val exif = readExifOrientation(bytes)

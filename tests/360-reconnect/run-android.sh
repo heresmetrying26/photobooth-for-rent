@@ -1,8 +1,9 @@
 #!/bin/bash
 # run-android.sh <360 Arm Cam apk> <booth apk>    APP=old|new
 export PHONE_PORT=9000; . tests/360-reconnect/common.sh; ID=com.photobooth4u.spinarm
+adb() { timeout 120 adb "$@"; }      # a simulated phone that stops answering must not hold up the run
 adb root; sleep 5; adb wait-for-device; adb install -r -g "$1"; adb install -r -g "$2"
-adb logcat -G 16M; (adb logcat -v time > logcat.txt) & LOG=$!
+adb logcat -G 16M; command adb logcat -v time > logcat.txt & LOG=$!
 adb shell settings put secure show_ime_with_hard_keyboard 0; adb shell settings put global hide_error_dialogs 1; adb shell settings put secure anr_show_background 0
 # The simulated phone is slow after starting, and its home screen then "isn't responding" on top of the app
 sleep 45; adb shell am force-stop com.google.android.apps.nexuslauncher

@@ -133,6 +133,16 @@ class WirelessCameraHelper(private val ctx: Context) {
     @Volatile private var liveViewWanted: Boolean = false
     @Volatile private var lastError: String = ""
 
+    // Photos announced over PTP/IP that are not on the phone yet. Kept here so they outlive a dropped connection.
+    private val ptpPhotos = RovePhotoQueue<Int>()
+    private var ptpIp = ""
+    private var ptpListBroke = false                      // this camera hung up while listing its card: don't ask again
+    // The camera dropped off the Wi-Fi by itself (not by the Disconnect button): connect again when it is back.
+    @Volatile private var droppedCam: DiscoveredCamera? = null
+    @Volatile private var nextReconnectAt = 0L
+    private var reconnectTries = 0
+    private val reconnecting = AtomicBoolean(false)
+
     // Embedded FTP auto-receive server (runs independently so ANY FTP-capable camera can push anytime)
     private var ftpServer: EmbeddedFtpServer? = null
     private val ftpPhotoQueue = ConcurrentLinkedQueue<ByteArray>()
@@ -394,6 +404,14 @@ class WirelessCameraHelper(private val ctx: Context) {
 
     /** Connects to a discovered wireless camera. */
     fun connect(cam: DiscoveredCamera): Pair<Boolean, String> = synchronized(sessionLock) {
+        droppedCam = null
+        if (cam.ip != ptpIp) { ptpIp = cam.ip; ptpListBroke = false; ptpPhotos.forget() }      // another camera
+        val listWorked = !ptpListBroke
+        val r = connectLocked(cam)
+        if (!r.first && listWorked && ptpListBroke) connectLocked(cam) else r
+    }
+
+    private fun connectLocked(cam: DiscoveredCamera): Pair<Boolean, String> = synchronized(sessionLock) {
         disconnectLocked()
         lastError = ""
         try {
@@ -446,7 +464,43 @@ class WirelessCameraHelper(private val ctx: Context) {
     }
 
     fun disconnect() = synchronized(sessionLock) {
+        droppedCam = null
         disconnectLocked()
+    }
+
+    private fun droppedLocked() {
+        val cam = activeCam
+        disconnectLocked()
+        ptpPhotos.connectionLost()
+        if (cam != null) { droppedCam = cam; reconnectTries = 0; nextReconnectAt = System.currentTimeMillis() + 1500L }
+    }
+
+    /** Called again and again by the roving worker: brings a camera back that dropped off the Wi-Fi. Never blocks. */
+    fun reconnectIfDropped() {
+        val cam = droppedCam ?: return
+        if (System.currentTimeMillis() < nextReconnectAt || !reconnecting.compareAndSet(false, true)) return
+        Thread({
+            try {
+                // A quick knock first, outside the lock, so the screen never waits for a camera that is still off.
+                val back = isPortOpen(cam.ip, if (cam.port > 0) cam.port else PTPIP_PORT, 1200)
+                if (back) synchronized(sessionLock) {
+                    if (droppedCam === cam) {
+                        if (connectLocked(cam).first) { droppedCam = null; Log.i(TAG, "Wi-Fi camera is back: ${cam.name}") }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "reconnect: ${e.message}")
+            } finally {
+                reconnectTries++
+                nextReconnectAt = System.currentTimeMillis() + minOf(15_000L, 2_000L + reconnectTries * 1_000L)
+                reconnecting.set(false)
+            }
+        }, "pb-wcam-reconnect").apply { isDaemon = true; start() }
+    }
+
+    /** Something the photographer should know about missing photos; "" when all is well. */
+    fun notice(): String = synchronized(sessionLock) {
+        ptpPhotos.notice().ifEmpty { ccapiSession?.notice() ?: sonyHttpSession?.notice() ?: goproSession?.notice() ?: "" }
     }
 
     private fun disconnectLocked() {
@@ -523,12 +577,10 @@ class WirelessCameraHelper(private val ctx: Context) {
      * active Wi-Fi camera session + embedded FTP server + optional folder watch.
      */
     fun pollNewPhotos(): List<ByteArray> {
+        // At most one from each source per call, so a burst never fills the phone's memory. The rest waits its turn.
         val out = ArrayList<ByteArray>()
         // 1. Embedded FTP server queue (always lock-free)
-        while (true) {
-            val b = ftpPhotoQueue.poll() ?: break
-            if (isValidJpeg(b)) out.add(b)
-        }
+        ftpPhotoQueue.poll()?.let { out.add(it) }
         // 2. Active wireless camera session
         synchronized(sessionLock) {
             try {
@@ -540,7 +592,7 @@ class WirelessCameraHelper(private val ctx: Context) {
                 for (b in list) if (isValidJpeg(b)) out.add(b)
             } catch (e: Exception) {
                 Log.w(TAG, "pollNewPhotos error: ${e.message}")
-                if (e is IOException) disconnectLocked()
+                if (e is IOException) droppedLocked()
             }
         }
         // 3. Optional DCIM / Camera-Connect folder watch
@@ -623,7 +675,6 @@ class WirelessCameraHelper(private val ctx: Context) {
     }
 
     private fun pollWatchedFolders(): List<ByteArray> {
-        val out = ArrayList<ByteArray>()
         val now = System.currentTimeMillis()
         for (dir in watchedCameraDirs()) {
             val files = dir.listFiles() ?: continue
@@ -636,17 +687,19 @@ class WirelessCameraHelper(private val ctx: Context) {
                     continue
                 }
                 if (now - f.lastModified() < 450L) continue // let manufacturer app finish writing
-                if (!seenFolderFiles.add(f.absolutePath)) continue
+                if (f.absolutePath in seenFolderFiles) continue
                 try {
                     val sz = f.length()
                     if (sz in 4096..MAX_JPEG_BYTES) {
                         val b = f.readBytes()
-                        if (isValidJpeg(b)) out.add(b)
+                        if (isWholeJpeg(b)) { seenFolderFiles.add(f.absolutePath); return listOf(b) }
                     }
                 } catch (_: Exception) { }
+                // Not a whole photo (yet): the camera app may still be writing it. Look again for a minute.
+                if (now - f.lastModified() > 60_000L) seenFolderFiles.add(f.absolutePath)
             }
         }
-        return out
+        return emptyList()
     }
 
     // =========================================================================
@@ -730,6 +783,16 @@ class WirelessCameraHelper(private val ctx: Context) {
             null
         } finally {
             try { c?.disconnect() } catch (_: Exception) { }
+        }
+    }
+
+    /** The next photo of an HTTP camera. One that does not come through stays on the list and is asked for again. */
+    private fun nextHttpPhoto(photos: RovePhotoQueue<String>, url: (String) -> String): List<ByteArray> {
+        while (true) {
+            val item = photos.next() ?: return emptyList()
+            val b = httpGetBytes(url(item.key), 15000)
+            if (isValidJpeg(b)) { photos.saved(item, b!!.size); return listOf(b) }
+            if (photos.failed(item)) Log.w(TAG, "Gave up on ${item.key.substringAfterLast('/')}")
         }
     }
 
@@ -923,6 +986,12 @@ class WirelessCameraHelper(private val ctx: Context) {
     // Binary & JPEG Utilities
     // =========================================================================
 
+    /** A JPEG that is complete: its end mark is there, and not only the one of the small preview near the start. */
+    private fun isWholeJpeg(b: ByteArray?): Boolean {
+        if (b == null || !isValidJpeg(b)) return false
+        return RovePhotoQueue.hasEnd(b)
+    }
+
     private fun isValidJpeg(b: ByteArray?): Boolean =
         b != null && b.size >= 1024 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte()
 
@@ -1067,8 +1136,7 @@ class WirelessCameraHelper(private val ctx: Context) {
         private var sonyVer = 2
 
         private val eventHandles = ConcurrentLinkedQueue<Int>()
-        private val canonQueue = ArrayList<Pair<Int, Int>>() // (handle, fmt)
-        private val knownHandles = HashSet<Int>()
+        private val photos = owner.ptpPhotos
         private var lastGenericPollAt = 0L
 
         private data class Resp(val code: Int, val params: IntArray, val data: ByteArray)
@@ -1138,11 +1206,10 @@ class WirelessCameraHelper(private val ctx: Context) {
             isSony = !isCanon && (lowAll.contains("sony") || (supportedOps.contains(0x9201) && supportedOps.contains(0x9202) && supportedOps.contains(0x9209)))
             isFuji = !isCanon && !isNikon && !isSony && (lowAll.contains("fuji") || lowAll.contains("gfx"))
 
+            if (!isSony) catchUp()                 // before remote control starts: what is on the card?
             when {
                 isCanon -> prepareCanon()
                 isSony -> prepareSony()
-                isNikon -> prepareNikon()
-                else -> seedExistingHandles()
             }
             Log.i(TAG, "PTP/IP ready: $displayName (canon=$isCanon nikon=$isNikon sony=$isSony fuji=$isFuji ops=${supportedOps.size})")
         }
@@ -1286,11 +1353,15 @@ class WirelessCameraHelper(private val ctx: Context) {
                 val sz = owner.le32(d, o)
                 val ev = owner.le32(d, o + 4)
                 if (sz < 8 || o + sz > d.size) break
-                if ((ev == 0xC181 || ev == 0xC186 || ev == 0xC1A7) && sz >= 20) {
+                // Saved on the card (C181, C1A7), or waiting in the camera's memory (C186; C1A9 / C1B8 on newer bodies). Same layout as over USB.
+                val onCard = ev == 0xC181 || ev == 0xC1A7
+                val inMemory = ev == 0xC186 || ev == 0xC1A9 || ev == 0xC1B8
+                if ((onCard || inMemory) && sz >= 20) {
                     val handle = owner.le32(d, o + 8)
-                    val fmt = if (ev == 0xC181 && sz >= 20) owner.le32(d, o + 16)
-                    else if (sz >= 16) owner.le32(d, o + 12) else 0x3801
-                    if (handle != 0) canonQueue.add(handle to fmt)
+                    val fmt = owner.le16(d, o + (if (onCard) 0x10 else 0x0C))
+                    val sizeAt = if (onCard) 0x1C else 0x14
+                    val size = if (sizeAt + 4 <= sz) owner.le32(d, o + sizeAt) else 0
+                    if (handle != 0 && fmt != 0x3001) photos.add(handle, fmt, if (size in 1..MAX_JPEG_BYTES) size else 0, ram = inMemory)
                 }
                 o += sz
             }
@@ -1298,29 +1369,7 @@ class WirelessCameraHelper(private val ctx: Context) {
 
         private fun canonDrainPhotos(): List<ByteArray> {
             canonPollEvents()
-            if (canonQueue.isEmpty()) return emptyList()
-            val out = ArrayList<ByteArray>()
-            val copy = ArrayList(canonQueue)
-            canonQueue.clear()
-            for ((handle, fmt) in copy) {
-                // Skip RAW (.CR2 / .CR3) and video formats so RAW+JPEG only streams JPEG
-                val isJpegFmt = fmt == 0x3801 || fmt == 0xB101 || fmt == 0
-                if (!isJpegFmt) {
-                    try { transact(0x9118, intArrayOf(handle)) } catch (_: Exception) { } // CancelTransfer
-                    continue
-                }
-                var data: ByteArray? = null
-                val r1 = transact(0x9107, intArrayOf(handle)) // EOS GetObject
-                if (r1.code == PTP_OK && owner.isValidJpeg(r1.data)) {
-                    data = r1.data
-                    try { transact(0x9117, intArrayOf(handle)) } catch (_: Exception) { } // TransferComplete
-                } else {
-                    val r2 = transact(0x1009, intArrayOf(handle)) // Standard GetObject
-                    if (r2.code == PTP_OK && owner.isValidJpeg(r2.data)) data = r2.data
-                }
-                if (data != null) out.add(data)
-            }
-            return out
+            return nextPhoto()
         }
 
         private fun canonSetLiveView(on: Boolean) {
@@ -1358,12 +1407,7 @@ class WirelessCameraHelper(private val ctx: Context) {
         }
 
         // ---- Nikon Z / DSLR over PTP/IP ----
-        private fun prepareNikon() {
-            seedExistingHandles()
-        }
-
         private fun nikonDrainPhotos(): List<ByteArray> {
-            val handles = ArrayList<Int>()
             val ev = transact(0x90C7)
             if (ev.code == PTP_OK && ev.data.size >= 2) {
                 val count = owner.le16(ev.data, 0)
@@ -1372,15 +1416,12 @@ class WirelessCameraHelper(private val ctx: Context) {
                     if (o + 6 > ev.data.size) break
                     val code = owner.le16(ev.data, o)
                     val p1 = owner.le32(ev.data, o + 2)
-                    if (code == 0x4002 && p1 != 0) handles.add(p1)
+                    if (code == 0x4002 && p1 != 0) photos.add(p1)
                     o += 6
                 }
             }
-            while (true) {
-                val h = eventHandles.poll() ?: break
-                if (h !in handles) handles.add(h)
-            }
-            return downloadHandles(handles)
+            while (true) photos.add(eventHandles.poll() ?: break)
+            return nextPhoto()
         }
 
         private fun nikonCapture(): ByteArray? {
@@ -1446,10 +1487,11 @@ class WirelessCameraHelper(private val ctx: Context) {
         }
 
         // ---- Fujifilm X / GFX & Generic PTP/IP ----
-        private fun listStorageHandles(): List<Int> {
+        /** Every JPEG on the card; null when the camera won't say. */
+        private fun listStorageHandles(): List<Int>? {
             val out = ArrayList<Int>()
             val st = transact(0x1004) // GetStorageIDs
-            if (st.code != PTP_OK || st.data.size < 4) return out
+            if (st.code != PTP_OK || st.data.size < 4) return null
             val sc = owner.le32(st.data, 0)
             for (i in 0 until minOf(sc, 8)) {
                 if (4 + i * 4 + 4 > st.data.size) break
@@ -1461,45 +1503,89 @@ class WirelessCameraHelper(private val ctx: Context) {
                         if (4 + j * 4 + 4 > oh.data.size) break
                         out.add(owner.le32(oh.data, 4 + j * 4))
                     }
-                }
+                } else return null
             }
             return out
         }
 
-        private fun seedExistingHandles() {
-            knownHandles.clear()
-            try { knownHandles.addAll(listStorageHandles()) } catch (_: Exception) { }
+        /** First connection: remember what is on the card. Back after a drop: the photos taken meanwhile go on the list. */
+        private fun catchUp() {
+            if (owner.ptpListBroke) return
+            try {
+                cmdSock?.soTimeout = 30_000              // a full card takes a while to list
+                val onCard = listStorageHandles()
+                if (onCard != null) {
+                    val n = photos.catchUp(displayName, onCard)
+                    if (n == 0) onCard.lastOrNull()?.let { h -> objectInfo(h)?.let { photos.noteDate(it.third) } }
+                    Log.i(TAG, "PTP/IP: ${onCard.size} photos on the card, $n taken while the camera was away")
+                }
+            } catch (e: IOException) {
+                owner.ptpListBroke = true                // the next connection works without the list
+                throw e
+            } finally {
+                try { cmdSock?.soTimeout = 10_000 } catch (_: Exception) { }
+            }
         }
 
-        private fun downloadHandles(handles: List<Int>): List<ByteArray> {
-            val out = ArrayList<ByteArray>()
-            for (h in handles) {
-                if (!knownHandles.add(h)) continue
-                val oi = transact(0x1008, intArrayOf(h))
-                if (oi.code == PTP_OK && oi.data.size >= 12) {
-                    val fmt = owner.le16(oi.data, 4)
-                    if (fmt != 0x3801 && fmt != 0x3808 && fmt != 0) continue
+        /** Format, size and when the photo was taken. */
+        private fun objectInfo(h: Int): Triple<Int, Int, String>? {
+            val oi = transact(0x1008, intArrayOf(h))
+            if (oi.code != PTP_OK || oi.data.size < 12) return null
+            var date = ""
+            if (oi.data.size > 53) try {
+                val off = intArrayOf(52)
+                owner.parsePtpString(oi.data, off)       // file name
+                date = owner.parsePtpString(oi.data, off).take(15)
+            } catch (_: Exception) { }
+            val size = owner.le32(oi.data, 8)
+            return Triple(owner.le16(oi.data, 4), if (size > 0) size else 0, date)
+        }
+
+        private fun release(item: RovePhotoQueue.Item<Int>, taken: Boolean) {
+            if (isCanon && item.ram) transact(if (taken) 0x9117 else 0x9118, intArrayOf(item.key))     // TransferComplete / CancelTransfer
+        }
+
+        /** The next photo on the list that can be fetched now. It leaves the list only when it is here, or is not a JPEG. */
+        private fun nextPhoto(): List<ByteArray> {
+            while (true) {
+                val item = photos.next() ?: return emptyList()
+                val h = item.key
+                var date = ""
+                if (item.fmt == 0 || item.size == 0 || item.fromCard) {
+                    val i = if (isCanon && item.ram) null else objectInfo(h)
+                    if (i != null) {
+                        if (i.first != 0) item.fmt = i.first
+                        item.size = i.second
+                        date = i.third
+                    } else if (!item.ram && (item.fromCard || item.tries < 4)) { photos.failed(item); continue }   // still writing the card
                 }
-                val go = transact(0x1009, intArrayOf(h))
-                if (go.code == PTP_OK && owner.isValidJpeg(go.data)) out.add(go.data)
+                if (item.fromCard && !photos.wanted(item.size, date)) { photos.skipped(item); continue }
+                if (item.fmt != 0x3801 && item.fmt != 0x3808 && item.fmt != 0) {      // RAW, video, folder: stays on the card
+                    release(item, false)
+                    photos.skipped(item, raw = item.fmt != 0x3001)
+                    continue
+                }
+                var r = if (isCanon) transact(0x9107, intArrayOf(h)) else transact(0x1009, intArrayOf(h))
+                if (isCanon && !(r.code == PTP_OK && owner.isValidJpeg(r.data) && (item.size <= 0 || r.data.size >= item.size))) r = transact(0x1009, intArrayOf(h))
+                if (r.code == PTP_OK && owner.isValidJpeg(r.data) && item.whole(r.data)) {
+                    photos.saved(item, r.data.size)
+                    photos.noteDate(date)
+                    release(item, true)
+                    return listOf(r.data)
+                }
+                if (photos.failed(item)) { Log.w(TAG, "PTP/IP: gave up on photo 0x${Integer.toHexString(h)}"); release(item, false) }
             }
-            return out
         }
 
         private fun genericDrainPhotos(): List<ByteArray> {
-            val fresh = ArrayList<Int>()
-            while (true) {
-                val h = eventHandles.poll() ?: break
-                if (h !in knownHandles) fresh.add(h)
-            }
+            while (true) photos.add(eventHandles.poll() ?: break)
             val now = System.currentTimeMillis()
-            if (fresh.isEmpty() && now - lastGenericPollAt >= 1200L) {
+            if (photos.waiting() == 0 && now - lastGenericPollAt >= 1200L) {
                 lastGenericPollAt = now
-                for (h in listStorageHandles()) {
-                    if (h !in knownHandles) fresh.add(h)
-                }
+                if (!photos.knowsCard()) catchUp()       // it would not list the card when it was connected
+                else for (h in listStorageHandles() ?: emptyList()) photos.addUnseen(h)
             }
-            return if (fresh.isEmpty()) emptyList() else downloadHandles(fresh)
+            return nextPhoto()
         }
 
         // ---- Unified Session Methods ----
@@ -1555,7 +1641,7 @@ class WirelessCameraHelper(private val ctx: Context) {
             isNikon -> nikonDrainPhotos()
             isSony -> sonyDrainPhotos()
             else -> genericDrainPhotos()
-        }
+        }.also { photos.contact() }
 
         fun close() {
             openFlag.set(false)
@@ -1585,8 +1671,9 @@ class WirelessCameraHelper(private val ctx: Context) {
         private var pollUrl = ""
         private var battUrl = ""
         private var liveOn = false
-        private val downloaded = HashSet<String>()
+        private val photos = RovePhotoQueue<String>()
 
+        fun notice(): String = photos.notice()
         fun isAlive(): Boolean = alive
 
         fun open() {
@@ -1674,23 +1761,16 @@ class WirelessCameraHelper(private val ctx: Context) {
 
         fun pollNewPhotos(): List<ByteArray> {
             val (c, b) = owner.httpGetText("$pollUrl?continue=off", 2500)
-            if (c != 200 || b.isBlank()) return emptyList()
-            val out = ArrayList<ByteArray>()
-            try {
-                val j = JSONObject(b)
-                val added = j.optJSONArray("addedcontents") ?: return emptyList()
-                for (i in 0 until added.length()) {
-                    val path = added.optString(i, "").trim()
-                    if (path.isEmpty()) continue
+            if (c == 0) return emptyList()                 // out of reach right now: what waits keeps its tries
+            if (c == 200 && b.isNotBlank()) try {
+                val added = JSONObject(b).optJSONArray("addedcontents")
+                for (i in 0 until (added?.length() ?: 0)) {
+                    val path = added!!.optString(i, "").trim()
                     val low = path.lowercase()
-                    if (!low.endsWith(".jpg") && !low.endsWith(".jpeg")) continue
-                    if (!downloaded.add(path)) continue
-                    val fullUrl = if (path.startsWith("http")) path else "http://$ip:$CCAPI_PORT$path"
-                    val img = owner.httpGetBytes(fullUrl, 15000)
-                    if (owner.isValidJpeg(img)) out.add(img!!)
+                    if (low.endsWith(".jpg") || low.endsWith(".jpeg")) photos.add(path)
                 }
             } catch (_: Exception) { }
-            return out
+            return owner.nextHttpPhoto(photos) { if (it.startsWith("http")) it else "http://$ip:$CCAPI_PORT$it" }
         }
 
         fun close() {
@@ -1711,9 +1791,10 @@ class WirelessCameraHelper(private val ctx: Context) {
         private var alive = false
         var displayName = "Sony Alpha Wi-Fi"
         private var liveUrl = ""
-        private val seenUrls = HashSet<String>()
+        private val photos = RovePhotoQueue<String>()
         private val rpcId = AtomicInteger(1)
 
+        fun notice(): String = photos.notice()
         fun isAlive(): Boolean = alive
 
         private fun rpc(method: String, params: String = "[]", version: String = "1.0", timeoutMs: Int = 5000): JSONObject? {
@@ -1780,29 +1861,25 @@ class WirelessCameraHelper(private val ctx: Context) {
             val urls = res.optJSONArray(0) ?: return null
             val url = urls.optString(0, "").trim()
             if (url.isEmpty()) return null
-            seenUrls.add(url)
             val bytes = owner.httpGetBytes(url, 15000)
-            return if (owner.isValidJpeg(bytes)) bytes else null
+            if (!owner.isValidJpeg(bytes)) { photos.addUnseen(url); return null }      // asked for again with the next poll
+            photos.savedDirect(url, bytes!!.size)
+            return bytes
         }
 
         fun pollNewPhotos(): List<ByteArray> {
-            val r = rpc("getEvent", "[false]", "1.0", 2500) ?: return emptyList()
-            val res = r.optJSONArray("result") ?: return emptyList()
-            val out = ArrayList<ByteArray>()
-            for (i in 0 until res.length()) {
-                val item = res.optJSONObject(i) ?: continue
-                if (item.optString("type") == "takePicture") {
-                    val arr = item.optJSONArray("takePictureUrl") ?: continue
-                    for (j in 0 until arr.length()) {
-                        val u = arr.optString(j, "").trim()
-                        if (u.isNotEmpty() && seenUrls.add(u)) {
-                            val b = owner.httpGetBytes(u, 15000)
-                            if (owner.isValidJpeg(b)) out.add(b!!)
-                        }
-                    }
+            val news = rpc("getEvent", "[false]", "1.0", 2500) ?: return emptyList()      // out of reach right now
+            val res = news.optJSONArray("result")
+            for (i in 0 until (res?.length() ?: 0)) {
+                val item = res!!.optJSONObject(i) ?: continue
+                if (item.optString("type") != "takePicture") continue
+                val arr = item.optJSONArray("takePictureUrl") ?: continue
+                for (j in 0 until arr.length()) {
+                    val u = arr.optString(j, "").trim()
+                    if (u.isNotEmpty()) photos.addUnseen(u)
                 }
             }
-            return out
+            return owner.nextHttpPhoto(photos) { it }
         }
 
         fun close() {
@@ -1821,8 +1898,9 @@ class WirelessCameraHelper(private val ctx: Context) {
     ) {
         private var alive = false
         var displayName = "GoPro HERO"
-        private val seenMedia = HashSet<String>()
+        private val photos = RovePhotoQueue<String>()
 
+        fun notice(): String = photos.notice()
         fun isAlive(): Boolean = alive
 
         fun open() {
@@ -1833,7 +1911,7 @@ class WirelessCameraHelper(private val ctx: Context) {
                 if (m.isNotEmpty()) displayName = m
             } catch (_: Exception) { }
             // Seed current media list so only new shots download
-            for (p in listJpegs()) seenMedia.add(p)
+            photos.catchUp(ip, listJpegs())
             alive = true
         }
 
@@ -1878,13 +1956,8 @@ class WirelessCameraHelper(private val ctx: Context) {
         }
 
         fun pollNewPhotos(): List<ByteArray> {
-            val out = ArrayList<ByteArray>()
-            for (path in listJpegs()) {
-                if (!seenMedia.add(path)) continue
-                val bytes = owner.httpGetBytes("http://$ip:8080/videos/DCIM/$path", 15000)
-                if (owner.isValidJpeg(bytes)) out.add(bytes!!)
-            }
-            return out
+            for (path in listJpegs()) photos.addUnseen(path)
+            return owner.nextHttpPhoto(photos) { "http://$ip:8080/videos/DCIM/$it" }
         }
 
         fun close() { alive = false }
@@ -1903,6 +1976,7 @@ class WirelessCameraHelper(private val ctx: Context) {
     ) {
         private var srvSock: ServerSocket? = null
         private val running = AtomicBoolean(false)
+        private val cutOff = ConcurrentHashMap<String, Int>()     // file name -> how often it came in incomplete
         private val pool = Executors.newCachedThreadPool { r -> Thread(r, "pb-ftp-client").also { it.isDaemon = true } }
         var boundPort: Int = port
             private set
@@ -2026,9 +2100,15 @@ class WirelessCameraHelper(private val ctx: Context) {
                                 val fname = arg.substringAfterLast('/').substringAfterLast('\\')
                                 val isJpegName = fname.lowercase().endsWith(".jpg") || fname.lowercase().endsWith(".jpeg") || !fname.contains('.')
                                 val data = readDataSocket(ds, keepBytes = isJpegName)
-                                reply("226 Transfer complete")
-                                if (data != null && data.isNotEmpty()) {
-                                    onJpeg(data, fname.ifEmpty { "ftp_shot.jpg" })
+                                if (isJpegName && fname.contains('.') && !owner.isWholeJpeg(data) && (cutOff[fname] ?: 0) < 5) {
+                                    cutOff[fname] = (cutOff[fname] ?: 0) + 1
+                                    // Cut off half way: say so, and the camera sends it again. "Complete" would lose the photo.
+                                    Log.w(TAG, "FTP: $fname came in incomplete (${data?.size ?: 0} B)")
+                                    reply("426 Connection closed; transfer aborted")
+                                } else {
+                                    cutOff.remove(fname)
+                                    reply("226 Transfer complete")
+                                    if (data != null && data.isNotEmpty()) onJpeg(data, fname.ifEmpty { "ftp_shot.jpg" })
                                 }
                             }
                         }

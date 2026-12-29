@@ -18,8 +18,8 @@ ctl 'cut?link=station' > /dev/null; sleep 12; is station "s.lost"; result "Shari
 sleep 13; ctl 'join?link=station' > /dev/null; wait_for 20 station "!s.lost&&/item/.test(s.count)"; result "Wi-Fi back: Sharing Station works again" $?
 
 echo "##### 2. another app for 40 seconds; iOS takes the connection away meanwhile (forced in this test build)"
-xcrun simctl launch "$SIM" com.apple.mobilesafari; sleep 10
-curl -s -m 4 http://127.0.0.1:47777/station/list | grep -q '"ok"'; [ $? != 0 ]; setup "the phone does not answer in the background" $?
+xcrun simctl launch "$SIM" com.apple.mobilesafari; gone=1
+for i in $(seq 1 20); do sleep 3; curl -s -m 4 http://127.0.0.1:47777/station/list | grep -q '"ok"' || { gone=0; break; }; done; [ $gone = 0 ]; setup "the phone does not answer in the background" $?
 sleep 30; start; sleep 5; shot i2-back
 wait_for 25 station "!s.lost&&/item/.test(s.count)"; result "back in the app: Sharing Station works" $?; ctl 'shot?name=i2-station' > /dev/null
 

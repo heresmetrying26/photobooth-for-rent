@@ -27,7 +27,7 @@ const does = {
     await page.goto('http://127.0.0.1:8142/station', { timeout: 15000 }); return { ok: true };
   },
   station: () => page.evaluate(() => { const l = document.getElementById('stLost'); return { count: document.getElementById('stCount').textContent, lost: !!l && l.style.display === 'block', files: files.length }; }),
-  async shot(q) { await page.screenshot({ path: q.get('name') + '.png' }); return { ok: true }; },
+  async shot(q) { await page.screenshot({ path: 'shots/' + q.get('name') + '.png' }); return { ok: true }; },
   // A guest: reads a QR (?from=station, or ?from=<picture of the phone's screen>), opens it at phone size, plays the video and saves it.
   // The phone's own Wi-Fi address cannot be reached from this machine, so ?via=<origin> stands in for it.
   async scan(q) {
@@ -40,7 +40,7 @@ const does = {
       });
       code = jsQR(new Uint8ClampedArray(i.d), i.w, i.h);
     } else {
-      const p = req('pngjs').PNG.sync.read(readFileSync(from + '.png'));
+      const p = req('pngjs').PNG.sync.read(readFileSync('shots/' + from + '.png'));
       for (const f of [1, 2, 3]) {
         const w = Math.floor(p.width / f), h = Math.floor(p.height / f), d = new Uint8ClampedArray(w * h * 4);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let k = 0; k < 4; k++) d[(y * w + x) * 4 + k] = p.data[(y * f * p.width + x * f) * 4 + k];

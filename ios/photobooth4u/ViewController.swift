@@ -21,6 +21,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     // Files the page asks to download (backups, photos, profile exports): saved to a temporary folder, then handed to the
     // iPad's share sheet (Save to Files, AirDrop, Photos...). Kept here while a download is running.
     private var activeDownloads: [WKDownload] = []
+    private weak var guestShareSheet: UIActivityViewController?
+    private var guestShareEnd: ((Bool, Bool, String) -> Void)?
     private var downloadFiles: [ObjectIdentifier: URL] = [:]
 
     private var webView: WKWebView!
@@ -55,6 +57,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     private var isGuestBridgeOpen = false
     private var isLanQrOpen = false
     private var airPrintBusy = false
+    private var airPrintController: UIPrintInteractionController?   // kept while its job runs
     private var airPrintQueue: [(jobName: String, ptW: Double, ptH: Double, pdfUrl: URL, pages: Int)] = []
     // Photo saves run here, one at a time and off the main thread, so the camera picture and the screen keep moving.
     private let saveQueue = DispatchQueue(label: "com.photobooth4u.save", qos: .userInitiated)
@@ -412,6 +415,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         userContent.add(self, name: "pbCheckPrinter")
         userContent.add(self, name: "pbBt")
         userContent.add(self, name: "pbSave")
+        userContent.add(self, name: "pbShare")
         userContent.add(self, name: "pbCam")
         userContent.add(self, name: "pbSpinArm")
         userContent.add(self, name: "pbLanHttp")
@@ -458,6 +462,21 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             });
           }
           window.__pbSaveResolve = function(id, json) { var f = savePend[id]; if (f) { delete savePend[id]; f(json); } };
+
+          // AirDrop for guests (ui/airdrop.js): items = [{ file: "slug/name" | b64: "...", name }]. Answers {"ok":true,"sent":true|false}
+          // when the panel is closed.
+          var sharePend = {}, shareSeq = 0;
+          window.__pbShareResolve = function(id, json) { var f = sharePend[id]; if (f) { delete sharePend[id]; f(json); } };
+          window.__PBShare = {
+            share: function(items) {
+              return new Promise(function(resolve) {
+                var id = ++shareSeq;
+                sharePend[id] = resolve;
+                window.webkit.messageHandlers.pbShare.postMessage({ id: id, op: 'share', items: items });
+              });
+            },
+            close: function() { window.webkit.messageHandlers.pbShare.postMessage({ id: 0, op: 'close' }); }
+          };
 
           window.__PBLocal = {
             driveAsync: function(body) { return callSave('drive', String(body || '{}'), ''); },
@@ -2217,7 +2236,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         airPrintBusy = true
         let next = airPrintQueue.removeFirst()
 
-        let controller = UIPrintInteractionController.shared
+        // A new controller for every job: developers report that on iPadOS 27 a used one (also .shared) accepts the next silent job and
+        // never prints it, until the app is opened again (developer.apple.com/forums/thread/843641).
+        let controller = UIPrintInteractionController()
+        airPrintController = controller
         let info = UIPrintInfo(dictionary: nil)
         info.jobName = next.jobName
         info.outputType = .photo
@@ -2260,6 +2282,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                     errJson = "''"
                 }
                 self.webView?.evaluateJavaScript("window.__pbAirPrintDone&&window.__pbAirPrintDone(\(didComplete ? "true" : "false"),\(errJson));", completionHandler: nil)
+                self.airPrintController = nil
                 self.airPrintBusy = false
                 self.drainAirPrintQueue()
             }
@@ -2283,12 +2306,18 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         if let savedUrlStr = UserDefaults.standard.string(forKey: airprintUrlKey),
            !savedUrlStr.isEmpty,
            let savedUrl = URL(string: savedUrlStr) {
-            let targetPrinter = UIPrinter(url: savedUrl)
-            targetPrinter.contactPrinter { [weak self] available in
+            let savedName = UserDefaults.standard.string(forKey: airprintNameKey) ?? ""
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let hit = SavedAirPrint.reach(url: savedUrl, name: savedName)
                 DispatchQueue.main.async {
                     guard let self = self, !finished else { return }
-                    if available {
-                        controller.print(to: targetPrinter) { [weak self] _, completed, err in
+                    if let hit = hit {
+                        if hit.url != savedUrl, UserDefaults.standard.string(forKey: self.airprintUrlKey) == savedUrlStr {
+                            UserDefaults.standard.set(hit.url.absoluteString, forKey: self.airprintUrlKey)
+                            self.emitAirPrintEvent(name: savedName, url: hit.url.absoluteString)
+                            self.pbNote("AirPrint: saved printer found again at a new address")
+                        }
+                        let started = controller.print(to: hit.printer) { [weak self] _, completed, err in
                             self?.pbNote("AirPrint: saved printer answered (printed=\(completed)" + (err.map { ", error: \($0.localizedDescription)" } ?? "") + ")")
                             if !completed && err != nil {
                                 DispatchQueue.main.async {
@@ -2298,6 +2327,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                             } else {
                                 finishJob(completed, err?.localizedDescription)
                             }
+                        }
+                        if !started {
+                            self.pbNote("AirPrint: iPad did not start the silent print, opening the print sheet instead")
+                            self.presentPrintController(controller, onPresented: cancelGuardOnInteractiveShow, completion: { finishJob(true, nil) })
                         }
                     } else {
                         self.pbNote("AirPrint: saved printer not reachable (off, asleep or on another Wi-Fi), opening the print sheet instead")
@@ -3433,6 +3466,13 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                     self.webView?.evaluateJavaScript("window.__pbSaveResolve && window.__pbSaveResolve(\(id), (\(literal))[0]);", completionHandler: nil)
                 }
             }
+        } else if message.name == "pbShare", let dict = message.body as? [String: Any] {
+            if (dict["op"] as? String) == "close" {
+                guestShareSheet?.dismiss(animated: true)
+                guestShareEnd?(true, false, "")      // a panel closed by the app does not report back by itself
+            } else {
+                openGuestShare(id: (dict["id"] as? NSNumber)?.intValue ?? 0, items: (dict["items"] as? [[String: Any]]) ?? [])
+            }
         } else if message.name == "pbBt", let dict = message.body as? [String: Any] {
             // Bluetooth LE receipt printer (window.__BTBridge): answered later through window.__pbBtResolve
             BtPrinterBridge.shared.handle(
@@ -3833,6 +3873,82 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             pop.permittedArrowDirections = []
         }
         presenter.present(sheet, animated: true)
+    }
+
+    // MARK: - AirDrop for guests
+
+    /// Everything an app may take out of Apple's share panel, so a guest sees AirDrop and not this iPad's own Mail or Messages.
+    /// (Apps installed on the iPad that take photos can still show up: iOS has no way to leave those out.)
+    private static var guestShareExcluded: [UIActivity.ActivityType] {
+        var out: [UIActivity.ActivityType] = [
+            .postToFacebook, .postToTwitter, .postToWeibo, .postToTencentWeibo, .postToFlickr, .postToVimeo,
+            .message, .mail, .print, .copyToPasteboard, .assignToContact, .saveToCameraRoll, .addToReadingList,
+            .openInIBooks, .markupAsPDF
+        ]
+        if #available(iOS 15.4, *) { out.append(.sharePlay) }
+        if #available(iOS 16.4, *) { out += [.addToHomeScreen, .collaborationInviteWithLink, .collaborationCopyLink] }
+        return out
+    }
+
+    private func openGuestShare(id: Int, items: [[String: Any]]) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pb4u-airdrop-\(UUID().uuidString)", isDirectory: true)
+            var files: [URL] = []
+            for item in items {
+                autoreleasepool {
+                    // Already saved on this iPad: "slug/name", the fileId that PBLocal.drive answered.
+                    if let ref = item["file"] as? String, let slash = ref.firstIndex(of: "/") {
+                        if let event = PBLocal.shared.folderBySlug(String(ref[..<slash])),
+                           let saved = PBLocal.shared.findFile(in: PBLocal.shared.dirOf(folder: event), name: String(ref[ref.index(after: slash)...])) {
+                            files.append(saved)
+                        }
+                        return
+                    }
+                    let name = (((item["name"] as? String) ?? "photo.jpg") as NSString).lastPathComponent
+                    guard let b64 = item["b64"] as? String,
+                          let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters), !data.isEmpty else { return }
+                    let dst = folder.appendingPathComponent(name)
+                    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    if (try? data.write(to: dst)) != nil { files.append(dst) }
+                }
+            }
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                var ended = false
+                let finish: (Bool, Bool, String) -> Void = { [weak self] ok, sent, error in
+                    guard !ended else { return }
+                    ended = true
+                    try? FileManager.default.removeItem(at: folder)
+                    let json = "{\"ok\":\(ok),\"sent\":\(sent),\"error\":\"\(error)\"}"
+                    self?.webView?.evaluateJavaScript("window.__pbShareResolve && window.__pbShareResolve(\(id), '\(json)');", completionHandler: nil)
+                }
+                guard !files.isEmpty, files.count == items.count else { return finish(false, false, "The file was not found.") }
+                guard self.guestShareSheet == nil, let presenter = self.topAlertPresenter() else { return finish(false, false, "Another window is open.") }
+                let sheet = UIActivityViewController(activityItems: files, applicationActivities: nil)
+                sheet.excludedActivityTypes = ViewController.guestShareExcluded
+                sheet.completionWithItemsHandler = { [weak self] activity, completed, _, _ in
+                    guard let self = self else { return }
+                    if completed || activity == nil {
+                        self.guestShareEnd = nil
+                        return finish(true, completed, "")
+                    }
+                    // Cancelled part way: the panel can stay open for another try. It ends here only when the panel has gone too.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                        guard let self = self, self.guestShareSheet?.presentingViewController == nil else { return }
+                        self.guestShareEnd = nil
+                        finish(true, false, "")
+                    }
+                }
+                if let pop = sheet.popoverPresentationController {
+                    pop.sourceView = self.view
+                    pop.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 1, height: 1)
+                    pop.permittedArrowDirections = []
+                }
+                self.guestShareSheet = sheet
+                self.guestShareEnd = finish
+                presenter.present(sheet, animated: true)
+            }
+        }
     }
 
     // MARK: - Pop-up links (window.open)

@@ -27,4 +27,10 @@ for (const [name, text, count] of [['guest monitor (source)', src, 1], ['tablet 
   }
 }
 if (bad) { console.error(bad + ' check(s) failed.'); process.exit(1); }
+{ // The booth's own result screen: the rule must not sit inside a screen-size block (landscape tablets and laptops kept the QR)
+  const page = (await import('node:fs')).readFileSync(new URL('../protected/booth.html', import.meta.url), 'utf8');
+  const at = page.indexOf('#qrSection.qr-off #qrResults'), css = page.slice(page.lastIndexOf('<style', at), at).replace(/\/\*[\s\S]*?\*\//g, '');
+  const depth = css.split('{').length - css.split('}').length;
+  if (at < 0 || depth !== 0) { console.error('FAIL: No QR does not hide the QR code on every screen size (depth ' + depth + ')'); process.exit(1); }
+}
 console.log('OK: No QR is followed on the guest monitor and the tablet guest screen.');

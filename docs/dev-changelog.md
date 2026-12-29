@@ -4,6 +4,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-29 - Booth on iPad and Android: printer reconnect (goes out with the next booth versions)
+
+- **Ask (owner):** fix the roving printer problem in the booth too, where it exists.
+- **iPad:** the booth already contacted its saved AirPrint printer. New: it also looks for it by name at a new address (`SavedAirPrint.reach` in `IppNetPrint.swift`, shared with roving), makes a new print controller for every job (iPadOS 27, see the roving entry), and opens the print sheet when iPadOS does not start the silent print instead of waiting 60 seconds.
+- **Android:** the booth already followed a replugged USB printer (`wifiRelink`) and held prints for it. New: it hears every USB printer, also when Android gives the event to another app; a job made with the old address goes to the same model at its new one (`usbFind`); and what was remembered about an unplugged device is dropped.
+- **Not tried** on a real iPad, tablet or printer.
+- `roving-ios.yml` builds on `macos-15`, like `ios.yml`: `macos-latest` had no free machine.
+
+---
+
 ## 2026-12-29 - iPad roving: a saved printer works without picking it again (goes out with the next Roving DSLR Bridge for iPhone & iPad)
 
 - **Report (client, on an iPad):** the roving printer had to be removed and added again, also over USB.
@@ -22,6 +32,27 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Fix:** `RovingPrinterManager` listens for USB attached / detached and for the Allow answer, and reads only the USB port (`refreshUsb`). Unplugged printers leave the list. The rules for which printer is used are in `RovingPrinterChoice.kt`: a printer the person tapped stays while it is there; otherwise the cable wins.
 - **Back to roving:** plugging USB in can open `MainActivity` (its USB filter), which closes the roving screen above it. `MainActivity.onNewIntent` now opens roving again.
 - **Test:** `android/tests/roving-printer/run.sh`. Not tried with a real printer yet. iPhone / iPad have no USB printing, so nothing changed there.
+
+---
+
+## 2026-12-29 - "No QR" now hides the QR on laptops and landscape tablets (goes out with iPad 1.1.134; the next laptop and Android versions)
+
+- **Cause:** the `#qrSection.qr-off` rule that hides the QR sat inside `@media (max-width:860px)`, so wider screens kept showing it. Both No QR modes, laptop, Android and iPad.
+- **Fix:** the rule moved out of that block (`booth.src.html`); it also hides the operator's own QR note. `scripts/test-no-qr-guest-screens.mjs` checks it is outside any screen-size block.
+
+---
+
+## 2026-12-29 - AirDrop button for photos, GIFs and video guestbook messages on iPad (goes out with iPad 1.1.134)
+
+- **Ask (owner, for a client):** guests AirDrop their photo from the iPad, like a booth they saw. Photos, GIF and video guestbook.
+- **Setup:** one setting `airdropOn` (setup field `airdrop`, off by default) with two switches, `#airdropToggle` (Result & QR) and `#gbAirdrop` (Video guestbook, After recording). Hidden where there is no AirDrop (`airCan()`).
+- **`protected/src/ui/airdrop.js`:** `#resAirBtn` in the result buttons (classic, icon tiles, top icons, pop-up) and `#vgAir` on the guestbook thank-you screen. A file is offered as soon as it is made (`airPut`), before upload. Hidden during Print first and with Sharing Station.
+- **Next-guest timer** stops while the panel is open and starts again after it closes. After 3 minutes (`AIR_MAX_MS`) the panel is closed. `gboTick` waits too.
+- **iPad app (`ViewController.swift`, `pbShare`):** opens `UIActivityViewController` with every activity Apple lets an app exclude taken out. Offline it shares the saved file by its fileId; otherwise the page sends base64. There is no public API to open AirDrop directly.
+- **Older iPad app, Safari:** falls back to `navigator.share` (full panel, "sent" is not known).
+- **Not covered:** solo shots (still on the QR page), the second guest screen, 360 (has its own Save / AirDrop button).
+- **Version:** iPad & iPhone 1.1.134 (build 143), not tagged yet.
+- **Test:** `scripts/test-airdrop.mjs`. Not tried on a real iPad: check AirDrop with Guided Access on, and the iOS 26.2 AirDrop code.
 
 ---
 

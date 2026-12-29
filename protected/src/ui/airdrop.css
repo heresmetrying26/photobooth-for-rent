@@ -1,0 +1,32 @@
+    /* ---- AirDrop (ui/airdrop.js) ---- */
+    #qrSection #resAirBtn:not(.rb-tilebtn) {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 18px;
+      background: #0a6fdb;
+      color: #fff;
+      border: 0;
+    }
+    #qrSection #resAirBtn[hidden], #vgAir[hidden], .air-set[hidden], .air-tip[hidden] { display: none !important; }
+    #qrSection #resAirBtn:disabled { opacity: .6; }
+    #resAirBtn .ic { width: 26px; height: 26px; flex: 0 0 auto; }
+    #resAirBtn .rb-tile { background: #0a6fdb; color: #fff; }
+    #resAirBtn .rb-tile .ic { width: 58%; height: 58%; }
+    #resAirBtn .air-t { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; text-align: left; }
+    #resAirBtn .air-t small { font-size: 12px; font-weight: 700; opacity: .9; }
+    #vgAir { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: #0a6fdb; }
+    #vgAir .ic { width: 24px; height: 24px; }
+    /* What the guest does on their own phone: on top of the screen for as long as Apple's panel is open */
+    .air-tip {
+      position: fixed; z-index: 9990; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%);
+      width: max-content; max-width: min(620px, 92vw); box-sizing: border-box; padding: 14px 22px; border-radius: 18px;
+      background: #fff; color: #1c1a1e; box-shadow: 0 14px 40px rgba(0, 0, 0, .35);
+      font: 600 16px/1.4 'Manrope', sans-serif; text-align: center; pointer-events: none;
+    }
+    .air-tip b { font-weight: 800; }
+    /* Landscape side card: three buttons in one row squeeze the words, so AirDrop gets its own row */
+    @media (orientation: landscape) and (min-width: 861px) {
+      #qrSection .result-actions:has(#resAirBtn:not([hidden]):not(.rb-tilebtn)) { flex-wrap: wrap; }
+      #qrSection #resAirBtn:not(.rb-tilebtn) { flex: 1 0 100%; }
+    }

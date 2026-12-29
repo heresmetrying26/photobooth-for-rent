@@ -721,33 +721,11 @@ final class RovingPrinterManager {
         }
     }
 
-    /// iPadOS must be asked to contact a printer made from a saved address before it can print to it (Apple: UIPrinter.contactPrinter).
-    /// Without this a saved AirPrint printer, Wi-Fi or on the USB cable, only worked after it was picked again.
-    private func contactAirPrint(_ url: URL, timeout: TimeInterval = 8.0) -> UIPrinter? {
-        let sema = DispatchSemaphore(value: 0)
-        let box = NSLock()
-        var result: UIPrinter?
-        DispatchQueue.main.async {
-            let printer = UIPrinter(url: url)
-            printer.contactPrinter { available in
-                box.lock(); if available { result = printer }; box.unlock()
-                sema.signal()
-            }
-        }
-        _ = sema.wait(timeout: .now() + timeout)
-        box.lock(); defer { box.unlock() }
-        return result
-    }
-
     /// The AirPrint printer at its saved address, or at the address its name has now. nil when it is off or unplugged. Not on the main thread.
     private func reachAirPrint(_ t: PrinterTarget) -> UIPrinter? {
-        guard let url = URL(string: t.address) else { return nil }
-        if let p = contactAirPrint(url) { return p }
-        let want = t.name.lowercased()
-        guard !want.isEmpty,
-              let hit = IppNet.discoverBonjourPrinters(serviceTypes: ["_ipp._tcp"], wait: 2.0).first(where: { $0.name.lowercased() == want }),
-              let newUrl = URL(string: "ipp://\(hit.ip):\(hit.port)/ipp/print"), newUrl != url,
-              let p = contactAirPrint(newUrl) else { return contactAirPrint(url) }   // once more: the first knock can be what wakes it
+        guard let url = URL(string: t.address), let hit = SavedAirPrint.reach(url: url, name: t.name) else { return nil }
+        let p = hit.printer, newUrl = hit.url
+        if newUrl == url { return p }
         let moved = PrinterTarget(
             id: "airprint:\(newUrl.absoluteString)", name: t.name, kind: .airprint, address: newUrl.absoluteString,
             subPrinterName: "", hostName: "", isThermal: false, isWifiDirect: false, needsPin: false,

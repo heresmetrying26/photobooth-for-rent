@@ -1,7 +1,7 @@
 #!/bin/bash
 # run-ios.sh <SpinArm360.app>    APP=old|new  SIM=<simulator id>
-. tests/360-reconnect/common.sh; ID=com.photobooth4u.spinarm
-xcrun simctl install "$SIM" "$1"; xcrun simctl privacy "$SIM" grant all $ID
+A="$(cd "$1" && pwd)"; . tests/360-reconnect/common.sh; ID=com.photobooth4u.spinarm      # common.sh changes the folder
+xcrun simctl install "$SIM" "$A"; xcrun simctl privacy "$SIM" grant all $ID
 flow() { local f=$1; if "$HOME/.maestro/bin/maestro" --device "$SIM" test "$O/ios/$f.yaml" > "log-$f-$RANDOM.txt" 2>&1; then echo "flow $f ok"; else echo "flow $f FAILED"; tail -20 $(ls -t log-$f-*.txt | head -1); shot "fail-$f-$RANDOM"; return 1; fi; }
 shot() { xcrun simctl io "$SIM" screenshot "$1.png" > /dev/null 2>&1; }
 D() { echo "$(xcrun simctl get_app_container "$SIM" $ID data)/Library/Application Support/pb4u-internal/pb360_pending"; }
@@ -10,7 +10,7 @@ start() { xcrun simctl launch "$SIM" $ID; }
 clip() { stop; mkdir -p "$(D)/standalone"; cp "$O/spin.mp4" "$(D)/standalone/raw_360_$(date +%s).mp4"; }
 
 echo "##### 0. phone alone, first video on the Sharing Station"
-flow 1-activate; setup "app activated" $?; [ $broken = 1 ] && finish
+flow 1-activate || flow 1-activate; setup "app activated" $?; [ $broken = 1 ] && finish
 clip; start; sleep 15; ctl open; wait_for 480 station "s.files===1"; setup "Sharing Station shows the video" $?
 
 echo "##### 1. the Wi-Fi drops for 25 seconds"

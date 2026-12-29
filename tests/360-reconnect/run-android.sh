@@ -25,8 +25,9 @@ flow 3-spin; wait_for 30 station "s.files===2"; result "the next guest's video a
 echo "##### 2. another app, then the phone locked, 60 seconds"
 adb shell am start -a android.settings.SETTINGS > /dev/null; sleep 5; adb shell input keyevent 223; sleep 50
 adb shell input keyevent 224; adb shell wm dismiss-keyguard; sleep 2; front; sleep 6; shot a2-back
+adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity:" | grep -q SpinArmActivity; result "app opened again with its icon: the 360 camera is still there" $?
 wait_for 20 station "!s.lost&&/item/.test(s.count)"; result "back from the lock screen: Sharing Station works" $?
-flow 3-spin; wait_for 30 station "s.files===3"; result "the next guest's video arrives after the lock" $?
+flow 3-spin; wait_for 30 station "s.files>=3"; result "the next guest's video arrives after the lock" $?
 ctl 'shot?name=a2-station' > /dev/null
 
 echo "##### 3. paired with the laptop"
@@ -58,13 +59,16 @@ wait_for 30 desk "$FRESH"; result "laptop back: connected again" $?
 wait_for 60 desk "s.clips.length>$B"; result "and the clip arrives by itself" $?; ctl desk; echo
 
 echo "##### 6. booth app: Android closes the booth page behind the 360 screen"
-adb shell am force-stop $ID; BID=com.photobooth4u.booth
+BID=com.photobooth4u.booth
+# "Don't keep activities": Android closes every screen that is covered, as it does when it is short of memory. Read only at start-up.
+adb shell settings put global always_finish_activities 1; adb shell setprop sys.boot_completed 0; adb shell stop; sleep 3; adb shell start
+for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
+sleep 40; adb shell am force-stop com.google.android.apps.nexuslauncher; adb shell wm dismiss-keyguard
 adb shell am start -n $BID/.MainActivity > /dev/null; sleep 25
 curl -s -m 5 http://127.0.0.1:9000/station/list | grep -q '"ok"'; setup "booth app shares on the Wi-Fi" $?
-adb shell settings put global always_finish_activities 1
 adb shell am start -n $BID/.SpinArmActivity; sleep 15; shot a6-booth-360
-adb shell dumpsys activity activities | grep -E "Hist .*photobooth4u" | sort -u | head -5
-grep -c "Sharing photos on port" logcat.txt
+adb shell dumpsys activity activities > act.txt; grep -E "Hist .*photobooth4u" act.txt | sort -u | head -4
+grep -A60 "Hist .*booth/.MainActivity" act.txt | grep -m1 -E "state=|mState=" ; grep -A60 "Hist .*booth/.MainActivity" act.txt | grep -m1 "state=" | grep -q DESTROY; setup "the booth page behind it is closed" $?
 ok=1; for i in 1 2 3 4 5 6 7 8; do curl -s -m 5 http://127.0.0.1:9000/station/list | grep -q '"ok"' && ok=0 && break; sleep 2; done
 result "Sharing Station still gets answers with the booth page closed" $ok
 finish

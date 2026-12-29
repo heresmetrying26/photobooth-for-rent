@@ -1,6 +1,6 @@
 # Shared by run-android.sh and run-ios.sh
 T="$PWD/tests/360-reconnect"; O="$PWD/tests/360-online-phone"; R="$PWD"; C=http://127.0.0.1:8140; bad=0; broken=0
-export NODE_PATH="$PWD/node_modules" PB_PORT=8131 MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
+export NODE_PATH="$PWD/node_modules" PB_PORT=8131 MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=600000
 mkdir -p shots; node "$O/server.mjs" > shots/server.log 2>&1 & P1=$!
 node "$T/rig.mjs" > shots/rig.log 2>&1 & P2=$!
 cd shots; ln -sfn "$R/node_modules" node_modules

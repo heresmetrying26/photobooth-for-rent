@@ -68,15 +68,16 @@ wait_for 60 desk "s.clips.length>$B"; result "and the clip arrives by itself" $?
 
 echo "##### 5b. the QR screen stays open while the Wi-Fi address changes, goes away and comes back"
 LAPTOP=; adb shell am force-stop $ID; sed 's/name="standalone_mode" value="false"/name="standalone_mode" value="true"/' prefs.xml > prefs2.xml; adb shell "cat > $F" < prefs2.xml; front
-adb shell ip link set eth0 down      # the simulated mobile data, which looks like a cable here
+adb shell svc data disable; sleep 3; adb shell ip link set eth0 down      # the simulated mobile data, which looks like a cable here
 if flow 3-spin; then
   sleep 3; W=$(adb shell ip -4 -o addr show wlan0 | grep -oE "inet [0-9.]+" | cut -c6-); shot q3-qr; qr_is "the QR has the phone's Wi-Fi address ($W)" q3-qr "s.host==='$W'"; guest "and works" q3-qr $V
-  adb shell ip addr add 10.0.2.77/24 dev wlan0; adb shell ip addr del $W/24 dev wlan0; adb shell ip addr add 10.0.2.77/24 dev wlan0; sleep 5; shot q4-new-address
-  qr_is "another Wi-Fi address: the open QR follows by itself" q4-new-address "s.host==='10.0.2.77'"
+  adb shell ip addr add 192.168.77.5/24 dev wlan0; sleep 5;      # the app prefers a 192.168 address; taking the old one away would end the Wi-Fi
+  shot q4-new-address
+  qr_is "another Wi-Fi address: the open QR follows by itself" q4-new-address "s.host==='192.168.77.5'"
   adb shell svc wifi disable; sleep 6; shot q5-no-wifi; qr_is "no Wi-Fi: no dead QR on the screen" q5-no-wifi "s.qr===''"
   adb shell svc wifi enable; sleep 25; shot q6-back; guest "Wi-Fi back: the QR comes back and works" q6-back $V
 else setup "a video for the QR checks" 1; fi
-adb shell ip link set eth0 up
+adb shell ip link set eth0 up; adb shell svc data enable
 
 echo "##### 6. booth app: Android closes the booth page behind the 360 screen"
 BID=com.photobooth4u.booth

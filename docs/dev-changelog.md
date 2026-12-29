@@ -13,6 +13,29 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Laptop (`booth.src.html`):** `deskPoll` (watched folder) and `rovePollLaptop` marked a photo as seen before it was read, so a file still locked by another program was lost. Now it counts as seen once it is here, and one bad file does not hold up the rest.
 - **Checks:** simulated Nikon and Canon over USB and PTP/IP. Android 29 cases (old code lost photos in 15, new in 0) and 36 random runs. iPad: the real Swift files built on Linux with a stand-in for ImageCaptureCore, 40 cases (old lost photos in 24, new in 0) and 16 random runs. `scripts/test-roving-no-lost-photos.mjs` also runs the two laptop functions. **Not tried with a real camera.** Sony, CCAPI, GoPro and FTP were not simulated.
 
+---
+
+## 2026-12-29 - "No QR" now hides the QR on laptops and landscape tablets (goes out with iPad 1.1.134; the next laptop and Android versions)
+
+- **Cause:** the `#qrSection.qr-off` rule that hides the QR sat inside `@media (max-width:860px)`, so wider screens kept showing it. Both No QR modes, laptop, Android and iPad.
+- **Fix:** the rule moved out of that block (`booth.src.html`); it also hides the operator's own QR note. `scripts/test-no-qr-guest-screens.mjs` checks it is outside any screen-size block.
+
+---
+
+## 2026-12-29 - AirDrop button for photos, GIFs and video guestbook messages on iPad (goes out with iPad 1.1.134)
+
+- **Ask (owner, for a client):** guests AirDrop their photo from the iPad, like a booth they saw. Photos, GIF and video guestbook.
+- **Setup:** one setting `airdropOn` (setup field `airdrop`, off by default) with two switches, `#airdropToggle` (Result & QR) and `#gbAirdrop` (Video guestbook, After recording). Hidden where there is no AirDrop (`airCan()`).
+- **`protected/src/ui/airdrop.js`:** `#resAirBtn` in the result buttons (classic, icon tiles, top icons, pop-up) and `#vgAir` on the guestbook thank-you screen. A file is offered as soon as it is made (`airPut`), before upload. Hidden during Print first and with Sharing Station.
+- **Next-guest timer** stops while the panel is open and starts again after it closes. After 3 minutes (`AIR_MAX_MS`) the panel is closed. `gboTick` waits too.
+- **iPad app (`ViewController.swift`, `pbShare`):** opens `UIActivityViewController` with every activity Apple lets an app exclude taken out. Offline it shares the saved file by its fileId; otherwise the page sends base64. There is no public API to open AirDrop directly.
+- **Older iPad app, Safari:** falls back to `navigator.share` (full panel, "sent" is not known).
+- **Not covered:** solo shots (still on the QR page), the second guest screen, 360 (has its own Save / AirDrop button).
+- **Version:** iPad & iPhone 1.1.134 (build 143), not tagged yet.
+- **Test:** `scripts/test-airdrop.mjs`. Not tried on a real iPad: check AirDrop with Guided Access on, and the iOS 26.2 AirDrop code.
+
+---
+
 ## 2026-12-28 - Video guestbook only: the choice is only in Extras now (goes out with laptop 1.1.208, Android 1.2.129, iPad 1.1.133)
 
 - **Ask (owner):** the two tabs at the top of Setup ("Use this device as") look weird; keep the choice in 5 Extras only.

@@ -2328,6 +2328,7 @@ export const LIVE_UI_SECTIONS = [
       "Guest watches the video before saving",
       "Guest can retake",
       "Show the QR code at the end",
+      "AirDrop button for guests",
       "Show shortcut on Welcome screen"
     ],
     "buttons": [
@@ -2628,6 +2629,7 @@ export const LIVE_UI_SECTIONS = [
       "Ask \"How many copies?\" when guests tap Print",
       "Show separate Delete (×) & top-right Done pill",
       "Show stylized \"Thank you! Printing…\" beat",
+      "AirDrop button for guests",
       "Show \"Join the booth Wi-Fi\" first",
       "Add my own instructions",
       "Wait for the print before showing the QR",

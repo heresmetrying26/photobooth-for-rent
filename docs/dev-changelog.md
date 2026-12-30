@@ -4,7 +4,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-29 - 360: devices come back by themselves after a lost connection (NOT released, NOT tested on real devices)
+## 2026-12-29 - 360: devices come back by themselves after a lost connection (released 2026-12-30, NOT tested on real devices)
 
 - **Report (client):** in 360 mode the devices disconnect, then the screen sharing is lost. Devices and network not known. "Screen sharing" was read as the Sharing Station or the TV wall. Faults found by reading the code, not from a log of that event.
 - **360 Arm Cam on iPhone / iPad (`SpinArmSceneDelegate.swift`):** the share server was never opened again after the app was in the background (lock, call, other app). iOS can take the listening socket then, with no error on it. The booth app's `SceneDelegate` already did this; the standalone 360 app did not.
@@ -17,7 +17,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Not solved:** a station tablet that goes to sleep (a plain http page may not keep the screen on; the guide now says how to set it), and a phone that gets another address (scan the Station QR again).
 - **Checked:** `scripts/test-station-reconnect.mjs` runs the station pages and the laptop wall in a browser with the server closed and opened again.
 - **Simulated (`tests/360-reconnect`, GitHub Actions > Test 360 reconnect):** the app before and after this fix on a simulated Android phone and iPhone, with a Sharing Station and the real laptop share server. Old Android failed: no notice of a lost connection, laptop lost on Wi-Fi without internet, station unanswered once Android closed the booth page. Old iPhone failed: no notice, waiting clip not sent again. The fixed apps passed all. The iPhone background loss was forced: the old app recovered on the 360 camera screen, but not with a guest's QR open (QR and Sharing Station stayed dead); the fixed app recovered both times. The simulated guest scans the QR on the phone and on the station, plays and saves the video.
-- **Needs new versions of:** 360 Arm Cam Android and iOS, Android, iPad, Desktop. No version numbers changed here, no client notes yet.
+- **Released as:** 360 Arm Cam Android 1.0.23 and iOS 1.0.20, Android 1.2.131 (333), iPad & iPhone 1.1.135 (build 144), Desktop 1.1.210 (owner's go-ahead 2026-12-30). `spinarm-android.yml` and `spinarm-ios.yml` can now release from the Actions page (`release_version`), like the others.
 
 ---
 

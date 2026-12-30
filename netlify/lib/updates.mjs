@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.210', date: '2026-12-30' },
   { version: '1.1.209', date: '2026-12-29' },
   { version: '1.1.208', date: '2026-12-28' },
   { version: '1.1.207', date: '2026-12-28' },
@@ -317,6 +318,7 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
+  { version: '1.1.210', date: '2026-12-30', tag: 'desktop-v1.1.210' },
   { version: '1.1.209', date: '2026-12-29', tag: 'desktop-v1.1.209' },
   { version: '1.1.208', date: '2026-12-28', tag: 'desktop-v1.1.208' },
   { version: '1.1.207', date: '2026-12-28', tag: 'desktop-v1.1.207' },
@@ -535,6 +537,55 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-30', title: '360 Arm Cam 1.0.23 for Android: stays connected to your laptop and Sharing Station', for: ['android'],
+    items: [
+      '📶 Fixed: when the booth Wi-Fi has no internet and mobile data is on, the 360 phone no longer loses the laptop.',
+      '🔴 When the Sharing Station loses the booth, it now says Connection to the booth lost, Reconnecting, instead of looking as if all is well. It comes back by itself.',
+      '🚫 The guest QR no longer shows an address that guests cannot open. With no Wi-Fi it says No QR yet, and the QR comes back when the Wi-Fi does.',
+      '⬇️ To update, install the new version from the Downloads page, over your current 360 app. You do not need to enter your code again.',
+      '🧪 This was tested on a simulated phone, not a real one yet. Before an event, please do one spin, scan the QR with another phone, then turn the Wi-Fi off and on once.'
+    ]
+  },
+  {
+    date: '2026-12-30', title: '360 Arm Cam 1.0.20 for iPhone and iPad: the QR and Sharing Station keep working after you leave the app', for: ['ipad'],
+    items: [
+      '🔄 Fixed: after a call, a locked screen or another app, the guest QR and the Sharing Station could stop working. They now come back when you return to the 360 app.',
+      '📤 Fixed: a video that could not reach the laptop is now sent again by itself when the laptop is back.',
+      '🔴 When the Sharing Station loses the booth, it now says Connection to the booth lost, Reconnecting, instead of looking as if all is well. It comes back by itself.',
+      '🚫 On the GoPro’s Wi-Fi, the app now says No QR yet instead of showing a QR that guests cannot open.',
+      '📲 To get it, install it over your current 360 Arm Cam with Sideloadly and the same Apple ID. You do not need to enter your code again.',
+      '🧪 This was tested on a simulated iPhone, not a real one yet. Before an event, please do one spin, scan the QR with another phone, then open another app and come back.'
+    ]
+  },
+  {
+    date: '2026-12-30', title: 'Laptop app 1.1.210: Sharing Station and TV wall come back after a lost connection', for: ['app'], app: '1.1.210',
+    items: [
+      '🔴 When the Sharing Station loses the booth, it now says Connection to the booth lost, Reconnecting, instead of looking as if all is well. It comes back by itself.',
+      '📺 Fixed: the TV wall no longer stays dark after a lost connection. The next video starts when the booth answers again.',
+      '📱 Using 360 Arm Cam with your laptop? Please update the 360 app on your phone too.',
+      '🧪 This has not been tried at a real event yet. Before an event, please open the Sharing Station and turn its Wi-Fi off and on once.'
+    ]
+  },
+  {
+    date: '2026-12-30', title: 'Android 1.2.131: 360 phones stay connected to the laptop and Sharing Station', for: ['android'], android: '1.2.131',
+    items: [
+      '📶 Fixed in 360: when the booth Wi-Fi has no internet and mobile data is on, the 360 phone no longer loses the laptop.',
+      '🔄 Fixed in 360: the Sharing Station and guest QR no longer stop when the phone or tablet is low on memory.',
+      '🔴 When the Sharing Station loses the booth, it now says Connection to the booth lost, Reconnecting, instead of looking as if all is well. It comes back by itself.',
+      '🚫 The 360 guest QR no longer shows an address that guests cannot open. With no Wi-Fi it says No QR yet.',
+      '🧪 This was tested on a simulated phone, not a real one yet. Before an event, please do one spin, scan the QR with another phone, then turn the Wi-Fi off and on once.'
+    ]
+  },
+  {
+    date: '2026-12-30', title: 'iPad & iPhone 1.1.135: 360 videos are sent again by themselves', for: ['ipad'], ipad: '1.1.135',
+    items: [
+      '📤 Fixed in 360: a video that could not reach the laptop is now sent again by itself when the laptop is back.',
+      '🔴 When the Sharing Station loses the booth, it now says Connection to the booth lost, Reconnecting, instead of looking as if all is well. It comes back by itself.',
+      '🚫 On the GoPro’s Wi-Fi, the 360 now says No QR yet instead of showing a QR that guests cannot open.',
+      '🧪 This was tested on a simulated iPhone, not a real one yet. Before an event, please do one spin, scan the QR with another phone, then open another app and come back.'
+    ]
+  },
   {
     date: '2026-12-29', title: 'Laptop app 1.1.209: voices and frames for the Video guestbook, and strip prints at the right size', for: ['app'], app: '1.1.209',
     items: [

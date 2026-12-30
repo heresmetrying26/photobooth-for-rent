@@ -8,6 +8,12 @@ name: 360 Arm Cam iOS app
 
 on:
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Release this version (for example 1.0.23). Leave empty to only build. Run on branch main.'
+        required: false
+        default: ''
+        type: string
   push:
     tags: ['spinarm-ios-v*']
 
@@ -19,6 +25,12 @@ jobs:
     runs-on: macos-15-intel      # macos-15 had no free machines on 2026-12-23 (jobs were never picked up)
     steps:
       - uses: actions/checkout@v4
+      - name: Work out the release tag (tag push, or Run workflow with a version)
+        shell: bash
+        working-directory: .
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.release_version }}
+        run: bash .github/scripts/release-tag.sh spinarm-ios-v ""
 
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app
@@ -29,7 +41,8 @@ jobs:
       - name: Resolve version
         id: ver
         run: |
-          RAW="${GITHUB_REF_NAME#spinarm-ios-v}"
+          RAW="${RELEASE_TAG:-$GITHUB_REF_NAME}"
+          RAW="${RAW#spinarm-ios-v}"
           if echo "$RAW" | grep -Eq '^[0-9]+(\.[0-9]+)*$'; then
             echo "version=$RAW" >> "$GITHUB_OUTPUT"
           else
@@ -70,9 +83,10 @@ jobs:
           path: dist/photobooth4u-360-arm-cam-ios.ipa
 
       - name: Attach IPA to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/spinarm-ios-v')
+        if: env.RELEASE_TAG != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
           files: dist/photobooth4u-360-arm-cam-ios.ipa
           make_latest: false

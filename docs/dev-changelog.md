@@ -4,7 +4,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## Unreleased (2026-12-30) - Setup > 4 Printer: no pop-up, Simple / All settings
+## 2026-12-30 - Setup > 4 Printer: no pop-up, Simple / All settings (website at once; laptop, Android and iPad with their next version)
 
 - **Ask (owner):** the Printer step is too hard to understand: "Choose printer & paper" and "Print preview" open a pop-up with the same settings as further down the page.
 - **Cause:** the settings had already moved onto the page, and the button was marked `hidden`, but `.action-btn { display: flex }` wins over the `hidden` attribute, so it stayed. "Print preview" only gave a toast until a photo was taken.
@@ -14,6 +14,31 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **"Where prints go" on tablets:** it read the laptop's printer map, so an iPad / Android tablet with its own Wi-Fi printer said "No printer chosen". It now only shows where the Printer 1 list is used (`usesPrinterList`), also in the pop-up.
 - **Also fixed:** the "Print after each session" switch was missing on this step on a new booth until Share had been opened (`refreshPrintSummary` now runs when the step opens). Opening the step also asks for the printer list again, as the pop-up did.
 - **Checked** in a browser as laptop, website and iPad app with stand-in printers. Not tried on a real booth, tablet or printer.
+
+---
+
+## 2026-12-30 - Decorate your photo fits every screen (website at once; laptop, and tablets without internet, with their next version)
+
+- **Report (owner's photo):** Android tablet, 2304 x 1440, landscape: title over the timer, tab names over each other, Preview and Finish & Save cut off at the right.
+- **Cause:** the Android web view multiplies every text size by the tablet's own Font size (`textZoom`, about 1.3 here; nothing in the app sets it). The panel had fixed widths (290 to 420 px), one-line labels and a grid that grew with them. Reproduced at 960 x 600 with text x 1.3.
+- **Fix (`booth.src.html`):** all `.gso-*` sizes follow `--gt` (text) and `--gs` (buttons, gaps). `gsoFit()` measures the text zoom and the labels, and looks for the largest size where no label is cut and the tools keep their room: first the extras go (`data-lv` 1 help line, 2 steps, 3 tab pictures), then everything gets smaller. Bigger screens get bigger buttons (from 800 px on the short side). Runs on open, on turning and on a size change, once per screen size.
+- **Also:** panel up to 40% wide beside a strip; five tabs are 3 + 2; upright, all tabs are in one row and every tab's tools have the same height, so the photo does not jump; with the keyboard open only the text box and its choices stay (`.typing`); Preview's timer line is back under the title.
+- **Do not** animate sizes in this panel (`transition: all`): the measuring then reads the old size.
+- **Not covered:** other guest screens also get the tablet's larger font. The apps do not set `textZoom`.
+- **Test:** `scripts/test-decorate-fit.mjs` (14 screen sizes, 3 font sizes). Not tried on a real tablet.
+
+---
+
+## 2026-12-30 - Setup, Layout: each layout or frame has its own paper size and printer (not released yet, NOT tested on real printers)
+
+- **Report (client, laptop app):** setting A4 on a newspaper made their 4R frames A4 too. A layout with its own size moved `printSize`, and layouts with no size of their own kept it. The paper size box also stayed on the newspaper after opening the Customised frames tab, so it looked like the frames' own size.
+- **Booth paper (`pb_booth_paper`):** the paper picked on the Printer step (or Photoman desk) is now kept apart. A layout with no size of its own goes back to it. Booths where no layout has its own size are not changed at all.
+- **Settings saved by an older version:** when the saved paper is also a layout's own size, the booth paper can't be known, so nothing changes until a size is picked on the Printer step.
+- **Printer per layout or frame (`pb_layout_printer_map`, `ui/layout-print.js`):** goes through `forcedPrinterName()`, after a printer linked to a payment option and before Separate B&W and colour. A printer this device can't find falls back to the paper size's printer. Extra printers do not print along with it. Hidden when printing through the Print Station or when the app knows no printer (iPad with only the system print screen).
+- **Not covered:** reprints and the Photoman desk keep their own printer choice.
+- **Two frames in a row:** both have the layout name `myframe`, so the next guest did not get the main frame's paper back. Fixed.
+- **Profiles:** the server dropped the paper size per layout from saved profiles (`cleanDevice`). It now keeps it, with the printer and booth paper.
+- **Checked:** `scripts/test-layout-print.mjs`, and full guest sessions in a browser with a simulated print helper.
 
 ---
 

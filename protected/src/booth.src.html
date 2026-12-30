@@ -14013,6 +14013,16 @@
       background: #fff;
     }
 
+    .layout-paper-row { margin-top: 10px; }
+    .layout-paper-row [hidden] { display: none !important; }
+    .lp-head { margin: 0 0 6px; font-size: 13px; color: var(--ink-soft, #6b5f52); }
+    .lp-head b { color: var(--ink); }
+    .lp-fields { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+    .lp-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-soft, #6b5f52); max-width: 100%; }
+    .lp-field select { width: auto; min-width: 170px; max-width: 280px; padding: 4px 8px; font-size: 12px; }
+    #layPrintAll { width: auto; margin: 0; }
+    .layout-btn .lt-own { display: block; max-width: 100%; margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--red-deep, #b3261e); line-height: 1.3; overflow-wrap: anywhere; white-space: normal; }
+
     .lay-ctx {
       margin-top: 14px;
       padding-top: 12px;
@@ -26170,7 +26180,8 @@
       background: radial-gradient(120% 90% at 35% 40%, #1d232b 0%, #0b0e12 70%);
       color: #ffffff;
       display: grid;
-      grid-template-columns: minmax(0, 1fr) clamp(290px, 31vw, 420px);
+      /* --gso-w, --gt (text) and --gs (buttons, gaps) are set by gsoFit() for this screen; the values here are only the fallback */
+      grid-template-columns: minmax(0, 1fr) var(--gso-w, clamp(290px, 31vw, 420px));
       grid-template-rows: minmax(0, 1fr);
       padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
       overscroll-behavior: contain;
@@ -26221,19 +26232,19 @@
     .gso-panel {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: calc(12px * var(--gs, 1));
       min-width: 0;
       min-height: 0;
       background: rgba(18, 21, 26, 0.97);
       border-left: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 16px 16px 14px;
+      padding: calc(16px * var(--gs, 1)) calc(16px * var(--gs, 1)) calc(14px * var(--gs, 1));
     }
 
     .gso-grab {
       display: none;
       align-self: center;
-      width: 72px;
-      padding: 8px 0 6px;
+      width: calc(72px * var(--gs, 1));
+      padding: calc(8px * var(--gs, 1)) 0 calc(6px * var(--gs, 1));
       margin: -4px 0 -6px;
       border: none;
       background: none;
@@ -26250,32 +26261,31 @@
     }
 
     .gso-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
+      /* title and timer on one line, the help line under both */
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: calc(4px * var(--gs, 1)) calc(10px * var(--gs, 1));
       flex: 0 0 auto;
     }
 
-    .gso-title-wrap {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-      min-width: 0;
-    }
-
     .gso-title {
-      font-size: clamp(18px, 2.3vw, 24px);
+      font-size: calc(19px * var(--gt, 1));
       font-weight: 800;
       margin: 0;
       letter-spacing: -0.01em;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: calc(6px * var(--gs, 1));
     }
 
     .gso-sub {
-      font-size: clamp(12px, 1.4vw, 14px);
+      grid-column: 1 / -1;
+      font-size: calc(12.5px * var(--gt, 1));
+      line-height: 1.3;
       color: rgba(255, 255, 255, 0.72);
       margin: 0;
     }
@@ -26284,11 +26294,12 @@
       display: inline-flex;
       align-items: center;
       background: rgba(255, 255, 255, 0.14);
-      padding: 7px 13px;
+      padding: calc(7px * var(--gs, 1)) calc(13px * var(--gs, 1));
       border-radius: 99px;
       font-weight: 800;
-      font-size: 14px;
+      font-size: calc(14px * var(--gt, 1));
       letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;      /* the seconds must not change the width as they count down */
       white-space: nowrap;
       flex: 0 0 auto;
       transition: background 0.2s;
@@ -26315,10 +26326,10 @@
 
     .gso-packs {
       display: flex;
-      gap: 6px;
+      gap: calc(6px * var(--gs, 1));
       overflow-x: auto;
       flex: 0 0 auto;
-      padding: 0 2px 2px;
+      padding: 0 calc(2px * var(--gs, 1)) calc(2px * var(--gs, 1));
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
     }
@@ -26333,8 +26344,8 @@
       background: rgba(255, 255, 255, 0.08);
       color: #ffffff;
       border-radius: 99px;
-      padding: 9px 16px;
-      font-size: 14px;
+      padding: calc(9px * var(--gs, 1)) calc(16px * var(--gs, 1));
+      font-size: calc(14px * var(--gt, 1));
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
@@ -26352,10 +26363,10 @@
       overflow-y: auto;
       overflow-x: hidden;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(clamp(72px, 9vmin, 96px), 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(auto-fill, minmax(clamp(72px, 9vmin, 150px), 1fr));
+      gap: calc(10px * var(--gs, 1));
       align-content: start;
-      padding: 2px 2px 6px;
+      padding: calc(2px * var(--gs, 1)) calc(2px * var(--gs, 1)) calc(6px * var(--gs, 1));
       -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
     }
@@ -26379,7 +26390,7 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      padding: 6px;
+      padding: calc(6px * var(--gs, 1));
       transition: transform 0.12s, background 0.12s, border-color 0.12s;
     }
 
@@ -26397,39 +26408,43 @@
     }
 
     .gso-actions-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      /* Skip / Undo / Preview share a row as wide as their words need; Done is always a full row */
+      display: flex;
+      flex-wrap: wrap;
+      gap: calc(10px * var(--gs, 1));
       flex: 0 0 auto;
     }
 
     .gso-btn-skip {
+      flex: 1 1 auto;
+      min-width: 0;
       background: rgba(255, 255, 255, 0.12);
       color: rgba(255, 255, 255, 0.92);
       border: 1px solid rgba(255, 255, 255, 0.2);
       border-radius: 14px;
-      padding: 12px 14px;
-      font-size: 14.5px;
+      padding: calc(12px * var(--gs, 1)) calc(14px * var(--gs, 1));
+      font-size: calc(14.5px * var(--gt, 1));
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
     }
 
     .gso-btn-done {
-      grid-column: 1 / -1;
+      flex: 1 1 100%;
+      min-width: 0;
       background: var(--brand, #C93D27);
       color: #ffffff;
       border: none;
       border-radius: 16px;
-      padding: 15px 22px;
-      font-size: 17px;
+      padding: calc(15px * var(--gs, 1)) calc(22px * var(--gs, 1));
+      font-size: calc(17px * var(--gt, 1));
       font-weight: 800;
       cursor: pointer;
       box-shadow: 0 6px 20px rgba(201, 61, 39, 0.4);
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: calc(6px * var(--gs, 1));
       white-space: nowrap;
     }
 
@@ -26444,8 +26459,8 @@
       top: 0;
       z-index: 5;
       display: flex;
-      gap: 6px;
-      padding: 6px;
+      gap: calc(6px * var(--gs, 1));
+      padding: calc(6px * var(--gs, 1));
       background: rgba(18, 20, 24, 0.96);
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 18px;
@@ -26453,25 +26468,25 @@
     }
 
     .gso-tools button {
-      min-width: 58px;
-      min-height: 54px;
+      min-width: calc(58px * var(--gs, 1));
+      min-height: calc(54px * var(--gs, 1));
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 3px;
+      gap: calc(3px * var(--gs, 1));
       border: none;
       border-radius: 12px;
       background: rgba(255, 255, 255, 0.12);
       color: #ffffff;
-      font: 700 12px 'Manrope', 'Segoe UI', Arial, sans-serif;
+      font: 700 calc(12px * var(--gt, 1)) 'Manrope', 'Segoe UI', Arial, sans-serif;
       cursor: pointer;
-      padding: 6px 9px;
+      padding: calc(6px * var(--gs, 1)) calc(9px * var(--gs, 1));
       transition: background 0.15s, transform 0.1s;
     }
 
     .gso-tools button .ico {
-      font-size: 20px;
+      font-size: calc(20px * var(--gt, 1));
       line-height: 1;
     }
 
@@ -26492,29 +26507,29 @@
       bottom: 14px;
       z-index: 4;
       display: flex;
-      gap: 6px;
-      padding: 5px;
+      gap: calc(6px * var(--gs, 1));
+      padding: calc(5px * var(--gs, 1));
       background: rgba(18, 20, 24, 0.86);
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 99px;
     }
 
     .gso-zoom button {
-      width: 46px;
-      height: 46px;
+      width: calc(46px * var(--gs, 1));
+      height: calc(46px * var(--gs, 1));
       border-radius: 50%;
       border: none;
       background: rgba(255, 255, 255, 0.12);
       color: #ffffff;
-      font: 800 22px/1 'Manrope', 'Segoe UI', Arial, sans-serif;
+      font: 800 calc(22px * var(--gt, 1))/1 'Manrope', 'Segoe UI', Arial, sans-serif;
       cursor: pointer;
     }
 
     .gso-zoom button.fit {
       width: auto;
-      padding: 0 14px;
+      padding: 0 calc(14px * var(--gs, 1));
       border-radius: 99px;
-      font-size: 13px;
+      font-size: calc(13px * var(--gt, 1));
     }
 
     .gso-zoom button:disabled {
@@ -26523,32 +26538,50 @@
 
     /* Mode Tabs: Stickers | Text | Crop/Framing */
     .gso-mode-tabs {
-      /* four tabs (Stickers, Add Text, Draw & Sign, Photo Framing): one row when the panel is wide, two rows when narrow */
+      /* beside the photo: four tabs are 2 + 2; with Retake there are five, 3 + 2 (.five), so no tab is left alone on a row.
+         Under the photo (portrait): all in one row, see below */
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
-      gap: 6px;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: calc(6px * var(--gs, 1));
       background: rgba(255, 255, 255, 0.08);
-      padding: 4px;
+      padding: calc(4px * var(--gs, 1));
       border-radius: 14px;
       border: 1px solid rgba(255, 255, 255, 0.12);
       flex: 0 0 auto;
     }
 
     .gso-mode-tab {
-      flex: 1;
+      grid-column: span 3;
+      min-width: 0;
       background: transparent;
       border: none;
       color: rgba(255, 255, 255, 0.72);
-      font: 700 13px/1.2 'Manrope', 'Segoe UI', sans-serif;
-      padding: 9px 6px;
+      font: 700 calc(13px * var(--gt, 1))/1.2 'Manrope', 'Segoe UI', sans-serif;
+      padding: calc(9px * var(--gs, 1)) calc(6px * var(--gs, 1));
       border-radius: 10px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
-      transition: all 0.14s ease;
-      white-space: nowrap;
+      gap: calc(5px * var(--gs, 1));
+      /* never "all": gsoFit() measures right after it sets a size, and a size that is still moving gives a wrong answer */
+      transition: background 0.14s ease, color 0.14s ease;
+      text-align: center;
+    }
+
+    .gso-mode-tabs.five .gso-mode-tab {
+      flex-direction: column;
+      gap: calc(2px * var(--gs, 1));
+      padding: calc(6px * var(--gs, 1)) calc(4px * var(--gs, 1));
+    }
+
+    .gso-mode-tabs.five .gso-mode-tab:nth-child(-n+3) {
+      grid-column: span 2;
+    }
+
+    .gso-mode-tab .ico {
+      font-size: 1.15em;
+      line-height: 1.1;
     }
 
     .gso-mode-tab:hover {
@@ -26569,7 +26602,7 @@
     .gso-mode-pane {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: calc(10px * var(--gs, 1));
       min-height: 0;
       flex: 1 1 auto;
       overflow: hidden;
@@ -26579,36 +26612,67 @@
       display: none !important;
     }
 
+    .gso-draw-pane {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .gso-text-pane > *,
+    .gso-draw-pane > *,
+    .gso-crop-pane > * {
+      flex: 0 0 auto;      /* scroll when there is no room, never squash */
+    }
+
+    /* Less room (data-lv, set by gsoFit): 1 hides the help line, 2 also the steps, 3 also the tab pictures */
+    .gso-panel[data-lv="1"] .gso-sub,
+    .gso-panel[data-lv="2"] .gso-sub,
+    .gso-panel[data-lv="3"] .gso-sub,
+    .gso-panel[data-lv="2"] .guest-flow-steps,
+    .gso-panel[data-lv="3"] .guest-flow-steps,
+    .gso-panel[data-lv="3"] .gso-mode-tab .ico {
+      display: none !important;
+    }
+
+    /* The on-screen keyboard took most of the height: only the text box and its choices stay */
+    .guest-sticker-overlay.typing .guest-flow-steps,
+    .guest-sticker-overlay.typing .gso-grab,
+    .guest-sticker-overlay.typing .gso-top,
+    .guest-sticker-overlay.typing .gso-timer-bar,
+    .guest-sticker-overlay.typing .gso-mode-tabs,
+    .guest-sticker-overlay.typing .gso-actions-row {
+      display: none !important;
+    }
+
     /* Crop / Framing Panel Styles */
     .gso-crop-pane {
       overflow-y: auto;
-      padding: 2px 4px 8px;
+      padding: calc(2px * var(--gs, 1)) calc(4px * var(--gs, 1)) calc(8px * var(--gs, 1));
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: calc(12px * var(--gs, 1));
       -webkit-overflow-scrolling: touch;
     }
 
     .gso-crop-slots {
       display: flex;
-      gap: 8px;
+      gap: calc(8px * var(--gs, 1));
       overflow-x: auto;
-      padding: 2px 0;
+      padding: calc(2px * var(--gs, 1)) 0;
       scrollbar-width: none;
     }
 
     .gso-slot-btn {
       flex: 1;
-      min-width: 64px;
-      padding: 9px 8px;
+      min-width: calc(64px * var(--gs, 1));
+      padding: calc(9px * var(--gs, 1)) calc(8px * var(--gs, 1));
       border-radius: 12px;
       background: rgba(255, 255, 255, 0.08);
       border: 1.5px solid rgba(255, 255, 255, 0.18);
       color: #ffffff;
-      font: 700 12.5px 'Manrope', sans-serif;
+      font: 700 calc(12.5px * var(--gt, 1)) 'Manrope', sans-serif;
       cursor: pointer;
       text-align: center;
-      transition: all 0.12s;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
       white-space: nowrap;
     }
 
@@ -26623,18 +26687,18 @@
     .gso-retake-slots {
       /* one low row, so the Retake button below it stays on screen on a short laptop too */
       display: flex;
-      gap: 8px;
+      gap: calc(8px * var(--gs, 1));
       overflow-x: auto;
-      padding: 2px 0;
+      padding: calc(2px * var(--gs, 1)) 0;
       scrollbar-width: none;
     }
 
     .gso-retake-slot {
       position: relative;
       flex: 1 1 0;
-      min-width: 56px;
-      max-width: 120px;
-      height: 64px;
+      min-width: calc(56px * var(--gs, 1));
+      max-width: calc(120px * var(--gs, 1));
+      height: calc(64px * var(--gs, 1));
       padding: 0;
       border-radius: 12px;
       border: 2px solid rgba(255, 255, 255, 0.18);
@@ -26655,14 +26719,14 @@
       position: absolute;
       left: 6px;
       top: 6px;
-      min-width: 22px;
-      height: 22px;
-      padding: 0 6px;
+      min-width: calc(22px * var(--gs, 1));
+      height: calc(22px * var(--gs, 1));
+      padding: 0 calc(6px * var(--gs, 1));
       box-sizing: border-box;
       border-radius: 99px;
       background: rgba(18, 21, 26, 0.82);
       color: #ffffff;
-      font: 800 12px/22px 'Manrope', 'Segoe UI', sans-serif;
+      font: 800 calc(12px * var(--gt, 1))/calc(22px * var(--gt, 1)) 'Manrope', 'Segoe UI', sans-serif;
       text-align: center;
     }
 
@@ -26678,13 +26742,13 @@
 
     .gso-retake-go {
       flex: 0 0 auto;
-      min-height: 52px;
-      padding: 12px 16px;
+      min-height: calc(52px * var(--gs, 1));
+      padding: calc(12px * var(--gs, 1)) calc(16px * var(--gs, 1));
       border: none;
       border-radius: 14px;
       background: #ffffff;
       color: #12151a;
-      font: 800 16px/1.2 'Manrope', 'Segoe UI', sans-serif;
+      font: 800 calc(16px * var(--gt, 1))/1.2 'Manrope', 'Segoe UI', sans-serif;
       cursor: pointer;
     }
 
@@ -26696,14 +26760,14 @@
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 14px;
-      padding: 12px 14px;
+      padding: calc(12px * var(--gs, 1)) calc(14px * var(--gs, 1));
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: calc(8px * var(--gs, 1));
     }
 
     .gso-ctrl-title {
-      font-size: 12px;
+      font-size: calc(12px * var(--gt, 1));
       font-weight: 800;
       letter-spacing: 0.04em;
       text-transform: uppercase;
@@ -26717,17 +26781,17 @@
     .gso-zoom-row {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: calc(10px * var(--gs, 1));
     }
 
     .gso-zoom-btn {
-      width: 36px;
-      height: 36px;
+      width: calc(36px * var(--gs, 1));
+      height: calc(36px * var(--gs, 1));
       border-radius: 10px;
       border: 1px solid rgba(255, 255, 255, 0.2);
       background: rgba(255, 255, 255, 0.1);
       color: #fff;
-      font-size: 18px;
+      font-size: calc(18px * var(--gt, 1));
       font-weight: 800;
       cursor: pointer;
       display: flex;
@@ -26744,21 +26808,21 @@
 
     .gso-nudge-pad {
       display: grid;
-      grid-template-columns: repeat(3, 44px);
-      gap: 6px;
+      grid-template-columns: repeat(3, calc(44px * var(--gs, 1)));
+      gap: calc(6px * var(--gs, 1));
       justify-content: center;
       align-items: center;
       margin: 4px auto;
     }
 
     .gso-nudge-btn {
-      width: 44px;
-      height: 40px;
+      width: calc(44px * var(--gs, 1));
+      height: calc(40px * var(--gs, 1));
       border-radius: 10px;
       border: 1px solid rgba(255, 255, 255, 0.16);
       background: rgba(255, 255, 255, 0.09);
       color: #ffffff;
-      font-size: 15px;
+      font-size: calc(15px * var(--gt, 1));
       display: flex;
       align-items: center;
       justify-content: center;
@@ -26774,15 +26838,15 @@
       border: 1px solid rgba(255, 255, 255, 0.18);
       color: rgba(255, 255, 255, 0.85);
       border-radius: 10px;
-      padding: 8px 12px;
-      font: 700 12.5px 'Manrope', sans-serif;
+      padding: calc(8px * var(--gs, 1)) calc(12px * var(--gs, 1));
+      font: 700 calc(12.5px * var(--gt, 1)) 'Manrope', sans-serif;
       cursor: pointer;
       align-self: center;
       margin-top: 2px;
     }
 
     .gso-crop-hint {
-      font-size: 12px;
+      font-size: calc(12px * var(--gt, 1));
       color: rgba(255, 255, 255, 0.6);
       text-align: center;
       margin: 0;
@@ -26792,10 +26856,10 @@
     /* Custom Text Panel Styles */
     .gso-text-pane {
       overflow-y: auto;
-      padding: 2px 4px 8px;
+      padding: calc(2px * var(--gs, 1)) calc(4px * var(--gs, 1)) calc(8px * var(--gs, 1));
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: calc(12px * var(--gs, 1));
       -webkit-overflow-scrolling: touch;
     }
 
@@ -26803,7 +26867,7 @@
       display: flex;
       flex-direction: row;
       align-items: stretch;
-      gap: 8px;
+      gap: calc(8px * var(--gs, 1));
       flex: 0 0 auto;
     }
 
@@ -26814,9 +26878,9 @@
       background: rgba(255, 255, 255, 0.1);
       border: 1.5px solid rgba(255, 255, 255, 0.24);
       border-radius: 13px;
-      padding: 11px 13px;
+      padding: calc(11px * var(--gs, 1)) calc(13px * var(--gs, 1));
       color: #ffffff;
-      font: 700 14.5px 'Manrope', sans-serif;
+      font: 700 calc(14.5px * var(--gt, 1)) 'Manrope', sans-serif;
       outline: none;
       transition: border-color 0.15s, background 0.15s;
     }
@@ -26829,8 +26893,8 @@
     .gso-trend-chips {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      max-height: 90px;
+      gap: calc(6px * var(--gs, 1));
+      max-height: calc(90px * var(--gs, 1));
       overflow-y: auto;
       padding-bottom: 2px;
     }
@@ -26840,11 +26904,11 @@
       border: 1px solid rgba(255, 255, 255, 0.16);
       color: rgba(255, 255, 255, 0.9);
       border-radius: 99px;
-      padding: 5px 10px;
-      font: 700 12px 'Manrope', sans-serif;
+      padding: calc(5px * var(--gs, 1)) calc(10px * var(--gs, 1));
+      font: 700 calc(12px * var(--gt, 1)) 'Manrope', sans-serif;
       cursor: pointer;
       white-space: nowrap;
-      transition: all 0.12s;
+      transition: background 0.12s, color 0.12s;
     }
 
     .gso-trend-chip:hover {
@@ -26855,7 +26919,7 @@
     .gso-font-chips,
     .gso-style-chips {
       display: flex;
-      gap: 6px;
+      gap: calc(6px * var(--gs, 1));
       overflow-x: auto;
       padding-bottom: 2px;
       scrollbar-width: none;
@@ -26867,8 +26931,8 @@
       border: 1px solid rgba(255, 255, 255, 0.16);
       color: #ffffff;
       border-radius: 10px;
-      padding: 6px 11px;
-      font-size: 12.5px;
+      padding: calc(6px * var(--gs, 1)) calc(11px * var(--gs, 1));
+      font-size: calc(12.5px * var(--gt, 1));
       cursor: pointer;
       white-space: nowrap;
     }
@@ -26883,16 +26947,16 @@
 
     .gso-color-swatches {
       display: flex;
-      gap: 8px;
+      gap: calc(8px * var(--gs, 1));
       overflow-x: auto;
-      padding: 4px 2px;
+      padding: calc(4px * var(--gs, 1)) calc(2px * var(--gs, 1));
     }
 
     #gsoInkColors { flex-wrap: wrap; overflow: visible; }   /* nine pen colours: wrap instead of a scrollbar */
 
     .gso-swatch {
-      width: 28px;
-      height: 28px;
+      width: calc(28px * var(--gs, 1));
+      height: calc(28px * var(--gs, 1));
       border-radius: 50%;
       border: 2px solid transparent;
       cursor: pointer;
@@ -26912,15 +26976,15 @@
       color: #12151a;
       border: none;
       border-radius: 13px;
-      padding: 0 16px;
-      min-height: 44px;
-      font: 800 14px 'Manrope', sans-serif;
+      padding: 0 calc(16px * var(--gs, 1));
+      min-height: calc(44px * var(--gs, 1));
+      font: 800 calc(14px * var(--gt, 1)) 'Manrope', sans-serif;
       cursor: pointer;
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
+      gap: calc(5px * var(--gs, 1));
       white-space: nowrap;
       transition: transform 0.12s ease, background 0.15s ease;
     }
@@ -26931,14 +26995,14 @@
 
     .gso-text-live-note {
       margin: -4px 0 0;
-      padding: 6px 10px;
+      padding: calc(6px * var(--gs, 1)) calc(10px * var(--gs, 1));
       border-radius: 10px;
       background: rgba(255, 255, 255, 0.1);
       color: rgba(255, 255, 255, 0.88);
-      font: 700 11.5px/1.3 'Manrope', sans-serif;
+      font: 700 calc(11.5px * var(--gt, 1))/1.3 'Manrope', sans-serif;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: calc(6px * var(--gs, 1));
     }
 
     .gso-text-live-note[hidden] {
@@ -26948,15 +27012,16 @@
     .gso-bw-badge {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 3px 9px;
+      gap: calc(5px * var(--gs, 1));
+      padding: calc(3px * var(--gs, 1)) calc(9px * var(--gs, 1));
       border-radius: 999px;
       background: rgba(254, 243, 199, 0.16);
       border: 1px solid rgba(254, 243, 199, 0.35);
       color: #fef3c7;
-      font: 800 11px/1.2 'Manrope', sans-serif;
+      font: 800 calc(11px * var(--gt, 1))/1.2 'Manrope', sans-serif;
       letter-spacing: 0.02em;
-      margin-top: 4px;
+      grid-column: 1 / -1;
+      justify-self: start;
     }
 
     .gso-bw-badge[hidden] {
@@ -27058,6 +27123,15 @@
       font-weight: 800;
     }
 
+    .guest-flow-steps .gfs-m,
+    .gso-panel[data-steps="mini"] .gfs-step:not(.on) .gfs-f {
+      display: none;
+    }
+
+    .gso-panel[data-steps="mini"] .gfs-step:not(.on) .gfs-m {
+      display: inline;
+    }
+
     .guest-flow-steps .gfs-sep {
       color: rgba(255, 255, 255, 0.28);
       font: 700 11px/1 'Manrope', sans-serif;
@@ -27072,7 +27146,11 @@
 
     .gso-panel .guest-flow-steps {
       align-self: flex-start;
-      padding: 4px 8px;
+      padding: calc(4px * var(--gs, 1)) calc(8px * var(--gs, 1));
+    }
+
+    .gso-panel .guest-flow-steps .gfs-step {
+      font-size: calc(11.5px * var(--gt, 1));
     }
 
     #qrSection .guest-flow-steps {
@@ -27163,10 +27241,6 @@
       display: none !important;
     }
 
-    .gso-actions-row.has-undo {
-      grid-template-columns: 1fr 1fr 1fr;
-    }
-
     .gso-btn-skip:disabled {
       opacity: 0.38;
       cursor: default;
@@ -27252,8 +27326,8 @@
       display: none !important;
     }
 
-    .guest-sticker-overlay.previewing .gso-panel {
-      justify-content: space-between;
+    .guest-sticker-overlay.previewing .gso-actions-row {
+      margin-top: auto;      /* the buttons stay at the bottom, the timer line stays under the title */
     }
 
     /* Portrait (phones, upright tablets): photo on top, a sheet of stickers under it */
@@ -27267,8 +27341,8 @@
         border-left: none;
         border-top: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: 22px 22px 0 0;
-        padding: 6px 14px 12px;
-        gap: 10px;
+        padding: calc(6px * var(--gs, 1)) calc(14px * var(--gs, 1)) calc(12px * var(--gs, 1));
+        gap: calc(10px * var(--gs, 1));
         box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.45);
       }
 
@@ -27276,51 +27350,58 @@
         display: block;
       }
 
-      .gso-title {
-        font-size: 18px;
+      .gso-mode-tabs {
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
       }
 
-      .gso-sub {
-        font-size: 12px;
+      .gso-mode-tab,
+      .gso-mode-tabs.five .gso-mode-tab,
+      .gso-mode-tabs.five .gso-mode-tab:nth-child(-n+3) {
+        grid-column: auto;
+        flex-direction: column;
+        gap: calc(2px * var(--gs, 1));
+        padding: calc(6px * var(--gs, 1)) calc(3px * var(--gs, 1));
+      }
+
+      /* one height for every tab's tools, so the photo does not jump when the guest changes tab */
+      .gso-mode-pane {
+        flex: 0 0 auto;
+        height: var(--gso-pane-m, 28vh);
       }
 
       .gso-tray-row {
-        flex: 0 0 auto;
-        max-height: var(--gso-tray-h, 190px);
-        grid-template-columns: repeat(auto-fill, minmax(clamp(64px, 17vw, 92px), 1fr));
-        gap: 8px;
-        transition: max-height 0.2s ease;
+        grid-template-columns: repeat(auto-fill, minmax(clamp(64px, 11vmin, 150px), 1fr));
+        gap: calc(8px * var(--gs, 1));
       }
 
-      .gso-panel[data-size="s"] .gso-tray-row {
-        --gso-tray-h: 96px;
+      .gso-panel[data-size="s"] .gso-mode-pane {
+        height: var(--gso-pane-s, 14vh);
       }
 
-      .gso-panel[data-size="l"] .gso-tray-row {
-        --gso-tray-h: 48vh;
+      .gso-panel[data-size="l"] .gso-mode-pane {
+        height: var(--gso-pane-l, 44vh);
       }
 
-      .gso-actions-row,
-      .gso-actions-row.has-undo {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 8px;
+      .gso-actions-row {
+        gap: calc(8px * var(--gs, 1));
       }
 
       .gso-btn-done {
-        grid-column: 1 / -1;
-        padding: 13px 16px;
-        font-size: 16px;
+        padding: calc(13px * var(--gs, 1)) calc(16px * var(--gs, 1));
+        font-size: calc(16px * var(--gt, 1));
       }
 
       .gso-btn-skip {
-        padding: 12px 12px;
-        font-size: 13.5px;
+        padding: calc(12px * var(--gs, 1)) calc(12px * var(--gs, 1));
+        font-size: calc(13.5px * var(--gt, 1));
       }
 
       .gso-tools button {
-        min-width: 52px;
-        min-height: 50px;
-        padding: 5px 7px;
+        min-width: calc(52px * var(--gs, 1));
+        min-height: calc(50px * var(--gs, 1));
+        padding: calc(5px * var(--gs, 1)) calc(7px * var(--gs, 1));
       }
 
       /* zoom: a small column at the top right, clear of most of the photo */
@@ -27329,62 +27410,50 @@
         right: 10px;
         bottom: auto;
         flex-direction: column;
-        gap: 4px;
-        padding: 4px;
+        gap: calc(4px * var(--gs, 1));
+        padding: calc(4px * var(--gs, 1));
         border-radius: 24px;
       }
 
       .gso-zoom button {
-        width: 40px;
-        height: 40px;
-        font-size: 20px;
+        width: calc(40px * var(--gs, 1));
+        height: calc(40px * var(--gs, 1));
+        font-size: calc(20px * var(--gt, 1));
       }
 
       .gso-zoom button.fit {
-        width: 40px;
+        width: calc(40px * var(--gs, 1));
         padding: 0;
-        font-size: 12px;
+        font-size: calc(12px * var(--gt, 1));
       }
     }
 
-    /* Narrow phones: Done gets a row of its own, full width, under Skip / Preview */
-    @media (max-aspect-ratio: 1/1) and (max-width: 460px) {
-      .gso-actions-row {
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
+    /* Upright tablets: Photo zoom and Reposition side by side, so both can be seen without scrolling */
+    @media (max-aspect-ratio: 1/1) and (min-width: 560px) {
+      #gsoCropPane.gso-mode-pane {
+        flex-flow: row wrap;
+        align-content: flex-start;
       }
 
-      .gso-btn-done {
-        grid-column: 1 / -1;
+      #gsoCropPane.gso-mode-pane > * {
+        flex: 1 1 100%;
       }
 
-      .gso-btn-skip {
-        padding: 10px 10px;
-      }
-
-      .gso-sub {
-        display: none;
+      #gsoCropPane.gso-mode-pane > .gso-ctrl-card {
+        flex: 1 1 40%;
       }
     }
 
-    /* Short landscape screens (phones on their side): a narrower panel */
+    /* Short landscape screens (phones on their side): a tighter panel */
     @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
-      .guest-sticker-overlay {
-        grid-template-columns: minmax(0, 1fr) clamp(240px, 36vw, 320px);
-      }
-
       .gso-panel {
-        padding: 10px 12px;
-        gap: 8px;
-      }
-
-      .gso-sub {
-        display: none;
+        padding: calc(10px * var(--gs, 1)) calc(12px * var(--gs, 1));
+        gap: calc(8px * var(--gs, 1));
       }
 
       .gso-btn-done {
-        padding: 11px 16px;
-        font-size: 15px;
+        padding: calc(11px * var(--gs, 1)) calc(16px * var(--gs, 1));
+        font-size: calc(15px * var(--gt, 1));
       }
     }
 
@@ -33851,14 +33920,16 @@
               <p class="panel-hint" id="keychainCountHint" style="margin:4px 0 0;"></p>
               <div class="key-size-row" data-key-size style="flex-basis:100%;"></div>
             </div>
-            <div class="layout-paper-row" id="layoutPaperRow"
-              style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
-              <label for="layoutPaperSelect" style="font-size:12px;color:var(--ink-soft,#6b5f52);">Paper size for this
-                layout</label>
-              <select id="layoutPaperSelect" class="printer-input"
-                style="width:auto;min-width:170px;padding:4px 8px;font-size:12px;">
-                <option value="">Keep current paper</option>
-              </select>
+            <div class="layout-paper-row" id="layoutPaperRow">
+              <p class="lp-head" id="layPrintHead">Print settings for <b id="layPrintName"></b></p>
+              <p class="panel-hint" id="layPrintAway" hidden></p>
+              <div class="lp-fields" id="layPrintFields">
+                <label class="lp-field"><span id="layPaperLbl">Paper size for this layout</span>
+                  <select id="layoutPaperSelect" class="printer-input"><option value="">Booth paper</option></select></label>
+                <label class="lp-field" id="layPrinterField" hidden><span id="layPrinterLbl">Printer for this layout</span>
+                  <select id="layoutPrinterSelect" class="printer-input"></select></label>
+                <button type="button" class="action-btn mini" id="layPrintAll" hidden></button>
+              </div>
             </div>
           </div>
           <div class="sub-group" id="ownFrameBox">
@@ -38498,23 +38569,21 @@
               <button type="button" class="gso-grab" id="gsoGrab" aria-label="Show more or fewer stickers"></button>
               <div class="guest-flow-steps" data-gfs-slot="decorate" aria-hidden="true"></div>
               <div class="gso-top">
-                <div class="gso-title-wrap">
-                  <p class="gso-title"><span>✨</span> Decorate your photo</p>
-                  <p class="gso-sub">Tap a sticker to add it · drag to move · pinch to resize</p>
-                  <span class="gso-bw-badge" id="gsoBwBadge" hidden>🧾 Prints in B&amp;W thermal</span>
-                </div>
+                <p class="gso-title"><span>✨</span> Decorate your photo</p>
                 <div class="gso-timer-pill"><span id="gsoTimerSec">35</span>s left</div>
+                <p class="gso-sub">Tap a sticker to add it · drag to move · pinch to resize</p>
+                <span class="gso-bw-badge" id="gsoBwBadge" hidden>🧾 Prints in B&amp;W thermal</span>
               </div>
               <div class="gso-timer-bar">
                 <div class="gso-timer-fill" id="gsoTimerFill"></div>
               </div>
               <!-- Mode Tabs -->
               <div class="gso-mode-tabs" id="gsoModeTabs">
-                <button type="button" class="gso-mode-tab on" data-mode="stickers">✨ Stickers</button>
-                <button type="button" class="gso-mode-tab" data-mode="text">🔤 Add Text</button>
-                <button type="button" class="gso-mode-tab" data-mode="draw">✍️ Draw &amp; Sign</button>
-                <button type="button" class="gso-mode-tab" data-mode="crop">✂️ Photo Framing</button>
-                <button type="button" class="gso-mode-tab" data-mode="retake" id="gsoRetakeTab" hidden>📷 Retake</button>
+                <button type="button" class="gso-mode-tab on" data-mode="stickers"><span class="ico">✨</span> Stickers</button>
+                <button type="button" class="gso-mode-tab" data-mode="text"><span class="ico">🔤</span> Add Text</button>
+                <button type="button" class="gso-mode-tab" data-mode="draw"><span class="ico">✍️</span> Draw &amp; Sign</button>
+                <button type="button" class="gso-mode-tab" data-mode="crop"><span class="ico">✂️</span> Photo Framing</button>
+                <button type="button" class="gso-mode-tab" data-mode="retake" id="gsoRetakeTab" hidden><span class="ico">📷</span> Retake</button>
               </div>
 
               <!-- 1. Stickers Pane -->
@@ -38601,7 +38670,7 @@
                     <div></div>
                     <button type="button" class="gso-nudge-btn" id="gsoNudgeLeft" title="Move Left">⬅️</button>
                     <button type="button" class="gso-nudge-btn" id="gsoNudgeReset" title="Center"
-                      style="font-size:12px; font-weight:800;">●</button>
+                      style="font-size:calc(12px * var(--gt, 1)); font-weight:800;">●</button>
                     <button type="button" class="gso-nudge-btn" id="gsoNudgeRight" title="Move Right">➡️</button>
                     <div></div>
                     <button type="button" class="gso-nudge-btn" id="gsoNudgeDown" title="Move Down">⬇️</button>
@@ -60397,8 +60466,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var curIdx = steps.findIndex(function (s) { return s.id === phase; });
         var html = steps.map(function (s, idx) {
           var cls = 'gfs-step' + (idx === curIdx ? ' on' : (curIdx >= 0 && idx < curIdx ? ' done' : ''));
-          var prefix = (curIdx >= 0 && idx < curIdx) ? '✓ ' : ((idx + 1) + '. ');
-          return '<span class="' + cls + '">' + prefix + s.label + '</span>';
+          var past = curIdx >= 0 && idx < curIdx;
+          return '<span class="' + cls + '"><span class="gfs-f">' + (past ? '✓ ' : (idx + 1) + '. ') + s.label + '</span><span class="gfs-m">' + (past ? '✓' : idx + 1) + '</span></span>';
         }).join('<span class="gfs-sep">›</span>');
         slots.forEach(function (el) {
           var show = !phase || el.dataset.gfsSlot === phase;
@@ -61269,8 +61338,85 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
         } catch (e) { }
       }
+      // ---- Fit the Decorate panel to this screen ----
+      // Phones, tablets, laptops and TVs differ in size and shape, and Android makes all text bigger when the tablet's own Font size is
+      // large (client, 2026-12-30: words over each other, Preview and Finish cut off). So it is measured, not assumed: start at the size
+      // that suits the screen, and when a word is cut off or the tools get too little room, first hide the extras (help line, steps, tab
+      // pictures), then make everything smaller. Runs when the screen opens, turns or changes size; the same screen is not measured twice.
+      var gsoFitKey = '', gsoFitH = 0, gsoFitW = 0;
+      function gsoTextZoom(doc, ov) {
+        var t = doc.createElement('div');
+        t.style.cssText = 'position:absolute;visibility:hidden;font-size:100px;line-height:1;white-space:nowrap';
+        t.textContent = 'x'; ov.appendChild(t);
+        var z = t.offsetHeight / 100;
+        t.remove();
+        return z > 0.3 && z < 5 ? z : 1;
+      }
+      function gsoFit(again) {
+        var doc = gsoDoc(), ov = doc.getElementById('guestStickerOverlay'), panel = doc.getElementById('gsoPanel');
+        if (!ov || !panel || ov.classList.contains('hidden')) return;
+        var W = ov.clientWidth, H = ov.clientHeight;
+        if (!W || !H) return;
+        // Keyboard open: keep the sizes, show only the text box and its choices.
+        var a = doc.activeElement, typing = !!(a && a.id === 'gsoCustomTextInput' && W === gsoFitW && H < gsoFitH * 0.8);
+        ov.classList.toggle('typing', typing);
+        if (typing) return;
+        if (ov.classList.contains('previewing')) { gsoFitKey = ''; return; }      // measured when the guest goes on decorating
+        var tabsBox = doc.getElementById('gsoModeTabs'), tabs = [].filter.call(tabsBox.children, function (t) { return !t.hidden; });
+        var pill = panel.querySelector('.gso-timer-pill'), badge = doc.getElementById('gsoBwBadge'), done = doc.getElementById('gsoDoneBtn');
+        var tz = gsoTextZoom(doc, ov), shape = (previewCanvas.width || 1) / (previewCanvas.height || 1);
+        var key = [W, H, tz.toFixed(2), shape.toFixed(2), tabs.length, pill.style.display, badge.hidden, done.textContent].join('|');
+        if (!again && key === gsoFitKey) return;
+        gsoFitKey = key; gsoFitW = W; gsoFitH = H;
+
+        var upright = W <= H, side = Math.min(W, H), base = Math.max(1, Math.min(2.4, side / 800));
+        tabsBox.classList.toggle('five', tabs.length > 4);
+        if (!upright) {
+          // A strip leaves a lot of empty space beside it: the panel may take some of that, never more than 40% of the screen.
+          var small = H <= 520, w0 = small ? Math.max(240, Math.min(320, W * 0.36)) : Math.max(290, Math.min(420 * base, W * 0.31));
+          ov.style.setProperty('--gso-w', Math.round(Math.max(w0, Math.min(W * 0.4, 460 * base, W - (H - 40) * shape - 120))) + 'px');
+        } else {
+          ov.style.removeProperty('--gso-w');
+          ['m', 's', 'l'].forEach(function (n) { ov.style.setProperty('--gso-pane-' + n, '40px'); });      // a height left from a bigger screen would spoil the measuring
+        }
+
+        var steps = panel.querySelector('.guest-flow-steps'), title = panel.querySelector('.gso-title'), sub = panel.querySelector('.gso-sub');
+        var small3 = [].filter.call(panel.querySelectorAll('.gso-actions-row .gso-btn-skip'), function (b) { return b.offsetParent !== null; });
+        var pane = panel.querySelector('.gso-mode-pane:not(.hidden)'), range = doc.createRange(), subWas = sub.textContent;
+        sub.textContent = 'Tap a sticker to add it · drag to move · pinch to resize';      // the longest help line, so every tab gets the same size
+        function wordsFit(el) { range.selectNodeContents(el); return range.getBoundingClientRect().width <= el.clientWidth - 4; }
+        function set(k) { ov.style.setProperty('--gt', (k / tz).toFixed(3)); ov.style.setProperty('--gs', k.toFixed(3)); }
+        function fits(k) {
+          set(k);
+          panel.dataset.steps = '';
+          if (steps && steps.scrollWidth > steps.clientWidth + 1) panel.dataset.steps = 'mini';
+          if (steps && steps.scrollWidth > steps.clientWidth + 1) return false;
+          if (!wordsFit(title) || !tabs.every(wordsFit) || !small3.every(wordsFit) || !wordsFit(done)) return false;
+          if (small3.some(function (b) { return b.offsetTop !== small3[0].offsetTop; })) return false;
+          if (!upright) return pane.offsetHeight >= Math.min(200 * k, H * 0.4) && panel.scrollHeight <= panel.clientHeight + 1;
+          return panel.offsetHeight - pane.offsetHeight + Math.min(150 * k, H * 0.22) <= H * 0.55;
+        }
+        var ok = false, k = base, floors = [1, 0.95, 0.9, 0.6], top = base * Math.max(1, Math.min(1.3, tz));
+        for (var lv = 0; lv < 4 && !ok; lv++) {
+          panel.dataset.lv = String(lv);
+          for (k = top; ; k = Math.max(floors[lv], k - 0.05)) {
+            ok = fits(k);
+            if (ok || k <= floors[lv]) break;
+          }
+        }
+        sub.textContent = subWas;
+        if (upright) {
+          // The handle's three heights: the photo keeps at least 40% of the screen (a quarter when the guest pulls the sheet all the way up).
+          var bar = panel.offsetHeight - pane.offsetHeight, px = function (v) { return Math.round(v) + 'px'; };
+          var mid = Math.max(110, Math.min(260 * k, H * 0.6 - bar));
+          ov.style.setProperty('--gso-pane-m', px(mid));
+          ov.style.setProperty('--gso-pane-s', px(Math.min(mid, 96 * Math.max(1, k))));
+          ov.style.setProperty('--gso-pane-l', px(Math.max(mid, H * 0.75 - bar)));
+        }
+      }
       // Fit the photo in its area (keeping its shape), then apply the zoom / pan.
       function gsoLayout() {
+        gsoFit();
         var box = gsoBox();
         if (!box || previewCanvas.parentNode !== box) return;
         var bw = box.clientWidth, bh = box.clientHeight, cw = previewCanvas.width || 1, ch = previewCanvas.height || 1;
@@ -61887,6 +62033,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             overlay.classList.toggle('previewing', sess.decoPreview);
             pvBtn.textContent = sess.decoPreview ? '✏️ Keep decorating' : '👁 Preview';
             if (sess.decoPreview) { selGuestDecor = -1; refreshGuestStickerControls({ skipPlace: true }); gsoZoomAt(1); }      // the preview shows the whole photo
+            gsoLayout();
             gsoRedraw({ decorOnly: true });
           };
 
@@ -61925,6 +62072,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               finish();
             };
           }
+          gsoFit();                                       // the button's words are known now
+          try { if (gsoDoc().fonts && gsoDoc().fonts.ready) gsoDoc().fonts.ready.then(function () { if (sess && sess.decorating) gsoFit(true); }); } catch (e) { }
           var undoBtn = gsoDoc().getElementById('gsoUndoBtn');
           if (undoBtn) undoBtn.onclick = function (e) {
             e.stopPropagation();
@@ -63223,7 +63372,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const sizes = printSettings() || [];
         sel.innerHTML = '';
         const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
-        add('', 'Keep current paper');
+        const bp = paperFor(boothPaperGet());
+        add('', 'Booth paper' + (bp ? ': ' + bp.name : ''));
         sizes.forEach(pk => {
           const p = paperFor(pk);
           if (!p) return;
@@ -63232,19 +63382,23 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
         if (cur && !sizes.includes(cur)) add(cur, (paperFor(cur) ? paperFor(cur).name : cur) + ' (removed)');
         sel.value = cur && [...sel.options].some(o => o.value === cur) ? cur : '';
+        try { layPrintUi(); } catch (e) { }
       }
       (function () {
         const sel = document.getElementById('layoutPaperSelect');
         if (!sel) return;
         sel.addEventListener('change', () => {
           const ak = layoutCardKey(), v = sel.value;
+          layPrintUndo = null;
+          if (v) layPaperEnter(); else layPaperLeave();      // before the map changes: it says if any layout has its own size
           if (v) layoutPaperMap[ak] = v; else delete layoutPaperMap[ak];
           saveLayoutPaperMap();
           if (v && typeof paperFor === 'function' && paperFor(v)) {
             printSize = v;
-            try { localStorage.setItem('pb_print_paper', v); localStorage.setItem('pb_print_paper_owner', v); } catch (e) { }
-            if (typeof refreshPrintUI === 'function') refreshPrintUI();
+            // This size is the layout's, not the booth's (pb_booth_paper). A receipt roll still counts as picked by hand.
+            try { localStorage.setItem('pb_print_paper', v); if (isReceiptPaper(v)) localStorage.setItem('pb_print_paper_owner', v); } catch (e) { }
           }
+          if (typeof refreshPrintUI === 'function') refreshPrintUI();
         });
       })();
 
@@ -63341,6 +63495,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const activeKeyNow = layoutCardKey();
         const mappedPaper = layoutPaperMap && layoutPaperMap[activeKeyNow];
         const hasMappedPaper = !!(mappedPaper && typeof paperFor === 'function' && paperFor(mappedPaper) && (typeof printSettings !== 'function' || (printSettings() || []).includes(mappedPaper)));
+        if (hasMappedPaper) layPaperEnter(); else layPaperLeave();
+        layPaperLastKey = activeKeyNow;
         if (hasMappedPaper) {
           printSize = mappedPaper;
           try { localStorage.setItem('pb_print_paper', printSize); } catch (e) { }
@@ -70405,6 +70561,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // The printer is picked from the Printer 1 list: a computer, or a tablet that prints through a laptop. Any other tablet has its own list.
       function usesPrinterList() { return !useStation() && (!isMobileOS() || LANREMOTE || lanStationActive() || androidChromeHelper); }
       function refreshPrinterHint() {
+        try { layPrintUi(); } catch (e) { }        // the printer list may have just arrived
         const name = wholePrinterFor(printSize);        // Printer 1 = whole pages; strip templates have their own card
         try { wifiSyncForSize(); } catch (e) { }        // Android: the Wi-Fi / USB printer chosen for this paper size
         try { if (window._syncColorAdjToPrinter) window._syncColorAdjToPrinter(); } catch (e) { }
@@ -72224,6 +72381,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         printSizeWhyKey = '';
         printSize = b.dataset.size;
+        boothPaperPicked(printSize);
         try { localStorage.setItem('pb_print_paper', printSize); localStorage.setItem('pb_print_paper_owner', printSize); } catch (e) { }
         try {
           if (printSize === 'receipt80' && is58mmPrinterName(activePrinterName())) showToast('Receipt 80 mm is set. Your printer looks like a 58 mm one: if prints come out cut off on the right, pick Receipt 58 mm.', 6000);
@@ -72242,6 +72400,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // so auto-print keeps going with no extra setup.
         const prevPrinter = printSize ? printerFor(printSize) : '';
         printSize = key;
+        boothPaperSet(key);
         try { localStorage.setItem('pb_print_paper', key); } catch (e) { }
         if (prevPrinter && !printerFor(key)) { printerMap[printerKey(key)] = prevPrinter; savePrinterMap(); }
         showToast(paperFor(key).name + ' is now the print size' + (prevPrinter ? ' on ' + prevPrinter : '') + '.' + (prevPrinter ? '' : ' Pick its printer below.'), 4500);
@@ -82242,7 +82401,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (tplEdit) { tplEdit = null; try { btRenderTplEditor(); } catch (e) { } }
         if (setupLayout === 'myframe' && typeof setupActiveFrameId !== 'undefined' && setupActiveFrameId) activeFrameId = setupActiveFrameId;
         if (typeof setupSheetBack === 'function') setupSheetBack();      // a guest picked another collage: the operator's own sheet comes back
-        if (currentLayout !== setupLayout || hadGuestTier) setLayout(setupLayout);
+        if (currentLayout !== setupLayout || hadGuestTier || (layPaperLastKey && layPaperLastKey !== layoutCardKey())) setLayout(setupLayout);      // the last part: a guest took another frame, which can have its own paper size
         if (typeof pbReleaseDecorBase === 'function') pbReleaseDecorBase(previewCanvas);
         pbReleaseFlipbookResult();
         pbReleaseShotList(shotCanvases);
@@ -91771,6 +91930,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!nextSize || typeof paperFor !== 'function' || !paperFor(nextSize)) return;
         if (printSize !== nextSize) soloPaper = null;
         printSize = nextSize;
+        boothPaperPicked(nextSize);
         try { localStorage.setItem('pb_print_paper', printSize); localStorage.setItem('pb_print_paper_owner', printSize); } catch (e) { }
         try { if (typeof wifiSyncForSize === 'function') wifiSyncForSize(); } catch (e) { }
         try { if (typeof refreshPrintUI === 'function') refreshPrintUI(); } catch (e) { }
@@ -112893,7 +113053,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function forcedPrinterName() {
         try {
           if (!(printPrefs.voucherPrinter && payCfg.dual && sessionPrinter)) {
-            // No payment option picked a printer: with "Separate B&W and colour prints" on, the layout's kind does
+            // No payment option picked a printer: the layout's or frame's own printer (Setup, Layout) comes first.
+            var ownPr = layoutPrinterNow();
+            if (ownPr) return ownPr;
+            // Then, with "Separate B&W and colour prints" on, the layout's kind does
             // (B&W -> the thermal printer, colour -> the photo printer chosen in the Printer tab, on this device).
             var lt = tierSplitOn() ? effectiveLayoutTier(currentLayout) : '';
             return (lt === 'receipt' || lt === 'photo') ? tierPrinterName(lt) : '';
@@ -117005,6 +117168,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       /*@include sound/voice-clips.js*/
       /*@include ui/booth-animations.js*/
       /*@include ui/layout-tabs.js*/
+      /*@include ui/layout-print.js*/
       /*@include ui/frame-studio.js*/
       function fxBeep(n) { const k = n === 1 ? 'b1' : 'b2'; if (fxOnTablet(k)) return; if (playOwn(fx.sTick)) return; fxPlay(k); }
       function fxTick(n) { if (voiceActive()) return; fxBeep(n); }       // the voice says the numbers instead of the beeps
@@ -123499,6 +123663,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try { if (printSize) d.paper = String(printSize); } catch (e) { }
         try { var os = ownSizes(); if (os.length) d.ownSizes = os.slice(0, OWN_MAX); } catch (e) { }
         try { if (layoutPaperMap && Object.keys(layoutPaperMap).length) d.layoutPaperMap = Object.assign({}, layoutPaperMap); } catch (e) { }
+        try { var bpp = boothPaperGet(); if (bpp) d.boothPaper = bpp; } catch (e) { }
+        try { if (Object.keys(layPrinters()).length) d.layoutPrinterMap = Object.assign({}, layPrinters()); } catch (e) { }
         try { d.keychain = !!keychainOn; } catch (e) { }
         try { d.deskSolo = deskTpl !== 'match'; d.deskTpl = String(deskTpl); d.deskFill = deskFill; } catch (e) { }   // deskSolo: kept for an older app
         return d;
@@ -123519,6 +123685,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             });
             saveLayoutPaperMap();
           }
+        } catch (e) { }
+        try {
+          if (d.layoutPrinterMap && typeof d.layoutPrinterMap === 'object') {
+            Object.keys(d.layoutPrinterMap).forEach(function (lk) { var pn = d.layoutPrinterMap[lk]; if (typeof pn === 'string' && pn) layPrinters()[lk] = pn; });
+            layPrintersSave();
+          }
+          if (typeof d.boothPaper === 'string' && d.boothPaper) boothPaperSet(d.boothPaper);
+          else if (typeof d.paper === 'string' && d.paper) boothPaperSet(layPaperIsMapped(d.paper) ? '' : d.paper);      // saved by an older app: its paper may be a layout's
         } catch (e) { }
         try { if (typeof d.keychain === 'boolean') { keychainOn = d.keychain; localStorage.setItem('pb_keychain_print', keychainOn ? '1' : '0'); } } catch (e) { }
         try {

@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.211', date: '2026-12-30' },
   { version: '1.1.210', date: '2026-12-30' },
   { version: '1.1.209', date: '2026-12-29' },
   { version: '1.1.208', date: '2026-12-28' },
@@ -318,6 +319,7 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
+  { version: '1.1.211', date: '2026-12-30', tag: 'desktop-v1.1.211' },
   { version: '1.1.210', date: '2026-12-30', tag: 'desktop-v1.1.210' },
   { version: '1.1.209', date: '2026-12-29', tag: 'desktop-v1.1.209' },
   { version: '1.1.208', date: '2026-12-28', tag: 'desktop-v1.1.208' },
@@ -538,6 +540,59 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-30', title: 'Laptop app 1.1.211: paper size and printer for each layout, a simpler Printer step, and keychain packages', for: ['app'], app: '1.1.211',
+    items: [
+      '📄 Each layout and each of your own frames can now have its own paper size. For example, the newspaper on A4 and your frames on 4R. Setting A4 on one no longer changes the others.',
+      '🖨️ New: a layout or frame can have its own printer too. If you leave it on Automatic, the printer follows the paper size as before.',
+      '👆 To set it, open Setup, 2 Layout, tap a layout or frame, then choose the size and printer below. Use for all my frames sets every frame in one tap.',
+      '🔧 If your frames still come out on A4 after the update, open Setup, 4 Printer and tap 4R once.',
+      '⚙️ Setup, 4 Printer now opens in Simple: paper, printer, what happens after each session, and a test page. For borderless, colour, strip cutting or alignment, tap All settings. Your saved settings have not changed.',
+      '🔧 Fixed: Copy all settings from Printer 1 could copy from the strip printer, or copy nothing. If you used that button before, please check that printer and copy again.',
+      '🔑 New: sell Strip + keychain or Keychain only as its own package. In Setup, Session, Payments, turn on Multiple payment options, then tap the button for it and type your price.',
+      '📐 Fixed: Decorate your photo now fits every screen, upright or on its side, also when the tablet uses large text.',
+      '🧪 This was tested with simulated printers. Before an event, please print one of each paper size on your own printer.'
+    ]
+  },
+  {
+    date: '2026-12-30', title: 'Android 1.2.132: paper size and printer for each layout, a simpler Printer step, and keychain packages', for: ['android'], android: '1.2.132',
+    items: [
+      '📄 Each layout and each of your own frames can now have its own paper size. For example, the newspaper on A4 and your frames on 4R. Setting A4 on one no longer changes the others.',
+      '🖨️ New: a layout or frame can have its own printer too. If you leave it on Automatic, the printer follows the paper size as before.',
+      '👆 To set it, open Setup, 2 Layout, tap a layout or frame, then choose the size and printer below. Use for all my frames sets every frame in one tap.',
+      '🔧 If your frames still come out on A4 after the update, open Setup, 4 Printer and tap 4R once.',
+      '⚙️ Setup, 4 Printer now opens in Simple: paper, printer, what happens after each session, and a test page. For borderless, colour, strip cutting or alignment, tap All settings. Your saved settings have not changed.',
+      '🔧 Fixed: Copy all settings from Printer 1 could copy from the strip printer, or copy nothing. If you used that button before, please check that printer and copy again.',
+      '🔑 New: sell Strip + keychain or Keychain only as its own package. In Setup, Session, Payments, turn on Multiple payment options, then tap the button for it and type your price.',
+      '📐 Fixed: Decorate your photo now fits every screen, upright or on its side, also when the tablet uses large text.',
+      '🧪 This was tested with simulated printers. Before an event, please print one of each paper size on your own printer.'
+    ]
+  },
+  {
+    date: '2026-12-30', title: 'iPad & iPhone 1.1.136: paper size and printer for each layout, a simpler Printer step, and keychain packages', for: ['ipad'], ipad: '1.1.136',
+    items: [
+      '📄 Each layout and each of your own frames can now have its own paper size. For example, the newspaper on A4 and your frames on 4R. Setting A4 on one no longer changes the others.',
+      '🖨️ New: a layout or frame can have its own printer too. If you leave it on Automatic, the printer follows the paper size as before.',
+      '👆 To set it, open Setup, 2 Layout, tap a layout or frame, then choose the size and printer below. Use for all my frames sets every frame in one tap.',
+      '📱 If your iPad prints only through Apple’s own print screen, you still choose the printer there.',
+      '🔧 If your frames still come out on A4 after the update, open Setup, 4 Printer and tap 4R once.',
+      '⚙️ Setup, 4 Printer now opens in Simple: paper, printer, what happens after each session, and a test page. For borderless, colour, strip cutting or alignment, tap All settings. Your saved settings have not changed.',
+      '🔧 Fixed: Copy all settings from Printer 1 could copy from the strip printer, or copy nothing. If you used that button before, please check that printer and copy again.',
+      '🔑 New: sell Strip + keychain or Keychain only as its own package. In Setup, Session, Payments, turn on Multiple payment options, then tap the button for it and type your price.',
+      '📐 Fixed: Decorate your photo now fits every screen, upright or on its side, also when the tablet uses large text.',
+      '🧪 This was tested with simulated printers. Before an event, please print one of each paper size on your own printer.'
+    ]
+  },
+  {
+    date: '2026-12-30', title: 'Website booth: each layout can have its own paper size and printer', for: ['website'],
+    items: [
+      '📄 Each layout and each of your own frames can now have its own paper size. For example, the newspaper on A4 and your frames on 4R. Setting A4 on one no longer changes the others.',
+      '🖨️ New: a layout or frame can have its own printer too. If you leave it on Automatic, the printer follows the paper size as before.',
+      '👆 To set it, open Setup, 2 Layout, tap a layout or frame, then choose the size and printer below. Use for all my frames sets every frame in one tap.',
+      '🔧 If your frames still come out on A4 after the update, open Setup, 4 Printer and tap 4R once.',
+      '🧪 This was tested with simulated printers. Before an event, please print one of each paper size on your own printer.'
+    ]
+  },
+  {
     date: '2026-12-30', title: 'Website booth: sell Strip + keychain as its own package, with Coloured and Receipt in groups', for: ['website'],
     items: [
       '🔑 New: sell Strip + keychain as its own package. In Setup, Session, Payments, turn on Multiple payment options, tap + Strip + keychain, then type your price.',
@@ -546,7 +601,7 @@ export const NOTES = [
       '🎨 When you sell both Coloured and Receipt and have 3 or more options, guests now see them under two headings on the payment screen.',
       '✅ Once you sell a keychain package, guests who pay for Strips only no longer see your keychain templates. Your other options and prices stay as they are.',
       '🧹 If Option 1 and Option 2 are still in your list and you do not sell them, tap Remove on each.',
-      '📱 The Laptop app and the iPad app get this in their next update. Until then, set up and sell keychain packages on the website booth only.',
+      '📱 The Laptop app has this from version 1.1.211, Android from 1.2.132 and iPad from 1.1.136. Please update before you sell keychain packages there.',
       '🧪 This has not been printed on a real booth yet. Before an event, please pay for one Strip + keychain yourself, print it, and check that the keychain fits your acrylic.'
     ]
   },

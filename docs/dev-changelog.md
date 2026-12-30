@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-30 - Release: Desktop 1.1.211, Android 1.2.132 (334), iPad & iPhone 1.1.136 (build 145)
+
+- **What goes out:** PRs 76 (paper size and printer per layout), 78 (Decorate your photo), 79 (Printer step) and 80 (payment packages). The entries below that say "next version" or "not released yet" mean these versions.
+- **Not released:** 360 Arm Cam, Roving and Print Helper have no new changes of their own (the shared files changed only for the 360 fix). Rush ID and Photoman were not rebuilt.
+- **Not tried** on a real booth, tablet, iPad or printer.
+
+---
+
 ## 2026-12-30 - Payment packages: Strip + keychain and Keychain only as print sizes, Coloured / Receipt headings (website booth on merge; apps not released yet, NOT tested on a real printer or with a real payment)
 
 - **Ask (client):** a category in Payments for "strip plus keychain" with its own template, next to Coloured and Receipt, with little change for renters.

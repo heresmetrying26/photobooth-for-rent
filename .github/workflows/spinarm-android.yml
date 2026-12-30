@@ -9,6 +9,12 @@ name: 360 Arm Cam Android app
 
 on:
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Release this version (for example 1.0.23). Leave empty to only build. Run on branch main.'
+        required: false
+        default: ''
+        type: string
   push:
     tags: ['spinarm-android-v*']
 
@@ -25,6 +31,12 @@ jobs:
         working-directory: android
     steps:
       - uses: actions/checkout@v4
+      - name: Work out the release tag (tag push, or Run workflow with a version)
+        shell: bash
+        working-directory: .
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.release_version }}
+        run: bash .github/scripts/release-tag.sh spinarm-android-v ""
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -63,7 +75,7 @@ jobs:
         working-directory: .
         env:
           SPINARM_VERSION_CODE: ${{ github.run_number }}
-          SPINARM_VERSION_NAME: ${{ github.ref_name }}
+          SPINARM_VERSION_NAME: ${{ env.RELEASE_TAG || github.ref_name }}
         run: node android/scripts/make-spinarm-variant.mjs
       - name: Load the signing key (when the secrets are set)
         env:
@@ -115,13 +127,14 @@ jobs:
         with:
           name: photobooth4u-360-arm-cam-apk
           path: android/dist/photobooth4u-360-arm-cam-android.apk
-      - if: startsWith(github.ref, 'refs/tags/spinarm-android-v')
+      - if: env.RELEASE_TAG != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
           files: android/dist/photobooth4u-360-arm-cam-android.apk
           make_latest: false
-      - if: startsWith(github.ref, 'refs/tags/spinarm-android-v')
+      - if: env.RELEASE_TAG != ''
         name: Deploy APK to Netlify CDN
         working-directory: .
         run: |
@@ -134,7 +147,7 @@ jobs:
           mkdir -p public/downloads
           cp "$RUNNER_TEMP/photobooth4u-360-arm-cam-android.apk" public/downloads/photobooth4u-360-arm-cam-android.apk
           git add public/downloads/photobooth4u-360-arm-cam-android.apk
-          git commit -m "Deploy 360 Arm Cam ${{ github.ref_name }} APK to Netlify CDN" || echo "No changes to commit"
+          git commit -m "Deploy 360 Arm Cam ${{ env.RELEASE_TAG }} APK to Netlify CDN" || echo "No changes to commit"
           # Another build (main Android, Roving) can push its APK to main at the same moment and get there first:
           # take its commit and try again, and fail the run if the website copy never lands.
           pushed=

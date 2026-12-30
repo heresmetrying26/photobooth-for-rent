@@ -1,0 +1,4 @@
+appId: com.photobooth4u.spinarm
+---
+- tapOn: "Open 360 Arm Cam"
+- extendedWaitUntil: { visible: "● Record", timeout: 60000 }

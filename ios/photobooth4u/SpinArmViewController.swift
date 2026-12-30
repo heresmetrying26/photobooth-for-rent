@@ -256,6 +256,7 @@ final class SpinArmViewController: UIViewController,
     private var uploadQueue: [URL] = []
     private var currentUploadFile: URL?
     private var currentUploadRetries: Int = 0
+    private var uploadResumeAt: CFTimeInterval = .infinity    // clips that waited for the laptop go again after this
     private var currentUploadResponseData = Data()
     private var didCreateUploadSession: Bool = false
     private lazy var uploadSession: URLSession = {
@@ -2277,14 +2278,15 @@ final class SpinArmViewController: UIViewController,
             return
         }
 
-        // Keep file on disk so user can tap "Retry pending"
+        // Keep the file: it goes again when the laptop answers, or with "Retry pending". A clip the laptop refused only with the button.
+        uploadResumeAt = retryable ? CACurrentMediaTime() + 10 : .infinity
         if let f = currentUploadFile, FileManager.default.fileExists(atPath: f.path), !uploadQueue.contains(f) {
             uploadQueue.append(f)
         }
         currentUploadFile = nil
         isUploadingNow = false
         activeUploadPct = 0
-        showToast("Upload paused — clip saved on phone. Tap Retry pending when on booth Wi-Fi.")
+        showToast(retryable ? "Laptop not reached. Clip saved on phone, it sends by itself when the laptop is back." : "Upload paused — clip saved on phone. Tap Retry pending.")
         updatePendingUI()
     }
 
@@ -2378,6 +2380,10 @@ final class SpinArmViewController: UIViewController,
                     return
                 }
                 self.deskConnected = true
+                if !self.isUploadingNow && !self.uploadQueue.isEmpty && CACurrentMediaTime() >= self.uploadResumeAt {
+                    self.uploadResumeAt = .infinity
+                    self.processNextUploadIfNeeded()
+                }
                 if let cfg = obj["config"] as? [String: Any] {
                     self.applyDeskConfig(cfg)
                 }

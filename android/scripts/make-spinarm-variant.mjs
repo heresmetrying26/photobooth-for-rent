@@ -100,11 +100,13 @@ const spinGateOld = `        <!-- Standalone 360 Arm Cam Activation Gate (only l
             android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustResize" />`;
 
+// singleTop, not singleTask: with singleTask a tap on the app icon, after another app was opened, closed the 360 camera (or QR) screen
+// and showed this page again, so the phone dropped off the laptop and nobody could record until "Open 360 Arm Cam" was tapped.
 const spinGateNew = `        <!-- Standalone 360 Arm Cam Activation Gate: sole launcher in standalone 360 Arm Cam app -->
         <activity
             android:name=".SpinArmGateActivity"
             android:exported="true"
-            android:launchMode="singleTask"
+            android:launchMode="singleTop"
             android:label="360 Arm Cam"
             android:icon="@mipmap/ic_launcher"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"

@@ -1035,6 +1035,7 @@ class PBLocal {
             var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
             getnameinfo(ifaAddr, socklen_t(ifaAddr.pointee.sa_len), &hostname, socklen_t(hostname.count), nil, socklen_t(0), NI_NUMERICHOST)
             let ip = String(cString: hostname)
+            if ip.hasPrefix("10.5.5.") { continue }     // the GoPro's own Wi-Fi: guests can never open a QR with that address (Android does the same)
 
             var score: Int
             if ip.hasPrefix("192.168.") { score = 3 }

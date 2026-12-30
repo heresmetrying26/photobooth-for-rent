@@ -1,0 +1,98 @@
+# 360 devices that lose each other: the real 360 Arm Cam apps on a simulated Android phone and iPhone, with a Sharing Station and
+# the laptop's 360 desk, through lost Wi-Fi, a locked phone, Wi-Fi without internet and a laptop that is away. "old" is the app before
+# the fix (its failures are the reported errors), "new" is this branch and must pass everything. Publishes nothing.
+name: Test 360 reconnect
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-2liy9z']
+    paths: ['tests/360-reconnect/**', '.github/workflows/test-360-reconnect.yml']
+
+permissions:
+  contents: read
+
+env:
+  OLD: 4826dcdae14be1c77570bedfb2cf680717d2ed33
+
+jobs:
+  android:
+    strategy: { fail-fast: false, matrix: { app: [old, new] } }
+    name: Android ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env: { ANDROID_HOME: /usr/local/lib/android/sdk, APP: '${{ matrix.app }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { java-version: '17', distribution: 'temurin' }
+      - name: The app before the fix
+        if: matrix.app == 'old'
+        run: rm -rf android/app/src && git checkout "$OLD" -- android/app
+      - name: Gradle 8.5
+        run: |
+          curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/g.zip" https://github.com/gradle/gradle-distributions/releases/download/v8.5.0/gradle-8.5-bin.zip
+          unzip -q "$RUNNER_TEMP/g.zip" -d "$RUNNER_TEMP"; echo "$RUNNER_TEMP/gradle-8.5/bin" >> "$GITHUB_PATH"
+      - name: Build the booth app and the 360 Arm Cam app for the rehearsal server
+        env: { SPINARM_VERSION_CODE: '9999', SPINARM_VERSION_NAME: spinarm-android-v9.9.9 }
+        run: |
+          mkdir -p android/app/src/main/assets && cp protected/booth.html android/app/src/main/assets/booth.html
+          node tests/360-online-phone/patch.mjs android http://10.0.2.2:8131 "$(node tests/360-online-phone/server.mjs pubkey)"
+          cd android && gradle assembleDebug --no-daemon -q && cp $(find app/build/outputs/apk -name '*.apk' | head -1) "$RUNNER_TEMP/booth.apk"
+          cd .. && node android/scripts/make-spinarm-variant.mjs
+          cd android && gradle assembleDebug --no-daemon -q && cp $(find app/build/outputs/apk -name '*.apk' | head -1) "$RUNNER_TEMP/spinarm.apk"; ls -la "$RUNNER_TEMP"/*.apk
+      - name: Tools
+        run: |
+          npm i --no-save --no-audit --no-fund pngjs jpeg-js jsqr playwright-core
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: On a simulated Android phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect -camera-back virtualscene -camera-front emulated
+          disable-animations: true
+          script: bash tests/360-reconnect/run-android.sh "$RUNNER_TEMP/spinarm.apk" "$RUNNER_TEMP/booth.apk"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'android-${{ matrix.app }}', path: shots }
+
+  iphone:
+    strategy: { fail-fast: false, matrix: { app: [old, new] } }
+    name: iPhone ${{ matrix.app }}
+    runs-on: macos-15-intel      # macos-15 often has no free machines
+    timeout-minutes: 120
+    env: { APP: '${{ matrix.app }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: The app before the fix
+        if: matrix.app == 'old'
+        run: rm -rf ios && git checkout "$OLD" -- ios
+      - name: Build the 360 Arm Cam app for the rehearsal server
+        run: |
+          node tests/360-online-phone/patch.mjs ios http://127.0.0.1:8131 "$(node tests/360-online-phone/server.mjs pubkey)"
+          node tests/360-reconnect/patch-ios.mjs
+          xcodebuild -project ios/photobooth4u.xcodeproj -scheme SpinArm360 -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION=9.9.9 build > xcodebuild.log 2>&1 || { grep -E "error:|BUILD FAILED" xcodebuild.log | sort -u | head -30; exit 1; }
+      - name: Tools
+        run: |
+          npm i --no-save --no-audit --no-fund pngjs jpeg-js jsqr playwright-core
+          curl -fsSL https://get.maestro.mobile.dev | bash
+      - name: On a simulated iPhone
+        run: |
+          export JAVA_HOME="${JAVA_HOME_17_X64:-${JAVA_HOME_17_arm64:-$JAVA_HOME}}"
+          SIM=$(xcrun simctl list devices available -j | node -pe 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const a=Object.entries(d).filter(([k])=>/iOS/.test(k)).flatMap(([k,v])=>v.map(x=>({k,...x})));(a.find(x=>/^iPhone 16$/.test(x.name))||a.find(x=>/^iPhone 1[5-7]/.test(x.name))||a.find(x=>/iPhone/.test(x.name))).udid')
+          xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" -b | tail -1
+          export SIM; bash tests/360-reconnect/run-ios.sh "$(find build -name SpinArm360.app -type d | head -1)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'iphone-${{ matrix.app }}', path: shots }

@@ -1029,8 +1029,8 @@
             <li>
               <span class="num">3</span>
               <h4>Piliin sa photobooth4u App</h4>
-              <p>Buksan ang booth &rarr; <b>Setup &rarr; 7 Session &rarr; Camera</b> &rarr; Piliin ang <i>"DSLR /
-                  Mirrorless over USB cable"</i>. Makikita mo agad ang live preview ng camera sa screen ng tablet!</p>
+              <p>Buksan ang booth &rarr; <b>Setup &rarr; 3 Camera &rarr; Connect</b> &rarr; Piliin ang <i>"DSLR /
+                  Mirrorless camera (USB)"</i>. Makikita mo agad ang live preview ng camera sa screen ng tablet!</p>
             </li>
           </ol>
         </div>
@@ -1112,7 +1112,7 @@
           <h4>Setup Gamit ang Laptop Print Station</h4>
           <p><b>Bakit kailangan ng Laptop Bridge sa DNP?</b></p>
           <p style="font-size:10.5px; line-height:1.45">Ang DNP RX1HS ay isang industrial dye-sub printer na
-            nangangailangan ng official Windows/Mac driver. Dahil walang standalone Android driver ang DNP, ang
+            nangangailangan ng official Windows/Mac driver. May <b>Beta</b> na direct USB printing ang Android app para sa DNP RX1HS, pero ang
             pinaka-stable at subok na paraan ay ikabit ito sa laptop gamit ang built-in Print Station.</p>
 
           <h5 style="margin-top:6px">Paano Gumagana ang Laptop Print Station:</h5>
@@ -1120,7 +1120,7 @@
             <li>Isaksak ang DNP RX1HS sa Windows laptop via USB cable.</li>
             <li>Sa laptop, buksan ang <b>Print Helper</b> at pumunta sa
               <code>photobooth4u.netlify.app/print-station/</code>.</li>
-            <li>Sa Samsung Tab 11, piliin ang <b>Printer &rarr; Send prints to &rarr; Laptop Print Station</b>.</li>
+            <li>Sa Samsung Tab 11, buksan ang <b>Setup &rarr; 4 Printer &rarr; All settings</b>, i-on ang <b>Laptop Print Station</b> at i-tap ang <b>Scan Laptop QR</b>.</li>
             <li><b>12 seconds high-speed!</b> Pagkatapos ng session, kusang ipapadala ng tablet ang picture via Wi-Fi sa
               laptop para sa agarang pag-print ng DNP.</li>
           </ul>
@@ -1227,28 +1227,28 @@
           <ol class="steps" style="margin-top:6px">
             <li>
               <span class="num">1</span>
-              <h4>Kuhanin ang Public Key sa PayMongo</h4>
+              <h4>Kuhanin ang Secret Key sa PayMongo</h4>
               <p>Mag-log in sa iyong <b>PayMongo Dashboard</b> (<code>paymongo.com</code>). Sa bandang kaliwa, pindutin
-                ang <b>Developers &rarr; API Keys</b>. Kopyahin ang iyong <b>Public Key</b> (nagsisimula sa
-                <code>pk_live_...</code>).</p>
+                ang <b>Developers &rarr; API Keys</b>. Kopyahin ang iyong <b>Secret Key</b> (nagsisimula sa
+                <code>sk_live_...</code>). Huwag itong ibigay kahit kanino.</p>
             </li>
             <li>
               <span class="num">2</span>
               <h4>I-paste sa photobooth4u Setup</h4>
-              <p>Sa tablet, buksan ang photobooth4u &rarr; <b>Setup &rarr; 7 Session &rarr; Guest payment</b>. I-toggle
-                sa <b>ON</b> ang <i>"Enable Pay with QR Ph (PayMongo)"</i>. I-paste ang iyong Public Key.</p>
+              <p>Sa tablet, buksan ang photobooth4u &rarr; <b>Setup &rarr; 7 Session &rarr; Payments</b>. Piliin ang
+                <b>QR payment</b>. Sa <b>PayMongo QR</b>, i-paste ang Secret Key, gumawa ng <b>payments PIN</b> (4 hanggang 8 na numero) at i-tap ang <b>Connect PayMongo</b>.</p>
             </li>
             <li>
               <span class="num">3</span>
               <h4>I-set ang Presyo at Bilang ng Print</h4>
               <p>Ilagay ang presyo ng bawat session (halimbawa: <code>50</code> para sa ₱50, o <code>100</code> para sa
-                ₱100). Piliin kung ilang kopya ng print ang kasama (hal. 1 o 2 prints). Pindutin ang <b>Save</b>.</p>
+                ₱100). Piliin kung ilang kopya ng print ang kasama (hal. 1 o 2 prints). Kusa itong nase-save.</p>
             </li>
             <li>
               <span class="num">4</span>
-              <h4>I-on ang "Automatic start upon payment"</h4>
-              <p>I-check ang option na <b>Automatic start upon payment</b>. Sa ilalim ng Printer settings, i-on din ang
-                <b>Print automatically</b>. Ngayon, 100% self-service na ang iyong booth!</p>
+              <h4>I-on ang automatic na print</h4>
+              <p>Kusang nagsisimula ang session pagkabayad. Sa <b>Setup &rarr; 4 Printer</b>, i-on ang
+                <b>Print after each session</b>. Ngayon, 100% self-service na ang iyong booth!</p>
             </li>
           </ol>
         </div>
@@ -1309,8 +1309,8 @@
       <div class="card line">
         <span class="pill red">Security</span>
         <h4>1. I-lock ang Tablet (Kiosk Mode &amp; Auto-Open)</h4>
-        <p><b>A. photobooth4u PIN Lock:</b> Pumunta sa <b>Setup &rarr; 7 Session &rarr; Lock Booth</b>. Mag-set ng
-          4-digit PIN (hal. <code>1234</code>), pumunta sa Photo Session at i-tap ang <b>Lock booth</b> sa ibaba para puro camera session lang ang makita ng guests.</p>
+        <p><b>A. photobooth4u PIN Lock:</b> Pumunta sa <b>Setup &rarr; 7 Session &rarr; Display &amp; lock</b>. Mag-set ng
+          sarili mong 4-digit PIN at i-tap ang <b>Save PIN</b>. Pumunta sa Photo Session at i-tap ang <b>Lock</b> sa ibaba para puro camera session lang ang makita ng guests.</p>
         <p><b>B. Kiosk Home App &amp; Auto-Open (v1.1.20+):</b> Mag-long press ng 2 segundo sa screen &rarr; i-tap ang <b>Kiosk Home App</b> &rarr; piliin ang <b>photobooth4u (Always)</b>. I-tap din ang <b>Auto-Open on Boot</b> (i-allow ang "Appear on top"). Sa tablet <b>Settings &rarr; Lock screen</b>, piliin ang <b>Swipe</b> o <b>None</b> para kusa itong magbukas pag-on ng tablet.</p>
         <p><b>C. Screen Stay Awake:</b> Sa Developer Options, i-on ang <b>"Stay awake while charging"</b> para hindi
           mag-sleep ang tablet.</p>

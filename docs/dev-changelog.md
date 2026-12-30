@@ -4,6 +4,19 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-30 - Guides and PDFs match the current Setup screens (website only, no app release)
+
+- **Why:** Setup went to 7 steps with sub-tabs and the Printer step got Simple / All settings, but most guides still used the old step names. None of the 12 served PDFs matched.
+- **Web guides:** `how-to-setup` has new screenshots for all 7 steps (`img/step1-*.jpg` to `step7-*.jpg`, taken from the real booth page), plus the paper size and printer per layout, keychain packages, AirDrop, guestbook voices and frames, and Create in app. The other `how-to-*`, `printers`, `keychain-guide` and `cash-acceptor` pages only had step names, button names and paths corrected.
+- **Moved controls the guides had wrong:** "Let an iPad use this laptop's camera" is in 3 Camera > Connect (not Share). Exposure, resolution, shot timing and Rotate 90 are in 3 Camera > Settings. Camera check is in Focus & Test. Solo shots and no-filter copies are in 6 Share > Gallery & copies. Mall mode is in 7 Session > Countdown.
+- **Receipt guide:** it told renters to paste the PayMongo Public Key. The booth needs the Secret Key (`sk_live_...`). Fixed.
+- **New PDF sources:** `docs/hiti-guide/` and `docs/card-certificate-guide/`. Those two PDFs had no source in the repo; they were rewritten from the old PDF text with current names and pictures.
+- **PDF page numbers:** the in-booth Payments link opens page 9 of the Setup PDF ("Guest payments"). Keep that page number when editing `docs/setup-guide/guide.html`.
+- **Built on Linux:** the symbols in the PDFs are Noto Color Emoji, not Segoe. To build as root there, pass a small wrapper that runs Chrome with `--no-sandbox` as the first argument.
+- **Phoebe:** `netlify/lib/support-guides.mjs` was rebuilt from the new guide text.
+
+---
+
 ## 2026-12-30 - Release: Desktop 1.1.211, Android 1.2.132 (334), iPad & iPhone 1.1.136 (build 145)
 
 - **What goes out:** PRs 76 (paper size and printer per layout), 78 (Decorate your photo), 79 (Printer step) and 80 (payment packages). The entries below that say "next version" or "not released yet" mean these versions.

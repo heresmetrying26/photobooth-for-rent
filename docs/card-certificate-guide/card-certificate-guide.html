@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>photobooth4u trading card and certificate booth guide</title>
+<!--
+  Source of public/lifetime/photobooth4u-card-certificate-guide.pdf.
+  Rebuild: node build-card-certificate-guide.mjs  (prints this page to PDF with headless Chrome/Chromium)
+-->
+<style>
+@font-face{font-family:'Fraunces';src:url(../setup-guide/fonts/fraunces-latin-600-normal.woff2) format('woff2');font-weight:600;font-style:normal}
+@font-face{font-family:'Fraunces';src:url(../setup-guide/fonts/fraunces-latin-500-italic.woff2) format('woff2');font-weight:500;font-style:italic}
+@font-face{font-family:'Fraunces';src:url(../setup-guide/fonts/fraunces-latin-600-italic.woff2) format('woff2');font-weight:600;font-style:italic}
+@font-face{font-family:'Manrope';src:url(../setup-guide/fonts/manrope-latin-400-normal.woff2) format('woff2');font-weight:400}
+@font-face{font-family:'Manrope';src:url(../setup-guide/fonts/manrope-latin-500-normal.woff2) format('woff2');font-weight:500}
+@font-face{font-family:'Manrope';src:url(../setup-guide/fonts/manrope-latin-600-normal.woff2) format('woff2');font-weight:600}
+@font-face{font-family:'Manrope';src:url(../setup-guide/fonts/manrope-latin-700-normal.woff2) format('woff2');font-weight:700}
+@font-face{font-family:'Manrope';src:url(../setup-guide/fonts/manrope-latin-800-normal.woff2) format('woff2');font-weight:800}
+
+:root{
+  --cream:#f5f1ea; --ink:#1c1a1e; --body:#4a4548; --dim:#7a7376; --red:#c93d27;
+  --line:#e4dccf; --purple:#5b3fa0; --purple-bg:#ede7f7; --green:#1f6f62; --green-bg:#e6f4f1;
+  --pink-bg:#fbedea; --mono:'DejaVu Sans Mono', monospace;
+}
+@page{size:A4; margin:0}
+*{box-sizing:border-box}
+html,body{margin:0; padding:0; background:#fff}
+body{font-family:'Manrope',sans-serif; color:var(--body); font-size:12.4px; line-height:1.62;
+  -webkit-print-color-adjust:exact; print-color-adjust:exact}
+b,strong{color:var(--ink); font-weight:700}
+.page{width:210mm; height:297mm; position:relative; overflow:hidden; padding:66px 64px 0; background:#fff; page-break-after:always; break-after:page}
+.page:last-child{page-break-after:auto; break-after:auto}
+.foot{position:absolute; left:64px; right:64px; bottom:40px; display:flex; justify-content:space-between;
+  font-size:8.6px; font-weight:700; letter-spacing:.2em; color:var(--dim); text-transform:uppercase}
+
+/* section heads */
+.kicker{font-size:9.4px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--red); margin:0 0 2px}
+h2{font-family:'Fraunces',Georgia,serif; font-weight:600; font-size:31px; line-height:1.15; letter-spacing:-.01em; color:var(--ink); margin:0 0 14px}
+.lead{font-size:14px; line-height:1.6; color:var(--body); margin:-4px 0 18px}
+.sec + .sec{margin-top:40px}
+
+/* numbered steps with a thin rail */
+.steps{position:relative; margin:0; padding:0; list-style:none}
+.steps li{position:relative; padding:0 0 12px 38px}
+.steps li::before{content:''; position:absolute; left:12px; top:22px; bottom:-2px; width:1px; background:#e0d7cb}
+.steps li:last-child::before{display:none}
+.steps .n{position:absolute; left:0; top:2px; width:24px; height:24px; border-radius:50%; background:var(--red); color:#fff;
+  font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center}
+.steps h4{margin:0 0 5px; font-size:14.4px; font-weight:700; color:var(--ink); line-height:1.4}
+.steps p{margin:0}
+
+.cols{display:grid; grid-template-columns:1fr 290px; gap:28px; align-items:start}
+.cols.even{grid-template-columns:1fr 1fr; gap:18px}
+
+.card{border-radius:12px; padding:16px 18px}
+.card.cream{background:var(--cream)} .card.purple{background:var(--purple-bg)} .card.green{background:var(--green-bg); color:var(--green)}
+.card.pink{background:var(--pink-bg)} .card.line{border:1.5px solid var(--line); background:#fff}
+.card h5{margin:0 0 10px; font-size:13px; font-weight:700; color:var(--ink)}
+.card.green h5{color:var(--green)}
+.pill{display:inline-block; font-size:8.2px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:#fff;
+  border-radius:999px; padding:4px 10px; margin:0 0 12px; background:var(--ink)}
+.pill.purple{background:var(--purple)} .pill.green{background:var(--green)} .pill.red{background:var(--red)}
+.dots{list-style:none; margin:0; padding:0}
+.dots li{position:relative; padding-left:18px; margin:0 0 8px}
+.dots li::before{content:''; position:absolute; left:0; top:.58em; width:7px; height:7px; border-radius:50%; background:var(--red)}
+.card.green .dots li{color:var(--green)}
+.card.green b{color:var(--green)}
+.checks{display:grid; grid-template-columns:1fr 1fr; gap:4px 24px; list-style:none; margin:0; padding:0; color:var(--green)}
+.checks li{position:relative; padding-left:20px}
+.checks li::before{content:''; position:absolute; left:0; top:.32em; width:11px; height:11px; border:1.5px solid var(--green); border-radius:3px}
+.note{border-radius:12px; padding:13px 18px; font-size:12px}
+code,.kbd{font-family:var(--mono); font-size:10.6px; background:#f1ede6; border:1px solid #e1d9cc; border-radius:4px; padding:1px 5px; color:var(--ink)}
+.codeblock{font-family:var(--mono); font-size:10.6px; line-height:1.7; background:var(--ink); color:#f3eee6; border-radius:8px; padding:12px 14px; margin:8px 0 14px; white-space:pre-wrap}
+.label{font-size:11px; color:var(--body); margin:0}
+.label b{color:var(--ink)}
+figure{margin:0}
+figure img{width:100%; border-radius:12px; display:block; border:1px solid var(--line)}
+figcaption{font-size:11.4px; color:var(--body); margin-top:8px; line-height:1.5}
+
+/* cover */
+.cover{background:var(--cream); padding:0}
+.logo{display:flex; align-items:center; gap:8px}
+.logo .mark{display:grid; grid-template-columns:9px 9px; gap:3px}
+.logo .mark i{width:9px; height:9px; border-radius:2.5px; background:var(--ink)}
+.logo .mark i:nth-child(2){background:var(--red)}
+.logo .word{font-family:'Fraunces',Georgia,serif; font-weight:600; font-size:24px; letter-spacing:-.035em; color:var(--ink); line-height:1}
+.logo .badge{font-weight:800; font-size:10px; color:#fff; background:var(--red); border-radius:4px; padding:1px 4px; transform:rotate(-7deg) translate(-4px,-9px); line-height:1.2}
+.cover .top{padding:46px 64px 0}
+.cover h1{font-family:'Fraunces',Georgia,serif; font-weight:600; font-size:67px; line-height:1.02; letter-spacing:-.025em; color:var(--ink); margin:38px 0 20px}
+.cover h1 em{font-style:italic; font-weight:500; color:var(--red)}
+.cover .intro{font-size:14.6px; line-height:1.62; max-width:560px; margin:0}
+.hero{margin:34px 0 0; border-top:1px solid #e3d9cb; border-bottom:1px solid #e3d9cb; background:var(--cream)}
+.hero{padding:10px 0} .hero img{display:block; width:79%; margin:0 auto}
+.toc{display:grid; grid-template-columns:1fr 1fr; column-gap:30px; padding:22px 64px 0; margin:0; list-style:none}
+.toc li{display:flex; gap:20px; border-bottom:1px solid #e0d6c8; padding:7px 0; font-size:13.6px; font-weight:600; color:var(--ink)}
+.toc li span{color:var(--red); font-weight:700; width:16px}
+.cover .foot{left:64px; right:64px}
+
+/* guest payments */
+.mode h5{display:flex; align-items:center; gap:8px}
+.mode .ic{flex:none; width:26px; height:26px; border-radius:8px; background:#fff; color:var(--red); font-size:10.5px; font-weight:800; display:flex; align-items:center; justify-content:center}
+.mode p{margin:0}
+.h3{font-family:'Fraunces',Georgia,serif; font-weight:600; font-size:21px; line-height:1.2; color:var(--ink); margin:0 0 12px}
+table.fix.pay td:first-child{width:200px}
+
+/* troubleshooting */
+table.fix{width:100%; border-collapse:collapse; font-size:11.6px; line-height:1.5}
+table.fix th{text-align:left; font-size:8.4px; font-weight:700; letter-spacing:.2em; color:var(--dim); text-transform:uppercase; padding:0 0 8px; border-bottom:1.5px solid var(--ink)}
+table.fix td{padding:4px 0; border-bottom:1px solid #e6dfd4; vertical-align:top}
+table.fix td:first-child{width:236px; padding-right:16px; font-weight:700; color:var(--ink)}
+.help{margin-top:12px; background:var(--ink); border-radius:12px; padding:18px 24px; display:flex; align-items:center; justify-content:space-between; color:#d7d1ca}
+.help h3{font-family:'Fraunces',Georgia,serif; font-weight:600; font-size:20px; color:#fff; margin:0 0 2px}
+.help p{margin:0; font-size:12px} .help b{color:#fff}
+.help .btn{background:var(--red); color:#fff; font-weight:700; font-size:12.4px; border-radius:999px; padding:9px 18px}
+
+.three{display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
+.three .card{padding:16px 16px 18px; font-size:12.2px}
+
+/* Card & certificate guide */
+.page{padding-top:54px}
+.gap{height:18px}
+.h3{font-size:19px; margin-bottom:9px}
+.para{margin:0 0 16px}
+.steps.tight li{padding-bottom:9px; min-height:30px}
+.steps.tight p{padding-top:3px}
+table.fix td{padding:6px 14px 6px 0} table.fix.c2 td:first-child{width:200px} table.fix.c3 td:first-child{width:150px} table.fix.c3 td:nth-child(2){width:44%}
+.note{margin-top:12px}
+.trio{display:flex; gap:18px; align-items:flex-end; margin:0 0 16px}
+.trio figure{width:128px; text-align:center} .trio figure.wide{flex:1}
+.trio img{border:0; border-radius:0} .trio figure.wide img{border-radius:6px}
+.trio figcaption{font-size:10.6px; margin-top:6px}
+.cardcover .fan{position:relative; height:430px; margin:44px 64px 0}
+.cardcover .fan img{position:absolute; filter:drop-shadow(0 14px 26px rgba(28,26,30,.22))}
+.cardcover .fan .a{width:236px; left:18px; top:26px; transform:rotate(-7deg)}
+.cardcover .fan .b{width:236px; left:178px; top:8px; transform:rotate(5deg)}
+.cardcover .fan .c{width:372px; right:-8px; top:150px; transform:rotate(-2deg)}
+</style>
+</head>
+<body>
+
+<section class="page cover cardcover" style="padding:0">
+  <div class="top">
+    <div class="logo"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="word">photobooth</span><span class="badge">4u</span></div>
+    <h1>Trading card &amp;<br><em>certificate</em> booth.</h1>
+    <p class="intro">Turn every guest into a collectible card or an award winner. Your own designs, groups, a back of the card, guest questions, and two-sided printing.</p>
+  </div>
+  <div class="fan"><img class="a" src="img/card-back.png" alt=""><img class="b" src="img/card-front.png" alt=""><img class="c" src="img/certificate.jpg" alt=""></div>
+  <ol class="toc" style="padding-top:34px">
+    <li><span>2</span>What this booth does</li>
+    <li><span>6</span>Your own templates</li>
+    <li><span>3</span>Switch it on</li>
+    <li><span>7</span>Card backs, printing, sharing</li>
+    <li><span>4</span>Trading card booth</li>
+    <li><span>8</span>Tips, limits and fixes</li>
+    <li><span>5</span>Certificate booth</li>
+  </ol>
+  <div class="foot"><span>photobooth4u.netlify.app</span><span>For codes with card &amp; certificate booths</span></div>
+</section>
+
+<section class="page">
+  <p class="kicker">Overview</p>
+  <h2>What this booth does</h2>
+  <p class="lead">The Trading card booth and the Certificate booth change what a guest walks away with. The guest types a name, takes one photo, and the booth makes a finished card or certificate to print and share by QR. The rest of the booth works the same as before.</p>
+  <div class="trio">
+    <figure><img src="img/card-front.png" alt=""><figcaption>Card front</figcaption></figure>
+    <figure><img src="img/card-back.png" alt=""><figcaption>Card back (optional)</figcaption></figure>
+    <figure class="wide"><img src="img/certificate.jpg" alt=""><figcaption>Certificate</figcaption></figure>
+  </div>
+  <table class="fix c3">
+    <tr><th></th><th>Trading card</th><th>Certificate</th></tr>
+    <tr><td>Guest types</td><td>Name, a title ("Dancing Queen") and up to 3 answers</td><td>Name, and an award ("Best Dancer") if you ask for it</td></tr>
+    <tr><td>Photo</td><td>One photo in the picture window</td><td>One round photo with a seal</td></tr>
+    <tr><td>Built-in looks</td><td>23 styles in 8 categories, random stats and rarity</td><td>9 styles</td></tr>
+    <tr><td>Your own designs</td><td>Yes: upload templates (front and back), in groups</td><td>Yes: upload templates, in groups</td></tr>
+    <tr><td>Prints on</td><td>4R sheet, or card-size paper</td><td>A4 or Letter (turned sideways to fit), or 4R</td></tr>
+  </table>
+  <div class="gap"></div>
+  <p class="h3">How a guest uses it</p>
+  <ol class="steps tight">
+    <li><span class="n">1</span><p>The guest taps the welcome screen to start.</p></li>
+    <li><span class="n">2</span><p>If you let guests choose, they pick a design, sorted by group (for example Sports or Superheroes).</p></li>
+    <li><span class="n">3</span><p>They type their name and a title. Your questions appear here too. A live preview of the card shows beside the form, and the guest can tap it to flip it.</p></li>
+    <li><span class="n">4</span><p>The countdown runs and the photo is taken. For cards, the camera view has the shape of the card's picture window.</p></li>
+    <li><span class="n">5</span><p>The finished card or certificate appears with a QR code and, if you allow it, a <b>Print</b> button. Cards with a back show <b>Flip card</b>. A card with random stats shows a message such as "You pulled a Legendary card!".</p></li>
+  </ol>
+  <div class="foot"><span>photobooth4u &middot; Card &amp; certificate</span><span>2</span></div>
+</section>
+
+<section class="page">
+  <p class="kicker">Step by step</p>
+  <h2>Switch it on</h2>
+  <p class="h3">Give it to a code (admin)</p>
+  <table class="fix c2">
+    <tr><th>Where</th><th>What to do</th></tr>
+    <tr><td>Free trial</td><td>Admin page, Trial settings: tick <b>Trials get Trading card &amp; Certificate booths</b>, then <b>Save trial settings</b>.</td></tr>
+    <tr><td>New code</td><td>When you create codes, tick <b>Give trading card &amp; certificate booths</b>. It is off by default.</td></tr>
+    <tr><td>Existing code</td><td>In the code's row, press <b>Give card &amp; certificate booths</b>. The button then says <b>Hide</b>; press it again to take it away.</td></tr>
+  </table>
+  <div class="note card cream"><b>Good to know:</b> an open booth picks the change up within about 5 minutes. In the laptop or Android app, press <b>Check for changes</b> or restart the app. If you take it away, the booth goes back to the normal photo booth after the current guest.</div>
+  <div class="gap"></div>
+  <p class="h3">Choose the booth type</p>
+  <div class="cols even" style="grid-template-columns:1fr 300px">
+  <div>
+  <ol class="steps tight">
+    <li><span class="n">1</span><p>Open <b>Setup</b>. At the top is <b>Booth type</b>. Tap <b>Trading card</b> or <b>Certificate</b>. The preview changes at once.</p></li>
+    <li><span class="n">2</span><p><b>1 Design</b> becomes the style page. Pick a built-in style, or add your own templates there.</p></li>
+    <li><span class="n">3</span><p>Scroll down in <b>1 Design</b> for the wording. For a card: up to 3 questions. For a certificate: the title, the line above the name, a message, who signs it, and whether to ask guests for an award.</p></li>
+    <li><span class="n">4</span><p>Just below, set the event name, font and date as usual. The event name is printed on the card and certificate.</p></li>
+    <li><span class="n">5</span><p>Continue with <b>3 Camera</b>, <b>4 Printer</b>, <b>6 Share</b> and <b>7 Session</b> as normal, then start the session.</p></li>
+  </ol>
+  </div>
+  <figure><img src="img/setup-card.jpg" alt=""><figcaption>Booth type is above the seven steps. The styles are in 1 Design.</figcaption></figure>
+  </div>
+  <div class="note card green"><b>Tip:</b> your choice is saved with the setup. The next time you open the booth it is still a card or certificate booth. Tap <b>Photo booth</b> to go back. No Booth type switch? It is not turned on for your code yet: message us.</div>
+  <div class="foot"><span>photobooth4u &middot; Card &amp; certificate</span><span>3</span></div>
+</section>
+
+<section class="page">
+  <p class="kicker">Trading card</p>
+  <h2>Trading card booth</h2>
+  <p class="lead">Everything here is in <b>Setup &rarr; 1 Design</b>, with Booth type on Trading card.</p>
+  <p class="h3">Built-in card styles</p>
+  <table class="fix c3">
+    <tr><th>Category</th><th>Styles</th><th>Good for</th></tr>
+    <tr><td>Classic</td><td>Fire, Water, Grass, Electric, Shadow, Gold</td><td>Anything</td></tr>
+    <tr><td>Sports</td><td>Stadium, Court, Pitch</td><td>Fan days, school sports</td></tr>
+    <tr><td>Gaming</td><td>Neon, Pixel, Arcade</td><td>Conventions, esports, kids' parties</td></tr>
+    <tr><td>Celebration</td><td>Confetti, Party gold, Balloons</td><td>Birthdays, awards, milestones</td></tr>
+    <tr><td>Festival</td><td>Sunset, Rave</td><td>Concerts, fiestas</td></tr>
+    <tr><td>Beauty</td><td>Blush, Pearl</td><td>Launches, pop-ups</td></tr>
+    <tr><td>Causes</td><td>Hope, Ribbon</td><td>Fundraisers, galas</td></tr>
+    <tr><td>Workplace</td><td>Corporate, Mint</td><td>Team building, company events</td></tr>
+  </table>
+  <div class="gap"></div>
+  <p class="h3">Random stats and rarity</p>
+  <p class="para">Leave <b>Random stats &amp; rarity</b> on and each card gets HP, ATK, DEF and SPD, and a rarity: Common, Rare, Epic or Legendary. Epic and Legendary cards get a rainbow holo shine and sparkles. The guest sees the rarity only after the photo, so it stays a surprise. The same name in the same session always gives the same card. Turn it off for a clean card that shows the event name instead.</p>
+  <p class="h3">The back of the card</p>
+  <p class="para">Tick <b>Give every card a back</b>. The built-in back shows the guest's name, the rarity, and the answers to your questions. Tap <b>Preview the back</b> to look at it. On the booth, a guest can flip the card on the result screen, or tap the live preview on the form.</p>
+  <p class="h3">Questions for the back</p>
+  <p class="para">Scroll down to <b>Questions for the back of the card</b> and type up to three, for example <i>Favourite team</i>, <i>Special move</i>, <i>My story in one line</i>. Each one is asked after the name and printed on the back. Leave a box empty to skip it. The answers only show on the back, so turn the back on.</p>
+  <div class="note card green"><b>Tip:</b> guests answer on the booth screen, so keep the questions short. Each answer is limited to 60 characters.</div>
+  <div class="foot"><span>photobooth4u &middot; Card &amp; certificate</span><span>4</span></div>
+</section>
+
+<section class="page">
+  <p class="kicker">Certificate</p>
+  <h2>Certificate booth</h2>
+  <p class="lead">Good for graduations, training days, school events and fun awards. It is all in <b>Setup &rarr; 1 Design</b>, with Booth type on Certificate.</p>
+  <p class="h3">Built-in certificate styles</p>
+  <table class="fix c2">
+    <tr><th>Category</th><th>Styles</th></tr>
+    <tr><td>Classic</td><td>Classic gold, Royal blue, Forest green, Black &amp; gold, Rose, Teal, Burgundy</td></tr>
+    <tr><td>Celebration</td><td>Confetti, Sparkle</td></tr>
+  </table>
+  <div class="gap"></div>
+  <p class="h3">Certificate wording</p>
+  <table class="fix c3">
+    <tr><th>Setting</th><th>Example</th><th>Where it appears</th></tr>
+    <tr><td>Certificate title</td><td>Certificate of Achievement</td><td>Top, large</td></tr>
+    <tr><td>Line above the name</td><td>is proudly presented to</td><td>Small, above the name</td></tr>
+    <tr><td>Message under the name (optional)</td><td>for being a wonderful part of our celebration</td><td>Under the name, up to 2 lines</td></tr>
+    <tr><td>Signed by / Their role</td><td>Ms. Reyes / Principal</td><td>Signature line, bottom</td></tr>
+    <tr><td>Ask each guest for an award title</td><td>Best Dancer</td><td>Under the name; the guest types it</td></tr>
+    <tr><td>Date</td><td>Today's date, or the date you pick</td><td>Bottom right</td></tr>
+  </table>
+  <div class="note card green"><b>Tip:</b> for a school event where everyone gets the same award, write it in the message yourself and untick <b>Ask each guest for an award title</b>. The guest only types their name, which is faster in a queue.</div>
+  <div class="gap"></div>
+  <p class="h3">Paper</p>
+  <p class="para">The certificate is landscape, in A4 shape. Choose <b>A4</b> or <b>Letter</b> in <b>4 Printer</b> and the booth turns it to fit. It also prints on 4R, with a small white border. A paper size that is missing from the list is not allowed for that code: turn it on in the admin page, <b>Print settings</b>.</p>
+  <div class="foot"><span>photobooth4u &middot; Card &amp; certificate</span><span>5</span></div>
+</section>
+
+<section class="page">
+  <p class="kicker">Your designs</p>
+  <h2>Use your own templates</h2>
+  <p class="lead">Upload designs made in Canva (or any editor) and use them instead of the built-in styles. Group them, and let guests choose.</p>
+  <p class="h3">Prepare the PNG</p>
+  <table class="fix c3">
+    <tr><th></th><th>Trading card</th><th>Certificate</th></tr>
+    <tr><td>Shape</td><td>Portrait, 2.5 &times; 3.5 (for example 750 &times; 1050 or 1500 &times; 2100 px)</td><td>Landscape A4 (for example 3508 &times; 2480 px)</td></tr>
+    <tr><td>Photo window</td><td>Leave <b>one</b> window white or see-through</td><td>Leave <b>one</b> window white or see-through</td></tr>
+    <tr><td>Text</td><td>Leave room for the name and title. Do not type the guest's name in the design.</td><td>Leave room for the name, award and date.</td></tr>
+    <tr><td>Back (cards)</td><td>A second PNG, same shape, no photo window</td><td>Not used</td></tr>
+  </table>
+  <div class="note card cream"><b>Good to know:</b> the booth finds the white or see-through window by itself. If there are several, it uses the biggest one. If it finds none, it places a box that you can drag over the photo area.</div>
+  <div class="gap"></div>
+  <p class="h3">Upload and group</p>
+  <ol class="steps tight">
+    <li><span class="n">1</span><p>In <b>1 Design &rarr; Your own templates</b>, type a group name (for example <i>Superheroes</i> or <i>Graduation 2026</i>).</p></li>
+    <li><span class="n">2</span><p>Tap <b>Upload templates</b> and choose one or more PNG files. They go into that group. Change the group name before the next upload to start another group.</p></li>
+    <li><span class="n">3</span><p>The new template opens in the editor. Each template shows as a tile: <b>Use</b> makes it the event's design, <b>Edit</b> opens the editor, and the cross removes it.</p></li>
+    <li><span class="n">4</span><p>To let guests pick, tick <b>Let guests choose their design</b>. They see a tab for each group. You can also include the built-in styles in that choice.</p></li>
+  </ol>
+  <div class="gap"></div>
+  <p class="h3">Place the photo and the text</p>
+  <p class="para">In the editor, drag the boxes in the preview. <b style="color:#2b7de9">Blue</b> is the photo window and <b style="color:#e8761d">orange</b> boxes are text: name, title or award, date and event name. Drag the small square at a corner to resize, or type exact numbers. Each text box can be switched on or off and has its own colour and alignment.</p>
+  <div class="foot"><span>photobooth4u &middot; Card &amp; certificate</span><span>6</span></div>
+</section>
+
+<section class="page">
+  <p class="kicker">Backs &amp; printing</p>
+  <h2>Card backs, printing and sharing</h2>
+  <p class="h3">Add a back to your own card template</p>
+  <ol class="steps tight">
+    <li><span class="n">1</span><p>Open the template with <b>Edit</b> and tap the <b>Back</b> tab.</p></li>
+    <li><span class="n">2</span><p>Tap <b>Upload the back design</b> and choose the second PNG.</p></li>
+    <li><span class="n">3</span><p>Drag the orange boxes to where the name, title, three answers, date and event name should go. The answers follow the order of your questions.</p></li>
+    <li><span class="n">4</span><p>Tap <b>Front</b> to check the front. Tiles with a back show <b>2-sided</b>. A template without a back prints the front only.</p></li>
+  </ol>
+  <div class="gap"></div>
+  <p class="h3">Printing</p>
+  <table class="fix c2">
+    <tr><th>What</th><th>How it prints</th></tr>
+    <tr><td>Card, one side</td><td>On any paper you allow. A 4R sheet shows the card with white borders. For exact 2.5 &times; 3.5 in cards, a custom size (63.5 &times; 88.9 mm) can be added in the admin page, Print settings.</td></tr>
+    <tr><td>Card with a back</td><td>Front and back side by side on one sheet with a dashed fold line, on paper 85 mm wide or more (4R and bigger). Fold it in half and sleeve it. On card-size paper (for example Selphy card) only the front prints.</td></tr>
+    <tr><td>Certificate</td><td>Landscape, so it is turned automatically on A4 or Letter. On 4R it fits with a small border.</td></tr>
+  </table>
+  <p class="para" style="margin-top:10px">Choose the paper and printer in <b>4 Printer</b>. You can also set them for this layout only: <b>2 Layout &rarr; Print settings for Trading card</b> (or Certificate). Want only the front on paper? Untick <b>Print both sides on one sheet</b> in 1 Design. The back still shows on the booth screen.</p>
+  <div class="note card pink"><b>Watch out:</b> always print one test card or certificate on your real printer and paper before the event. Check the colours and where the fold line falls.</div>
+  <div class="gap"></div>
+  <p class="h3">Sharing</p>
+  <ul class="dots">
+    <li>The QR gives the guest the finished <b>front</b> of the card, or the certificate. The back is on the booth screen and on the printed sheet.</li>
+    <li><b>Cards shine and tilt</b> on the guest's phone: tilt the phone, or move a finger. This works in the web gallery and on the laptop app's Wi-Fi page. The Android app's Wi-Fi page does not have the shine yet.</li>
+    <li>On an iPhone the first tap may ask to use motion. If the guest says no, moving a finger still works.</li>
+  </ul>
+  <div class="foot"><span>photobooth4u &middot; Card &amp; certificate</span><span>7</span></div>
+</section>
+
+<section class="page">
+  <p class="kicker">On the day</p>
+  <h2>Tips, limits and fixes</h2>
+  <p class="h3">For a smooth event</p>
+  <table class="fix c2">
+    <tr><th>Do</th><th>Why</th></tr>
+    <tr><td>Set the date and event name</td><td>They are printed on every card and certificate.</td></tr>
+    <tr><td>Keep titles and questions short</td><td>Long text is made smaller to fit, which is harder to read.</td></tr>
+    <tr><td>Group templates by theme or class</td><td>Guests find a design quickly from the tabs.</td></tr>
+    <tr><td>Use a clean, light background</td><td>The photo is cropped to the card shape, so guests should stand in the centre.</td></tr>
+    <tr><td>Test one full guest turn</td><td>Pick, type, photo, flip, print.</td></tr>
+  </table>
+  <div class="gap"></div>
+  <p class="h3">Limits</p>
+  <ul class="dots">
+    <li>Up to <b>30 templates</b> in total, cards and certificates together. Each has one photo window.</li>
+    <li>Template pictures are kept with your setup for rental and lifetime codes, so they follow the code to other devices. <b>Trials</b> keep them on that device only.</li>
+    <li>Cards and certificates take <b>one photo</b>. Names can have 24 characters and titles 32.</li>
+    <li>Rarity and stats are random for each card and guests cannot change them.</li>
+  </ul>
+  <div class="gap"></div>
+  <p class="h3">If something's wrong</p>
+  <table class="fix c2">
+    <tr><th>Problem</th><th>Try this</th></tr>
+    <tr><td>No Booth type switch in Setup</td><td>It is not turned on for this code or trial. Ask us to give it, then wait about 5 minutes or reload.</td></tr>
+    <tr><td>The photo is in the wrong place</td><td>Open the template with <b>Edit</b> and drag the blue box over the photo area.</td></tr>
+    <tr><td>Text is hard to read</td><td>In the editor, change that text box's colour. White works on dark art.</td></tr>
+    <tr><td>My own card has no back</td><td>Open <b>Edit</b>, tap <b>Back</b> and upload the back design.</td></tr>
+    <tr><td>Template tiles are empty</td><td>The pictures are still loading, or this is a trial on another device. Upload the template again.</td></tr>
+    <tr><td>The card is cut off on paper</td><td>The printer trims the edges. Use a bigger paper size or a custom size, then test again.</td></tr>
+  </table>
+  <div class="help">
+    <div><h3>Need help? Message us.</h3><p>Send your code name and a screenshot of the Setup page: <b>m.me/roktetnachi</b></p></div>
+    <span class="btn">Message us</span>
+  </div>
+  <div class="foot"><span>photobooth4u &middot; Card &amp; certificate</span><span>8</span></div>
+</section>
+
+</body>
+</html>

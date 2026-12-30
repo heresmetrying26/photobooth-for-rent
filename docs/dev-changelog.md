@@ -4,6 +4,18 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-30 - Decorate your photo fits every screen (website at once; laptop, and tablets without internet, with their next version)
+
+- **Report (owner's photo):** Android tablet, 2304 x 1440, landscape: title over the timer, tab names over each other, Preview and Finish & Save cut off at the right.
+- **Cause:** the Android web view multiplies every text size by the tablet's own Font size (`textZoom`, about 1.3 here; nothing in the app sets it). The panel had fixed widths (290 to 420 px), one-line labels and a grid that grew with them. Reproduced at 960 x 600 with text x 1.3.
+- **Fix (`booth.src.html`):** all `.gso-*` sizes follow `--gt` (text) and `--gs` (buttons, gaps). `gsoFit()` measures the text zoom and the labels, and looks for the largest size where no label is cut and the tools keep their room: first the extras go (`data-lv` 1 help line, 2 steps, 3 tab pictures), then everything gets smaller. Bigger screens get bigger buttons (from 800 px on the short side). Runs on open, on turning and on a size change, once per screen size.
+- **Also:** panel up to 40% wide beside a strip; five tabs are 3 + 2; upright, all tabs are in one row and every tab's tools have the same height, so the photo does not jump; with the keyboard open only the text box and its choices stay (`.typing`); Preview's timer line is back under the title.
+- **Do not** animate sizes in this panel (`transition: all`): the measuring then reads the old size.
+- **Not covered:** other guest screens also get the tablet's larger font. The apps do not set `textZoom`.
+- **Test:** `scripts/test-decorate-fit.mjs` (14 screen sizes, 3 font sizes). Not tried on a real tablet.
+
+---
+
 ## 2026-12-30 - Setup, Layout: each layout or frame has its own paper size and printer (not released yet, NOT tested on real printers)
 
 - **Report (client, laptop app):** setting A4 on a newspaper made their 4R frames A4 too. A layout with its own size moved `printSize`, and layouts with no size of their own kept it. The paper size box also stayed on the newspaper after opening the Customised frames tab, so it looked like the frames' own size.

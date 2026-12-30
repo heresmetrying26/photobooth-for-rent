@@ -4,6 +4,22 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-30 - Guest monitor: parts that only showed on the laptop (website on merge; laptop app with its next version, NOT tried on a real second monitor)
+
+- **Report (client, laptop + guest screen):** the "OK to post" tick was only on the laptop and covered her design's words about the filters. Asked for: on the guest screen, near the top, small.
+- **Cause:** the guest window is its own document (`GUEST_HTML`). Anything added to the booth page needs its own copy there; the tick never got one.
+- **Tick:** `#gCons` in the guest frame, `guestConsentRender()`. The answer stays in `consentChipOn`; `syncConsentChip()` updates both screens. The laptop's own chip is hidden while `localGuestOpen()` and comes back when the guest window closes (`updateGuestStatus`).
+- **Tick lost (bug):** the 45 s "walked away" reset also ran while the guest was paying or choosing a layout, so the session was saved `_PRIVATE`. `consentChipIdle` now waits while `flowBusy`.
+- **Same cause, also fixed:** 1-5 rating (`#gRate`, presses `#resRating`), print-first wait message with "Show QR now" (`#gHold`), Sharing Station hand-off card (`#gHand`).
+- **Done during print-first (bug):** the guest's Done ended the session before the QR showed; the laptop's Done is blocked then. `guestDoneHeld()`.
+- **QR box text (bug):** the guest's box stayed on "Saving your photo…" after a failed upload; the waiting text is now part of `G.qrSig`.
+- **Icons on top (`rb-top`):** the wait message and the stars go to `#gBot` (bottom, or beside the photo on a wide screen), or they would cover the photo.
+- **Still laptop only on a two-screen booth:** the video guestbook (`vgOverlay`), the last-session thumbnail with its reprint gallery, and "Edit Design & Framing" on the result.
+- **Tablet as guest screen** (`desktop/lib/guest-bridge.mjs`) has none of these four parts. The tick stays on the laptop there.
+- **Checked:** `scripts/test-guest-screen-parts.mjs` (real page, real guest window, a whole session); 420 result layouts and 144 tick positions compared in Chrome, no new overflow.
+
+---
+
 ## 2026-12-30 - Guides and PDFs match the current Setup screens (website only, no app release)
 
 - **Why:** Setup went to 7 steps with sub-tabs and the Printer step got Simple / All settings, but most guides still used the old step names. None of the 12 served PDFs matched.

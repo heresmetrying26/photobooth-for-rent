@@ -164,6 +164,8 @@ const layoutSrc = (() => {
   assert.ok(a > 0 && b > a, 'setLayout paper block found');
   return html.slice(a, b);
 })();
+// The booth's own paper, for layouts with no size of their own (ui/layout-print.js).
+const boothPaperSrc = between('function boothPaperGet()', '// The owner picked a paper size on the Printer step') + '; var layPaperLastKey = "";';
 function setLayoutPaper(dev, o) {
   const args = {
     layoutCardKey: () => 'k', layoutPaperMap: o.mapped ? { k: o.mapped } : {}, paperFor, printSettings: dev.ctx.printSettings,
@@ -171,7 +173,7 @@ function setLayoutPaper(dev, o) {
     printSize: o.printSize, activePrinterName: () => o.printerName || '', is58mmPrinterName: n => !!o.is58 && !!n, photoPrinterOnly: dev.photoPrinterOnly,
   };
   const names = Object.keys(args);
-  return new Function(...names, layoutSrc + '; return printSize;')(...names.map(n => args[n]));
+  return new Function(...names, boothPaperSrc + layoutSrc + '; return printSize;')(...names.map(n => args[n]));
 }
 
 test('setLayout: a B&W-tagged layout leaves a photo-printer booth on 4x6 (every guest used to land on Receipt 80 mm)', () => {

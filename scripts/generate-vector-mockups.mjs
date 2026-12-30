@@ -10,7 +10,7 @@ fs.mkdirSync(publicImgDir, { recursive: true });
 // The standard acrylic photo-strip keychain has a 7.5 x 2.5 cm window (3 x 1 in), so each strip prints at
 // 2.5 x 7.5 cm. These numbers match the booth (KEY_W_MM / KEY_H_MM / gap 2 mm / margin 4 mm in booth.src.html).
 
-// 1. Mockup: Step 3 Layout Selection
+// 1. Mockup: Setup, 2 Layout
 // 21 mini strips = how many 2.5 x 7.5 cm keychains fit on an A4 page (7 across x 3 down)
 const miniStrips = Array.from({ length: 21 }, (_, i) => {
   const c = i % 7, r = Math.floor(i / 7);
@@ -23,8 +23,8 @@ const svg1 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 280" widt
   <!-- Step Header -->
   <rect x="18" y="16" width="504" height="42" rx="8" fill="#FFFFFF" stroke="#E4DCCF" stroke-width="1"/>
   <circle cx="40" cy="37" r="12" fill="#C93D27"/>
-  <text x="40" y="41" fill="#FFFFFF" font-size="12" font-weight="800" text-anchor="middle">3</text>
-  <text x="62" y="41" fill="#1C1A1E" font-size="14" font-weight="800">Step 3: Choose Layout &amp; Design</text>
+  <text x="40" y="41" fill="#FFFFFF" font-size="12" font-weight="800" text-anchor="middle">2</text>
+  <text x="62" y="41" fill="#1C1A1E" font-size="14" font-weight="800">Setup, 2 Layout: choose Frame collage</text>
   <text x="502" y="41" fill="#6B666C" font-size="11" font-weight="700" text-anchor="end">Setup Mode</text>
 
   <!-- Layout Cards Grid -->

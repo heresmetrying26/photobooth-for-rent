@@ -82,4 +82,30 @@ test('pop-up layout: route summary above the cards, strip printer card outside "
   assert.ok(!html.includes('2\\u00d76 Split Strips Printer') && !html.includes('2&times;6 Split Strips Printer') && !html.includes('2×6 Split Strips Printer'), 'old "Split Strips Printer" name is gone');
 });
 
+// "Copy all settings from Printer 1" while a strip template is open: it read the strip printer instead of Printer 1.
+test('Copy all settings from Printer 1 copies Printer 1, whichever template is open', () => {
+  const i = html.indexOf('function copyAllSettingsFromPrinter1('), j = html.indexOf('// Runs fn() with global printSize', i);
+  assert.ok(i > 0 && j > i);
+  const run = (map, target, size, strip, o = {}) => {
+    const out = { opts: {}, colour: {}, slots: Object.assign({}, o.slots) };
+    const src = Object.assign({ DNP: { q: 'normal', mediaType: 'dnp-only' }, HiTi: { q: 'draft', mediaType: '' } }, o.opts);
+    const done = new Function('printSize', 'wholePrinterFor', 'optsOfPrinter', 'capsChecks', 'saveOptsForPrinter', 'saveColorForPrinter', 'colorOfPrinter', 'driverPaperSaved', 'paperFor',
+      'paperChecks', 'paperCheckKey', 'driverPaperMap', 'driverPaperKey', 'saveDriverPaperMap', html.slice(i, j) + '; return copyAllSettingsFromPrinter1;')(
+      '4x6', lookup(map, true).wholePrinterFor, (n) => Object.assign({}, src[n]), o.caps || {}, (n, v) => { out.opts[n] = v; }, (n, v) => { out.colour[n] = v; }, (n) => 'colour of ' + n,
+      (n, k, s) => out.slots[n + '|' + (s === false ? '' : 'strip:') + k] || '', () => ({}), o.papers || {}, (n) => n, out.slots, (n, k, s) => n + '|' + (s === false ? '' : 'strip:') + k, () => {})(target, size, strip);
+    return Object.assign(out, { done });
+  };
+  const map = { '4x6': 'DNP', 'strip:4x6': 'HiTi' }, slots = { 'DNP|4x6': 'PR (4x6)', 'HiTi|strip:4x6': '6x4-Split' };
+  let r = run(map, 'HiTi', '4x6', true, { slots });
+  assert.equal(r.done, true); assert.equal(r.opts.HiTi.q, 'normal', 'the strip printer gets the settings of Printer 1'); assert.equal(r.colour.HiTi, 'colour of DNP');
+  assert.deepEqual(r.slots, slots, 'the slot that cuts the strips is left alone');
+  r = run(map, 'Epson', '4x6', undefined, { slots });
+  assert.equal(r.opts.Epson.q, 'normal', 'Printer 2 gets Printer 1, not the strip printer'); assert.equal(r.opts.Epson.mediaType, '', 'a paper type it does not have goes back to Auto');
+  assert.deepEqual(r.slots, slots, 'and no paper slot it does not have');
+  r = run(map, 'DNP 2', '4x6', undefined, { slots, caps: { 'DNP 2': { state: 'ok', mediaTypes: ['dnp-only'] } }, papers: { 'DNP 2': { paperList: [{ name: 'PR (4x6)' }] } } });
+  assert.equal(r.opts['DNP 2'].mediaType, 'dnp-only', 'the same model keeps the paper type'); assert.equal(r.slots['DNP 2|4x6'], 'PR (4x6)', 'and the paper slot');
+  assert.equal(run(map, 'Epson', 'A4', undefined, { slots }).slots['Epson|A4'], undefined, 'no 4x6 slot on another paper size');
+  assert.equal(run({ 'strip:4x6': 'HiTi 2x6 cut' }, 'Epson', '4x6').done, false, 'no Printer 1: nothing copied, and it says so');
+});
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));

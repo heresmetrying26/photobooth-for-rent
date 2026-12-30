@@ -538,6 +538,16 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-30', title: 'Website booth: the Printer step in Setup is now simpler', for: ['website'],
+    items: [
+      '🖨️ Setup, 4 Printer now opens in Simple: choose the paper, choose the printer, set what happens after each session, and print a test page. The pop-up that showed the same settings twice is gone.',
+      '⚙️ Looking for borderless, colour, strip cutting or print alignment? Tap All settings at the top, then look under Fine-tune print. Your saved settings have not changed.',
+      '👥 If you use a second printer, a separate strip printer or a print station, it still shows in Simple.',
+      '🔧 Fixed: Copy all settings from Printer 1 could copy from the strip printer, or copy nothing, when strips had their own printer. If you used that button before, please check that printer and copy again.',
+      '🧪 This was tested with simulated printers. Before an event, please print one test page on your own printer.'
+    ]
+  },
+  {
     date: '2026-12-30', title: 'Website booth: Decorate your photo now fits every screen', for: ['website'],
     items: [
       '📐 Fixed: on some tablets the words on Decorate your photo were on top of each other, and Preview and Finish & Save were cut off. The screen now adjusts itself to your phone, tablet, laptop or TV, upright or on its side, also when the tablet uses large text.',

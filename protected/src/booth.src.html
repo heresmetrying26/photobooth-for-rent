@@ -1402,6 +1402,248 @@
       margin-bottom: 10px;
     }
 
+    /* Fine-tune print groups: plain everywhere, rows in Setup > Printer (below) */
+    .ft-grp > summary {
+      display: none;
+    }
+    #colorAdjDot[hidden] {
+      display: none !important;
+    }
+
+    /* Setup > Printer. Simple: paper, printer, after each session, check. All settings: the same steps with their extras, then Fine-tune
+       print and More than one printer. .s4-adv = only in All settings, unless this booth uses it (.s4-used). Scoped to #step4Printer,
+       so the Printer pop-up in Photo Session stays as it is. */
+    #step4Printer {
+      counter-reset: s4;
+    }
+    #step4Printer .s4-num::before {        /* steps that are not on screen are not counted */
+      counter-increment: s4;
+      content: counter(s4);
+    }
+    .s4-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      margin-bottom: 10px;
+    }
+    .s4-head .panel-label,
+    .s4-head .seg-tabs {
+      margin: 0;
+    }
+    .s4-head .seg-tabs button {
+      padding: 0 14px;
+      min-height: 40px;
+      white-space: nowrap;
+    }
+    .s4-num,
+    #s4PrinterHead,
+    #step4Printer:not(.s4-simple) .s4-simple-only {
+      display: none;
+    }
+    #step4Printer #s4PrinterHead {
+      display: block;
+    }
+    #step4Printer .s4-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      margin-right: 8px;
+      border-radius: 50%;
+      background: var(--brand, #c93d27);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    #step4Printer .s4-step {
+      display: flex;
+      align-items: center;
+      margin: 0 0 8px !important;
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--ink, #1c1a1e);
+    }
+    #step4Printer .s4-step {
+      flex-wrap: wrap;
+    }
+    #step4Printer .s4-sub {
+      margin-left: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-dim, #6e645b);
+    }
+    /* a thin line above each step, no boxes around them */
+    #step4Printer #printSection .ps-group {
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    #step4Printer #s4PrinterHead,
+    #step4Printer #printSummaryBox > .fb-card {
+      margin: 16px 0 0;
+      padding: 14px 0 0;
+      border: 0;
+      border-top: 1px solid var(--line, #e5dfd5);
+      border-radius: 0;
+      box-shadow: none;
+      background: transparent;
+    }
+    #step4Printer #printSummaryBox {
+      margin: 0;
+      padding: 0;
+      gap: 0;
+      border: 0;
+    }
+    /* step 2: the printer first, then the other ways to connect one */
+    #step4Printer #printSection {
+      display: flex;
+      flex-direction: column;
+    }
+    #step4Printer #lanStationRow.s4-used { order: 1; }
+    #step4Printer #printerPick,
+    #step4Printer #wifiPrinterRow,
+    #step4Printer #btThermalRow.s4-used { order: 2; }
+    #step4Printer #btThermalRow { order: 3; }
+    #step4Printer #lanStationRow { order: 4; }
+    /* the extra settings: rows that all look the same */
+    #step4Printer #printerFindDetails,
+    #step4Printer #stripPrinterCard:not(.s4-used),
+    #step4Printer #lanStationRow:not(.s4-used),
+    #step4Printer #btThermalRow:not(.s4-used),
+    #step4Printer #printStepsWrap,
+    #step4Printer .ft-grp,
+    #step4Printer #edgeAdjDetails,
+    #step4Printer details.pb-more {
+      margin: 8px 0 0 !important;
+      padding: 8px 12px;
+      border: 1px solid var(--line, #e5dfd5);
+      border-radius: 11px;
+      background: var(--panel-2, #faf6f0);
+      box-shadow: none;
+    }
+    #step4Printer #printerFindDetails > summary,
+    #step4Printer #stripPrinterCard:not(.s4-used) > summary,
+    #step4Printer #printStepsWrap > summary,
+    #step4Printer .ft-grp > summary,
+    #step4Printer details.pb-more > summary {
+      display: flex;
+      align-items: center;
+      min-height: 40px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font: 700 12.5px/1.35 'Manrope', sans-serif;
+      color: var(--ink, #1c1a1e);
+      gap: 2px 8px;
+      flex-wrap: wrap;
+      cursor: pointer;
+    }
+    #step4Printer #printerFindDetails > summary small,
+    #step4Printer .ft-grp > summary small {
+      font: 500 11.5px/1.3 'Manrope', sans-serif;
+      color: var(--ink-dim, #6e645b);
+    }
+    #step4Printer .ft-grp > summary::-webkit-details-marker,
+    #step4Printer #printerFindDetails > summary::-webkit-details-marker,
+    #step4Printer #printStepsWrap > summary::-webkit-details-marker {
+      display: none;
+    }
+    #step4Printer .ft-grp > summary::after,
+    #step4Printer #printerFindDetails > summary::after,
+    #step4Printer #printStepsWrap > summary::after {
+      content: '\25BE';
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--ink-dim, #6e645b);
+    }
+    #step4Printer .ft-grp[open] > summary::after,
+    #step4Printer #printerFindDetails[open] > summary::after,
+    #step4Printer #printStepsWrap[open] > summary::after {
+      transform: rotate(180deg);
+    }
+    #step4Printer #stripPrinterCard:not(.s4-used) .pr-card-title {
+      font: inherit;
+    }
+    #step4Printer #stripPrinterCard:not(.s4-used) .pr-card-title small {
+      font: 500 11.5px/1.3 'Manrope', sans-serif;
+      color: var(--ink-dim, #6e645b);
+    }
+    #step4Printer #stripPrinterCard:not(.s4-used) .pr-chev { transform: rotate(90deg); }          /* points down, as on the other rows */
+    #step4Printer #stripPrinterCard[open]:not(.s4-used) .pr-chev { transform: rotate(270deg); }
+    #step4Printer .pr-card-num {          /* only the four steps have a number in a circle */
+      display: none;
+    }
+    #step4Printer #printer1OptsBody {
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    /* Fine-tune print is a step of its own here, so its outer drawer has no box or title, and Printer 1 needs no card */
+    #step4Printer #pbMoreOptions,
+    #step4Printer #printer1Card {
+      margin: 0 !important;
+      padding: 0;
+      border: 0;
+      box-shadow: none;
+      background: transparent;
+    }
+    #step4Printer #pbMoreOptions > .pb-more-body {
+      gap: 0;
+    }
+    #step4Printer #edgeAdjDetails {
+      background: var(--panel-2, #faf6f0) !important;
+    }
+    #step4Printer #colorAdjBox {
+      margin: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+      background: transparent !important;
+    }
+    #step4Printer #s4MoreCard .print-route {
+      margin: 0;
+    }
+    #step4Printer .ft-grp.s4-empty,
+    #step4Printer #s4MoreCard.s4-empty,
+    #step4Printer #pbMoreOptions > summary,
+    #step4Printer #printer1Card > summary,
+    #step4Printer #wifiPrinterRow > .sub-label,
+    #step4Printer #wifiPrinterRow > .panel-hint:not([id]),
+    #step4Printer #wifiPrinterTestBtn,
+    #step4Printer.s4-no-photo #printHint,
+    #step4Printer.s4-no-printer #printerSetupBtn,
+    #step4Printer #s4CheckCard[hidden],
+    #step4Printer.s4-simple #printHint,
+    #step4Printer.s4-simple #stripPrinterCard:not(.s4-used),
+    #step4Printer.s4-simple #stripPrinterOptsBody,
+    #step4Printer.s4-simple #extraPrintersList .pr-opts-body,
+    #step4Printer.s4-simple .s4-adv:not(.s4-used) {
+      display: none !important;
+    }
+    .s4-check {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .s4-check img {
+      max-height: 170px;
+      border: 1px solid #bbb;
+      background: #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+    }
+    .s4-check-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .s4-check-btns .action-btn {
+      width: auto;
+      margin: 0;
+    }
+
     /* Guest manual GCash screen: keep staff confirm subtle so guests don't tap it accidentally */
     #payGcashConfirm.pay-staff-link {
       background: transparent;
@@ -19612,38 +19854,6 @@
       margin-top: 2px;
     }
 
-    .s4-sum {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin: 2px 0 8px;
-    }
-
-    .s4-chip {
-      display: inline-flex;
-      align-items: baseline;
-      gap: 6px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: var(--panel-2);
-      border: 1.5px solid var(--line);
-      font: 700 13px 'Manrope', sans-serif;
-      color: var(--ink);
-    }
-
-    .s4-chip small {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: .5px;
-      color: var(--ink-dim);
-    }
-
-    .s4-chip.bad {
-      border-color: #c0392b;
-      color: #c0392b;
-    }
-
     details.more .toggle-row,
     .pane .toggle-row,
     #formatSection .toggle-row {
@@ -34329,19 +34539,13 @@
           <p class="panel-hint" style="margin:0;">Printing isn’t turned on for this booth, so there is nothing to set up here.</p>
         </div>
         <div class="panel-section hidden" id="step4Printer">
-          <p class="panel-label">Printing</p>
-          <div class="s4-sum" id="s4PrinterSum"></div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 10px;">
-            <button type="button" class="action-btn primary" id="s4PrinterBtn" hidden style="width:auto;margin:0;">Choose
-              printer &amp; paper</button>
-            <button type="button" class="action-btn" id="s4PreviewBtn" style="width:auto;margin:0;">Print
-              preview</button>
-          </div>
-          <div style="display:flex;gap:12px;align-items:flex-start;">
-            <img id="s4Thumb" alt="How the page will look" hidden
-              style="max-height:170px;border:1px solid #bbb;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);">
-            <p class="panel-hint" id="s4ThumbNote" style="margin:0;">The preview shows how the printed page will look.
-            </p>
+          <div class="s4-head">
+            <p class="panel-label">Printing</p>
+            <!-- Simple: paper, printer, after each session, check. All settings: everything (see refreshS4View). -->
+            <div class="seg-tabs" id="s4View" role="group" aria-label="Which print settings to show">
+              <button type="button" data-s4view="simple">Simple</button>
+              <button type="button" data-s4view="all">All settings</button>
+            </div>
           </div>
           <div class="s4-inline-host" id="s4InlinePrinterHost"></div>
 
@@ -34359,7 +34563,7 @@
             <p class="panel-hint" id="printSummary" style="margin:0;"></p>
 
             <div class="fb-card">
-              <p class="sub-label">Automatic &amp; guest printing</p>
+              <p class="sub-label s4-step"><span class="s4-num"></span>After each session</p>
               <label class="switch-row"><span>Print after each session</span><input type="checkbox" id="ppAuto"></label>
               <p class="panel-hint" id="ppAutoHint" style="margin:4px 0 0;"></p>
               <div class="copies-row"><span>Copies each time</span>
@@ -34369,7 +34573,7 @@
               </div>
               <label class="switch-row"><span>Print button for guests</span><input type="checkbox"
                   id="ppGuestBtn"></label>
-              <div class="pp-color-row" id="ppPrintBtnColorRow">
+              <div class="pp-color-row s4-adv" id="ppPrintBtnColorRow">
                 <span>Print button colour</span>
                 <span class="w-color-custom-ctl">
                   <span class="w-color-hex" id="ppPrintBtnColorVal">Auto</span>
@@ -34377,11 +34581,9 @@
                   <button type="button" class="pp-color-reset" id="ppPrintBtnColorReset" hidden>Auto</button>
                 </span>
               </div>
-              <label class="switch-row"><span>Let guests choose how many copies</span><input type="checkbox"
+              <label class="switch-row s4-adv"><span>Let guests choose how many copies</span><input type="checkbox"
                   id="ppGuestCopies"></label>
-            </div>
-
-            <details class="pb-more" id="s4MoreOptions" style="margin-top:12px;">
+            <details class="pb-more s4-adv" id="s4MoreOptions" style="margin-top:12px;">
               <summary>More print options <small>Phone print requests, page check, QR hold, wording &amp; station</small></summary>
               <div class="pb-more-body">
                 <label class="switch-row"><span>Check the page before the first print</span><input type="checkbox"
@@ -34432,6 +34634,33 @@
                 </div>
               </div>
             </details>
+            </div>
+
+            <!-- The page as it will print (once there is a photo) and a test page (when the printer is known). -->
+            <div class="fb-card" id="s4CheckCard" hidden>
+              <p class="sub-label s4-step"><span class="s4-num"></span>Check it <span class="s4-sub">Print one page before the event</span></p>
+              <div class="s4-check">
+                <img id="s4Thumb" alt="How the page will look" hidden>
+                <div class="s4-check-btns">
+                  <button type="button" class="action-btn hidden" id="s4TestBtn">Print a test page</button>
+                  <button type="button" class="action-btn hidden" id="s4PreviewBtn">See the page bigger</button>
+                  <p class="panel-hint" id="s4ThumbNote" style="margin:0;"></p>
+                </div>
+              </div>
+              <div class="s4-adv" id="s4CheckHost"></div>
+            </div>
+            <!-- All settings only. s4Arrange fills these from the print settings while they sit in Setup. -->
+            <div class="fb-card s4-adv" id="s4FixCard">
+              <p class="sub-label s4-step"><span class="s4-num"></span>Fine-tune print <span class="s4-sub" id="s4FixSub">Only if the test page doesn&rsquo;t look right</span></p>
+              <div id="s4FixHost"></div>
+            </div>
+            <div class="fb-card s4-adv" id="s4MoreCard">
+              <p class="sub-label s4-step"><span class="s4-num"></span>More than one printer <span class="s4-sub" id="s4MoreSub">Skip this if you have one printer</span></p>
+              <div id="s4MoreHost"></div>
+            </div>
+            <p class="panel-hint s4-simple-only" id="s4AllHint">Need borderless, colour, strip cutting, a second printer
+              or a laptop print station? <button type="button" class="link-btn" data-s4view="all">Show all settings</button></p>
+
           </div>
         </div>
         <div class="step-nav"><button type="button" class="action-btn back-btn" data-go="4">← Back</button><button
@@ -38598,11 +38827,11 @@
 
           <!-- Step A · Paper size & print actions -->
           <div class="ps-group">
-            <p class="sub-label" style="margin:0 0 6px;">Paper size</p>
+            <p class="sub-label s4-step" style="margin:0 0 6px;"><span class="s4-num"></span>Paper size</p>
             <div class="print-size-row" id="printSizeRow"></div>
             <p class="panel-hint hidden" id="printSizeWhy" role="status" style="margin:6px 0 0;color:var(--red-deep,#b3261e);"></p>
 
-            <details class="pb-more" id="morePaperSizesDetails" style="margin:8px 0;">
+            <details class="pb-more s4-adv" id="morePaperSizesDetails" style="margin:8px 0;">
               <summary>More paper sizes &amp; routing <small>Custom size, XL strips, keychains, print station</small></summary>
               <div class="pb-more-body">
                 <div class="custom-size-row hidden" id="customSizeRow">
@@ -38673,11 +38902,17 @@
             <p class="panel-hint" id="printHint"></p>
           </div>
 
+          <!-- Setup > Printer: the heading of step 2, and where the printer is picked when this device has no printer list -->
+          <div id="s4PrinterHead">
+            <p class="sub-label s4-step" style="margin:0 0 6px;"><span class="s4-num"></span><span id="s4PrinterName">Printer</span> <span class="s4-sub" id="s4PrinterFor"></span></p>
+            <p class="panel-hint" id="s4PrinterNote" hidden style="margin:0 0 6px;"></p>
+          </div>
+
           <!-- Print options host for Android / iPad / Print Station (when desktop Printer 1 card is hidden) -->
           <div class="ps-group" id="mobilePrintOpts" style="display:none;"></div>
 
           <!-- Offline Laptop Print Station (Wi-Fi / LAN · native tablet app -> Windows/Mac Print Helper) -->
-          <div class="printer-pick" id="lanStationRow" style="display:none;margin-top:10px;">
+          <div class="printer-pick s4-adv" id="lanStationRow" style="display:none;margin-top:10px;">
             <div class="ps-group" style="margin:0;">
               <label class="switch-row" style="margin:2px 0 4px;">
                 <span>Laptop Print Station (Wi-Fi · Offline USB printer)</span>
@@ -38770,8 +39005,8 @@
               <datalist id="printerList"></datalist>
               <p class="panel-hint" id="printerHelperHint" style="margin:6px 0 0;"></p>
 
-              <details class="pr-find-det" id="printerFindDetails">
-                <summary>Find a Wi-Fi, USB, Bluetooth, Hot Folder, or Instax printer</summary>
+              <details class="pr-find-det s4-adv" id="printerFindDetails">
+                <summary>Find a Wi-Fi, USB, Bluetooth, Hot Folder, or Instax printer <small>Not in the list? Look here</small></summary>
                 <div style="padding-top:6px;">
                   <div style="display:flex;gap:8px;flex-wrap:wrap;">
                     <button type="button" class="action-btn" id="findNetPrintersBtn"
@@ -38820,6 +39055,9 @@
                 <details class="pb-more" id="pbMoreOptions" style="margin-top:0;">
                   <summary>Fine-tune print <small id="pbMoreSub">Quality, photo size, borderless, margins &amp; colour</small></summary>
                   <div class="pb-more-body">
+                    <!-- .ft-grp: closed rows in Setup > Printer; everywhere else (pop-up, Photoman) just the settings, with no title. -->
+                    <details class="ft-grp" id="ftQuality" open>
+                    <summary>Quality &amp; paper <small>Grainy, not sharp, or a different photo paper</small></summary>
                     <div id="thermalQualityBox" class="hidden">
                       <p class="sub-label" style="margin:0 0 6px;">Print quality</p>
                       <div class="print-size-row" id="thermalQualityRow">
@@ -38893,11 +39131,28 @@
                       </div>
                       <p class="panel-hint" id="printSharpHint" style="margin:2px 0 6px;"></p>
                     </div>
+                    </details>
 
                     <div id="photoFitBox">
+                      <details class="ft-grp" id="ftSize" open>
+                      <summary>Photo size &amp; borderless <small>White borders, or part of the photo is cut off</small></summary>
                       <p class="sub-label" style="margin:4px 0 6px;">Photo size on paper</p>
                       <div class="print-size-row" id="photoSizeRow"></div>
                       <p class="panel-hint" id="photoFitHint" style="margin:2px 0 6px;"></p>
+                      <div id="posterDpiBox" class="hidden" style="margin:8px 0 4px;">
+                        <p class="sub-label" style="margin:6px 0 4px;">Large / XL sheet resolution</p>
+                        <div class="print-size-row" id="posterDpiRow">
+                          <button type="button" class="print-size-btn" data-pdpi="0">300 DPI PNG (default)</button>
+                          <button type="button" class="print-size-btn" data-pdpi="200">200 DPI JPEG (faster XL)</button>
+                        </div>
+                        <p class="panel-hint" id="posterDpiHint" style="margin:2px 0 4px;"></p>
+                      </div>
+                      <label class="switch-row" id="borderlessRow" style="margin:8px 0 2px;"><span>Borderless, no
+                          trimming</span><input type="checkbox" id="borderlessToggle"></label>
+                      <p class="panel-hint" id="borderlessHint" style="margin:2px 0 8px;"></p>
+                      </details>
+                      <details class="ft-grp" id="ftStrips" open>
+                      <summary>Strips &amp; cutting <small>1 or 2 strips on a sheet, cut line, middle cut</small></summary>
                       <label class="switch-row hidden" id="singleStripRow" style="margin:8px 0 2px;"><span>1 strip per sheet
                           (full size). Leave off to print 2 side by side: half the paper and ribbon.</span><input type="checkbox"
                           id="singleStripToggle"></label>
@@ -38911,17 +39166,7 @@
                         <p class="panel-hint" id="cutLineHint" style="margin:2px 0 4px;"></p>
                         <div id="midCutBox" class="hidden"></div>
                       </div>
-                      <div id="posterDpiBox" class="hidden" style="margin:8px 0 4px;">
-                        <p class="sub-label" style="margin:6px 0 4px;">Large / XL sheet resolution</p>
-                        <div class="print-size-row" id="posterDpiRow">
-                          <button type="button" class="print-size-btn" data-pdpi="0">300 DPI PNG (default)</button>
-                          <button type="button" class="print-size-btn" data-pdpi="200">200 DPI JPEG (faster XL)</button>
-                        </div>
-                        <p class="panel-hint" id="posterDpiHint" style="margin:2px 0 4px;"></p>
-                      </div>
-                      <label class="switch-row" id="borderlessRow" style="margin:8px 0 2px;"><span>Borderless, no
-                          trimming</span><input type="checkbox" id="borderlessToggle"></label>
-                      <p class="panel-hint" id="borderlessHint" style="margin:2px 0 8px;"></p>
+                      </details>
                       <details class="pb-more" id="edgeAdjDetails" style="margin-top:6px;background:#fff;">
                         <summary>Print alignment &amp; edges <small>Scale, move up/down/left/right, fix cut-off sides or white lines</small></summary>
                         <div class="pb-more-body" id="edgeAdjBox">
@@ -38940,6 +39185,8 @@
                     </div>
 
                     <!-- Lightness & Colour Correction (Printer 1) -->
+                    <details class="ft-grp" id="ftColour" open>
+                    <summary>Colour &amp; lightness <small>Too dark, too pale, or skin looks wrong</small></summary>
                     <div class="color-adj-box" id="colorAdjBox"
                       style="margin-top:6px; padding:10px 12px; background:#fff; border:1px solid var(--line); border-radius:10px;">
                       <div style="display:flex; align-items:center; gap:8px;">
@@ -39099,6 +39346,7 @@
                           hidden></button>
                       </div>
                     </div>
+                    </details>
                   </div>
                 </details>
               </div>
@@ -39147,7 +39395,7 @@
             </details>
           </div>
 
-          <div class="printer-pick" id="btThermalRow" style="display:none;margin-top:10px;">
+          <div class="printer-pick s4-adv" id="btThermalRow" style="display:none;margin-top:10px;">
             <label class="switch-row" style="margin:6px 0 2px;">
               <span>Bluetooth thermal receipt printer</span>
               <input type="checkbox" id="btThermalToggle">
@@ -39268,7 +39516,7 @@
                 <p class="panel-hint" style="margin:6px 0 0;">On a Wi-Fi + Cellular iPad, join the printer&rsquo;s <b>DIRECT-</b> Wi-Fi in iPad <b>Settings &rsaquo; Wi-Fi</b>, tap <b>(i) &rsaquo; Configure IP &rsaquo; Manual</b>, set IP Address <code>192.168.223.10</code>, Subnet Mask <code>255.255.255.0</code>, and leave <b>Router blank</b>, then tap <b>Save</b>. Prints go to the Epson while Online QR uploads use your iPad&rsquo;s 4G/5G SIM. (Wi-Fi-only iPads need a pocket Wi-Fi router for guest QR.)</p>
               </details>
             </div>
-            <details class="pb-more" id="wifiMoreDetails" style="margin-top:6px;">
+            <details class="pb-more s4-adv" id="wifiMoreDetails" style="margin-top:6px;">
               <summary>Printer options, manual IP &amp; troubleshooting <small>Quality, add by IP, reports &amp; calibration</small></summary>
               <div class="pb-more-body">
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -70310,6 +70558,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // driver preferences (Windows) or the helper's available driver options (Mac).
         if (DESKTOP && v && printerSetupBtn && !isInstaxPrinter(v) && !isNoPaperPrinter(v)) printerSetupBtn.click();
       });
+      // The printer is picked from the Printer 1 list: a computer, or a tablet that prints through a laptop. Any other tablet has its own list.
+      function usesPrinterList() { return !useStation() && (!isMobileOS() || LANREMOTE || lanStationActive() || androidChromeHelper); }
       function refreshPrinterHint() {
         try { layPrintUi(); } catch (e) { }        // the printer list may have just arrived
         const name = wholePrinterFor(printSize);        // Printer 1 = whole pages; strip templates have their own card
@@ -70329,8 +70579,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try {
           const rn = document.getElementById('printRouteNow');
           if (rn) {
-            rn.hidden = !stripCapable;
-            if (stripCapable) {
+            rn.hidden = !stripCapable || !usesPrinterList();
+            if (!rn.hidden) {
               const strips = printerMap['strip:' + printSize] || name, nowStrip = !!((stripTwoUp(printSize) || (typeof isDoubleStripDesign === 'function' && isDoubleStripDesign())) && !sizedPhoto());
               const row = (label, p, now) => '<div class="rn-row"><span class="rn-k">' + label + '</span><span class="rn-v' + (p && !isNoPaperPrinter(p) ? '' : ' rn-bad') + '">' + (p ? escHtml(printerOptionLabel(p)) : 'No printer chosen') + '</span>' + (now ? '<span class="rn-now">open now</span>' : '') + '</div>';
               rn.innerHTML = '<div class="rn-title">Where prints go</div>'
@@ -70626,16 +70876,28 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try { if (typeof window._pfReloadColorIfActive === 'function') window._pfReloadColorIfActive(name); } catch (e) { }
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       }
-      function copyAllSettingsFromPrinter1(targetPrinter, targetSize) {
-        const p1 = printSize ? printerFor(printSize) : '';
-        if (!p1 || !targetPrinter || p1 === targetPrinter) return;
-        saveOptsForPrinter(targetPrinter, optsOfPrinter(p1));
+      // Printer 1 = the whole-page printer of the paper in use. (It used printerFor, which is the STRIP printer while a strip template is
+      // open: the button then copied the strip printer's settings, or nothing at all, and still said "Copied".)
+      // forceStrip = the target is the strip printer card. True when something was copied.
+      function copyAllSettingsFromPrinter1(targetPrinter, targetSize, forceStrip) {
+        const p1 = printSize ? wholePrinterFor(printSize) : '';
+        if (!p1 || !targetPrinter || p1 === targetPrinter) return false;
+        const opts = optsOfPrinter(p1), caps = capsChecks[targetPrinter];
+        // Paper types are the driver's own names: one that the other printer does not have goes back to Auto.
+        if (opts.mediaType && opts.mediaType !== 'driver' && !(caps && caps.state === 'ok' && caps.mediaTypes.includes(opts.mediaType))) opts.mediaType = '';
+        saveOptsForPrinter(targetPrinter, opts);
         saveColorForPrinter(targetPrinter, colorOfPrinter(p1));
-        const dp1 = driverPaperSaved(p1, printSize);
-        if (dp1 && targetSize) {
-          const k2 = driverPaperKey(targetPrinter, targetSize);
-          if (k2) { driverPaperMap[k2] = dp1; saveDriverPaperMap(); }
+        // The driver's paper slot: only for the same paper, never onto the strip printer (its slot is what cuts the strips), and only
+        // when the other printer has a slot with that name.
+        const dp = driverPaperSaved(p1, printSize, false);
+        if (dp && forceStrip !== true && targetSize === printSize) {
+          const paper = paperFor(targetSize), lists = [true, false].map(t => (paperChecks[paperCheckKey(targetPrinter, paper, t)] || {}).paperList || []);
+          if (dp === 'auto' || dp === 'driver' || lists.some(l => l.some(x => x.name === dp))) {
+            driverPaperMap[driverPaperKey(targetPrinter, targetSize, false)] = dp;
+            saveDriverPaperMap();
+          }
         }
+        return true;
       }
       // Runs fn() with global printSize / printPrefs / colorAdj temporarily scoped to the given printer & paper size.
       var scopedPrinterName = '';
@@ -70821,7 +71083,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const e = opts.edges || { t: 0, b: 0, l: 0, r: 0 };
         const eSet = edgesAreSet(e);
         const fmtMm = v => (v > 0 ? '+' : v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(1) + ' mm';
-        const p1Name = forceStrip === true ? (printerMap[pSize] || printerFor(pSize)) : printerFor(printSize);
+        const p1Name = wholePrinterFor(printSize);          // what the Printer 1 card shows, also while a strip template is open
         const refreshAll = () => { try { refreshStripPrinterUI(); } catch (e) { } refreshExtraPrintersUI(); };
 
         body.innerHTML = '';
@@ -70844,9 +71106,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           cpAll.style.cssText = 'font-size:12px; color:var(--brand,#c93d27); font-weight:700; text-decoration:underline; cursor:pointer; background:none; border:none; padding:0;';
           cpAll.textContent = 'Copy all settings from Printer 1 (' + p1Name + ')';
           cpAll.addEventListener('click', () => {
-            copyAllSettingsFromPrinter1(pName, pSize);
+            const done = copyAllSettingsFromPrinter1(pName, pSize, forceStrip);
             refreshAll();
-            showToast('Copied Printer 1 settings to ' + pName + '.', 2200);
+            showToast(done ? 'Copied the settings of ' + p1Name + ' to ' + pName + '.' : 'Nothing was copied. Choose Printer 1 first.', 3000);
           });
           bar.appendChild(cpAll);
           body.appendChild(bar);
@@ -71835,7 +72097,34 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         } else if (printModalBody && printSection.parentNode !== printModalBody) {
           printModalBody.appendChild(printSection);
         }
+        s4Arrange(true);
       }
+      // While the print settings sit in Setup > Printer, these parts stand under the step they belong to; for the pop-up they go back.
+      var s4Homes = null;
+      function s4Arrange(inSetup) {
+        try {
+          if (!s4Homes) s4Homes = [['printStepsWrap', 's4CheckHost'], ['printRouteNow', 's4MoreHost'], ['stripPrinterCard', 's4MoreHost'], ['multiPrinterDetails', 's4MoreHost']].map(function (x) {
+            const el = document.getElementById(x[0]), mark = document.createComment(x[0]);
+            el.parentNode.insertBefore(mark, el);
+            return { el: el, mark: mark, host: document.getElementById(x[1]) };
+          });
+          s4Homes.forEach(function (h) {
+            if (inSetup) { if (h.el.parentNode !== h.host) h.host.appendChild(h.el); }
+            else h.mark.parentNode.insertBefore(h.el, h.mark.nextSibling);
+          });
+          placeFineTune();
+        } catch (e) { }
+      }
+      // Printer 1's options (Fine-tune print): their own step in Setup, else in the Printer 1 card, or on their own on a tablet without that card.
+      function placeFineTune() {
+        const p1Opts = document.getElementById('printer1OptsBody'), p1Card = document.getElementById('printer1Card'), mobOpts = document.getElementById('mobilePrintOpts');
+        if (!p1Opts || !p1Card || !mobOpts || p1Opts.dataset.deskHosted) return;       // not while the Photoman Prints tab is showing them
+        const setup = printSection.closest('#step4Printer') ? document.getElementById('s4FixHost') : null;
+        const list = !!printSize && usesPrinterList(), home = setup || (list ? p1Card : printSize ? mobOpts : null);
+        if (home && p1Opts.parentNode !== home) home.appendChild(p1Opts);
+        mobOpts.style.display = home === mobOpts ? '' : 'none';
+      }
+      function ftGroupsOpen(open) { document.querySelectorAll('#printer1OptsBody .ft-grp').forEach(function (g) { g.open = open; }); }
       mountPrintInline();
       // "Separate B&W and colour prints" is on: fill in Printer 1 and Printer 2 from the two printers chosen at the top of the Printer tab,
       // so each only has to be configured. Printer 1 is the one for the paper in use now; the other kind becomes Printer 2.
@@ -71876,12 +72165,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function isTierAutoExtra(x) {
         return !!(tierSplitOn() && x && x.mode === 'extra' && x.name && (x.name === tierPrinters.receipt || x.name === tierPrinters.photo));
       }
-      // Opened from Setup > Printer, the "Print after each session" switch is already on that tab, so the pop-up does not repeat it.
-      var printModalFromSetup = false;
-      function openPrintModal(o) {
-        printModalFromSetup = !!(o && o.fromSetup === true);
+      function openPrintModal() {
         try { closeCamModal(); } catch (e) { }
         if (printModalBody && printSection.parentNode !== printModalBody) printModalBody.appendChild(printSection);
+        s4Arrange(false);
+        document.getElementById('stripPrinterCard').open = true; extraCardOpen = {}; s4Fold = '';
+        document.getElementById('pbMoreOptions').open = false; ftGroupsOpen(true);
+        try { refreshExtraPrintersUI(); } catch (e) { }
         printModal.hidden = false;
         try { applyTierPrinters(); } catch (e) { }
         Promise.resolve(checkHelper(true)).then(function () { try { applyTierPrinters(); } catch (e) { } }, function () { });
@@ -71889,7 +72179,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try { updateAutoPrintUI(); } catch (e) { }
         try { sheetsRefreshUI(); } catch (e) { }
       }
-      function closePrintModal() { printModal.hidden = true; printModalFromSetup = false; mountPrintInline(); try { updateAutoPrintUI(); } catch (e) { } }
+      function closePrintModal() { printModal.hidden = true; mountPrintInline(); try { updateAutoPrintUI(); } catch (e) { } }
       printFab.addEventListener('click', openPrintModal);
       document.getElementById('printQuickBtn').addEventListener('click', (e) => { e.stopPropagation(); guestPrintTap(); });
       document.getElementById('printModalClose').addEventListener('click', closePrintModal);
@@ -72184,6 +72474,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function refreshPhotoFitUI() {
         const box = document.getElementById('photoFitBox');
         if (!box) return;
+        try { scheduleS4View(); } catch (e) { }          // which groups have something to show
         const paper = printSize ? paperFor(printSize) : null;
         const show = !!paper && !isReceiptPaper(printSize);
         try {
@@ -72303,6 +72594,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (moreSub) moreSub.textContent = (paper && isReceiptPaper(printSize))
             ? 'Quality, thermal test strips & lightness / colour'
             : 'Quality, photo size, borderless, margins & colour';
+          if (moreSub && typeof hasColorAdj === 'function' && hasColorAdj()) moreSub.textContent += ' (colour changed)';
         }
         if (!show) return;
         const sizes = photoSizeChoices();
@@ -72617,15 +72909,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!printSize || isReceiptPaper(printSize)) return;
         const targets = [];
         if (!printModal.hidden) targets.push(['ppThumb', 'ppThumbNote']);
-        const s4 = document.getElementById('s4Thumb');
-        if (s4 && s4.offsetParent !== null) targets.push(['s4Thumb', 's4ThumbNote']);          // Setup step 4 is on screen
+        const s4 = document.getElementById('step4Printer');
+        if (s4 && s4.offsetParent !== null) targets.push(['s4Thumb', 's4ThumbNote']);          // Setup step 4 is on screen (the picture itself starts hidden)
         if (!targets.length) return;
         const haveRealShots = Array.isArray(shotCanvases) && shotCanvases.length > 0 && shotCanvases.some(Boolean);
         if (!haveRealShots) {
           targets.forEach(([iid, nid]) => {
             const img = document.getElementById(iid), note = document.getElementById(nid);
             if (img) img.hidden = true;
-            if (note) { note.hidden = false; note.textContent = 'Take a photo to preview how it looks on paper.'; }
+            if (note) { note.hidden = false; note.textContent = iid === 's4Thumb' ? 'After the first photo, the page shows here as it will print.' : 'Take a photo to preview how it looks on paper.'; }
           });
           return;
         }
@@ -72641,7 +72933,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (note) note.hidden = true;
         });
       }
-      // Setup step 4: which printer and paper, whether auto-print is on, and the preview.
+      // Setup step 4 (Printer): shown when printing is on, with its picture of the page and its view (Simple or All settings).
       function refreshStep4Printer() {
         const box = document.getElementById('step4Printer');
         if (!box) return;
@@ -72650,30 +72942,81 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         box.classList.toggle('hidden', !sizes);
         const none = document.getElementById('step8Empty'); if (none) none.hidden = !!sizes;   // the Printer tab is never blank
         if (!sizes) return;
-        const paper = printSize ? paperFor(printSize) : null;
-        let pr = printSize ? (printerFor(printSize) || '') : '';
-        try { if (wifiPrinter && wifiPrinter.name) pr = wifiPrinter.name; } catch (e) { }
-        const fitTxt = { auto: 'photo fitted automatically', contain: 'whole photo with white borders', fill: 'photo fills the page', size: 'photo at real ' + (printPrefs.photoSize ? (paperFor(printPrefs.photoSize) || {}).name || '' : '') + ' size, in the middle' }[printPrefs.fit || 'auto'];
-        const extras = activeExtraPrinters();
-        const extraChips = extras.map((ex, i) => [
-          'Printer ' + (i + 2),
-          ex.name + (ex.mode === 'extra' && paperFor(ex.size) ? (' · ' + paperFor(ex.size).name) : ' · share'),
-          false
-        ]);
-        // Paper, printer and auto-print at a glance (a red chip = still to choose).
-        const sum = document.getElementById('s4PrinterSum'); sum.innerHTML = '';
-        [['Paper', paper ? paper.name : 'not chosen', !paper], [extras.length ? 'Printer 1' : 'Printer', pr || 'not chosen', !pr],
-        ...extraChips,
-        ['Auto-print', autoPrint ? 'On' : 'Off', false],
-        ...(paper && !isReceiptPaper(printSize) ? [['Layout', fitTxt, false]] : []),
-        ...(typeof hasColorAdj === 'function' && hasColorAdj() ? [['Lightness', (colorAdj.brightness > 0 ? '+' : '') + colorAdj.brightness, false]] : [])].forEach(([k, v, bad]) => {
-          const chip = document.createElement('span'); chip.className = 's4-chip' + (bad ? ' bad' : '');
-          const sm = document.createElement('small'); sm.textContent = k; chip.appendChild(sm); chip.appendChild(document.createTextNode(v));
-          sum.appendChild(chip);
-        });
         schedulePrintThumb();
+        scheduleS4View();
       }
-      document.getElementById('s4PrinterBtn').addEventListener('click', () => openPrintModal({ fromSetup: true }));
+      // Setup > Printer: Simple (paper, printer, after each session, check) or All settings, remembered on this device. Simple only hides:
+      // nothing is switched off or reset, and a part this booth uses (second printer, strip printer, print station...) stays on screen.
+      var S4_VIEW_KEY = 'pb_s4_view', s4ViewTimer = null, s4Fold = '';
+      function s4ViewNow() { try { return localStorage.getItem(S4_VIEW_KEY) === 'all' ? 'all' : 'simple'; } catch (e) { return 'simple'; } }
+      function scheduleS4View() { clearTimeout(s4ViewTimer); s4ViewTimer = setTimeout(function () { try { refreshS4View(); } catch (e) { } }, 0); }
+      function refreshS4View() {
+        const box = document.getElementById('step4Printer');
+        if (!box) return;
+        const el = id => document.getElementById(id), simple = s4ViewNow() === 'simple';
+        box.classList.toggle('s4-simple', simple);
+        box.querySelectorAll('#s4View [data-s4view]').forEach(b => {
+          const on = b.dataset.s4view === (simple ? 'simple' : 'all');
+          b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        const whole = printSize ? wholePrinterFor(printSize) : '', strip = printSize ? printerMap['strip:' + printSize] || '' : '';
+        const list = helperOn && helper && helper.ok ? helper.printers || [] : [];
+        const ownStrip = !!(strip && strip !== whole), extras = extraPrintersStore().length > 0, roll = !!printSize && isReceiptPaper(printSize);
+        const used = {
+          morePaperSizesDetails: useStation() || keychainOn,
+          lanStationRow: !!lanStationCfg.enabled,
+          stripPrinterCard: ownStrip,
+          s4MoreCard: ownStrip || extras,
+          btThermalRow: btThermalOn || roll,
+          printerFindDetails: list.length > 0 && !list.includes(whole),           // a chosen printer needs no search
+          wifiMoreDetails: wifiNetAvailable() && !wifiPrinter
+        };
+        Object.keys(used).forEach(id => { const e = el(id); if (e) e.classList.toggle('s4-used', !!used[id]); });
+        box.classList.toggle('s4-no-printer', !whole);                           // nothing to configure yet
+        // Rows start closed. Strip printer and Printer 2+: in Simple only which printer (their options are not shown), in All settings a row.
+        // Done once per view, so a card opened by hand stays open. The Photo Session pop-up opens them again.
+        const stripCard = el('stripPrinterCard');
+        if (stripCard && printSize && s4Fold !== s4ViewNow() && stripCard.closest('#step4Printer')) {
+          s4Fold = s4ViewNow();
+          stripCard.open = simple && ownStrip;
+          ftGroupsOpen(false); el('edgeAdjDetails').open = false;
+          extraPrintersStore().forEach((x, i) => { extraCardOpen[i] = simple || !x.name; });
+          if (extras) refreshExtraPrintersUI();
+        }
+        if (stripCard && stripCard.closest('#step4Printer')) { el('printer1Card').open = true; el('pbMoreOptions').open = true; }      // no title to open them with here
+        const shut = e => !e || e.classList.contains('hidden') || e.hidden || e.style.display === 'none';
+        el('ftQuality').classList.toggle('s4-empty', ['thermalQualityBox', 'printerQualityBox', 'printSharpBox'].every(id => shut(el(id))));
+        el('ftStrips').classList.toggle('s4-empty', ['singleStripRow', 'cutLineBox'].every(id => shut(el(id))));
+        el('s4MoreCard').classList.toggle('s4-empty', !printSize || !usesPrinterList() || (shut(stripCard) && shut(el('multiPrinterDetails'))));
+        // Step 2: the paper it is for, and what to do when this device has no printer list.
+        const shown = id => { const e = el(id); return !!e && e.style.display !== 'none' && !e.hidden; };
+        el('s4PrinterName').textContent = ownStrip || extras ? 'Printer 1' : 'Printer';
+        el('s4PrinterFor').textContent = printSize ? 'for ' + paperFor(printSize).name + (ownStrip ? ' photos' : '') : '';
+        el('s4FixSub').textContent = (ownStrip || extras) && whole ? 'for Printer 1 (' + whole + '), if its test page doesn\u2019t look right' : 'Only if the test page doesn\u2019t look right';
+        el('s4MoreSub').textContent = ownStrip || extras ? '' : 'Skip this if you have one printer';
+        const note = el('s4PrinterNote');
+        const noList = !shown('printerPick') && !shown('wifiPrinterRow') && !(used.btThermalRow && shown('btThermalRow')) && !used.lanStationRow;
+        note.hidden = !noList;
+        note.textContent = !noList ? '' : useStation() ? 'Prints go to your laptop print station. Pick the printer there.' : 'You pick the printer in the print screen that opens when you print.';
+        // Step 4: only what works now.
+        const paper = printSize ? paperFor(printSize) : null, sheetPaper = !!paper && !roll && paper.w / paper.h >= 0.5;
+        const canTest = s4TestsWifi() || (sheetPaper && !!whole && list.includes(whole) && !isInstaxPrinter(whole));
+        const photo = Array.isArray(shotCanvases) && shotCanvases.some(Boolean);
+        box.classList.toggle('s4-no-photo', !photo);
+        el('s4TestBtn').classList.toggle('hidden', !canTest);
+        el('s4PreviewBtn').classList.toggle('hidden', !photo);
+        el('s4CheckCard').hidden = simple && !canTest && !photo;
+      }
+      // Tablet that prints to its own Wi-Fi / USB printer: the test page is the one of that printer.
+      function s4TestsWifi() { const row = document.getElementById('wifiPrinterRow'); return !!(wifiPrinter && row && row.style.display !== 'none'); }
+      document.getElementById('step4Printer').addEventListener('click', function (e) {
+        const b = e.target.closest('[data-s4view]');
+        if (!b) return;
+        try { localStorage.setItem(S4_VIEW_KEY, b.dataset.s4view); } catch (err) { }
+        refreshS4View();
+        if (!b.closest('#s4View')) document.getElementById('step4Printer').scrollIntoView({ block: 'start' });      // the link at the bottom: start again from the top
+      });
+      document.getElementById('s4TestBtn').addEventListener('click', function () { if (s4TestsWifi()) document.getElementById('wifiPrinterTestBtn').click(); else runDyeSubModeTest(this, false); });
       document.getElementById('s4PreviewBtn').addEventListener('click', () => showPrintPreview(false, opCopies || 1, true));
 
       // ---- Separate B&W and colour prints (optional, off by default) ----
@@ -72721,7 +73064,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var hint = document.getElementById('tierPrinterHint');
           if (hint) hint.textContent = voucherPrinterChoices().length
             ? c.receipt + ' B&W layout' + (c.receipt === 1 ? '' : 's') + ' print on the B&W printer, ' + c.photo + ' colour layout' + (c.photo === 1 ? '' : 's') + ' on the colour printer.' + (c.all ? ' Either-way frames follow the paper size.' : '')
-            : 'No printers found on this device yet. Tap Choose printer & paper above first, then come back here.';
+            : 'No printers found on this device yet. Connect your printer above first, then come back here.';
         }
       }
       // The line under a layout: its tag, where it prints, and (B&W only) the way to make a colour version.
@@ -75353,7 +75696,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             ? (apInfo && apInfo.name ? 'Silent AirPrint active: ' + apInfo.name + ' \u2713 Auto-print runs without pop-up dialogs. For 58/80mm LAN receipt printers, add the printer IP below.' : 'AirPrint opens the iPad print sheet. Tap "Pick Silent AirPrint printer" below to skip the pop-up every session.')
             : 'Android opens its own print screen: pick the printer there. For a thermal receipt printer, use Bluetooth or the printer marked Receipt instead: the print screen gives rough photos.';
         }
-        else if (st && wifiPrinter) st.textContent = 'Printing ' + (printSize && paperFor(printSize) ? paperFor(printSize).name + ' ' : '') + 'to: ' + wifiPrinter.name + (wifiPrinter.usb ? ' [USB connected]' : ' [Wi-Fi ' + wifiPrinter.ip + ']') + '. Pick a different paper size above to use another printer for it. Quality and colour below are saved for this printer only.';
+        else if (st && wifiPrinter) st.textContent = 'Printing ' + (printSize && paperFor(printSize) ? paperFor(printSize).name + ' ' : '') + 'to: ' + wifiPrinter.name + (wifiPrinter.usb ? ' [USB connected]' : ' [Wi-Fi ' + wifiPrinter.ip + ']') + '. Pick a different paper size above to use another printer for it. Quality and colour are saved for this printer only.';
         else if (st && !wifiScanTimer) st.textContent = '';
       }
       (function () {
@@ -77331,24 +77674,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         printRouteSelect.querySelector('option[value="station"]').disabled = !(isRentalBooth() || isTrialBooth());
         refreshLanStationUI();
         // The Print Helper is a computer app (or Android's local USB PrintHelperService when opened in Chrome): never offered otherwise on mobile, except when opened from the laptop app or connected to Laptop Print Station over Wi-Fi.
-        const _showDesktopPickBase = !!(printSize && !useStation() && (!isMobileOS() || LANREMOTE || lanStationActive()));
-        const showDesktopPick = _showDesktopPickBase || !!(printSize && !useStation() && androidChromeHelper);
+        const showDesktopPick = !!printSize && usesPrinterList();
         document.getElementById('printerPick').style.display = showDesktopPick ? '' : 'none';
         // Keep Lightness & Colour Correction, photo fit / borderless / edges, and thermal quality visible on Android, iPad & Print Station.
-        const p1Opts = document.getElementById('printer1OptsBody');
-        const p1Card = document.getElementById('printer1Card');
-        const mobOpts = document.getElementById('mobilePrintOpts');
-        if (p1Opts && p1Card && mobOpts && !p1Opts.dataset.deskHosted) {       // not while the Photoman Prints tab is showing them
-          if (showDesktopPick) {
-            if (p1Opts.parentNode !== p1Card) p1Card.appendChild(p1Opts);
-            mobOpts.style.display = 'none';
-          } else if (printSize) {
-            if (p1Opts.parentNode !== mobOpts) mobOpts.appendChild(p1Opts);
-            mobOpts.style.display = '';
-          } else {
-            mobOpts.style.display = 'none';
-          }
-        }
+        placeFineTune();
         try { wifiPrinterUI(); } catch (_) { }
         // Bluetooth thermal UI elements (tablet only)
         const btRow = document.getElementById('btThermalRow');
@@ -77523,11 +77852,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function updateAutoPrintUI() {
         setTimeout(function () { try { renderPrintSteps(); } catch (e) { } }, 0);
+        try { scheduleS4View(); } catch (e) { }
         const show = !!printSettings();
         const canAuto = LAPTOP_PRINT || useStation() || !!(helperOn && helper && helper.ok);
-        const hideDupe = (typeof printModalFromSetup !== 'undefined' && printModalFromSetup);   // the same switch is on the Printer tab behind the pop-up
-        autoPrintRow.classList.toggle('hidden', !show || !canAuto || hideDupe);
-        autoPrintHint.classList.toggle('hidden', !show || !canAuto || hideDupe);
+        autoPrintRow.classList.toggle('hidden', !show || !canAuto);
+        autoPrintHint.classList.toggle('hidden', !show || !canAuto);
         autoPrintToggle.checked = autoPrint;
         autoPrintHint.textContent = autoPrintHintText();
         const pa = document.getElementById('ppAuto'); if (pa) pa.checked = autoPrint;
@@ -92271,6 +92600,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           host.appendChild(el);
         });
         var fine = document.getElementById('pbMoreOptions');
+        ftGroupsOpen(true);
         if (fine) { if (deskPrFineWasOpen === null) deskPrFineWasOpen = fine.open; fine.open = true; }   // no second tap to reach the settings
         deskPrRefreshOpts();
       }
@@ -92284,6 +92614,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var fine = document.getElementById('pbMoreOptions');
         if (fine && deskPrFineWasOpen !== null) fine.open = deskPrFineWasOpen;
         deskPrFineWasOpen = null;
+        s4Fold = ''; scheduleS4View();
         if (homes.length) deskPrRefreshOpts();
       }
       (function bindDeskPrintsTab() {
@@ -131044,7 +131375,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         else prewarmLayoutThumbs();
         if (n === 5) { try { gifTuneRefresh(); } catch (e) { } }
         if (n === 6) { refreshPrintSummary(); devSyncLoad(); if (!rawFolderKey()) setSharePane('share', true); }
-        if (n === 8) { try { mountPrintInline(); refreshStep4Printer(); applyTierPrinters(); schedulePrintThumb(); } catch (e) { } }
+        if (n === 8) {
+          try { mountPrintInline(); refreshPrintSummary(); refreshStep4Printer(); applyTierPrinters(); schedulePrintThumb(); } catch (e) { }
+          try { Promise.resolve(checkHelper(true)).then(function () { try { applyTierPrinters(); } catch (e) { } }, function () { }); } catch (e) { }      // a printer switched on since then is in the list
+        }
         if (n === 4) { try { camEnsureLive(); } catch (e) { } }
         else if (n !== 7 || (typeof fx !== 'undefined' && fx.hands === 'off')) { try { camSleepNow(); } catch (e) { } }
         refreshSetupNav();

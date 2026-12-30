@@ -61,6 +61,14 @@ export function cleanDevice(d) {
   const out = {};
   if (typeof d.paper === 'string' && d.paper.length <= 24) out.paper = d.paper;
   if (Array.isArray(d.ownSizes)) out.ownSizes = d.ownSizes.filter((k) => typeof k === 'string' && k.length <= 24).slice(0, 6);
+  if (typeof d.boothPaper === 'string' && d.boothPaper.length <= 24) out.boothPaper = d.boothPaper;
+  // Setup, Layout: a layout's or frame's own paper size and printer.
+  for (const [k, max] of [['layoutPaperMap', 24], ['layoutPrinterMap', 120]]) {
+    const m = d[k];
+    if (!m || typeof m !== 'object' || Array.isArray(m)) continue;
+    const keep = Object.entries(m).filter(([lk, v]) => /^(?!__proto__$)[A-Za-z0-9:_-]{1,90}$/.test(lk) && typeof v === 'string' && v && v.length <= max).slice(0, 200);
+    if (keep.length) out[k] = Object.fromEntries(keep);
+  }
   if (typeof d.keychain === 'boolean') out.keychain = d.keychain;
   if (typeof d.deskSolo === 'boolean') out.deskSolo = d.deskSolo;
   if (typeof d.deskTpl === 'string' && /^[A-Za-z0-9:_-]{1,90}$/.test(d.deskTpl)) out.deskTpl = d.deskTpl;    // the Photographer desk's template (booth layout, built-in layout or "frame:<id>")

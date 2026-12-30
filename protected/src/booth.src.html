@@ -13771,6 +13771,16 @@
       background: #fff;
     }
 
+    .layout-paper-row { margin-top: 10px; }
+    .layout-paper-row [hidden] { display: none !important; }
+    .lp-head { margin: 0 0 6px; font-size: 13px; color: var(--ink-soft, #6b5f52); }
+    .lp-head b { color: var(--ink); }
+    .lp-fields { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+    .lp-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-soft, #6b5f52); max-width: 100%; }
+    .lp-field select { width: auto; min-width: 170px; max-width: 280px; padding: 4px 8px; font-size: 12px; }
+    #layPrintAll { width: auto; margin: 0; }
+    .layout-btn .lt-own { display: block; max-width: 100%; margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--red-deep, #b3261e); line-height: 1.3; overflow-wrap: anywhere; white-space: normal; }
+
     .lay-ctx {
       margin-top: 14px;
       padding-top: 12px;
@@ -33641,14 +33651,16 @@
               <p class="panel-hint" id="keychainCountHint" style="margin:4px 0 0;"></p>
               <div class="key-size-row" data-key-size style="flex-basis:100%;"></div>
             </div>
-            <div class="layout-paper-row" id="layoutPaperRow"
-              style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
-              <label for="layoutPaperSelect" style="font-size:12px;color:var(--ink-soft,#6b5f52);">Paper size for this
-                layout</label>
-              <select id="layoutPaperSelect" class="printer-input"
-                style="width:auto;min-width:170px;padding:4px 8px;font-size:12px;">
-                <option value="">Keep current paper</option>
-              </select>
+            <div class="layout-paper-row" id="layoutPaperRow">
+              <p class="lp-head" id="layPrintHead">Print settings for <b id="layPrintName"></b></p>
+              <p class="panel-hint" id="layPrintAway" hidden></p>
+              <div class="lp-fields" id="layPrintFields">
+                <label class="lp-field"><span id="layPaperLbl">Paper size for this layout</span>
+                  <select id="layoutPaperSelect" class="printer-input"><option value="">Booth paper</option></select></label>
+                <label class="lp-field" id="layPrinterField" hidden><span id="layPrinterLbl">Printer for this layout</span>
+                  <select id="layoutPrinterSelect" class="printer-input"></select></label>
+                <button type="button" class="action-btn mini" id="layPrintAll" hidden></button>
+              </div>
             </div>
           </div>
           <div class="sub-group" id="ownFrameBox">
@@ -62975,7 +62987,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const sizes = printSettings() || [];
         sel.innerHTML = '';
         const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
-        add('', 'Keep current paper');
+        const bp = paperFor(boothPaperGet());
+        add('', 'Booth paper' + (bp ? ': ' + bp.name : ''));
         sizes.forEach(pk => {
           const p = paperFor(pk);
           if (!p) return;
@@ -62984,19 +62997,23 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
         if (cur && !sizes.includes(cur)) add(cur, (paperFor(cur) ? paperFor(cur).name : cur) + ' (removed)');
         sel.value = cur && [...sel.options].some(o => o.value === cur) ? cur : '';
+        try { layPrintUi(); } catch (e) { }
       }
       (function () {
         const sel = document.getElementById('layoutPaperSelect');
         if (!sel) return;
         sel.addEventListener('change', () => {
           const ak = layoutCardKey(), v = sel.value;
+          layPrintUndo = null;
+          if (v) layPaperEnter(); else layPaperLeave();      // before the map changes: it says if any layout has its own size
           if (v) layoutPaperMap[ak] = v; else delete layoutPaperMap[ak];
           saveLayoutPaperMap();
           if (v && typeof paperFor === 'function' && paperFor(v)) {
             printSize = v;
-            try { localStorage.setItem('pb_print_paper', v); localStorage.setItem('pb_print_paper_owner', v); } catch (e) { }
-            if (typeof refreshPrintUI === 'function') refreshPrintUI();
+            // This size is the layout's, not the booth's (pb_booth_paper). A receipt roll still counts as picked by hand.
+            try { localStorage.setItem('pb_print_paper', v); if (isReceiptPaper(v)) localStorage.setItem('pb_print_paper_owner', v); } catch (e) { }
           }
+          if (typeof refreshPrintUI === 'function') refreshPrintUI();
         });
       })();
 
@@ -63093,6 +63110,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const activeKeyNow = layoutCardKey();
         const mappedPaper = layoutPaperMap && layoutPaperMap[activeKeyNow];
         const hasMappedPaper = !!(mappedPaper && typeof paperFor === 'function' && paperFor(mappedPaper) && (typeof printSettings !== 'function' || (printSettings() || []).includes(mappedPaper)));
+        if (hasMappedPaper) layPaperEnter(); else layPaperLeave();
+        layPaperLastKey = activeKeyNow;
         if (hasMappedPaper) {
           printSize = mappedPaper;
           try { localStorage.setItem('pb_print_paper', printSize); } catch (e) { }
@@ -70155,6 +70174,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (DESKTOP && v && printerSetupBtn && !isInstaxPrinter(v) && !isNoPaperPrinter(v)) printerSetupBtn.click();
       });
       function refreshPrinterHint() {
+        try { layPrintUi(); } catch (e) { }        // the printer list may have just arrived
         const name = wholePrinterFor(printSize);        // Printer 1 = whole pages; strip templates have their own card
         try { wifiSyncForSize(); } catch (e) { }        // Android: the Wi-Fi / USB printer chosen for this paper size
         try { if (window._syncColorAdjToPrinter) window._syncColorAdjToPrinter(); } catch (e) { }
@@ -71934,6 +71954,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         printSizeWhyKey = '';
         printSize = b.dataset.size;
+        boothPaperPicked(printSize);
         try { localStorage.setItem('pb_print_paper', printSize); localStorage.setItem('pb_print_paper_owner', printSize); } catch (e) { }
         try {
           if (printSize === 'receipt80' && is58mmPrinterName(activePrinterName())) showToast('Receipt 80 mm is set. Your printer looks like a 58 mm one: if prints come out cut off on the right, pick Receipt 58 mm.', 6000);
@@ -71952,6 +71973,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // so auto-print keeps going with no extra setup.
         const prevPrinter = printSize ? printerFor(printSize) : '';
         printSize = key;
+        boothPaperSet(key);
         try { localStorage.setItem('pb_print_paper', key); } catch (e) { }
         if (prevPrinter && !printerFor(key)) { printerMap[printerKey(key)] = prevPrinter; savePrinterMap(); }
         showToast(paperFor(key).name + ' is now the print size' + (prevPrinter ? ' on ' + prevPrinter : '') + '.' + (prevPrinter ? '' : ' Pick its printer below.'), 4500);
@@ -81913,7 +81935,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (tplEdit) { tplEdit = null; try { btRenderTplEditor(); } catch (e) { } }
         if (setupLayout === 'myframe' && typeof setupActiveFrameId !== 'undefined' && setupActiveFrameId) activeFrameId = setupActiveFrameId;
         if (typeof setupSheetBack === 'function') setupSheetBack();      // a guest picked another collage: the operator's own sheet comes back
-        if (currentLayout !== setupLayout || hadGuestTier) setLayout(setupLayout);
+        if (currentLayout !== setupLayout || hadGuestTier || (layPaperLastKey && layPaperLastKey !== layoutCardKey())) setLayout(setupLayout);      // the last part: a guest took another frame, which can have its own paper size
         if (typeof pbReleaseDecorBase === 'function') pbReleaseDecorBase(previewCanvas);
         pbReleaseFlipbookResult();
         pbReleaseShotList(shotCanvases);
@@ -91442,6 +91464,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!nextSize || typeof paperFor !== 'function' || !paperFor(nextSize)) return;
         if (printSize !== nextSize) soloPaper = null;
         printSize = nextSize;
+        boothPaperPicked(nextSize);
         try { localStorage.setItem('pb_print_paper', printSize); localStorage.setItem('pb_print_paper_owner', printSize); } catch (e) { }
         try { if (typeof wifiSyncForSize === 'function') wifiSyncForSize(); } catch (e) { }
         try { if (typeof refreshPrintUI === 'function') refreshPrintUI(); } catch (e) { }
@@ -112562,7 +112585,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function forcedPrinterName() {
         try {
           if (!(printPrefs.voucherPrinter && payCfg.dual && sessionPrinter)) {
-            // No payment option picked a printer: with "Separate B&W and colour prints" on, the layout's kind does
+            // No payment option picked a printer: the layout's or frame's own printer (Setup, Layout) comes first.
+            var ownPr = layoutPrinterNow();
+            if (ownPr) return ownPr;
+            // Then, with "Separate B&W and colour prints" on, the layout's kind does
             // (B&W -> the thermal printer, colour -> the photo printer chosen in the Printer tab, on this device).
             var lt = tierSplitOn() ? effectiveLayoutTier(currentLayout) : '';
             return (lt === 'receipt' || lt === 'photo') ? tierPrinterName(lt) : '';
@@ -116674,6 +116700,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       /*@include sound/voice-clips.js*/
       /*@include ui/booth-animations.js*/
       /*@include ui/layout-tabs.js*/
+      /*@include ui/layout-print.js*/
       /*@include ui/frame-studio.js*/
       function fxBeep(n) { const k = n === 1 ? 'b1' : 'b2'; if (fxOnTablet(k)) return; if (playOwn(fx.sTick)) return; fxPlay(k); }
       function fxTick(n) { if (voiceActive()) return; fxBeep(n); }       // the voice says the numbers instead of the beeps
@@ -123168,6 +123195,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try { if (printSize) d.paper = String(printSize); } catch (e) { }
         try { var os = ownSizes(); if (os.length) d.ownSizes = os.slice(0, OWN_MAX); } catch (e) { }
         try { if (layoutPaperMap && Object.keys(layoutPaperMap).length) d.layoutPaperMap = Object.assign({}, layoutPaperMap); } catch (e) { }
+        try { var bpp = boothPaperGet(); if (bpp) d.boothPaper = bpp; } catch (e) { }
+        try { if (Object.keys(layPrinters()).length) d.layoutPrinterMap = Object.assign({}, layPrinters()); } catch (e) { }
         try { d.keychain = !!keychainOn; } catch (e) { }
         try { d.deskSolo = deskTpl !== 'match'; d.deskTpl = String(deskTpl); d.deskFill = deskFill; } catch (e) { }   // deskSolo: kept for an older app
         return d;
@@ -123188,6 +123217,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             });
             saveLayoutPaperMap();
           }
+        } catch (e) { }
+        try {
+          if (d.layoutPrinterMap && typeof d.layoutPrinterMap === 'object') {
+            Object.keys(d.layoutPrinterMap).forEach(function (lk) { var pn = d.layoutPrinterMap[lk]; if (typeof pn === 'string' && pn) layPrinters()[lk] = pn; });
+            layPrintersSave();
+          }
+          if (typeof d.boothPaper === 'string' && d.boothPaper) boothPaperSet(d.boothPaper);
+          else if (typeof d.paper === 'string' && d.paper) boothPaperSet(layPaperIsMapped(d.paper) ? '' : d.paper);      // saved by an older app: its paper may be a layout's
         } catch (e) { }
         try { if (typeof d.keychain === 'boolean') { keychainOn = d.keychain; localStorage.setItem('pb_keychain_print', keychainOn ? '1' : '0'); } } catch (e) { }
         try {

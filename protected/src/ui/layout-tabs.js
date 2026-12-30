@@ -58,6 +58,7 @@ function layTabApply() {
     }
   }
   layTabLabels();
+  try { layPrintUi(); } catch (e) { }
   // "Guests see only my frames": offered once there is a frame of your own.
   var only = document.getElementById('framesOnlyRow');
   if (only) {

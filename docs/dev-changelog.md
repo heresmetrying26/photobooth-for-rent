@@ -4,6 +4,19 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## Unreleased (2026-12-30) - Setup > 4 Printer: no pop-up, Simple / All settings
+
+- **Ask (owner):** the Printer step is too hard to understand: "Choose printer & paper" and "Print preview" open a pop-up with the same settings as further down the page.
+- **Cause:** the settings had already moved onto the page, and the button was marked `hidden`, but `.action-btn { display: flex }` wins over the `hidden` attribute, so it stayed. "Print preview" only gave a toast until a photo was taken.
+- **Now:** both buttons are gone. `#step4Printer` has a **Simple / All settings** switch (`pb_s4_view`, this device only, Simple by default). Simple = 1 Paper size, 2 Printer, 3 After each session, 4 Check it (test page; the page picture after a photo). `.s4-adv` parts only show in All settings, or when the booth uses them (`.s4-used`: second printer, own strip printer, print station, Bluetooth / receipt roll). It only hides: no setting is changed or reset. The Printer pop-up in Photo Session keeps its layout.
+- **All settings:** the same steps with their extras as closed rows, then **Fine-tune print** ("only if the test page doesn't look right"; `.ft-grp` rows Quality & paper, Photo size & borderless, Strips & cutting, Print alignment & edges, Colour & lightness) and **More than one printer** (Where prints go, Strip templates, More printers). Numbers are a CSS counter, so a step that is not shown is not counted. `s4Arrange` / `placeFineTune` put those parts under their step while the print settings sit in Setup and take them back for the pop-up; in the pop-up and in Photoman the groups are open and have no title. The status chips at the top are gone; "Automatic & guest printing" is now "After each session"; on a tablet "Print a test page" is the old Test print.
+- **Copy all settings from Printer 1 (bug):** with a strip template open and a separate strip printer it read `printerFor` (the strip printer): the strip card copied nothing and still said "Copied", Printer 2 got the strip printer's settings and its cut slot. Now `wholePrinterFor`. The driver's paper slot is only copied for the same paper to a printer that has that slot, never onto the strip printer; a paper type the other printer does not have goes back to Auto. Test in `scripts/test-printer-routing.mjs`; seen in a browser before and after. The "Adjusted" dot at Lightness & Colour also showed when nothing was adjusted (`hidden` lost to an inline `display`).
+- **"Where prints go" on tablets:** it read the laptop's printer map, so an iPad / Android tablet with its own Wi-Fi printer said "No printer chosen". It now only shows where the Printer 1 list is used (`usesPrinterList`), also in the pop-up.
+- **Also fixed:** the "Print after each session" switch was missing on this step on a new booth until Share had been opened (`refreshPrintSummary` now runs when the step opens). Opening the step also asks for the printer list again, as the pop-up did.
+- **Checked** in a browser as laptop, website and iPad app with stand-in printers. Not tried on a real booth, tablet or printer.
+
+---
+
 ## 2026-12-29 - 360: devices come back by themselves after a lost connection (released 2026-12-30, NOT tested on real devices)
 
 - **Report (client):** in 360 mode the devices disconnect, then the screen sharing is lost. Devices and network not known. "Screen sharing" was read as the Sharing Station or the TV wall. Faults found by reading the code, not from a log of that event.

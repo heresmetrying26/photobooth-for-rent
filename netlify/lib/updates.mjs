@@ -538,6 +538,19 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-30', title: 'Website booth: sell Strip + keychain as its own package, with Coloured and Receipt in groups', for: ['website'],
+    items: [
+      '🔑 New: sell Strip + keychain as its own package. In Setup, Session, Payments, turn on Multiple payment options, tap + Strip + keychain, then type your price.',
+      '🖼️ The template is made for you from your own strip design. On the package you can choose another strip, another keychain design, and 1 or 2 keychains per sheet.',
+      '👆 There are buttons for Strip, 4R photo, Keychain only and Receipt too. Each one fills in the name and print size for you.',
+      '🎨 When you sell both Coloured and Receipt and have 3 or more options, guests now see them under two headings on the payment screen.',
+      '✅ Once you sell a keychain package, guests who pay for Strips only no longer see your keychain templates. Your other options and prices stay as they are.',
+      '🧹 If Option 1 and Option 2 are still in your list and you do not sell them, tap Remove on each.',
+      '📱 The Laptop app and the iPad app get this in their next update. Until then, set up and sell keychain packages on the website booth only.',
+      '🧪 This has not been printed on a real booth yet. Before an event, please pay for one Strip + keychain yourself, print it, and check that the keychain fits your acrylic.'
+    ]
+  },
+  {
     date: '2026-12-30', title: '360 Arm Cam 1.0.23 for Android: stays connected to your laptop and Sharing Station', for: ['android'],
     items: [
       '📶 Fixed: when the booth Wi-Fi has no internet and mobile data is on, the 360 phone no longer loses the laptop.',

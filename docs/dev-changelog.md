@@ -4,6 +4,22 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-30 - Payment packages: Strip + keychain and Keychain only as print sizes, Coloured / Receipt headings (website booth on merge; apps not released yet, NOT tested on a real printer or with a real payment)
+
+- **Ask (client):** a category in Payments for "strip plus keychain" with its own template, next to Coloured and Receipt, with little change for renters.
+- **Problem found:** a strip + keychain sheet counted as `strip` in `layoutPaySize()`. A guest who paid for a cheaper Strips only option could pick it when it was ticked for guests.
+- **Sizes:** `option.size` also takes `stripkey` and `key` (`paySizeOk`, `paySizeName`). `layoutKeyKind()` / `sheetKeyKind()` say what a layout holds. They only count once an option uses one of them (`payUsesKeySize`), else `layoutPaySizePlain()` gives the old answer. A Strips only option that names a keychain layout itself keeps it.
+- **Nothing fits:** with keychain packages on sale, `guestChoiceKeys` falls back to a layout of the paid size (`payFallbackLayout`), no longer to everything.
+- **`protected/src/ui/pay-packages.js` (new):** the package buttons (`payAddPackage`), the template made from the renter's strip (`payMakeTemplate`, `payBuildSheet`, a collage preset; the sheet open in Setup is put back), and the strip / keychain / 1 or 2 selects on the card. `option.pk` = added with a button: the card shows name, price and template, the rest is under More settings.
+- **Second collage:** with one collage the key is `framesheet`, from the second on `sheet:<id>`. `payNameFirstCollage` moves the first one's ticks, option, paper and printer to its new key. "Save as" in the collage box does not do this (as before).
+- **Taps while thumbnails are drawn:** `schedulePickThumbPrewarm` swaps the main layout for about 0.3 s, 1.1 s after a change. A package made then took the ready strip, not the renter's own. `pbLayoutSwapAt` marks that time and `payWhenSettled` waits for it.
+- **Guest payment screen:** `payOptionGroups` gives the headings Coloured, Receipt, Any layout, only with both kinds and 3 or more options. The title is then a price range and the welcome banner says "Packages from". Four across on low, wide screens (`:has`; an older browser keeps two across and scrolls).
+- **Older app versions:** they read the new sizes as "any size". A package also names its template in `option.layouts`, which they do follow, so Strip + keychain is right there. Strips only still shows keychain templates that are ticked for guests.
+- **Checked:** `scripts/test-pay-packages.mjs`; 700 random payment setups without keychain packages gave the same guest choices, payment cards and prices as the version before (Chrome, both pages side by side; not compared: cards that now get headings, and the tag of a Receipt option with a leftover print size, which now says Thermal instead of Strips); paid sessions in Chrome for each package with ready strips, uploaded frames, guests choosing, two designs and "only my frames"; the print sheet drawn for 1 and 2 keychains.
+- **Not checked:** a real printer, real QR / cash / GCash, a real iPad or Android tablet, `smoke-test.ps1` on Windows.
+
+---
+
 ## 2026-12-30 - Setup, Layout: each layout or frame has its own paper size and printer (not released yet, NOT tested on real printers)
 
 - **Report (client, laptop app):** setting A4 on a newspaper made their 4R frames A4 too. A layout with its own size moved `printSize`, and layouts with no size of their own kept it. The paper size box also stayed on the newspaper after opening the Customised frames tab, so it looked like the frames' own size.

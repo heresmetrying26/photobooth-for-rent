@@ -2794,7 +2794,12 @@ export const LIVE_UI_SECTIONS = [
       "Save Worker",
       "Test connection",
       "Use default",
-      "+ Add payment option",
+      "+ Strip",
+      "+ 4R photo",
+      "+ Strip + keychain",
+      "+ Keychain only",
+      "+ Receipt",
+      "+ Add another kind of option",
       "Make vouchers"
     ]
   },

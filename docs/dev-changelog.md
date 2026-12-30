@@ -4,6 +4,19 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-30 - Setup, Layout: each layout or frame has its own paper size and printer (not released yet, NOT tested on real printers)
+
+- **Report (client, laptop app):** setting A4 on a newspaper made their 4R frames A4 too. A layout with its own size moved `printSize`, and layouts with no size of their own kept it. The paper size box also stayed on the newspaper after opening the Customised frames tab, so it looked like the frames' own size.
+- **Booth paper (`pb_booth_paper`):** the paper picked on the Printer step (or Photoman desk) is now kept apart. A layout with no size of its own goes back to it. Booths where no layout has its own size are not changed at all.
+- **Settings saved by an older version:** when the saved paper is also a layout's own size, the booth paper can't be known, so nothing changes until a size is picked on the Printer step.
+- **Printer per layout or frame (`pb_layout_printer_map`, `ui/layout-print.js`):** goes through `forcedPrinterName()`, after a printer linked to a payment option and before Separate B&W and colour. A printer this device can't find falls back to the paper size's printer. Extra printers do not print along with it. Hidden when printing through the Print Station or when the app knows no printer (iPad with only the system print screen).
+- **Not covered:** reprints and the Photoman desk keep their own printer choice.
+- **Two frames in a row:** both have the layout name `myframe`, so the next guest did not get the main frame's paper back. Fixed.
+- **Profiles:** the server dropped the paper size per layout from saved profiles (`cleanDevice`). It now keeps it, with the printer and booth paper.
+- **Checked:** `scripts/test-layout-print.mjs`, and full guest sessions in a browser with a simulated print helper.
+
+---
+
 ## 2026-12-29 - 360: devices come back by themselves after a lost connection (released 2026-12-30, NOT tested on real devices)
 
 - **Report (client):** in 360 mode the devices disconnect, then the screen sharing is lost. Devices and network not known. "Screen sharing" was read as the Sharing Station or the TV wall. Faults found by reading the code, not from a log of that event.

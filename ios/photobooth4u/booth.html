@@ -13839,6 +13839,16 @@
       background: #fff;
     }
 
+    .layout-paper-row { margin-top: 10px; }
+    .layout-paper-row [hidden] { display: none !important; }
+    .lp-head { margin: 0 0 6px; font-size: 13px; color: var(--ink-soft, #6b5f52); }
+    .lp-head b { color: var(--ink); }
+    .lp-fields { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+    .lp-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-soft, #6b5f52); max-width: 100%; }
+    .lp-field select { width: auto; min-width: 170px; max-width: 280px; padding: 4px 8px; font-size: 12px; }
+    #layPrintAll { width: auto; margin: 0; }
+    .layout-btn .lt-own { display: block; max-width: 100%; margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--red-deep, #b3261e); line-height: 1.3; overflow-wrap: anywhere; white-space: normal; }
+
     .lay-ctx {
       margin-top: 14px;
       padding-top: 12px;
@@ -34152,14 +34162,16 @@ If you want to offset all timestamps of a track such that the first one is zero,
               <p class="panel-hint" id="keychainCountHint" style="margin:4px 0 0;"></p>
               <div class="key-size-row" data-key-size style="flex-basis:100%;"></div>
             </div>
-            <div class="layout-paper-row" id="layoutPaperRow"
-              style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
-              <label for="layoutPaperSelect" style="font-size:12px;color:var(--ink-soft,#6b5f52);">Paper size for this
-                layout</label>
-              <select id="layoutPaperSelect" class="printer-input"
-                style="width:auto;min-width:170px;padding:4px 8px;font-size:12px;">
-                <option value="">Keep current paper</option>
-              </select>
+            <div class="layout-paper-row" id="layoutPaperRow">
+              <p class="lp-head" id="layPrintHead">Print settings for <b id="layPrintName"></b></p>
+              <p class="panel-hint" id="layPrintAway" hidden></p>
+              <div class="lp-fields" id="layPrintFields">
+                <label class="lp-field"><span id="layPaperLbl">Paper size for this layout</span>
+                  <select id="layoutPaperSelect" class="printer-input"><option value="">Booth paper</option></select></label>
+                <label class="lp-field" id="layPrinterField" hidden><span id="layPrinterLbl">Printer for this layout</span>
+                  <select id="layoutPrinterSelect" class="printer-input"></select></label>
+                <button type="button" class="action-btn mini" id="layPrintAll" hidden></button>
+              </div>
             </div>
           </div>
           <div class="sub-group" id="ownFrameBox">
@@ -68220,7 +68232,8 @@ function setShotTrigger(v) {
         const sizes = printSettings() || [];
         sel.innerHTML = '';
         const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
-        add('', 'Keep current paper');
+        const bp = paperFor(boothPaperGet());
+        add('', 'Booth paper' + (bp ? ': ' + bp.name : ''));
         sizes.forEach(pk => {
           const p = paperFor(pk);
           if (!p) return;
@@ -68229,19 +68242,23 @@ function setShotTrigger(v) {
         });
         if (cur && !sizes.includes(cur)) add(cur, (paperFor(cur) ? paperFor(cur).name : cur) + ' (removed)');
         sel.value = cur && [...sel.options].some(o => o.value === cur) ? cur : '';
+        try { layPrintUi(); } catch (e) { }
       }
       (function () {
         const sel = document.getElementById('layoutPaperSelect');
         if (!sel) return;
         sel.addEventListener('change', () => {
           const ak = layoutCardKey(), v = sel.value;
+          layPrintUndo = null;
+          if (v) layPaperEnter(); else layPaperLeave();      // before the map changes: it says if any layout has its own size
           if (v) layoutPaperMap[ak] = v; else delete layoutPaperMap[ak];
           saveLayoutPaperMap();
           if (v && typeof paperFor === 'function' && paperFor(v)) {
             printSize = v;
-            try { localStorage.setItem('pb_print_paper', v); localStorage.setItem('pb_print_paper_owner', v); } catch (e) { }
-            if (typeof refreshPrintUI === 'function') refreshPrintUI();
+            // This size is the layout's, not the booth's (pb_booth_paper). A receipt roll still counts as picked by hand.
+            try { localStorage.setItem('pb_print_paper', v); if (isReceiptPaper(v)) localStorage.setItem('pb_print_paper_owner', v); } catch (e) { }
           }
+          if (typeof refreshPrintUI === 'function') refreshPrintUI();
         });
       })();
 
@@ -68338,6 +68355,8 @@ function setShotTrigger(v) {
         const activeKeyNow = layoutCardKey();
         const mappedPaper = layoutPaperMap && layoutPaperMap[activeKeyNow];
         const hasMappedPaper = !!(mappedPaper && typeof paperFor === 'function' && paperFor(mappedPaper) && (typeof printSettings !== 'function' || (printSettings() || []).includes(mappedPaper)));
+        if (hasMappedPaper) layPaperEnter(); else layPaperLeave();
+        layPaperLastKey = activeKeyNow;
         if (hasMappedPaper) {
           printSize = mappedPaper;
           try { localStorage.setItem('pb_print_paper', printSize); } catch (e) { }
@@ -78616,6 +78635,7 @@ function setShotTrigger(v) {
         if (DESKTOP && v && printerSetupBtn && !isInstaxPrinter(v) && !isNoPaperPrinter(v)) printerSetupBtn.click();
       });
       function refreshPrinterHint() {
+        try { layPrintUi(); } catch (e) { }        // the printer list may have just arrived
         const name = wholePrinterFor(printSize);        // Printer 1 = whole pages; strip templates have their own card
         try { wifiSyncForSize(); } catch (e) { }        // Android: the Wi-Fi / USB printer chosen for this paper size
         try { if (window._syncColorAdjToPrinter) window._syncColorAdjToPrinter(); } catch (e) { }
@@ -80395,6 +80415,7 @@ function setShotTrigger(v) {
         }
         printSizeWhyKey = '';
         printSize = b.dataset.size;
+        boothPaperPicked(printSize);
         try { localStorage.setItem('pb_print_paper', printSize); localStorage.setItem('pb_print_paper_owner', printSize); } catch (e) { }
         try {
           if (printSize === 'receipt80' && is58mmPrinterName(activePrinterName())) showToast('Receipt 80 mm is set. Your printer looks like a 58 mm one: if prints come out cut off on the right, pick Receipt 58 mm.', 6000);
@@ -80413,6 +80434,7 @@ function setShotTrigger(v) {
         // so auto-print keeps going with no extra setup.
         const prevPrinter = printSize ? printerFor(printSize) : '';
         printSize = key;
+        boothPaperSet(key);
         try { localStorage.setItem('pb_print_paper', key); } catch (e) { }
         if (prevPrinter && !printerFor(key)) { printerMap[printerKey(key)] = prevPrinter; savePrinterMap(); }
         showToast(paperFor(key).name + ' is now the print size' + (prevPrinter ? ' on ' + prevPrinter : '') + '.' + (prevPrinter ? '' : ' Pick its printer below.'), 4500);
@@ -93303,7 +93325,7 @@ function renderTabletBridgeSetup(info) {
         if (tplEdit) { tplEdit = null; try { btRenderTplEditor(); } catch (e) { } }
         if (setupLayout === 'myframe' && typeof setupActiveFrameId !== 'undefined' && setupActiveFrameId) activeFrameId = setupActiveFrameId;
         if (typeof setupSheetBack === 'function') setupSheetBack();      // a guest picked another collage: the operator's own sheet comes back
-        if (currentLayout !== setupLayout || hadGuestTier) setLayout(setupLayout);
+        if (currentLayout !== setupLayout || hadGuestTier || (layPaperLastKey && layPaperLastKey !== layoutCardKey())) setLayout(setupLayout);      // the last part: a guest took another frame, which can have its own paper size
         if (typeof pbReleaseDecorBase === 'function') pbReleaseDecorBase(previewCanvas);
         pbReleaseFlipbookResult();
         pbReleaseShotList(shotCanvases);
@@ -104924,6 +104946,7 @@ function renderTabletBridgeSetup(info) {
         if (!nextSize || typeof paperFor !== 'function' || !paperFor(nextSize)) return;
         if (printSize !== nextSize) soloPaper = null;
         printSize = nextSize;
+        boothPaperPicked(nextSize);
         try { localStorage.setItem('pb_print_paper', printSize); localStorage.setItem('pb_print_paper_owner', printSize); } catch (e) { }
         try { if (typeof wifiSyncForSize === 'function') wifiSyncForSize(); } catch (e) { }
         try { if (typeof refreshPrintUI === 'function') refreshPrintUI(); } catch (e) { }
@@ -127377,7 +127400,10 @@ function gcashMissing() {
       function forcedPrinterName() {
         try {
           if (!(printPrefs.voucherPrinter && payCfg.dual && sessionPrinter)) {
-            // No payment option picked a printer: with "Separate B&W and colour prints" on, the layout's kind does
+            // No payment option picked a printer: the layout's or frame's own printer (Setup, Layout) comes first.
+            var ownPr = layoutPrinterNow();
+            if (ownPr) return ownPr;
+            // Then, with "Separate B&W and colour prints" on, the layout's kind does
             // (B&W -> the thermal printer, colour -> the photo printer chosen in the Printer tab, on this device).
             var lt = tierSplitOn() ? effectiveLayoutTier(currentLayout) : '';
             return (lt === 'receipt' || lt === 'photo') ? tierPrinterName(lt) : '';
@@ -135845,6 +135871,7 @@ function layTabApply() {
     }
   }
   layTabLabels();
+  try { layPrintUi(); } catch (e) { }
   // "Guests see only my frames": offered once there is a frame of your own.
   var only = document.getElementById('framesOnlyRow');
   if (only) {
@@ -135889,6 +135916,160 @@ function layTabsInit() {
   });
 }
 try { layTabsInit(); } catch (e) { }
+/* ===========================================================================================
+   Setup > Layout: each layout or frame can have its own paper size and its own printer.
+     layoutPaperMap  (pb_layout_paper_map)    card key -> paper size     (declared next to setLayout)
+     layoutPrinterMap (pb_layout_printer_map) card key -> printer name   (this device's printers)
+     pb_booth_paper                           the booth's paper: what a layout with no size of its own prints on
+   Why the booth's paper is kept apart: printSize is also moved by a layout with its own size. Without this, one A4 newspaper
+   turned every 4R frame that had no size of its own into A4 (client, 2026-12-29).
+   This file is pasted into the booth script (scripts/assemble-booth.mjs): top-level names are var / function only, and
+   start-up code may call these before the vars below are set.
+   =========================================================================================== */
+var LAYOUT_PRINTER_KEY = 'pb_layout_printer_map', BOOTH_PAPER_KEY = 'pb_booth_paper';
+var layoutPrinterMap = null;
+var layPaperLastKey = '';        // the card whose paper was applied last (two frames share the layout name 'myframe')
+var layPrintUndo = null;         // what "Use for all" replaced, until another card is chosen
+var layPrintUiSig = '';
+
+function layPrinters() {
+  if (!layoutPrinterMap) {
+    try { layoutPrinterMap = JSON.parse(localStorage.getItem('pb_layout_printer_map') || '{}') || {}; } catch (e) { layoutPrinterMap = {}; }
+  }
+  return layoutPrinterMap;
+}
+function layPrintersSave() { try { localStorage.setItem('pb_layout_printer_map', JSON.stringify(layPrinters())); } catch (e) { } }
+
+// ---- The booth's paper ----
+function boothPaperGet() { try { return localStorage.getItem('pb_booth_paper') || ''; } catch (e) { return ''; } }
+function boothPaperSet(k) { try { if (k) localStorage.setItem('pb_booth_paper', k); else localStorage.removeItem('pb_booth_paper'); } catch (e) { } }
+// Is this size one that a layout asked for? Then it says nothing about the booth's own paper (settings saved by an older version).
+function layPaperIsMapped(size) { return Object.keys(layoutPaperMap || {}).some(function (k) { return layoutPaperMap[k] === size; }); }
+// A layout with its own size is about to take over: remember what the booth was on.
+function layPaperEnter() {
+  if (!boothPaperGet() && printSize && !layPaperIsMapped(printSize)) boothPaperSet(printSize);
+}
+// A layout with no size of its own: back to the booth's paper. Booths that never gave a layout its own size are left alone.
+function layPaperLeave() {
+  if (!Object.keys(layoutPaperMap || {}).length) return;
+  var b = boothPaperGet();
+  if (!b || b === printSize || !paperFor(b) || (printSettings() || []).indexOf(b) < 0) return;
+  printSize = b;
+  try { localStorage.setItem('pb_print_paper', b); } catch (e) { }
+}
+// The owner picked a paper size on the Printer step (or the Photoman desk): that is the booth's paper.
+function boothPaperPicked(size) {
+  boothPaperSet(size);
+  try {
+    var own = layoutPaperMap[layoutCardKey()];
+    if (own && own !== size && paperFor(own)) showToast('Booth paper is now ' + paperFor(size).name + '. “' + layCardName(layoutCardKey()) + '” still has its own size, ' + paperFor(own).name + ' (Setup, Layout).', 6000);
+  } catch (e) { }
+}
+
+// ---- The printer of the open layout, only when this device has it (else prints go the normal way, by paper size) ----
+function layoutPrinterNow() {
+  try {
+    if (typeof soloPaper !== 'undefined' && soloPaper !== null) return '';      // Photoman's one big print
+    if (window._deskActiveCtx || (typeof DESK_STANDALONE !== 'undefined' && DESK_STANDALONE)) return '';      // the desk has its own printer choice
+    var n = layPrinters()[layoutCardKey()];
+    if (!n) return '';
+    if (helperOn && helper && Array.isArray(helper.printers) && helper.printers.indexOf(n) >= 0) return n;
+    if (wifiByName(n)) return n;
+    if (btThermalOn && n === btProfileName() && isReceiptPaper(printSize)) return n;      // a Bluetooth thermal printer has no photo paper
+  } catch (e) { }
+  return '';
+}
+
+// ---- Setup > Layout ----
+function layCardName(key) {
+  if (/^frame:/.test(key)) { var f = frameById(key.slice(6)); return f ? (f.name || 'Frame ' + (myFrames.indexOf(f) + 1)) : 'My frame'; }
+  if (/^sheet:/.test(key)) { var p = presetById(key.slice(6)); return p ? p.name : 'Frame collage'; }
+  return layoutName(key);
+}
+// The cards "Use for all" covers: every frame of the renter's own, or the built-in layouts of the same group.
+function layPrintGroup(key) {
+  if (/^frame:/.test(key)) return { label: 'my frames', keys: (myFrames || []).map(function (f) { return 'frame:' + f.id; }) };
+  var g = LAYOUT_GROUPS.find(function (x) { return x.keys.indexOf(key) >= 0; });
+  return g ? { label: g.t + ' layouts', keys: g.keys.filter(function (k) { return LAYOUT_DEFS[k] && layoutAllowedForActiveDesign(k); }) } : null;
+}
+function layPaperFits(key, size) {      // narrow strip paper only suits strips
+  var p = size && paperFor(size);
+  if (!p || isReceiptPaper(size) || p.w / p.h >= 0.45) return true;
+  if (/^frame:/.test(key)) return isStripFrame(frameById(key.slice(6)));
+  return isStripLayout(key) || layoutDef(key).kind === 'receipt';
+}
+function layPrintBadges() {
+  var cards = document.querySelectorAll('#layoutGrid .layout-btn[data-layout]');
+  for (var i = 0; i < cards.length; i++) {
+    var k = cards[i].dataset.layout, size = layoutPaperMap[k], pr = layPrinters()[k], el = cards[i].querySelector('.lt-own');
+    var txt = [size && paperFor(size) ? 'Paper: ' + paperFor(size).name : '', pr ? 'Printer: ' + pr : ''].filter(Boolean).join(' · ');
+    if (!txt) { if (el) el.remove(); continue; }
+    if (!el) { el = document.createElement('span'); el.className = 'lt-own'; cards[i].appendChild(el); }
+    if (el.textContent !== txt) { el.textContent = txt; el.title = txt; }
+  }
+}
+function layPrintUi() {
+  var row = document.getElementById('layoutPaperRow'), sel = document.getElementById('layoutPaperSelect');
+  if (!row || !sel || typeof layoutCardKey !== 'function') return;
+  var key = layoutCardKey(), name = layCardName(key);
+  // The other tab is open: the chosen card is not on screen, so the choices would look like they belong to the cards shown there.
+  var away = typeof layTab !== 'undefined' && layTabInited && layTabSplit() && (layTab === 'frames') !== layTabKeyIsFrame(key);
+  var what = /^frame:/.test(key) ? 'frame' : 'layout';
+  document.getElementById('layPrintName').textContent = name;
+  document.getElementById('layPrintHead').hidden = away;
+  document.getElementById('layPaperLbl').textContent = 'Paper size for this ' + what;
+  document.getElementById('layPrinterLbl').textContent = 'Printer for this ' + what;
+  var awayEl = document.getElementById('layPrintAway');
+  awayEl.hidden = !away;
+  if (away) awayEl.textContent = 'Tap a ' + (layTab === 'frames' ? 'frame' : 'layout') + ' above to set its own paper size and printer. Selected now: ' + name + '.';
+  document.getElementById('layPrintFields').hidden = away;
+  // Printer: only where the booth can choose one. On the iPad's own print screen, or a Print Station, it is chosen there.
+  var ps = document.getElementById('layoutPrinterSelect'), cur = layPrinters()[key] || '';
+  var can = !useStation() && (voucherPrinterChoices().length > 0 || !!cur);
+  document.getElementById('layPrinterField').hidden = !can;
+  var html = can ? voucherPrinterOptionsHtml(cur) : '';
+  if (html !== layPrintUiSig) { layPrintUiSig = html; ps.innerHTML = html; }
+  ps.value = cur;
+  var g = layPrintGroup(key), all = document.getElementById('layPrintAll');
+  if (layPrintUndo && layPrintUndo.key !== key) layPrintUndo = null;
+  all.hidden = !(g && g.keys.length > 1);
+  if (g) all.textContent = layPrintUndo ? 'Undo' : 'Use for all ' + g.label + ' (' + g.keys.length + ')';
+  layPrintBadges();
+}
+function layPrintUseForAll() {
+  var key = layoutCardKey(), g = layPrintGroup(key);
+  if (!g) return;
+  if (layPrintUndo) {
+    layoutPaperMap = layPrintUndo.paper; layoutPrinterMap = layPrintUndo.printer; layPrintUndo = null;
+    showToast('Put back.', 2500);
+  } else {
+    var size = layoutPaperMap[key] || '', pr = layPrinters()[key] || '', skipped = 0;
+    layPrintUndo = { key: key, paper: Object.assign({}, layoutPaperMap), printer: Object.assign({}, layPrinters()) };
+    g.keys.forEach(function (k) {
+      if (!layPaperFits(k, size)) { skipped++; return; }
+      if (size) layoutPaperMap[k] = size; else delete layoutPaperMap[k];
+      if (pr) layoutPrinterMap[k] = pr; else delete layoutPrinterMap[k];
+    });
+    showToast((g.keys.length - skipped) + ' ' + g.label + ' now print on ' + (size ? paperFor(size).name : 'the booth paper') + (pr ? ', on ' + pr : '') + '.' +
+      (skipped ? ' ' + skipped + ' do not fit that paper and were left as they were.' : ''), 5000);
+  }
+  saveLayoutPaperMap(); layPrintersSave();
+  refreshPrintUI();
+}
+function layPrintInit() {
+  var ps = document.getElementById('layoutPrinterSelect'), all = document.getElementById('layPrintAll');
+  if (!ps || ps._layBound) return;
+  ps._layBound = true;
+  ps.addEventListener('change', function () {
+    var k = layoutCardKey();
+    layPrintUndo = null;
+    if (ps.value) { layPrinters()[k] = ps.value; warnIfNoPaper(ps.value); } else delete layPrinters()[k];
+    layPrintersSave();
+    refreshPrintUI();
+  });
+  all.addEventListener('click', layPrintUseForAll);
+}
+try { layPrintInit(); } catch (e) { }
 /* ===========================================================================================
    Frame Studio: a small, light editor for "Customised frames" (Setup > Layout > Customised frames).
    Add text, move / resize / rotate, copy & paste (Ctrl+C / Ctrl+V), undo (Ctrl+Z), and find the photo spots by themselves.
@@ -144303,6 +144484,8 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         try { if (printSize) d.paper = String(printSize); } catch (e) { }
         try { var os = ownSizes(); if (os.length) d.ownSizes = os.slice(0, OWN_MAX); } catch (e) { }
         try { if (layoutPaperMap && Object.keys(layoutPaperMap).length) d.layoutPaperMap = Object.assign({}, layoutPaperMap); } catch (e) { }
+        try { var bpp = boothPaperGet(); if (bpp) d.boothPaper = bpp; } catch (e) { }
+        try { if (Object.keys(layPrinters()).length) d.layoutPrinterMap = Object.assign({}, layPrinters()); } catch (e) { }
         try { d.keychain = !!keychainOn; } catch (e) { }
         try { d.deskSolo = deskTpl !== 'match'; d.deskTpl = String(deskTpl); d.deskFill = deskFill; } catch (e) { }   // deskSolo: kept for an older app
         return d;
@@ -144323,6 +144506,14 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
             });
             saveLayoutPaperMap();
           }
+        } catch (e) { }
+        try {
+          if (d.layoutPrinterMap && typeof d.layoutPrinterMap === 'object') {
+            Object.keys(d.layoutPrinterMap).forEach(function (lk) { var pn = d.layoutPrinterMap[lk]; if (typeof pn === 'string' && pn) layPrinters()[lk] = pn; });
+            layPrintersSave();
+          }
+          if (typeof d.boothPaper === 'string' && d.boothPaper) boothPaperSet(d.boothPaper);
+          else if (typeof d.paper === 'string' && d.paper) boothPaperSet(layPaperIsMapped(d.paper) ? '' : d.paper);      // saved by an older app: its paper may be a layout's
         } catch (e) { }
         try { if (typeof d.keychain === 'boolean') { keychainOn = d.keychain; localStorage.setItem('pb_keychain_print', keychainOn ? '1' : '0'); } } catch (e) { }
         try {

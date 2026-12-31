@@ -4,7 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-31 - Tickets & Retro and New Year designs, faster design gallery (website on merge; NOT printed on a real printer yet)
+## 2026-12-31 - Release: Desktop 1.1.215, Android 1.2.135 (337), iPad & iPhone 1.1.139 (build 148)
+
+- **What goes out:** PR 89 (Tickets & Retro and New Year designs, faster design gallery) on every device. Page change only: no native code, camera or print code changed.
+- **Not tried** on a real booth, tablet, iPad or printer. Mac builds are not opened here.
+
+---
+
+## 2026-12-31 - Tickets & Retro and New Year designs, faster design gallery (website on merge; Desktop 1.1.215, Android 1.2.135, iPad 1.1.139; NOT printed on a real printer yet)
 
 - **Asked for (owner):** designs in the style of 13 reference strips, in the right categories, without slowing the app. The references only set the theme: drawings, words and names are our own, and no booth's name or logo is used.
 - **Where:** `protected/src/ui/ticket-designs.js` (`TK_STYLES`, `composeTicket`), registered at the end of `ui/occasion-designs.js`. 14 designs, ids `tk-*`, one new category `Tickets & Retro`. The design id sits in `art`, as with the newspapers, so saving, syncing and guest lineups needed no change.

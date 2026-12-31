@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.215', date: '2026-12-31' },
   { version: '1.1.214', date: '2026-12-31' },
   { version: '1.1.213', date: '2026-12-31' },
   { version: '1.1.212', date: '2026-12-31' },
@@ -546,7 +547,7 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-31', title: 'Website: 14 new designs, and the design list opens much faster', for: ['website'],
+    date: '2026-12-31', title: 'Desktop 1.1.215, Android 1.2.135, iPad & iPhone 1.1.139 & Website: 14 new designs, and the design list opens much faster', for: ['website', 'app', 'android', 'ipad'], app: '1.1.215', android: '1.2.135', ipad: '1.1.139',
     items: [
       '🎟️ New group in Ready designs: Tickets & Retro. It has a movie ticket, an airmail letter, a barcode ticket, an event stub, a music player and big poster lettering.',
       '🎆 Five new New Year designs: gold pennants, black and gold countdown, black ink, paper white, and blue sparkle on a sideways 4R. The year fills in by itself.',

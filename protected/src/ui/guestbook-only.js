@@ -49,7 +49,8 @@ function gbOnlyTileCap(t) { return gbOnly() && t === 'TAP TO TAKE PHOTOS' ? 'TAP
 // ---- Opening it, and putting the screen back for the next guest ----
 var gboOpening = false, gboTimer = null, gboWatch = { st: '', at: 0 };
 var GBO_IDLE_S = 60, GBO_QR_S = 45, GBO_THANKS_S = 8;
-async function gbOnlyStart() {
+// Also for a normal booth, when a guest taps "Video Message" on the guest screen (guest = true): it goes back to Welcome by itself there too.
+async function gbOnlyStart(guest) {
   if (gboOpening || vgIsOpen()) return;          // a clicker or a second tap while it opens, or is open: nothing more to do
   if (!rawFolderKey()) {
     showToast('Type a folder name in Setup → Share first.', 4000);
@@ -57,17 +58,18 @@ async function gbOnlyStart() {
     return;
   }
   gboOpening = true;
-  try { await camOpeningNote(openVg()); }
+  try { await camOpeningNote(vgGuestOpening(openVg())); }
   catch (e) { console.error('Video guestbook only: could not open', e); }
   finally { gboOpening = false; }
   if (!vgIsOpen()) return;                       // openVg has said why (no camera, nowhere to save)
+  vg.guest = guest === true;
   gboWatch = { st: '', at: Date.now() };
   clearInterval(gboTimer); gboTimer = setInterval(gboTick, 1000);
 }
 // Nobody is there to tap Close, so the screen goes back to Welcome by itself. A touch starts the wait again. A recorded message that a
 // guest walked away from is saved, never thrown away. "Could not save it" stays on screen: the message is still there to be saved.
 function gboTick() {
-  if (!vgIsOpen() || !gbOnly()) { clearInterval(gboTimer); gboTimer = null; return; }
+  if (!vgIsOpen() || !(gbOnly() || vg.guest)) { clearInterval(gboTimer); gboTimer = null; return; }
   if (vg.tune) return;                           // the owner is adjusting the picture
   if (typeof airBusy === 'function' && airBusy()) { gboWatch.at = Date.now(); return; }      // a guest is choosing their phone (it closes by itself, see AIR_MAX_MS)
   if (vg.state !== gboWatch.st) { gboWatch.st = vg.state; gboWatch.at = Date.now(); return; }

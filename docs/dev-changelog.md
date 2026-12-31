@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-31 - Release: Desktop 1.1.212
+
+- **What goes out:** PR 83 (guest monitor parts and the OK-to-post tick's position). Website on merge, laptop app with this version.
+- **Not released:** Android and iPad. The tick's position setting is in their web page copy already and comes with their next version.
+- **Not tried** on a real second monitor, a touch monitor or a Mac.
+
+---
+
 ## 2026-12-31 - Guest monitor: parts that only showed on the laptop (website on merge; laptop app with its next version, NOT tried on a real second monitor)
 
 - **Report (client, laptop + guest screen):** the "OK to post" tick was only on the laptop and covered her design's words about the filters. Asked for: on the guest screen, near the top, small.

@@ -39257,6 +39257,18 @@
                       </div>
                       <p class="panel-hint" id="printSharpHint" style="margin:2px 0 6px;"></p>
                     </div>
+                    <div id="sharpLevelBox" class="hidden">
+                      <p class="sub-label" style="margin:8px 0 6px;">Sharpen before printing</p>
+                      <div class="print-size-row" id="sharpLevelRow" role="group" aria-label="Sharpen before printing">
+                        <button type="button" class="print-size-btn" data-slevel="off">Off</button>
+                        <button type="button" class="print-size-btn" data-slevel="low">Low</button>
+                        <button type="button" class="print-size-btn" data-slevel="medium">Medium</button>
+                        <button type="button" class="print-size-btn" data-slevel="high">High</button>
+                      </div>
+                      <p class="panel-hint" id="sharpLevelHint" style="margin:2px 0 4px;"></p>
+                      <button type="button" class="link-btn" id="btnSharpTest"
+                        style="font-size:12px; color:var(--ink-dim); text-decoration:underline; cursor:pointer; background:none; border:none; padding:0; margin:0 0 6px;">Print all 4 on one sheet</button>
+                    </div>
                     </details>
 
                     <div id="photoFitBox">
@@ -68990,6 +69002,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       });
 
       /*@include printer/natural-colour.js*/
+      /*@include printer/print-sharpen.js*/
       /*@include printer/page-worker.js*/
       /*@include printer/instax.js*/
       /*@include printer/epson-l8050.js*/
@@ -70998,7 +71011,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           cutLine: cleanCutLine(o.cutLine),
           posterDpi: Number(o.posterDpi) === 200 ? 200 : 0,
           edges: cleanEdges(o.edges),
-          printSharp: cleanPrintSharp(o.printSharp)
+          printSharp: cleanPrintSharp(o.printSharp),
+          sharpLevel: cleanSharpLevel(o.sharpLevel)
         };
       }
       function saveOptsForPrinter(name, patch) {
@@ -71112,7 +71126,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const o1 = optsOfPrinter(p1Name), o2 = optsOfPrinter(p2Name);
         const c1 = colorOfPrinter(p1Name), c2 = colorOfPrinter(p2Name);
         return o1.fit !== o2.fit || o1.photoSize !== o2.photoSize || o1.singleStrip !== o2.singleStrip || o1.cutLine !== o2.cutLine
-          || o1.posterDpi !== o2.posterDpi || o1.printSharp !== o2.printSharp || JSON.stringify(o1.edges) !== JSON.stringify(o2.edges)
+          || o1.posterDpi !== o2.posterDpi || o1.printSharp !== o2.printSharp || o1.sharpLevel !== o2.sharpLevel || JSON.stringify(o1.edges) !== JSON.stringify(o2.edges)
           || c1.brightness !== c2.brightness || c1.red !== c2.red || c1.green !== c2.green || c1.blue !== c2.blue || c1.hue !== c2.hue || c1.sat !== c2.sat
           || c1.face !== c2.face || c1.warm !== c2.warm || c1.contrast !== c2.contrast || (adjIsSet(c1) || adjIsSet(c2)) && c1.engine !== c2.engine;
       }
@@ -71422,9 +71436,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
 
         if (!isReceipt && !isIx) {
-          body.appendChild(Object.assign(mkP('sub-label', 'Print sharpness'), { style: 'margin:10px 0 6px;' }));
-          body.appendChild(mkChipRow([['soft', 'Soft'], ['normal', 'Normal'], ['extra', 'Extra']], opts.printSharp, (v) => { saveOptsForPrinter(pName, { printSharp: v }); refreshAll(); }));
-          body.appendChild(Object.assign(mkP('panel-hint', printSharpHint(opts.printSharp)), { style: 'margin:3px 0 4px;' }));
+          if (opts.sharpLevel === 'off') {
+            body.appendChild(Object.assign(mkP('sub-label', 'Print sharpness'), { style: 'margin:10px 0 6px;' }));
+            body.appendChild(mkChipRow([['soft', 'Soft'], ['normal', 'Normal'], ['extra', 'Extra']], opts.printSharp, (v) => { saveOptsForPrinter(pName, { printSharp: v }); refreshAll(); }));
+            body.appendChild(Object.assign(mkP('panel-hint', printSharpHint(opts.printSharp)), { style: 'margin:3px 0 4px;' }));
+          }
+          body.appendChild(Object.assign(mkP('sub-label', 'Sharpen before printing'), { style: 'margin:10px 0 6px;' }));
+          body.appendChild(mkChipRow([['off', 'Off'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], opts.sharpLevel, (v) => { saveOptsForPrinter(pName, { sharpLevel: v }); refreshAll(); }));
+          body.appendChild(Object.assign(mkP('panel-hint', sharpLevelHint(opts.sharpLevel)), { style: 'margin:3px 0 4px;' }));
         }
         body.appendChild(Object.assign(mkP('sub-label', 'Print colours'), { style: 'margin:10px 0 6px;' }));
         body.appendChild(mkChipRow(colorLooks().map(l => [l.k, l.n]), colorLookOf(col), (v) => { saveColorForPrinter(pName, withColorLook(colorOfPrinter(pName), v)); refreshAll(); }));
@@ -72658,6 +72677,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             const sh = cleanPrintSharp(pp.printSharp);
             [...document.querySelectorAll('#printSharpRow [data-psharp]')].forEach(b => b.classList.toggle('active', b.dataset.psharp === sh));
             document.getElementById('printSharpHint').textContent = printSharpHint(sh);
+            const lv = cleanSharpLevel(pp.sharpLevel), lvBox = document.getElementById('sharpLevelBox');      // printer/print-sharpen.js
+            lvBox.classList.toggle('hidden', shBox.classList.contains('hidden'));
+            if (lv !== 'off') shBox.classList.add('hidden');          // it takes the place of Print sharpness while it is on
+            [...document.querySelectorAll('#sharpLevelRow [data-slevel]')].forEach(b => { b.classList.toggle('active', b.dataset.slevel === lv); b.setAttribute('aria-pressed', b.dataset.slevel === lv ? 'true' : 'false'); });
+            document.getElementById('sharpLevelHint').textContent = sharpLevelHint(lv);
           }
         } catch (e) { }
         try {
@@ -73012,6 +73036,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const b = e.target.closest('[data-psharp]');
         if (b) p1Save({ printSharp: cleanPrintSharp(b.dataset.psharp) });
       });
+      const sharpLevelRowEl = document.getElementById('sharpLevelRow');
+      if (sharpLevelRowEl) sharpLevelRowEl.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-slevel]');
+        if (b) p1Save({ sharpLevel: cleanSharpLevel(b.dataset.slevel) });
+      });
+      const sharpTestBtn = document.getElementById('btnSharpTest');
+      if (sharpTestBtn) sharpTestBtn.addEventListener('click', () => { runSharpTest(); });
       const printerMatteBtn = document.getElementById('printerMatteHighBtn');
       if (printerMatteBtn) printerMatteBtn.addEventListener('click', () => {
         if (!printerMatteBtn.dataset.media) return;
@@ -73142,7 +73173,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         if (stripCard && stripCard.closest('#step4Printer')) { el('printer1Card').open = true; el('pbMoreOptions').open = true; }      // no title to open them with here
         const shut = e => !e || e.classList.contains('hidden') || e.hidden || e.style.display === 'none';
-        el('ftQuality').classList.toggle('s4-empty', ['thermalQualityBox', 'printerQualityBox', 'printSharpBox'].every(id => shut(el(id))));
+        el('ftQuality').classList.toggle('s4-empty', ['thermalQualityBox', 'printerQualityBox', 'printSharpBox', 'sharpLevelBox'].every(id => shut(el(id))));
         el('ftStrips').classList.toggle('s4-empty', ['singleStripRow', 'cutLineBox'].every(id => shut(el(id))));
         el('s4MoreCard').classList.toggle('s4-empty', !printSize || !usesPrinterList() || (shut(stripCard) && shut(el('multiPrinterDetails'))));
         // Step 2: the paper it is for, and what to do when this device has no printer list.
@@ -73844,7 +73875,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       const MAX_COPIES = 10;
       const PRINT_TXT = { txtPrint: 'Print', txtPrinting: 'Printing, please hold…', txtCopies: 'How many copies?', txtLimit: 'That’s all the prints for this session' };
       // Saved with the setup (every device on the code gets them).
-      let printPrefs = { guestBtn: true, auto: false, printFirst: false, copies: 1, guestCopies: false, guestReq: false, preview: true, fit: 'auto', photoSize: '', borderless: false, thermalQuality: 'best', printerQuality: 'best', pqSet: false, mediaType: '', singleStrip: false, cutLine: 'faint', posterDpi: 0, edges: { t: 0, b: 0, l: 0, r: 0 }, printSharp: 'normal', voucherPrinter: false, splitTier: false, colourDigital: false, txtPrint: '', txtPrinting: '', txtCopies: '', txtLimit: '' };
+      let printPrefs = { guestBtn: true, auto: false, printFirst: false, copies: 1, guestCopies: false, guestReq: false, preview: true, fit: 'auto', photoSize: '', borderless: false, thermalQuality: 'best', printerQuality: 'best', pqSet: false, mediaType: '', singleStrip: false, cutLine: 'faint', posterDpi: 0, edges: { t: 0, b: 0, l: 0, r: 0 }, printSharp: 'normal', sharpLevel: 'off', voucherPrinter: false, splitTier: false, colourDigital: false, txtPrint: '', txtPrinting: '', txtCopies: '', txtLimit: '' };
       // Edges (per printer), in mm: + moves the picture in from that edge (for a printer that cuts it off), − moves it out (for a white line).
       const EDGE_MAX = 10, EDGE_MIN = -5;
       function cleanEdges(e) {
@@ -73932,6 +73963,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           posterDpi: Number(p.posterDpi) === 200 ? 200 : 0,
           edges: cleanEdges(p.edges),
           printSharp: cleanPrintSharp(p.printSharp),
+          sharpLevel: cleanSharpLevel(p.sharpLevel),
           voucherPrinter: !!p.voucherPrinter,
           splitTier: !!p.splitTier,          // "Separate B&W and colour prints" (Setup > Layout); off unless the renter turns it on
           colourDigital: !!p.colourDigital,  // B&W receipt layouts: the QR / saved digital copy keeps the photos in colour (the print stays B&W)
@@ -80824,6 +80856,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function printAdjust(c) {
         try { edgeAdjust(c); } catch (e) { }
         try { if (typeof pbLeaveForLater === 'function' && pbLeaveForLater(c)) return c; } catch (e) { }      // Windows L8050 print: printViaHelper finishes it off the screen's thread
+        try { pbSharpenBeforePrint(c); } catch (e) { }          // "Sharpen before printing" on: the two automatic ones below then leave the page alone
         try { camQPrintSharpen(c); } catch (e) { }
         try { pbPrintOutputSharpen(c); } catch (e) { }
         if (!c || c._pbToneDone || !hasColorAdj()) return c;
@@ -81080,7 +81113,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             cutLine: cleanCutLine(printPrefs.cutLine),
             posterDpi: Number(printPrefs.posterDpi) === 200 ? 200 : 0,
             edges: cleanEdges(printPrefs.edges),
-            printSharp: cleanPrintSharp(printPrefs.printSharp)
+            printSharp: cleanPrintSharp(printPrefs.printSharp),
+            sharpLevel: cleanSharpLevel(printPrefs.sharpLevel)
           };
           saveProfileMaps();
         } catch (e) { }
@@ -81105,6 +81139,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           printPrefs.posterDpi = Number(o.posterDpi) === 200 ? 200 : 0;
           printPrefs.edges = cleanEdges(o.edges);
           printPrefs.printSharp = cleanPrintSharp(o.printSharp);
+          printPrefs.sharpLevel = cleanSharpLevel(o.sharpLevel);
           refreshPhotoFitUI();
         } catch (e) { }
       }

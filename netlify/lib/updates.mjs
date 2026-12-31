@@ -542,6 +542,16 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-31', title: 'Website: new Sharpen before printing, for crisper prints', for: ['website'],
+    items: [
+      '🔎 New: Sharpen before printing. In Setup, Printer, All settings, open Fine-tune print, then Quality & paper. Pick Off, Low, Medium or High for each printer. It works on every photo printer.',
+      '🖨️ Not sure which one? Take a photo, then tap Print all 4 on one sheet. Compare them on your own paper and tap the one you like best.',
+      '✅ Off is the starting choice, so your prints stay as they are until you turn it on. Medium is a good first try for Epson and Canon ink printers.',
+      '📱 It changes the print only. Guests’ digital photos stay the same. Receipt and Instax printers do not use it.',
+      '🧪 This has not been tried on a real printer yet. Please print the test sheet before an event. High can make skin and dark photos look rough.'
+    ]
+  },
+  {
     date: '2026-12-31', title: 'Laptop app 1.1.212: your guests now see everything on the guest screen', for: ['app'], app: '1.1.212',
     items: [
       '✅ Using a laptop with a second monitor? The OK to post on social media tick now shows on the guest screen, small and near the top, so it no longer covers your design or the filters. It is no longer on the laptop while the guest screen is open.',

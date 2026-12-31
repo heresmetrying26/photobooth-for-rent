@@ -231,7 +231,7 @@ function extractLiveUiSections() {
 
     // Remove tabs from generic buttons to avoid duplication
     const tabLow = new Set(tabs.map((t) => t.toLowerCase()));
-    const cleanBtns = buttons.filter((b) => !tabLow.has(b.toLowerCase())).slice(0, 50);
+    const cleanBtns = buttons.filter((b) => !tabLow.has(b.toLowerCase())).slice(0, 55);
 
     out.push({
       id: sp.id,

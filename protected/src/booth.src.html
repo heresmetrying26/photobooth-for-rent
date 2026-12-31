@@ -22901,6 +22901,18 @@
       transition: none;
     }
 
+    /* A tablet's camera is still taking the photo (camera/flash-moment.js) */
+    #screenFlash.hold::after {
+      content: 'Hold still…';
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #5f6368;
+      font: 700 clamp(30px, 7vmin, 72px)/1.2 system-ui, sans-serif;
+    }
+
     .fx-meter {
       margin-top: 12px;
     }
@@ -53414,6 +53426,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (tabletStill.off && tabletStill.why === 'small') noteText += ' This camera has no photo mode bigger than its live view (' + tabletStill.maxW + ' px wide), so photos cannot be sharper than that. For sharper prints use a USB webcam or a DSLR.';
           else if (tabletStill.off) noteText += ' This camera would not give a full-size photo, so photos are the live-view picture. For sharper photos set the viewfinder to 1080p above.';
           else if (tabletStill.lastW) noteText += ' Last photo: ' + tabletStill.lastW + ' × ' + tabletStill.lastH + ' (' + tabletStill.lastMs + ' ms).';
+          if (tabletStill.kept) noteText += ' Guests moved after the flash in ' + tabletStill.kept + (tabletStill.kept === 1 ? ' photo' : ' photos') + ': the picture from the flash was kept, which is a little less sharp.';
         }
         if (note) note.textContent = noteText.trim();
       }
@@ -58206,6 +58219,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               bmp.close();
               return;   // the previous session's last photo: keep the live-view frame
             }
+            if (liveSig && fmMoved(liveSig.fm, bmp, sx, sy, sw, sh, mirrorOutput(), index, 'webcam')) { bmp.close(); return; }   // somebody moved after the flash: keep its frame
           }
           const k = Math.min(1, offlineShotMaxPx() / Math.max(bmp.width, bmp.height));
           const c = document.createElement('canvas');
@@ -58310,24 +58324,35 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         let m = 4; try { m = Number(navigator.deviceMemory) || 4; } catch (e) { }
         return m <= 2 ? 2200 : 3000;   // longest side kept: 3000 px fills a 4R box at 300 dpi; a 2 GB tablet gets a smaller one to stay safe
       }
+      // The camera's biggest photo size, asked once each time the camera is opened (during the countdown: asking at the shutter made photo 1 later).
+      async function tabletStillCaps(ic, trk) {
+        if (tabletStill.capsTrack === trk) return;
+        const got = {};
+        try {
+          const caps = await ic.getPhotoCapabilities();
+          if (caps && caps.imageWidth && caps.imageWidth.max && caps.imageHeight && caps.imageHeight.max) { got.imageWidth = caps.imageWidth.max; got.imageHeight = caps.imageHeight.max; }
+          if (caps && caps.fillLightMode && Array.prototype.indexOf.call(caps.fillLightMode, 'off') >= 0) got.fillLightMode = 'off';   // never fire the torch
+        } catch (e) { }
+        tabletStill.caps = got; tabletStill.capsTrack = trk;
+      }
+      function tabletStillWarm() {
+        try {
+          const trk = tabletStillEligible() && currentStream && currentStream.getVideoTracks()[0];
+          if (trk && tabletStill.capsTrack !== trk) tabletStillCaps(new ImageCapture(trk), trk).catch(function () { });
+        } catch (e) { }
+      }
       async function tabletStillUpgrade(index, inst, shots, liveSig) {
         const t0 = Date.now();
         // The photo was retaken, or the session ended, while the camera was busy: nothing to replace any more.
         const gone = function () { return shotCanvases !== shots || shotCanvases[index] !== inst || !!(sess && sess.cancelled); };
-        let fatal = false;
+        let fatal = false, taking = true;
+        fmStills++;   // the screen flash waits for this photo (fmFlashOff)
+        const taken = function () { if (taking) { taking = false; fmStills--; } };
         try {
           const trk = currentStream && currentStream.getVideoTracks()[0];
           if (!trk) throw new Error('no camera track');
           const ic = new ImageCapture(trk);
-          if (tabletStill.capsTrack !== trk) {   // the camera's biggest photo size, asked once each time the camera is opened
-            tabletStill.caps = {};
-            try {
-              const caps = await ic.getPhotoCapabilities();
-              if (caps && caps.imageWidth && caps.imageWidth.max && caps.imageHeight && caps.imageHeight.max) tabletStill.caps = { imageWidth: caps.imageWidth.max, imageHeight: caps.imageHeight.max };
-              if (caps && caps.fillLightMode && Array.prototype.indexOf.call(caps.fillLightMode, 'off') >= 0) tabletStill.caps.fillLightMode = 'off';   // never fire the torch
-            } catch (e) { }
-            tabletStill.capsTrack = trk;
-          }
+          await tabletStillCaps(ic, trk);
           // A camera whose biggest photo is no bigger than its live view (a 720p laptop webcam) has nothing more to give: do not
           // take a photo for nothing, say so in the Camera menu, and try again only when another camera is chosen.
           const capW = tabletStill.caps && tabletStill.caps.imageWidth;
@@ -58342,7 +58367,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const blob = await Promise.race([
             ic.takePhoto(opts),
             new Promise(function (_, rej) { tmr = setTimeout(function () { const e = new Error('the camera took too long for a full-size photo'); e.slow = true; rej(e); }, TABLET_STILL_MAX_MS); })
-          ]).finally(function () { clearTimeout(tmr); });
+          ]).finally(function () { clearTimeout(tmr); taken(); });
           if (gone()) return;
           if (await isJpegTruncated(blob)) throw new Error('the full-size photo came back cut off');
           if (typeof pbStillIsRepeat === 'function' && await pbStillIsRepeat(blob)) { try { usbLog('tablet-still-stale', { index: index + 1, why: 'same photo as the last one' }); } catch (e) { } return; }   // an old photo from the camera's buffer: keep the live-view frame
@@ -58363,8 +58388,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               const match = shotSceneMatch(liveSig, shotSceneSig(bmp, sx, sy, sw, sh, mirStill, liveSig.w, liveSig.h));
               if (match < SHOT_SCENE_MIN) {
                 try { usbLog('tablet-still-stale', { index: index + 1, match: Math.round(match * 100) / 100 }); } catch (e) { }
+                if (fmTablet()) { tabletStill.kept = (tabletStill.kept || 0) + 1; return; }   // guests who walked off are no camera fault: two of them switched full-size photos off for the day
                 throw new Error('the full-size photo shows a different picture from the live view (match ' + match.toFixed(2) + '), live-view frame kept');
               }
+              // Same scene, but somebody moved after the flash: the frame of the flash is the photo (camera/flash-moment.js).
+              if (fmMoved(liveSig.fm, bmp, sx, sy, sw, sh, mirStill, index, 'tablet')) { tabletStill.kept = (tabletStill.kept || 0) + 1; return; }
             }
             const k = Math.min(1, tabletStillMaxPx() / Math.max(sw, sh));
             const c = document.createElement('canvas');
@@ -58386,7 +58414,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           fatal = !!(err && err.slow);
           try { usbLog('tablet-still-fail', { error: String(err && err.message || err), fails: tabletStill.fails }); } catch (e) { }
           if (fatal || tabletStill.fails >= 2) { tabletStill.off = true; tabletStill.why = 'failed'; tabletStill.offDevice = currentDeviceId; }   // a slow camera is dropped at once (guests must not wait); an odd error gets one more try
-        }
+        } finally { taken(); }
       }
       function tabletStillStart(index, liveSig) {
         if (!tabletStillEligible()) return;
@@ -58407,6 +58435,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       /*@include camera/lut-engine.js*/
       /*@include camera/filter-engine.js*/
       /*@include camera/photo-quality.js*/
+      /*@include camera/flash-moment.js*/
       /*@include camera/brand-nikon.js*/
       /*@include camera/brand-canon.js*/
       /*@include camera/brand-sony.js*/
@@ -58420,6 +58449,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (epoch !== pbShotEpoch) return;
         if (!camFile && nativeCam.active && currentDeviceId !== USB_CAM_ID) {
           const shots0 = shotCanvases;
+          const flashFrame = fmPadFrame();   // the live picture of this moment, asked for before the photo (camera/flash-moment.js)
           try {
             const shot = await Promise.race([
               window.__PBCam.capture(),
@@ -58433,7 +58463,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               if (resp && resp.ok) {
                 const blob = await resp.blob();
                 if (shotCanvases !== shots0 || (sess && sess.cancelled)) return;
-                const c = document.createElement('canvas');
+                let c = document.createElement('canvas');
                 const mir = mirrorOutput();
                 if (typeof createImageBitmap === 'function') {
                   const bmp = await createImageBitmap(blob);
@@ -58455,12 +58485,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                     ctx.setTransform(1, 0, 0, 1, 0, 0);
                   } finally { pbReleaseCanvas(tmp); }
                 }
+                c = await fmPadPick(flashFrame, c, mir, index);   // somebody moved between the flash and the photo: the frame of the flash
                 if (shotCanvases !== shots0 || (sess && sess.cancelled)) { pbReleaseShotCanvas(c); return; }
                 finalizeShotCanvas(c, index, epoch);
                 return;
               }
             }
           } catch (e) { /* fall through to live frame fallback */ }
+          const flashShot = await fmPadPick(flashFrame, null, mirrorOutput(), index);   // no photo: the frame of the flash, not one from now
+          if (shotCanvases !== shots0 || (sess && sess.cancelled)) { if (flashShot) pbReleaseCanvas(flashShot); return; }
+          if (flashShot) { finalizeShotCanvas(flashShot, index, epoch); return; }
           await nativeCamPullFrame();
           if (shotCanvases !== shots0 || (sess && sess.cancelled)) return;
           captureFrame(index);
@@ -58496,6 +58530,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           let liveSig = null;   // what the guests saw, kept tiny: the full-size photo must show the same scene to replace it
           const maxViaStill = webcamRes.photo === 'max' && isMaxWebcamShotEligible();
           try { if (tabletStillEligible() || maxViaStill) liveSig = shotSceneSig(live, 0, 0, live.width, live.height, false); } catch (e) { }
+          try { if (liveSig && fmTablet()) liveSig.fm = fmSig(live, 0, 0, live.width, live.height, false); } catch (e) { }   // and a finer one: did anybody move after the flash?
           finalizeShotCanvas(live, index, epoch);
           if (liveSig) pbSessLastSig = liveSig;   // remembered, so the next session can tell if a camera gives this photo back
           if (maxViaStill) return webcamMaxShot(index, liveSig);
@@ -59797,6 +59832,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         document.body.classList.remove('stage-pause');
         countdownOverlay.classList.remove('pausing');
         stageShot = index;
+        tabletStillWarm();
         await usbEnsureLive();   // a retake after the camera went to sleep waits for the picture
         applyStageAspect();   // frame this shot's box
         try { if (typeof liveAutoTick === 'function') liveAutoTick(true); } catch (e) { }
@@ -59845,7 +59881,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             shot = captureShot(index, go.file);
             if (!fromCam) { await wait(180); flashOverlay.classList.remove('flash-active'); }
             const slow = fromCam || (usbCam.active && currentDeviceId === USB_CAM_ID) || (webcamRes.photo === 'max' && isMaxWebcamShotEligible());
-            if (litNow) setTimeout(screenFlashOff, (usbCam.active && currentDeviceId === USB_CAM_ID) ? 550 : 120);
+            if (litNow) fmFlashOff(shot, (usbCam.active && currentDeviceId === USB_CAM_ID) ? 550 : 120, fmFlashLimit(index, plannedShots, betweenSec, true));
             if (slow) {
               countdownOverlay.classList.remove('pausing');
               cdBar.style.strokeDashoffset = '100';
@@ -59894,7 +59930,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           stopShotMotionCapture(index);
           await wait(180);
           flashOverlay.classList.remove('flash-active');
-          if (lit) setTimeout(screenFlashOff, (usbCam.active && currentDeviceId === USB_CAM_ID) ? 550 : 120);
+          if (lit) fmFlashOff(shot, (usbCam.active && currentDeviceId === USB_CAM_ID) ? 550 : 120, fmFlashLimit(index, plannedShots, betweenSec, isRetake || tapAfterShot(index, plannedShots)));
           if ((usbCam.active && currentDeviceId === USB_CAM_ID) || (webcamRes.photo === 'max' && isMaxWebcamShotEligible())) {
             popNum('Saving', true);
             guestCall('tick', 'Saving', true, 0, cdShot.textContent);
@@ -117864,6 +117900,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       screenFlash.id = 'screenFlash'; screenFlash.setAttribute('aria-hidden', 'true');
       document.body.appendChild(screenFlash);
       function screenFlashOn() {
+        fmFlashNo++; screenFlash.classList.remove('hold');
         screenFlash.classList.add('on');
         guestCall('screenflash', true);
       }

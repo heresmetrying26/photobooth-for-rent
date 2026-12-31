@@ -4,7 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-31 - Layout folders for guests (website on merge; laptop, Android and iPad with their next version, NOT tried on a real booth, tablet or guest monitor)
+## 2026-12-31 - Release: Desktop 1.1.214, Android 1.2.134 (336), iPad & iPhone 1.1.138 (build 147)
+
+- **What goes out:** PR 86 (layout folders) on every device, PR 87 (saved photo is the moment of the flash) on Android and iPad. The laptop page has PR 87's code too, but it only acts on a tablet.
+- **iPad native change:** `/avcam/frame` allows 2400 px (1920 on a 3 GB iPad), was 1280. iPads that only take the page update keep 1280.
+- **Not tried** on a real booth, tablet, iPad or guest monitor. Mac builds are not opened here.
+
+---
+
+## 2026-12-31 - Layout folders for guests (website on merge; Desktop 1.1.214, Android 1.2.134, iPad 1.1.138; NOT tried on a real booth, tablet or guest monitor)
 
 - **Report (client, Messenger):** guests tap the wrong layout. Her printer does not cut, so 2x6, polaroid and 4x6 designs are all 4x6 sheets cut by hand and look alike. Asked for: a folder per package, named by her, that opens to its layouts.
 - **Why not by paper size:** every one of her sheets is 4x6, so the size says nothing. The owner makes the folders. Only the very first switch-on suggests folders by size, and only when there is more than one size.
@@ -19,7 +27,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-31 - Tablets: the saved photo is the moment of the flash (NOT tried on a real iPad or Android tablet)
+## 2026-12-31 - Tablets: the saved photo is the moment of the flash (Android 1.2.134, iPad 1.1.138; NOT tried on a real iPad or Android tablet)
 
 - **Report (owner):** on iPad and Android tablet the photo is taken, but if guests move about 1 s after the flash a different photo is saved.
 - **Android, cause:** `captureShot` saves the live-view frame at the shutter, then `tabletStillUpgrade` swaps in `ImageCapture.takePhoto()`, exposed later. `shotSceneMatch` only refuses another scene (score under 0.5); a guest who moved 8 % of the picture passed. Reproduced in Chrome: 2560 x 1440 saved with the guest in the later place.

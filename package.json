@@ -29,6 +29,7 @@
     "test:customize-retake": "node scripts/test-customize-retake.mjs",
     "test:decorate-fit": "node scripts/test-decorate-fit.mjs",
     "test:guest-screen": "node scripts/test-guest-screen-parts.mjs",
+    "test:guestbook-guest-screen": "node scripts/test-guestbook-guest-screen.mjs",
     "test:cancel-warnings": "node scripts/test-cancel-and-desk-warnings.mjs",
     "test:cash-sim": "node scripts/simulate-cash-process.mjs",
     "test:chroma": "node scripts/test-chroma-key.mjs",

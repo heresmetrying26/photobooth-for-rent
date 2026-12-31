@@ -124,7 +124,7 @@ function makeBooth(pb, opt = {}) {
     openVg: async () => { if (opt.noCamera) return; log.opened++; c.vg.state = 'idle'; c.vgOverlay.hidden = false; },
     closeVg: () => { log.closed++; c.vgOverlay.hidden = true; c.vg.state = 'idle'; },
     vgSave: () => { log.saved++; c.vg.state = 'done'; },
-    camOpeningNote: (p) => p, rawFolderKey: () => (opt.noFolder ? '' : 'Event'), showToast: (t) => log.toasts.push(t), pbChoose: (o) => { log.boxes.push(o); return Promise.resolve(null); }, switchTab: (t) => log.tabs.push(t), goStep: (n) => log.tabs.push(n), showDriveFolderError() { }
+    camOpeningNote: (p) => p, vgGuestOpening: (p) => p, rawFolderKey: () => (opt.noFolder ? '' : 'Event'), showToast: (t) => log.toasts.push(t), pbChoose: (o) => { log.boxes.push(o); return Promise.resolve(null); }, switchTab: (t) => log.tabs.push(t), goStep: (n) => log.tabs.push(n), showDriveFolderError() { }
   };
   vm.createContext(c); vm.runInContext(src, c);
   const run = (s) => { for (let i = 0; i < s; i++) { now += 1000; timers.forEach((f) => f && f()); } };

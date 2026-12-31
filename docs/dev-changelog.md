@@ -4,6 +4,21 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-31 - Video guestbook on the guest monitor (website on merge; laptop app with its next version, NOT tried on a real second monitor or DSLR)
+
+- **Problem:** guests tapped START on the guest screen, but `vgOverlay` opened on the laptop only. The guest screen stayed on Welcome.
+- **Now:** `protected/src/ui/guestbook-guest-screen.js`. The guest window gets a live copy (`G.vgg`): words, question, countdown, looks and QR are cloned when `vgOverlay` changes (MutationObserver), and a tap presses the laptop's own button. Recording, saving and all rules are untouched and stay on the laptop.
+- **Picture:** plain camera = the same stream in a second muted `<video>`. Look, frame, mirrored recording and playback = drawn from the laptop's `vgCanvas` / `vgVideo` at about 30 a second (max 1920 px, 1280 px on slow laptops), so sound plays once. A wide camera on an upright monitor is shown whole (`.fit`).
+- **Not on the guest screen:** Flip camera, the video size, and "Record a test video" (the owner adjusting the picture).
+- **Photo session behind the guestbook (bug):** `boothTrigger` now stops while the guestbook is open (guest tap, Space, clicker, tablet).
+- **"Video Message" in the guest's Welcome picture (bug):** the buttons are drawn into that picture, so any tap started photos. `welHits` keeps where each one is drawn, per picture. Only `vg` is used. It opens through `gbOnlyStart(true)`, so it also goes back to Welcome by itself (`vg.guest`).
+- **Consent (bug):** `deviceTag()` on a video message used the tick of the last photo session. `openVg` and "Next guest" now call `captureSessionConsent()`.
+- **Found, not changed:** with Photo / GIF / Flipbook buttons on Welcome, the choice is lost. `beginGuestFlow` calls `resetForNextGuest(true, { fromBeginFlow: true })`, which clears `guestWelcomeForcedOut`. This is on every device.
+- **Tablet as guest screen:** the guestbook is still on the laptop only.
+- **Checked:** `scripts/test-guestbook-guest-screen.mjs` (real page and guest window, real recordings), and the button positions in 48 Welcome pictures.
+
+---
+
 ## 2026-12-31 - Release: Desktop 1.1.212
 
 - **What goes out:** PR 83 (guest monitor parts and the OK-to-post tick's position). Website on merge, laptop app with this version.

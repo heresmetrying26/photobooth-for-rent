@@ -78600,9 +78600,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
         d.addEventListener('fullscreenchange', () => G && G.fs.classList.toggle('hide', !!d.fullscreenElement));
         // A tap on the background while reviewing, decorating, typing details, or on result/layout picker doesn't auto-shoot.
-        d.addEventListener('click', () => { if ((typeof layoutEditorActive !== 'undefined' && layoutEditorActive) || (typeof btdOpen !== 'undefined' && btdOpen) || (sess && (sess.reviewing || sess.decorating)) || state === 'result' || pickOpen) return; boothTrigger(true); });
+        d.addEventListener('click', (e) => { if ((typeof layoutEditorActive !== 'undefined' && layoutEditorActive) || (typeof btdOpen !== 'undefined' && btdOpen) || (sess && (sess.reviewing || sess.decorating)) || state === 'result' || pickOpen) return; if (guestShortcutTap(e)) return; boothTrigger(true); });
         d.addEventListener('keydown', onTriggerKey);
-        guestWin.addEventListener('resize', () => { try { applyStageAspect(); guestRender(); } catch (e) { } try { pvGuestShapeChanged(); } catch (e) { } });
+        guestWin.addEventListener('resize', () => { try { applyStageAspect(); guestRender(); vgGuestFit(); } catch (e) { } try { pvGuestShapeChanged(); } catch (e) { } });
         // The payment screen: a copy of the laptop's, and a tap on it presses the same button on the laptop.
         if (G.gPay) {
           G.gPay.addEventListener('pointerdown', () => { try { const ps = document.getElementById('paySheet'); if (ps) ps.dispatchEvent(new Event('pointerdown')); } catch (e) { } });
@@ -78623,6 +78623,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         guestPayRender();
         guestRender();
         syncConsentChip();
+        vgGuestSync();
         if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive && !lebChoices) syncGuestEditorPreview(true);
         try { pvGuestShapeChanged(); } catch (e) { }
       }
@@ -79069,8 +79070,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function guestTouchHost() {
         try { return !!(guestTouchSeen && isTraditional() && localGuestOpen()); } catch (e) { return false; }
       }
-      function guestHostCssText() {
-        const want = (t) => /pick-overlay|pick-head|pick-title|pick-sub|pick-grid|pick-btn|pick-name|pick-acts|pick-cancel|pick-back|pick-shots|pick-tier|\.bt-|#btd|#btPick|gso|guest-sticker|guest-flow-steps|gfs-|body\.decorating|^\.hidden$/.test(t || '');
+      function guestHostCssText(which, roots) {      // which, roots: other screens than the ones that move there (the guestbook's copy)
+        const want = (t) => which ? which.test(t || '') : /pick-overlay|pick-head|pick-title|pick-sub|pick-grid|pick-btn|pick-name|pick-acts|pick-cancel|pick-back|pick-shots|pick-tier|\.bt-|#btd|#btPick|gso|guest-sticker|guest-flow-steps|gfs-|body\.decorating|^\.hidden$/.test(t || '');
         const out = [], kf = [];
         for (const sh of Array.from(document.styleSheets)) {
           let rules; try { rules = sh.cssRules; } catch (e) { continue; }
@@ -79092,6 +79093,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const cs = getComputedStyle(document.body);
           Object.keys(vars).forEach(v => { const val = cs.getPropertyValue(v).trim(); if (val) decl += v + ':' + val + ';'; });
         } catch (e) { }
+        if (which) return roots + '{' + decl + '}' + css;
         return '#guestStickerOverlay,#btDetailsOverlay,#btPickOverlay{' + decl + '}' + css +
           '#btDetailsOverlay button,#btDetailsOverlay input,#btPickOverlay button,#guestStickerOverlay button,#guestStickerOverlay input{font-family:Manrope,system-ui,sans-serif;}';
       }
@@ -79616,6 +79618,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // answers "Get ready", or starts a new session from the Photo Session tab.
       function boothTrigger(fromGuest) {
         if (typeof pbChoiceOpen === 'function' && pbChoiceOpen()) return;
+        if (typeof vgIsOpen === 'function' && vgIsOpen()) return;      // a guest is leaving a video message: Space, a clicker or a tap must not start photos behind it
         if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive) return;
         if (sess && sess.reviewEnd) { sess.reviewEnd('done'); return; }
         if (sess && sess.pauseEnd) { sess.pauseEnd(!!fromGuest); return; }   // Space / clicker: next photo now (skips the wait), or "take it" with no countdown
@@ -95846,6 +95849,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         if (state === 'capturing') { showToast('Finish the session first.', 3000); return; }
         try { if (typeof stopPlaylistPlayback === 'function') stopPlaylistPlayback(); } catch (e) { }
+        if (!vg.tune) captureSessionConsent();         // the "OK to post" tick of this guest, not of the last photo session
+        vg.guest = false;                              // opened by a guest on the guest screen: gbOnlyStart()
         vg.heardAt = 0; gbSayPrep();
         vg.look = ''; vg.lookOpen = false; vg.busy = false; vgCamBefore = null; vg.nativeRecording = false; vg.hasNativeMic = false; vg.dslrRecording = false; vg.dslrLiveFallback = false;
         if (vgUseNative()) {
@@ -96271,7 +96276,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (vg.tune && vg.state === 'review') { vgClearBlob(); vg.state = 'idle'; vgText(vgIdleTitle(), vgIdleSub()); await vgLive(); vgUi(); return; }
         if (vg.state === 'review' && gbSayOn('ty')) { vgVideo.pause(); gbSayPlay('ty'); }      // not on a second try: they have heard it
         if (vg.state === 'review' || vg.state === 'failed') return vgSave();
-        if (vg.state === 'done') { vgClearBlob(); vg.qi++; vg.look = ''; vg.lookOpen = false; vg.dslrLiveFallback = false; vg.state = 'idle'; vgText(vgIdleTitle(), vgIdleSub()); await vgLive(); vgUi(); }
+        if (vg.state === 'done') { captureSessionConsent(); vgClearBlob(); vg.qi++; vg.look = ''; vg.lookOpen = false; vg.dslrLiveFallback = false; vg.state = 'idle'; vgText(vgIdleTitle(), vgIdleSub()); await vgLive(); vgUi(); }
       }
       async function vgRetake() {
         if (vg.state === 'dslr-fallback') {
@@ -96800,6 +96805,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       });
       gbSayInit(); gbFrameInit();
       /*@include ui/guestbook-only.js*/
+      /*@include ui/guestbook-guest-screen.js*/
       try { gbCardRefresh(); } catch (e) { }
 
       // ---- Guests ask for a print from their phone (off until switched on in Setup -> Print) ----
@@ -103532,6 +103538,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function drawWelcomeCanvasShortcuts(ctx, W, H, opt) {
         opt = opt || {};
         var items = welcomeShortcutItems(false);
+        welHitsStart(W, H);
         if (!items.length) return;
         var pos = opt.pos || welcomeBtnPos || 'bottom';
         var lightSurface = !!opt.isLightSurface;
@@ -103582,6 +103589,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           ctx.save();
           items.forEach(function (it, idx) {
             var bx = sxT + idx * (tSzC + tGapC), br = Math.round(tSzC * wtC.radius / 100);
+            welHitsAdd(it.id, bx, tyT - tSzC * 0.3, tSzC, tSzC * 1.55);
             ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
             ctx.fillStyle = wtC.lblInk;
             ctx.font = '700 ' + Math.max(16, Math.round(tSzC * 0.22)) + 'px ' + fT;
@@ -103618,6 +103626,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var gap = isPill ? 18 : Math.round(baseR * 0.42);
         ctx.save();
         function drawPillBox(it, x0, y0, pw, ph) {
+          welHitsAdd(it.id, x0, y0, pw, ph);
           roundRectPath(ctx, x0, y0, pw, ph, ph / 2);
           ctx.fillStyle = it.primary ? bCol : (lightSurface ? 'rgba(28,26,30,0.08)' : 'rgba(20,18,24,0.68)');
           ctx.fill();
@@ -103678,6 +103687,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           items.forEach(function (it, i) {
             var cxI = vertical ? anchorX : (anchorX - ((n - 1) * step) / 2 + i * step);
             var cyI = vertical ? (anchorY - ((n - 1) * step) / 2 + i * step) : anchorY;
+            welHitsAdd(it.id, cxI - rIcon, cyI - rIcon, rIcon * 2, rIcon * 2);
             var outerCol = lightSurface ? 'rgba(28,26,30,0.28)' : 'rgba(255,255,255,0.58)';
             var coreBg = (it.primary && lightSurface) ? bCol : (lightSurface ? 'rgba(255,255,255,0.88)' : 'rgba(20,18,26,0.44)');
             var fg = (it.primary && lightSurface) ? bInk : (lightSurface ? '#1C1A1E' : '#ffffff');
@@ -109225,13 +109235,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (domDockOn && (previewOnly || needGuestCam)) {
               if (previewOnly) {
                 drawWelcomeCanvasShortcuts(ctx, W, H, { pos: welcomeBtnPos, isLightSurface: false });
-                camGuestUrl = c.toDataURL('image/png');
+                camGuestUrl = c.toDataURL('image/png'); welHitsKeep(camGuestUrl);
               } else {
                 var gcCam = document.createElement('canvas'); gcCam.width = W; gcCam.height = H;
                 var gCtxCam = gcCam.getContext('2d');
                 gCtxCam.drawImage(c, 0, 0);
                 drawWelcomeCanvasShortcuts(gCtxCam, W, H, { pos: welcomeBtnPos, isLightSurface: false });
-                camGuestUrl = gcCam.toDataURL('image/png');
+                camGuestUrl = gcCam.toDataURL('image/png'); welHitsKeep(camGuestUrl);
                 pbReleaseCanvas(gcCam);
               }
             }
@@ -109315,7 +109325,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             var needGuestPoster = domDockOn && (previewOnly || (typeof guestOpen === 'function' && guestOpen()));
             if (needGuestPoster) {
               drawWelcomeCanvasShortcuts(ctx, W, H, { pos: welcomeBtnPos, isLightSurface: false });
-              posterGuestUrl = c.toDataURL('image/jpeg', 0.88);
+              posterGuestUrl = c.toDataURL('image/jpeg', 0.88); welHitsKeep(posterGuestUrl);
             }
             if (!previewOnly) {
               welcomeCta = localCta;
@@ -109966,6 +109976,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               });
             }
             cardGuestUrl = useTransparentPng ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.88);
+            if (domDockOn) welHitsKeep(cardGuestUrl);
           }
           if (!previewOnly) {
             welcomeCardRect = nextCardRect;

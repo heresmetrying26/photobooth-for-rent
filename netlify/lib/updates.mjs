@@ -542,6 +542,16 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-31', title: 'Website booth: guests can record their video message on the guest screen', for: ['website'],
+    items: [
+      '🎥 Using a laptop with a second monitor? The video guestbook now opens on the guest screen too. Guests see themselves, the question, the countdown and their QR code there, and can tap Record, Stop, Retake and Save.',
+      '💻 You can still press the same buttons on the laptop, for example when your guest monitor has no touch.',
+      '👆 Fixed: Video Message on the guest screen started a photo session. It now opens the video guestbook, and goes back to Welcome by itself when the guest is done.',
+      '🔧 Fixed: a tap on the guest screen, the spacebar or a clicker could start photos while a guest was recording a message.',
+      '🔧 Fixed: a video message could be saved with the OK to post answer of the guest before. It now uses that guest’s own answer.'
+    ]
+  },
+  {
     date: '2026-12-31', title: 'Laptop app 1.1.212: your guests now see everything on the guest screen', for: ['app'], app: '1.1.212',
     items: [
       '✅ Using a laptop with a second monitor? The OK to post on social media tick now shows on the guest screen, small and near the top, so it no longer covers your design or the filters. It is no longer on the laptop while the guest screen is open.',

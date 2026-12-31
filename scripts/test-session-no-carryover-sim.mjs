@@ -61,7 +61,7 @@ function makeWorld(src, hasEpoch) {
   };
   const sb = {
     console, Math, Object, Array, Map, Set, Promise, Date, String, Number, Error, Uint8Array, Float32Array, Blob, performance,
-    setTimeout, clearTimeout, window: {}, DESKTOP: false, USB_CAM_ID: 'usb-remote', UVC_ID: 'pb-uvc-webcam', currentDeviceId: 'cam0',
+    setTimeout, clearTimeout, window: {}, DESKTOP: false, IS_ANDROID_APP: true, IS_IOS_APP: false, USB_CAM_ID: 'usb-remote', UVC_ID: 'pb-uvc-webcam', currentDeviceId: 'cam0',
     nativeCam: { active: false }, usbCam: { active: false }, webcamRes: { photo: 'max', leadMs: 0 }, webcamMaxSlow: { strikes: 0, off: false, offDevice: '' },
     WEBCAM_MAX_LIMIT_MS: 2200, WEBCAM_MAX_STRIKES: 2,
     sess: null, shotCanvases: [], filterKey: 'none', softSkin: false, dateStamp: false, guestLooksOn: false,
@@ -118,7 +118,7 @@ function makeWorld(src, hasEpoch) {
     grab(src, 'async function captureShot(index'),   // (index) in the frozen original, (index, camFile) now
   ];
   if (hasEpoch) {
-    pieces.unshift(
+    pieces.unshift(readFileSync(join(ROOT, 'protected', 'src', 'camera', 'flash-moment.js'), 'utf8'),
       'var pbShotEpoch = 0, pbSessLastSig = null, pbPrevSessSig = null, pbStillSigs = [];',
       grab(src, 'function pbBeginShotEpoch()'), grab(src, 'function pbStillClashesPrevSession(stillSig, liveSig)'),
       grab(src, 'async function pbStillIsRepeat(blob)'), grab(src, 'function webcamFreshFrame(maxMs)'));

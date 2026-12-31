@@ -118,7 +118,7 @@ await check('Mirror live JS behavior: Live View mirrored while outputs & Rush ID
   assert.ok(wmStart > 0 && wmBody.includes('const mir = mirrorOutput();'), 'webcamMaxShot mirrors by the output setting');
   assert.ok(!/mirrorPreview/.test(wmBody), 'webcamMaxShot never follows the live-view mirror');
   assert.match(booth, /async function tabletStillUpgrade[\s\S]{0,6000}mirrorOutput/);
-  assert.match(booth, /async function captureShot[\s\S]{0,1600}const mir = mirrorOutput\(\);/);
+  assert.match(booth, /async function captureShot[\s\S]{0,1800}const mir = mirrorOutput\(\);/);
   assert.match(booth, /captureTabletShot[\s\S]{0,1500}mirrorOutput/);
   assert.match(booth, /function webcamPushFrame[\s\S]{0,1200}mirrorOutput/);
   assert.match(booth, /if \(mirrorOutput\(\)\) \{ x\.translate\(out\.width, 0\); x\.scale\(-1, 1\); \}\s*\/\/ only un-flip if captureShot mirrored/);

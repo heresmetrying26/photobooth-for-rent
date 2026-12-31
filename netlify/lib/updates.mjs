@@ -540,9 +540,10 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-30', title: 'Website booth: your guests now see everything on the guest screen', for: ['website'],
+    date: '2026-12-31', title: 'Website booth: your guests now see everything on the guest screen', for: ['website'],
     items: [
       '✅ Using a laptop with a second monitor? The OK to post on social media tick now shows on the guest screen, small and near the top, so it no longer covers your design or the filters. It is no longer on the laptop while the guest screen is open.',
+      '👆 New: put that tick where you want it. Open Setup, 7 Session, Welcome, Button & text, then tap Top, Middle or Bottom, or drag it on the Live preview. It works on one-screen booths too, and it keeps clear of the Start, Look and Lock buttons.',
       '⭐ The 1 to 5 star rating now shows on the guest screen too.',
       '🖨️ If you print first and show the QR after, guests now see that their photo is printing. Done waits, so nobody leaves before their QR code shows.',
       '📱 Using a Sharing Station? The Photos Ready message now shows on the guest screen.',

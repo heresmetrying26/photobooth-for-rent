@@ -56,6 +56,22 @@ try {
     });
     ok(!out.length, `tick at ${w}x${h}${fs ? ', full screen' : ''}${looks ? ', looks open' : ''}: ${out.join('; ')}`);
   }
+  // The owner can move it (Setup > 7 Session > Welcome > Button & text). It never covers the booth's own buttons and never leaves the screen.
+  for (const [w, h] of [[600, 1000], [1080, 1920], [1366, 768]]) for (const looks of [false, true]) for (const [x, y] of [[50, 50], [50, 100], [50, 88], [0, 0], [100, 100]]) {
+    await g.setViewportSize({ width: w, height: h });
+    await ev(`guestLookOpen = ${looks}; guestRender(); setConsentPos(${x}, ${y}, false)`);
+    const out = await g.evaluate(() => {
+      const c = document.getElementById('gCons').getBoundingClientRect(), o = [];
+      for (const id of ['fs', 'lkPill', 'lkRow']) { const e = document.getElementById(id); if (!e.checkVisibility()) continue; const b = e.getBoundingClientRect(); if (Math.min(b.right, c.right) > Math.max(b.left, c.left) && Math.min(b.bottom, c.bottom) > Math.max(b.top, c.top)) o.push('over #' + id); }
+      if (c.left < 0 || c.right > innerWidth || c.top < 0 || c.bottom > innerHeight) o.push('off the screen');
+      return o;
+    });
+    ok(!out.length, `moved to ${x},${y} at ${w}x${h}${looks ? ', looks open' : ''}: ${out.join('; ')}`);
+  }
+  await g.setViewportSize({ width: 600, height: 1000 }); await ev('guestLookOpen = false; guestRender(); setConsentPos(50, 50, false)');
+  ok(Math.abs(await g.evaluate(() => { const c = document.getElementById('gCons').getBoundingClientRect(); return (c.top + c.bottom) / 2 / innerHeight; }) - 0.5) < 0.02, 'Middle is the middle of the guest screen');
+  ok(await ev('JSON.stringify(consentPosClean({ x: 400, y: -5 }))') === '{"x":100,"y":0}' && await ev('consentPosClean({ x: "a", y: 1 })') === null, 'a damaged saved position cannot lose the tick');
+  await ev('welcomeConsentPos = null; syncConsentChip(); 0');
   await g.setViewportSize({ width: 600, height: 1000 }); await ev('G.fs.classList.remove("hide"); guestLookOpen = false; guestRender()');
   await g.click('#gCons'); ok(await ev('consentChipOn') === true && await ev('state') === 'idle' && !(await ev('flowBusy')), 'a tap ticks it and does not start a session');
   await g.click('#gCons'); ok(await ev('consentChipOn') === false, 'a second tap unticks it');
@@ -99,6 +115,14 @@ try {
 
   // 5. Closing and opening the guest screen
   await g.close(); await wait(1900); ok(await laptopTick(), 'guest screen closed: the tick is back on the laptop');
+  // One-screen booth: still at the bottom until the owner moves it, and clear of Tools / Lock on a phone.
+  await ev('window.__PB.traditional = false; syncConsentChip(); 0'); await p.setViewportSize({ width: 390, height: 844 }); await wait(500);
+  for (const y of ['null', '{ x: 50, y: 0 }', '{ x: 0, y: 100 }']) {
+    await ev('welcomeConsentPos = ' + y + '; syncConsentChip(); 0'); await wait(200);
+    const o = await p.evaluate(() => { const c = document.getElementById('welcomeConsentChip').getBoundingClientRect(); return { mid: (c.top + c.bottom) / 2 / innerHeight, hit: ['tabBar', 'opDock'].filter((id) => { const e = document.getElementById(id); if (!e.checkVisibility()) return false; const b = e.getBoundingClientRect(); return b.width && Math.min(b.right, c.right) > Math.max(b.left, c.left) && Math.min(b.bottom, c.bottom) > Math.max(b.top, c.top); }) }; });
+    ok(!o.hit.length, 'one-screen phone, ' + y + ': over ' + o.hit); if (y === 'null') ok(o.mid > 0.75, 'one-screen booth: not moved for clients who did not ask');
+  }
+  await ev('window.__PB.traditional = true; welcomeConsentPos = null; syncConsentChip(); 0'); await p.setViewportSize({ width: 1366, height: 768 });
   g = await openGuest(); ok(await vis('gCons') && !(await laptopTick()), 'opened again: on the guest screen');
   await ev('welcomeConsentOn = false; syncConsentChip()'); ok(!(await vis('gCons')), 'switched off in Setup: gone');
 } finally { await browser.close(); srv.close(); }

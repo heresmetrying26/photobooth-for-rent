@@ -15795,8 +15795,10 @@
 
     /* Optional "OK to post on social media" tick on the Welcome screen (off by default; owner turns it on in Setup) */
     .wel-consent {
-      position: absolute; left: 50%; transform: translateX(-50%);
-      bottom: max(10px, 2%); z-index: 10; max-width: 86%;
+      /* --cx / --cy (0 to 1): how far across and down. The same share of its own size is taken off, so it always stays inside the screen. --cdy: consentPlace() */
+      position: absolute; left: calc(12px + (100% - 24px) * var(--cx, .5)); top: calc(12px + (100% - 24px) * var(--cy, 0));
+      transform: translate(calc(var(--cx, .5) * -100%), calc(var(--cy, 0) * -100% + var(--cdy, 0px)));
+      z-index: 10; box-sizing: border-box; width: max-content; max-width: calc(100% - 24px); text-align: left;
       display: inline-flex; align-items: center; gap: 10px;
       padding: 10px 18px 10px 12px; border-radius: 999px;
       border: 2px solid rgba(255, 255, 255, .92); background: rgba(18, 17, 22, .78); color: #fff;
@@ -15808,6 +15810,21 @@
     .wel-consent.on { background: #1f8a4c; border-color: #fff; }
     .wel-consent.on i { background: #fff; }
     .wel-consent.on i::after { content: ''; position: absolute; left: 32%; top: 12%; width: 28%; height: 52%; border: solid #1f8a4c; border-width: 0 3px 3px 0; transform: rotate(40deg); }
+    /* The same tick on the Setup preview, to scale (font size from consentPvSync). Drag it to move it. */
+    .wel-consent.is-pv {
+      --pvm: calc(12px * var(--pvs, .3));
+      left: calc(var(--pvm) + (100% - 2 * var(--pvm)) * var(--cx, .5)); top: calc(var(--pvm) + (100% - 2 * var(--pvm)) * var(--cy, 0));
+      max-width: calc(100% - 2 * var(--pvm)); min-height: calc(44px * var(--pvs, .3)); padding: .45em 1.1em .45em .7em; gap: .6em; border-width: 1px;
+      z-index: 16; cursor: move; touch-action: none; box-shadow: none; white-space: nowrap;
+    }
+    .wel-consent.is-pv span { overflow: hidden; text-overflow: ellipsis; }
+    .wel-consent.is-pv i { border-width: 1px; }
+    .wel-consent.is-pv::before { content: ''; position: absolute; inset: -16px -10px; }
+    .wel-consent.is-pv::after { content: ''; position: absolute; inset: -5px; border: 2px dashed rgba(201, 61, 39, .92); border-radius: 10px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .85); pointer-events: none; }
+    #consentPosBox .fb-row { display: grid; grid-template-columns: 82px minmax(0, 1fr) 42px; align-items: center; gap: 8px; margin: 6px 0; }
+    #consentPosBox .fb-row .lbl { margin: 0; font-size: 12px; }
+    #consentPosBox .fb-row b { text-align: right; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+    #consentPosBox .fb-row input { width: 100%; min-width: 0; }
     .wel-last-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .wel-last-thumb.is-pv {
       width: 13%;
@@ -37303,6 +37320,7 @@
                 <button type="button" class="on" data-pv-stage="live" role="tab" aria-selected="true">2. Live camera screen</button>
               </div>
               <div class="welcome-pv-frame" id="welcomePvFrame">
+                <div class="wel-consent is-pv" id="welcomePvConsent" aria-hidden="true" title="Drag to move" hidden><i></i><span id="welcomePvConsentLbl"></span></div>
                 <div class="wel-last-thumb is-pv" id="welcomePvLastThumb" aria-hidden="true"><img alt="" id="welcomePvLastThumbImg"></div>
                 <div class="welcome-pv-cam-hint" id="welcomePvCamHint"
                   style="display:none; position:absolute; inset:0; align-items:center; justify-content:center; flex-direction:column; color:rgba(255,255,255,.55); font-size:12px; gap:4px; pointer-events:none;">
@@ -37986,7 +38004,18 @@
                 </label>
                 <div id="welcomeConsentRow" style="display:none; margin-top:6px;">
                   <input type="text" class="label-input" id="welcomeConsentText" maxlength="60" placeholder="OK to post my photos on social media">
-                  <p class="panel-hint" style="margin:4px 0 0; font-size:11.5px;">Shows a small tick button on the Welcome screen. With a guest screen open, it is there, near the top, and not on this laptop. Guests who tick it get <b>_OK-TO-POST</b> added to every file name of that session. Everyone else gets <b>_PRIVATE</b>. Search your Drive or laptop folder for those words to sort photos. Guests who just tap to start count as private.</p>
+                  <div id="consentPosBox" style="margin-top:8px;">
+                    <p class="sub-label" style="margin:0 0 6px;">Where it shows</p>
+                    <div class="chip-row" id="consentPosChips" style="grid-template-columns:repeat(3, minmax(0, 1fr));">
+                      <button type="button" class="chip" data-cpos="0">Top</button>
+                      <button type="button" class="chip" data-cpos="50">Middle</button>
+                      <button type="button" class="chip" data-cpos="100">Bottom</button>
+                    </div>
+                    <div class="fb-row"><span class="lbl">Up / down</span><input type="range" id="consentPosY" min="0" max="100" step="1" value="0" aria-label="Tick button: up or down"><b id="consentPosYV">0%</b></div>
+                    <div class="fb-row"><span class="lbl">Left / right</span><input type="range" id="consentPosX" min="0" max="100" step="1" value="50" aria-label="Tick button: left or right"><b id="consentPosXV">50%</b></div>
+                    <p class="panel-hint" style="margin:2px 0 6px; font-size:11.5px;">Or drag it on the Live preview. Put it where your design has no words.</p>
+                  </div>
+                  <p class="panel-hint" style="margin:4px 0 0; font-size:11.5px;">Shows a small tick button on the Welcome screen. With a guest screen open, it is there and not on this laptop. Guests who tick it get <b>_OK-TO-POST</b> added to every file name of that session. Everyone else gets <b>_PRIVATE</b>. Search your Drive or laptop folder for those words to sort photos. Guests who just tap to start count as private.</p>
                 </div>
                 <label class="switch-row gbo-hide" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--line);">
                   <span>Ask guests for a 1–5 rating on the photo-ready screen</span>
@@ -78137,9 +78166,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '.lkrow{display:flex;gap:1.2vw;max-width:94%;overflow-x:auto;padding:1vh 1.4vw;border-radius:24px;background:rgba(20,18,22,.78);}.lk.lk-wrap .lkrow{flex-wrap:wrap;justify-content:center;}' +
         '.lkb{flex:none;display:flex;flex-direction:column;align-items:center;gap:.6vh;border:0;background:none;color:#fff;font:700 calc(clamp(11px,.95vw,17px) * var(--ui-filter-scale,1)) Manrope,sans-serif;cursor:pointer;touch-action:manipulation;}' +
         '.lkb canvas{width:calc(max(64px,7.5vh) * var(--ui-filter-scale,1));height:calc(max(64px,7.5vh) * var(--ui-filter-scale,1));border-radius:50%;border:3px solid transparent;display:block;}.lkb.on canvas{border-color:#fff;}' +
-        /* "OK to post" tick: small and near the top, so it never covers the guest looks or a design's own words at the bottom */
-        '.gcons{position:absolute;left:50%;top:max(12px,1.6vh);transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:.6em;box-sizing:border-box;width:max-content;max-width:94%;min-height:44px;padding:.45em 1.1em .45em .7em;border-radius:999px;border:1.5px solid rgba(255,255,255,.9);background:rgba(18,17,22,.76);color:#fff;font:700 clamp(12px,1.8vmin,34px)/1.2 Manrope,system-ui,sans-serif;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}' +
-        '.fs:not(.hide)~.g .gcons{top:calc(1.6vh + 52px);}body.edit-preview .gcons{display:none !important;}' +
+        /* "OK to post" tick: small. It starts at the top, away from the guest looks; the owner can move it in Setup (--cx / --cy, see .wel-consent) */
+        '.gcons{--cm:max(12px,1.6vh);position:absolute;left:calc(12px + (100% - 24px)*var(--cx,.5));top:calc(var(--cm) + (100% - 2*var(--cm))*var(--cy,0));transform:translate(calc(var(--cx,.5)*-100%),calc(var(--cy,0)*-100% + var(--cdy,0px)));z-index:8;display:flex;align-items:center;gap:.6em;box-sizing:border-box;width:max-content;max-width:calc(100% - 24px);min-height:44px;padding:.45em 1.1em .45em .7em;border-radius:999px;border:1.5px solid rgba(255,255,255,.9);background:rgba(18,17,22,.76);color:#fff;font:700 clamp(12px,1.8vmin,34px)/1.2 Manrope,system-ui,sans-serif;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}' +
+        'body.edit-preview .gcons{display:none !important;}' +
         '.gcons i{flex:none;position:relative;width:1.5em;height:1.5em;box-sizing:border-box;border-radius:50%;border:2px solid #fff;}.gcons.on{background:#1f8a4c;border-color:#fff;}.gcons.on i{background:#fff;}' +
         '.gcons.on i::after{content:"";position:absolute;left:34%;top:10%;width:28%;height:56%;box-sizing:border-box;border:solid #1f8a4c;border-width:0 .18em .18em 0;transform:rotate(40deg);}' +
         /* Photo-ready screen: the "printing, your QR comes next" wait and the 1-5 rating, as on the booth screen */
@@ -78844,15 +78873,142 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         [retakeBtn, doneBtn].forEach(b => guestSync.observe(b, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true }));
         guestSync.observe(filmTrack, { subtree: true, attributes: true, attributeFilter: ['class'] });
       } catch (e) { }
+      // Where the "OK to post" tick sits: { x, y } in percent of the free space, or null = the owner has not moved it.
+      var welcomeConsentPos = null;
+      function consentPosClean(v) {
+        if (!v || typeof v !== 'object' || v.x == null || v.y == null) return null;
+        var x = Number(v.x), y = Number(v.y);
+        if (!isFinite(x) || !isFinite(y)) return null;
+        return { x: Math.round(Math.max(0, Math.min(100, x)) * 10) / 10, y: Math.round(Math.max(0, Math.min(100, y)) * 10) / 10 };
+      }
+      // Not moved yet: at the top on a booth with a guest screen (the looks button is at the bottom there), at the bottom on a one-screen booth, where it always was.
+      function consentPosNow() { return welcomeConsentPos || { x: 50, y: isTraditional() || localGuestOpen() ? 0 : 100 }; }
+      // Puts the tick at the owner's spot. If one of the booth's own buttons is there (looks, Start, Full screen, Lock), it moves just above or below it.
+      function consentPlace(el, avoid) {
+        var pos = consentPosNow(), host = el.parentNode;
+        el.style.setProperty('--cx', String(pos.x / 100));
+        el.style.setProperty('--cy', String(pos.y / 100));
+        el.style.setProperty('--cdy', '0px');
+        var r = el.getBoundingClientRect(), hr = host.getBoundingClientRect();
+        if (!r.width || !hr.height) return;
+        var GAP = 8, boxes = [];
+        avoid.forEach(function (o) {
+          if (!o || (o.checkVisibility && !o.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))) return;
+          var b = o.getBoundingClientRect();
+          if (b.width && b.height && b.right + GAP > r.left && b.left - GAP < r.right) boxes.push(b);
+        });
+        function shift(dir) {
+          var dy = 0;
+          for (var i = 0; i <= boxes.length; i++) {
+            var hit = null;
+            for (var k = 0; k < boxes.length && !hit; k++) if (boxes[k].bottom + GAP > r.top + dy + .5 && boxes[k].top - GAP < r.bottom + dy - .5) hit = boxes[k];
+            if (!hit) return dy;
+            dy = dir > 0 ? hit.bottom + GAP - r.top : hit.top - GAP - r.bottom;
+            if (r.top + dy < hr.top + 4 || r.bottom + dy > hr.bottom - 4) return null;
+          }
+          return null;
+        }
+        var first = pos.y > 50 ? -1 : 1, dy = shift(first);
+        if (dy === null) dy = shift(-first);
+        if (dy) el.style.setProperty('--cdy', dy.toFixed(1) + 'px');
+      }
+      function consentPlaceBooth() {
+        var chip = document.getElementById('welcomeConsentChip');
+        if (!chip || chip.hidden) return;
+        var list = ['tabBar', 'opDock', 'welcomeCtaBtn', 'welcomeLastThumb', 'mirrorQuickBtn'].map(function (id) { return document.getElementById(id); });
+        consentPlace(chip, list.concat([].slice.call(document.querySelectorAll('#welcomeIconDock > *'))));
+      }
+      function consentPlaceGuest() {
+        try { if (localGuestOpen() && G.gCons && !G.gCons.classList.contains('hide')) consentPlace(G.gCons, ['fs', 'lkPill', 'lkRow', 'gCtaBtn'].map(function (id) { return G.d.getElementById(id); })); } catch (e) { /* guest window closed */ }
+      }
+      var consentPlaceT = 0;
+      // Buttons around the tick come and go a moment later (lock, looks, full screen), so it looks again after that.
+      function consentPlaceSoon() {
+        if (!welcomeConsentOn) return;
+        clearTimeout(consentPlaceT);
+        consentPlaceT = setTimeout(function () { consentPlaceBooth(); consentPlaceGuest(); consentPvSync(); }, 120);
+      }
+      // The tick on the Setup preview, as large as it will be on the real screen.
+      function consentPvSync() {
+        var pv = document.getElementById('welcomePvConsent'), host = pv && pv.parentNode;
+        if (!pv) return;
+        pv.hidden = !welcomeConsentOn;
+        if (pv.hidden || !host.clientWidth) return;
+        var pos = consentPosNow(), scr = pvScreenWH(), w = scr.w || 1280, h = scr.h || 720;
+        if ((w > h) !== (host.clientWidth > host.clientHeight)) { var t = w; w = h; h = t; }      // preview turned to the other direction
+        var k = host.clientWidth / w, guest = scr.guest || isTraditional();
+        var px = guest ? Math.max(12, Math.min(34, Math.min(w, h) * .018)) : Math.max(13, Math.min(18, w * .024));
+        pv.style.setProperty('--pvs', k.toFixed(4));
+        pv.style.fontSize = (px * k).toFixed(2) + 'px';
+        pv.style.setProperty('--cx', String(pos.x / 100));
+        pv.style.setProperty('--cy', String(pos.y / 100));
+        document.getElementById('welcomePvConsentLbl').textContent = consentText();
+      }
+      function consentPosUI() {
+        var pos = consentPosNow();
+        ['X', 'Y'].forEach(function (a) {
+          var v = pos[a.toLowerCase()], el = document.getElementById('consentPos' + a), out = document.getElementById('consentPos' + a + 'V');
+          if (el) el.value = String(v);
+          if (out) out.textContent = Math.round(v) + '%';
+        });
+        [].forEach.call(document.querySelectorAll('#consentPosChips .chip'), function (c) { c.classList.toggle('active', pos.x === 50 && pos.y === Number(c.dataset.cpos)); });
+        consentPlaceBooth(); consentPlaceGuest(); consentPvSync();
+      }
+      function setConsentPos(x, y, save) {
+        welcomeConsentPos = consentPosClean({ x: x, y: y });
+        consentPosUI();
+        if (save && typeof scheduleSetupSave === 'function') scheduleSetupSave();
+      }
+      function wireConsentPos() {
+        var ex = document.getElementById('consentPosX'), ey = document.getElementById('consentPosY'), chips = document.getElementById('consentPosChips'), pv = document.getElementById('welcomePvConsent');
+        [ex, ey].forEach(function (el) {
+          if (!el) return;
+          el.addEventListener('input', function () { setConsentPos(Number(ex.value), Number(ey.value), false); });
+          el.addEventListener('change', function () { setConsentPos(Number(ex.value), Number(ey.value), true); });
+        });
+        if (chips) chips.addEventListener('click', function (e) { var b = e.target.closest('[data-cpos]'); if (b) setConsentPos(50, Number(b.dataset.cpos), true); });
+        if (pv) {
+          var drag = null;
+          pv.addEventListener('pointerdown', function (e) {
+            if (e.button > 0) return;
+            var pos = consentPosNow(), hr = pv.parentNode.getBoundingClientRect(), r = pv.getBoundingClientRect();
+            drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: pos.x, y: pos.y, tw: Math.max(1, hr.width - r.width), th: Math.max(1, hr.height - r.height), moved: false };
+            try { pv.setPointerCapture(e.pointerId); } catch (er) { }
+            e.preventDefault(); e.stopPropagation();
+          });
+          pv.addEventListener('pointermove', function (e) {
+            if (!drag || e.pointerId !== drag.id) return;
+            var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+            if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+            if (!drag.moved) return;
+            var x = drag.x + dx / drag.tw * 100, y = drag.y + dy / drag.th * 100;
+            if (Math.abs(x - 50) * drag.tw / 100 < 5) x = 50;      // holds on to the middle
+            setConsentPos(x, y, false);
+          });
+          var end = function (e) {
+            if (!drag || (e && e.pointerId !== drag.id)) return;
+            var moved = drag.moved; drag = null;
+            if (moved) { if (typeof scheduleSetupSave === 'function') scheduleSetupSave(); return; }
+            var tab = document.querySelector('#welcomeSubTabs button[data-w7="text"]');      // a tap opens its settings
+            if (tab && !tab.classList.contains('on')) tab.click();
+          };
+          ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { pv.addEventListener(n, end); });
+          pv.addEventListener('click', function (e) { e.stopPropagation(); });
+          try { new ResizeObserver(consentPlaceSoon).observe(pv.parentNode); } catch (e) { }
+        }
+        try { new ResizeObserver(consentPlaceSoon).observe(document.getElementById('welcomeOverlay')); } catch (e) { }
+        try { new MutationObserver(consentPlaceSoon).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch (e) { }      // locked, tabs hidden, Welcome on
+      }
       // "OK to post my photos" on the guest screen's Welcome picture. The answer itself lives in consentChipOn.
       function guestConsentRender() {
         if (!localGuestOpen() || !G.gCons) return;
         try {
           const looksOver = guestWelcomeStyle === 'panel' && guestLookOpen;      // a small picture there: the open looks need the room
-          G.gCons.classList.toggle('hide', !(welcomeConsentOn && G.welOn) || looksOver);
+          G.gCons.classList.toggle('hide', !(welcomeConsentOn && G.welOn) || looksOver || gbOnly());
           G.gCons.classList.toggle('on', !!consentChipOn);
           G.gCons.setAttribute('aria-pressed', consentChipOn ? 'true' : 'false');
           const t = consentText(); if (G.gConsLbl.textContent !== t) G.gConsLbl.textContent = t;
+          consentPlaceGuest(); consentPlaceSoon();
         } catch (e) { /* guest window closed */ }
       }
       // The 1-5 rating: a copy of the booth's own row.
@@ -79659,6 +79815,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var inp = document.getElementById('welcomeConsentText');
         if (inp && document.activeElement !== inp) inp.value = welcomeConsentText || '';
         if (typeof guestConsentRender === 'function') guestConsentRender();
+        if (typeof consentPosUI === 'function') consentPosUI();
       }
       function toggleConsentChip() {
         consentChipOn = !consentChipOn;
@@ -105396,6 +105553,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             welcomeLastThumbOn: !!welcomeLastThumbOn,
             welcomeConsentOn: !!welcomeConsentOn,
             welcomeConsentText: String(welcomeConsentText || ''),
+            welcomeConsentPos: consentPosClean(welcomeConsentPos),
             resultRatingOn: !!resultRatingOn,
             pvOrient: typeof pvOrient === 'string' ? pvOrient : 'auto',
             camOverlayFit: typeof camOverlayFit === 'string' ? camOverlayFit : 'cover',
@@ -105473,6 +105631,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof w.welcomeLastThumbOn === 'boolean') welcomeLastThumbOn = w.welcomeLastThumbOn;
         if (typeof w.welcomeConsentOn === 'boolean') welcomeConsentOn = w.welcomeConsentOn;
         if (typeof w.welcomeConsentText === 'string') welcomeConsentText = w.welcomeConsentText.slice(0, 60);
+        if (w.welcomeConsentPos !== undefined) welcomeConsentPos = consentPosClean(w.welcomeConsentPos);
         if (typeof w.resultRatingOn === 'boolean') resultRatingOn = w.resultRatingOn;
         try { syncSessLogUI(); } catch (e) { }
         try { syncConsentChip(); } catch (e) { }
@@ -105934,6 +106093,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
           });
         }
+        wireConsentPos();
         var consentChip = document.getElementById('welcomeConsentChip');
         if (consentChip) {
           ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'keydown'].forEach(function (ev) {
@@ -118789,6 +118949,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           welcomeLastThumbOn: !!welcomeLastThumbOn,
           welcomeConsentOn: !!welcomeConsentOn,
           welcomeConsentText: String(welcomeConsentText || ''),
+          welcomeConsentPos: consentPosClean(welcomeConsentPos),
           resultRatingOn: !!resultRatingOn,
           guestWelcomeStyle: guestWelcomeStyle,
           attractPosterId: attractPosterId || '',
@@ -119229,6 +119390,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           welcomeLastThumbOn = !!s.welcomeLastThumbOn;
           welcomeConsentOn = !!s.welcomeConsentOn;
           welcomeConsentText = typeof s.welcomeConsentText === 'string' ? s.welcomeConsentText.slice(0, 60) : '';
+          welcomeConsentPos = consentPosClean(s.welcomeConsentPos);
           resultRatingOn = !!s.resultRatingOn;
           try { syncSessLogUI(); } catch (e) { }
           try { if (typeof syncConsentChip === 'function') syncConsentChip(); } catch (e) { }

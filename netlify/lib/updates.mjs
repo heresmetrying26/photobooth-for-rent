@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.214', date: '2026-12-31' },
   { version: '1.1.213', date: '2026-12-31' },
   { version: '1.1.212', date: '2026-12-31' },
   { version: '1.1.211', date: '2026-12-30' },
@@ -321,6 +322,7 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
+  { version: '1.1.214', date: '2026-12-31', tag: 'desktop-v1.1.214' },
   { version: '1.1.213', date: '2026-12-31', tag: 'desktop-v1.1.213' },
   { version: '1.1.212', date: '2026-12-31', tag: 'desktop-v1.1.212' },
   { version: '1.1.211', date: '2026-12-30', tag: 'desktop-v1.1.211' },
@@ -543,6 +545,40 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-31', title: 'Laptop app 1.1.214: put your layouts in folders, so guests pick the right one', for: ['app'], app: '1.1.214',
+    items: [
+      '📁 New, only if you want it: Put layouts in folders. Guests pick a folder first, such as Package A, then see only the layouts inside it. Handy when your layouts look alike.',
+      '👆 In Setup, Layout, switch on Put layouts in folders. Type a name for each folder and tick its layouts. It only shows when guests have two or more layouts to choose from.',
+      '✅ Folders start switched off, so nothing changes for your guests until you turn them on. Layouts you forget to put in a folder show under Other layouts.',
+      '👀 Tap See what guests see to check it first.',
+      '🧪 This was tested on simulated screens. Before an event, please run one full session on your own booth.'
+    ]
+  },
+  {
+    date: '2026-12-31', title: 'Android 1.2.134: the saved photo is now the moment of the flash, plus layout folders', for: ['android'], android: '1.2.134',
+    items: [
+      '📸 Fixed: if guests moved right after the flash, a later photo could be saved. Now the picture from the flash is kept.',
+      '✋ With Screen flash on, the screen stays white a little longer and says Hold still until the camera has its photo. This is usually about one second.',
+      '🔎 When guests hold still, you get the full-size photo as before. When they move, the flash picture is used, which is a little less sharp. Asking guests to hold their pose gives the best prints.',
+      '📁 New, only if you want it: Put layouts in folders. Guests pick a folder first, such as Package A, then see only the layouts inside it. Handy when your layouts look alike.',
+      '👆 In Setup, Layout, switch on Put layouts in folders. Type a name for each folder and tick its layouts. It only shows when guests have two or more layouts to choose from.',
+      '✅ Folders start switched off, so nothing changes for your guests until you turn them on. Layouts you forget to put in a folder show under Other layouts.',
+      '🧪 This was tested with a simulated camera. Before an event, please run one full session on your own tablet.'
+    ]
+  },
+  {
+    date: '2026-12-31', title: 'iPad & iPhone 1.1.138: the saved photo is now the moment of the flash, plus layout folders', for: ['ipad'], ipad: '1.1.138',
+    items: [
+      '📸 Fixed: if guests moved right after the flash, a later photo could be saved. Now the picture from the flash is kept.',
+      '✋ With Screen flash on, the screen stays white a little longer and says Hold still until the camera has its photo. This is usually about one second.',
+      '🔎 When guests hold still, you get the full-size photo as before. When they move, the flash picture is used, which is a little less sharp. Asking guests to hold their pose gives the best prints.',
+      '📁 New, only if you want it: Put layouts in folders. Guests pick a folder first, such as Package A, then see only the layouts inside it. Handy when your layouts look alike.',
+      '👆 In Setup, Layout, switch on Put layouts in folders. Type a name for each folder and tick its layouts. It only shows when guests have two or more layouts to choose from.',
+      '✅ Folders start switched off, so nothing changes for your guests until you turn them on. Layouts you forget to put in a folder show under Other layouts.',
+      '🧪 This was tested with a simulated camera. Before an event, please run one full session on your own iPad.'
+    ]
+  },
   {
     date: '2026-12-31', title: 'Website: put your layouts in folders, so guests pick the right one', for: ['website'],
     items: [

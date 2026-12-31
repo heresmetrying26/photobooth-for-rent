@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.212', date: '2026-12-31' },
   { version: '1.1.211', date: '2026-12-30' },
   { version: '1.1.210', date: '2026-12-30' },
   { version: '1.1.209', date: '2026-12-29' },
@@ -319,6 +320,7 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
+  { version: '1.1.212', date: '2026-12-31', tag: 'desktop-v1.1.212' },
   { version: '1.1.211', date: '2026-12-30', tag: 'desktop-v1.1.211' },
   { version: '1.1.210', date: '2026-12-30', tag: 'desktop-v1.1.210' },
   { version: '1.1.209', date: '2026-12-29', tag: 'desktop-v1.1.209' },
@@ -539,6 +541,31 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-31', title: 'Laptop app 1.1.212: your guests now see everything on the guest screen', for: ['app'], app: '1.1.212',
+    items: [
+      '✅ Using a laptop with a second monitor? The OK to post on social media tick now shows on the guest screen, small and near the top, so it no longer covers your design or the filters. It is no longer on the laptop while the guest screen is open.',
+      '👆 New: put that tick where you want it. Open Setup, 7 Session, Welcome, Button & text, then tap Top, Middle or Bottom, or drag it on the Live preview. It works on one-screen booths too, and it keeps clear of the Start, Look and Lock buttons.',
+      '⭐ The 1 to 5 star rating now shows on the guest screen too.',
+      '🖨️ If you print first and show the QR after, guests now see that their photo is printing. Done waits, so nobody leaves before their QR code shows.',
+      '📱 Using a Sharing Station? The Photos Ready message now shows on the guest screen.',
+      '🔧 Fixed: a guest who ticked OK to post, then took longer than 45 seconds to pay or choose a layout, was saved as private.',
+      '🔧 Fixed: when the internet was down, the guest screen kept saying Saving your photo.',
+      '🧪 This was tested on simulated screens. Before an event, please run one full session on your own guest screen.'
+    ]
+  },
+  {
+    date: '2026-12-31', title: 'Website booth: your guests now see everything on the guest screen', for: ['website'],
+    items: [
+      '✅ Using a laptop with a second monitor? The OK to post on social media tick now shows on the guest screen, small and near the top, so it no longer covers your design or the filters. It is no longer on the laptop while the guest screen is open.',
+      '👆 New: put that tick where you want it. Open Setup, 7 Session, Welcome, Button & text, then tap Top, Middle or Bottom, or drag it on the Live preview. It works on one-screen booths too, and it keeps clear of the Start, Look and Lock buttons.',
+      '⭐ The 1 to 5 star rating now shows on the guest screen too.',
+      '🖨️ If you print first and show the QR after, guests now see that their photo is printing. Done waits, so nobody leaves before their QR code shows.',
+      '📱 Using a Sharing Station? The Photos Ready message now shows on the guest screen.',
+      '🔧 Fixed: a guest who ticked OK to post, then took longer than 45 seconds to pay or choose a layout, was saved as private.',
+      '🔧 Fixed: when the internet was down, the guest screen kept saying Saving your photo.'
+    ]
+  },
   {
     date: '2026-12-30', title: 'Laptop app 1.1.211: paper size and printer for each layout, a simpler Printer step, and keychain packages', for: ['app'], app: '1.1.211',
     items: [

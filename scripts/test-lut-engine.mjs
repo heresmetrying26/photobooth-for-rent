@@ -263,6 +263,8 @@ function ok(msg) { console.log('PASS:', msg); passed++; }
     resBtn: dummyEl()
   };
   vm.createContext(ctx);
+  const cpStart = boothHtml.indexOf('function consentPosClean(');       // the saved spot of the "OK to post" tick
+  vm.runInContext(boothHtml.slice(cpStart, boothHtml.indexOf('function consentPosNow(', cpStart)).replace(/\/\/[^\n]*$/, ''), ctx);
   vm.runInContext(boothHtml.slice(asStart, asEnd), ctx);
   ctx.applySetup({
     customLuts: [

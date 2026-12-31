@@ -15795,8 +15795,10 @@
 
     /* Optional "OK to post on social media" tick on the Welcome screen (off by default; owner turns it on in Setup) */
     .wel-consent {
-      position: absolute; left: 50%; transform: translateX(-50%);
-      bottom: max(10px, 2%); z-index: 10; max-width: 86%;
+      /* --cx / --cy (0 to 1): how far across and down. The same share of its own size is taken off, so it always stays inside the screen. --cdy: consentPlace() */
+      position: absolute; left: calc(12px + (100% - 24px) * var(--cx, .5)); top: calc(12px + (100% - 24px) * var(--cy, 0));
+      transform: translate(calc(var(--cx, .5) * -100%), calc(var(--cy, 0) * -100% + var(--cdy, 0px)));
+      z-index: 10; box-sizing: border-box; width: max-content; max-width: calc(100% - 24px); text-align: left;
       display: inline-flex; align-items: center; gap: 10px;
       padding: 10px 18px 10px 12px; border-radius: 999px;
       border: 2px solid rgba(255, 255, 255, .92); background: rgba(18, 17, 22, .78); color: #fff;
@@ -15808,6 +15810,21 @@
     .wel-consent.on { background: #1f8a4c; border-color: #fff; }
     .wel-consent.on i { background: #fff; }
     .wel-consent.on i::after { content: ''; position: absolute; left: 32%; top: 12%; width: 28%; height: 52%; border: solid #1f8a4c; border-width: 0 3px 3px 0; transform: rotate(40deg); }
+    /* The same tick on the Setup preview, to scale (font size from consentPvSync). Drag it to move it. */
+    .wel-consent.is-pv {
+      --pvm: calc(12px * var(--pvs, .3));
+      left: calc(var(--pvm) + (100% - 2 * var(--pvm)) * var(--cx, .5)); top: calc(var(--pvm) + (100% - 2 * var(--pvm)) * var(--cy, 0));
+      max-width: calc(100% - 2 * var(--pvm)); min-height: calc(44px * var(--pvs, .3)); padding: .45em 1.1em .45em .7em; gap: .6em; border-width: 1px;
+      z-index: 16; cursor: move; touch-action: none; box-shadow: none; white-space: nowrap;
+    }
+    .wel-consent.is-pv span { overflow: hidden; text-overflow: ellipsis; }
+    .wel-consent.is-pv i { border-width: 1px; }
+    .wel-consent.is-pv::before { content: ''; position: absolute; inset: -16px -10px; }
+    .wel-consent.is-pv::after { content: ''; position: absolute; inset: -5px; border: 2px dashed rgba(201, 61, 39, .92); border-radius: 10px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .85); pointer-events: none; }
+    #consentPosBox .fb-row { display: grid; grid-template-columns: 82px minmax(0, 1fr) 42px; align-items: center; gap: 8px; margin: 6px 0; }
+    #consentPosBox .fb-row .lbl { margin: 0; font-size: 12px; }
+    #consentPosBox .fb-row b { text-align: right; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+    #consentPosBox .fb-row input { width: 100%; min-width: 0; }
     .wel-last-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .wel-last-thumb.is-pv {
       width: 13%;
@@ -37303,6 +37320,7 @@
                 <button type="button" class="on" data-pv-stage="live" role="tab" aria-selected="true">2. Live camera screen</button>
               </div>
               <div class="welcome-pv-frame" id="welcomePvFrame">
+                <div class="wel-consent is-pv" id="welcomePvConsent" aria-hidden="true" title="Drag to move" hidden><i></i><span id="welcomePvConsentLbl"></span></div>
                 <div class="wel-last-thumb is-pv" id="welcomePvLastThumb" aria-hidden="true"><img alt="" id="welcomePvLastThumbImg"></div>
                 <div class="welcome-pv-cam-hint" id="welcomePvCamHint"
                   style="display:none; position:absolute; inset:0; align-items:center; justify-content:center; flex-direction:column; color:rgba(255,255,255,.55); font-size:12px; gap:4px; pointer-events:none;">
@@ -37986,7 +38004,18 @@
                 </label>
                 <div id="welcomeConsentRow" style="display:none; margin-top:6px;">
                   <input type="text" class="label-input" id="welcomeConsentText" maxlength="60" placeholder="OK to post my photos on social media">
-                  <p class="panel-hint" style="margin:4px 0 0; font-size:11.5px;">Shows a small tick button on the Welcome screen. Guests who tick it get <b>_OK-TO-POST</b> added to every file name of that session. Everyone else gets <b>_PRIVATE</b>. Search your Drive or laptop folder for those words to sort photos. Guests who just tap to start count as private.</p>
+                  <div id="consentPosBox" style="margin-top:8px;">
+                    <p class="sub-label" style="margin:0 0 6px;">Where it shows</p>
+                    <div class="chip-row" id="consentPosChips" style="grid-template-columns:repeat(3, minmax(0, 1fr));">
+                      <button type="button" class="chip" data-cpos="0">Top</button>
+                      <button type="button" class="chip" data-cpos="50">Middle</button>
+                      <button type="button" class="chip" data-cpos="100">Bottom</button>
+                    </div>
+                    <div class="fb-row"><span class="lbl">Up / down</span><input type="range" id="consentPosY" min="0" max="100" step="1" value="0" aria-label="Tick button: up or down"><b id="consentPosYV">0%</b></div>
+                    <div class="fb-row"><span class="lbl">Left / right</span><input type="range" id="consentPosX" min="0" max="100" step="1" value="50" aria-label="Tick button: left or right"><b id="consentPosXV">50%</b></div>
+                    <p class="panel-hint" style="margin:2px 0 6px; font-size:11.5px;">Or drag it on the Live preview. Put it where your design has no words.</p>
+                  </div>
+                  <p class="panel-hint" style="margin:4px 0 0; font-size:11.5px;">Shows a small tick button on the Welcome screen. With a guest screen open, it is there and not on this laptop. Guests who tick it get <b>_OK-TO-POST</b> added to every file name of that session. Everyone else gets <b>_PRIVATE</b>. Search your Drive or laptop folder for those words to sort photos. Guests who just tap to start count as private.</p>
                 </div>
                 <label class="switch-row gbo-hide" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--line);">
                   <span>Ask guests for a 1–5 rating on the photo-ready screen</span>
@@ -78079,6 +78108,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         guestStatus.classList.toggle('on', open);
         guestStatus.querySelector('span').textContent = tabOpen && localOpen ? 'Guest screen + Tablet Bridge open' : tabOpen ? 'Tablet Guest Screen connected' : localOpen ? 'Guest screen is open' : 'Not open yet';
         guestOpenBtn.innerHTML = localOpen ? '↻ Move / reopen guest screen' : ICON('monitor') + ' Open guest screen';
+        try { syncConsentChip(); } catch (e) { }   // the "OK to post" tick is on the guest screen while it is open, else on this one
       }
       setInterval(() => { if (guestWin && guestWin.closed) { guestHostAllOut(); guestWin = null; G = null; updateGuestStatus(); try { if (typeof applyStageAspect === 'function') applyStageAspect(); } catch (e) { } try { pvGuestShapeChanged(); } catch (e) { } } }, 1500);
       window.addEventListener('beforeunload', () => { try { if (guestWin) guestWin.close(); } catch (e) { } });
@@ -78136,6 +78166,27 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '.lkrow{display:flex;gap:1.2vw;max-width:94%;overflow-x:auto;padding:1vh 1.4vw;border-radius:24px;background:rgba(20,18,22,.78);}.lk.lk-wrap .lkrow{flex-wrap:wrap;justify-content:center;}' +
         '.lkb{flex:none;display:flex;flex-direction:column;align-items:center;gap:.6vh;border:0;background:none;color:#fff;font:700 calc(clamp(11px,.95vw,17px) * var(--ui-filter-scale,1)) Manrope,sans-serif;cursor:pointer;touch-action:manipulation;}' +
         '.lkb canvas{width:calc(max(64px,7.5vh) * var(--ui-filter-scale,1));height:calc(max(64px,7.5vh) * var(--ui-filter-scale,1));border-radius:50%;border:3px solid transparent;display:block;}.lkb.on canvas{border-color:#fff;}' +
+        /* "OK to post" tick: small. It starts at the top, away from the guest looks; the owner can move it in Setup (--cx / --cy, see .wel-consent) */
+        '.gcons{--cm:max(12px,1.6vh);position:absolute;left:calc(12px + (100% - 24px)*var(--cx,.5));top:calc(var(--cm) + (100% - 2*var(--cm))*var(--cy,0));transform:translate(calc(var(--cx,.5)*-100%),calc(var(--cy,0)*-100% + var(--cdy,0px)));z-index:8;display:flex;align-items:center;gap:.6em;box-sizing:border-box;width:max-content;max-width:calc(100% - 24px);min-height:44px;padding:.45em 1.1em .45em .7em;border-radius:999px;border:1.5px solid rgba(255,255,255,.9);background:rgba(18,17,22,.76);color:#fff;font:700 clamp(12px,1.8vmin,34px)/1.2 Manrope,system-ui,sans-serif;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}' +
+        'body.edit-preview .gcons{display:none !important;}' +
+        '.gcons i{flex:none;position:relative;width:1.5em;height:1.5em;box-sizing:border-box;border-radius:50%;border:2px solid #fff;}.gcons.on{background:#1f8a4c;border-color:#fff;}.gcons.on i{background:#fff;}' +
+        '.gcons.on i::after{content:"";position:absolute;left:34%;top:10%;width:28%;height:56%;box-sizing:border-box;border:solid #1f8a4c;border-width:0 .18em .18em 0;transform:rotate(40deg);}' +
+        /* Photo-ready screen: the "printing, your QR comes next" wait and the 1-5 rating, as on the booth screen */
+        '.ghold{max-width:min(92vw,420px);text-align:center;}.ghold p{margin:0;}.ghold-t{font:800 clamp(16px,2vmin,30px)/1.25 Manrope,system-ui,sans-serif;}.ghold-s{margin-top:.4em !important;font:600 clamp(13px,1.6vmin,22px)/1.35 Manrope,system-ui,sans-serif;opacity:.8;}.ghold .gbtn{margin-top:12px;min-height:44px;padding:8px 22px;font-size:clamp(13px,1.6vmin,20px);}' +
+        '.grate{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 10px;}.grate b{font:700 clamp(14px,1.7vmin,24px)/1.2 Manrope,system-ui,sans-serif;}.grate span{display:inline-flex;}' +
+        '.grate button{min-width:44px;min-height:44px;padding:0 .08em;border:0;background:none;color:rgba(128,128,128,.6);font-size:clamp(30px,3.6vmin,56px);line-height:1;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}.grate button.on{color:#f5b301;}' +
+        'body.rb-nobox .ghold,body.rb-nobox .grate{padding:10px 20px;border-radius:22px;background:rgba(20,18,22,.76);color:#fff;}body.rb-nobox .grate button:not(.on){color:rgba(255,255,255,.5);}' +
+        /* Icons on top of the photo: the wait message and the stars go under it, or beside it on a wide screen (guestExtrasPlace) */
+        '.gbot{position:fixed;left:50%;bottom:calc(var(--rbr-foot-h,0) * 1vh + 2.4vh);transform:translateX(-50%);z-index:43;display:none;flex-direction:column;align-items:center;gap:10px;width:max-content;max-width:94vw;}body.ps.is-result.rb-top .gbot{display:flex;}' +
+        '@media (orientation:landscape){.gbot{left:auto;right:1.6vw;transform:none;max-width:max(250px,18vw);}.gbot .grate{flex-direction:column;}}' +
+        '#gNext:disabled{opacity:.4;cursor:default;}' +
+        /* room for the stars: a slightly smaller photo on an upright screen, smaller QR codes beside the photo in "With logo & side text" */
+        '@media (orientation:portrait){body.ps.is-result.has-rate.has-qr:not(.res-win-on):not(.qr-guide) .frame{max-height:calc(54vh - 60px);width:min(92vw,calc((54vh - 60px) * var(--ga,0.8))) !important;height:min(calc(54vh - 60px),calc(92vw / var(--ga,0.8))) !important;}body.ps.is-result.has-rate.qr-guide:not(.qrpop-show):not(.res-win-on) .frame{max-height:calc(45vh - 60px);width:min(92vw,calc((45vh - 60px) * var(--ga,0.8))) !important;height:min(calc(45vh - 60px),calc(92vw / var(--ga,0.8))) !important;}}' +
+        '@media (orientation:landscape){body:not(.ps).has-rate .qr{width:min(17vh,12vw);}}' +
+        '.ghand{position:fixed;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(14,11,16,.62);}' +
+        '.ghand>div{width:min(560px,90vw);box-sizing:border-box;padding:clamp(22px,4vmin,48px);border-radius:28px;background:var(--res-card-bg,#fff);color:var(--res-card-ink,#1C1A1E);text-align:center;box-shadow:0 24px 64px rgba(0,0,0,.45);}' +
+        '.ghand p{margin:.35em 0 0;}.ghand-i{font-size:clamp(38px,7vmin,84px);line-height:1.1;}.ghand-t{font:600 clamp(26px,4.4vmin,60px)/1.1 Fraunces,Georgia,serif;}.ghand-s{font:600 clamp(15px,2.2vmin,30px)/1.35 Manrope,system-ui,sans-serif;}' +
+        '.ghand-b{height:6px;margin-top:clamp(16px,2.6vmin,32px);border-radius:99px;background:rgba(128,128,128,.25);overflow:hidden;}.ghand-b i{display:block;width:100%;height:100%;border-radius:99px;background:var(--res-btn-bg,var(--red));}' +
         '.gready{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2vh;padding:4vh 4vw;background:radial-gradient(circle at center,rgba(0,0,0,.15),rgba(0,0,0,.48));text-align:center;color:#fff;}' +
         '.gready-title{margin:0;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:clamp(34px,5vw,76px);line-height:1.05;text-shadow:0 4px 24px rgba(0,0,0,.5);}' +
         '.gready-sub{margin:0;font:700 clamp(13px,1.3vw,22px) Manrope,sans-serif;color:rgba(255,255,255,.88);letter-spacing:.03em;}' +
@@ -78431,7 +78482,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '<div><p class="msg" id="msg">Tap or press the button to start</p><p class="sub" id="sub"></p></div>' +
         '<div><p class="ev" id="ev"></p><p class="dt" id="dt"></p><div class="pwr hide" id="pwr"></div></div>' +
         '</div>' +
-        '<div class="frame" id="frame"><video id="v" autoplay playsinline muted></video><video id="gv" class="gv hide" autoplay loop muted playsinline></video><div class="gcta hide" id="gCta"><button type="button" class="gcta-btn" id="gCtaBtn">Tap to start</button></div><div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div><img class="res" id="res" alt="Your photo"><img class="gcard hide" id="gCard" alt=""><div class="pb-print-sheen" id="gPrintSheen" aria-hidden="true"></div><div class="pb-receipt-slot" id="gReceiptSlot" aria-hidden="true"><div class="pb-rs-lip"><i></i><span>THERMAL RECEIPT PRINTER</span></div></div>' +
+        '<div class="frame" id="frame"><video id="v" autoplay playsinline muted></video><video id="gv" class="gv hide" autoplay loop muted playsinline></video><div class="gcta hide" id="gCta"><button type="button" class="gcta-btn" id="gCtaBtn">Tap to start</button></div><button type="button" class="gcons hide" id="gCons" aria-pressed="false"><i aria-hidden="true"></i><span id="gConsLbl"></span></button><div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div><img class="res" id="res" alt="Your photo"><img class="gcard hide" id="gCard" alt=""><div class="pb-print-sheen" id="gPrintSheen" aria-hidden="true"></div><div class="pb-receipt-slot" id="gReceiptSlot" aria-hidden="true"><div class="pb-rs-lip"><i></i><span>THERMAL RECEIPT PRINTER</span></div></div>' +
         '<div class="gready hide" id="gReady"><span class="pb-ro-kicker hide" id="gReadyKicker"></span><p class="gready-title" id="gReadyTitle">Are you ready?</p><p class="gready-sub" id="gReadySub"></p><button type="button" class="gready-btn" id="gReadyBtn">Tap to start</button></div>' +
         '<div class="pb-ready-splash hide" id="gReadySplash" aria-hidden="true"><div class="pb-rs-curtain-l"></div><div class="pb-rs-curtain-r"></div><div class="pb-rs-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="pb-rs-inner"><span class="pb-rs-kicker">4 SHOTS READY</span><strong class="pb-rs-title">ARE YOU READY?</strong><span class="pb-rs-sub">Check your pose · Tap to start</span></div></div>' +
         '<div class="cd" id="cd"><div class="cdw"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="46"/><circle class="bar" id="bar" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg><div class="num" id="num">5</div></div></div>' +
@@ -78445,9 +78496,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '<div class="gconfirm hide" id="gRestartAsk" role="dialog" aria-label="Cancel these photos?" style="position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);"><div style="background:#fff;color:#1C1A1E;border-radius:22px;padding:clamp(18px,3vh,34px) clamp(20px,3vw,44px);max-width:min(520px,90vw);text-align:center;font-family:Manrope,sans-serif;box-shadow:0 24px 60px rgba(0,0,0,.4);"><p style="margin:0 0 6px;font-weight:800;font-size:clamp(20px,2vw,34px);">Cancel these photos?</p><p id="gRestartAskSub" style="margin:0 0 18px;font-size:clamp(14px,1.2vw,20px);opacity:.75;">You will go back to choose your layout.</p><div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;"><button type="button" id="gRestartKeep" style="min-height:56px;padding:0 30px;border:0;border-radius:999px;background:#C93D27;color:#fff;font:800 clamp(16px,1.5vw,24px) Manrope,sans-serif;cursor:pointer;">Keep going</button><button type="button" id="gRestartYes" style="min-height:56px;padding:0 24px;border:2px solid #1C1A1E;border-radius:999px;background:#fff;color:#1C1A1E;font:700 clamp(15px,1.3vw,22px) Manrope,sans-serif;cursor:pointer;">Cancel photos</button></div></div></div>' +
         '<div class="film" id="film"></div>' +
         '<div class="gb hide" id="gb"><button class="gbtn strong hide" id="gRetake" type="button"></button><button class="gbtn hide" id="gDone" type="button"></button></div>' +
-        '<div class="side-r-res"><div class="gqr-wrap" id="gQrWrap"><div class="qrs hide" id="qrw"></div><button type="button" class="gqr-close" id="gQrClose">Close</button></div><div class="res-acts hide" id="gResActs"><button class="gbtn hide" id="gScan" type="button"></button><button class="gbtn strong hide" id="gPrint" type="button"></button><span class="g-tile-brk" aria-hidden="true"></span><button class="gbtn hide" id="gNext" type="button">Done</button></div></div>' +
+        '<div class="side-r-res"><div class="ghold hide" id="gHold"><p class="ghold-t" id="gHoldT"></p><p class="ghold-s" id="gHoldS"></p><button type="button" class="gbtn hide" id="gHoldSkip"></button></div><div class="gqr-wrap" id="gQrWrap"><div class="qrs hide" id="qrw"></div><button type="button" class="gqr-close" id="gQrClose">Close</button></div><div class="grate hide" id="gRate" role="group" aria-label="Rate your photo booth experience"><b id="gRateLbl"></b><span>' + [1, 2, 3, 4, 5].map((r) => '<button type="button" data-r="' + r + '" aria-label="' + r + (r === 1 ? ' star' : ' stars') + '">★</button>').join('') + '</span></div><div class="res-acts hide" id="gResActs"><button class="gbtn hide" id="gScan" type="button"></button><button class="gbtn strong hide" id="gPrint" type="button"></button><span class="g-tile-brk" aria-hidden="true"></span><button class="gbtn hide" id="gNext" type="button">Done</button></div></div>' +
         '</div>' +
-        '</div><div class="gcopies-modal hide" id="gCopiesModal"><div class="gcopies-card"><h3 id="gCopiesTitle">How many copies?</h3><div class="gstep"><button type="button" id="gCopiesMinus">&minus;</button><b id="gCopiesVal">1</b><button type="button" id="gCopiesPlus">+</button></div><p class="gcopies-left" id="gCopiesLeft"></p><div class="gcopies-btns"><button type="button" id="gCopiesCancel">Cancel</button><button type="button" class="go" id="gCopiesGo">Print</button></div></div></div><div class="pb-print-beat hide" id="gPrintBeat" aria-hidden="true"><div class="pb-pb-icon"><div class="pb-pb-body"></div><div class="pb-pb-paper"></div></div><div class="pb-pb-txt"><span class="pb-pb-title">Thank you!</span><span class="pb-pb-sub">Printing…</span></div></div><button class="gallery-pill hide" id="galleryPill" type="button">▦ Event gallery</button><section class="gallery-card hide" id="guestGallery" aria-label="Event gallery QR"><h2>All event photos</h2><img id="guestGalleryQr" alt="Scan to open all event photos"><a id="guestGalleryLink" href="#" target="_blank" rel="noopener">Open gallery</a><button id="guestGalleryClose" type="button">Close</button></section><img class="clogo hide" id="clogo" alt=""><div class="pay-sheet gpay hide" id="gPay" role="dialog" aria-modal="true" style="z-index:300"></div><div class="gtoast hide" id="gToast" role="status" aria-live="polite"></div></body></html>';
+        '</div><div class="gcopies-modal hide" id="gCopiesModal"><div class="gcopies-card"><h3 id="gCopiesTitle">How many copies?</h3><div class="gstep"><button type="button" id="gCopiesMinus">&minus;</button><b id="gCopiesVal">1</b><button type="button" id="gCopiesPlus">+</button></div><p class="gcopies-left" id="gCopiesLeft"></p><div class="gcopies-btns"><button type="button" id="gCopiesCancel">Cancel</button><button type="button" class="go" id="gCopiesGo">Print</button></div></div></div><div class="pb-print-beat hide" id="gPrintBeat" aria-hidden="true"><div class="pb-pb-icon"><div class="pb-pb-body"></div><div class="pb-pb-paper"></div></div><div class="pb-pb-txt"><span class="pb-pb-title">Thank you!</span><span class="pb-pb-sub">Printing…</span></div></div><button class="gallery-pill hide" id="galleryPill" type="button">▦ Event gallery</button><section class="gallery-card hide" id="guestGallery" aria-label="Event gallery QR"><h2>All event photos</h2><img id="guestGalleryQr" alt="Scan to open all event photos"><a id="guestGalleryLink" href="#" target="_blank" rel="noopener">Open gallery</a><button id="guestGalleryClose" type="button">Close</button></section><img class="clogo hide" id="clogo" alt=""><div class="pay-sheet gpay hide" id="gPay" role="dialog" aria-modal="true" style="z-index:300"></div><div class="gbot" id="gBot"></div><div class="ghand hide" id="gHand" role="status"><div><div class="ghand-i" aria-hidden="true">📱 👉</div><p class="ghand-t" id="gHandT"></p><p class="ghand-s" id="gHandS"></p><div class="ghand-b"><i id="gHandB"></i></div></div></div><div class="gtoast hide" id="gToast" role="status" aria-live="polite"></div></body></html>';
 
       function buildGuestDoc() {
         guestHostAllOut();
@@ -78465,8 +78516,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           galleryPill: $g('galleryPill'), galleryCard: $g('guestGallery'), galleryQr: $g('guestGalleryQr'), galleryLink: $g('guestGalleryLink'),
           lk: $g('lk'), lkPill: $g('lkPill'), lkRow: $g('lkRow'), lkSig: '',
           lookUp: $g('gLookUp'), receiptSlot: $g('gReceiptSlot'), printSheen: $g('gPrintSheen'), printBeat: $g('gPrintBeat'),
-          readySplash: $g('gReadySplash'), gPay: $g('gPay'), paySig: '', payCss: null, gToast: $g('gToast'), hostCss: null
+          readySplash: $g('gReadySplash'), gPay: $g('gPay'), paySig: '', payCss: null, gToast: $g('gToast'), hostCss: null,
+          gCons: $g('gCons'), gConsLbl: $g('gConsLbl'), welOn: false, gHold: $g('gHold'), gHoldT: $g('gHoldT'), gHoldS: $g('gHoldS'), gHoldSkip: $g('gHoldSkip'),
+          gRate: $g('gRate'), gRateLbl: $g('gRateLbl'), gHand: $g('gHand'), gHandT: $g('gHandT'), gHandS: $g('gHandS'), gHandB: $g('gHandB'), gBot: $g('gBot')
         };
+        // The tick, the rating and "Show QR now" press the booth's own controls, so the answer is kept in one place.
+        G.gCons.addEventListener('click', (e) => { e.stopPropagation(); toggleConsentChip(); G.gCons.blur(); });      // blur: Space / a clicker must start the session next, not untick it
+        G.gRate.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const b = e.target.closest('button[data-r]'), m = b && document.querySelector('#resRating button[data-r="' + b.dataset.r + '"]');
+          if (m) { m.click(); b.blur(); }
+        });
+        G.gHoldSkip.addEventListener('click', (e) => { e.stopPropagation(); document.getElementById('printFirstSkipBtn').click(); });
+        G.gHand.addEventListener('click', (e) => e.stopPropagation());
         // A touch on the guest monitor means guests use it as a touch screen: then the screens they type or draw on
         // (card / certificate details, stickers) open there instead of on the laptop.
         d.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.pointerType === 'pen') guestTouchSeen = true; }, true);
@@ -78498,7 +78560,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (G.gCopiesCancel) G.gCopiesCancel.addEventListener('click', (e) => { e.stopPropagation(); G.gCopiesModal.classList.add('hide'); });
         if (G.gCopiesGo) G.gCopiesGo.addEventListener('click', (e) => { e.stopPropagation(); G.gCopiesModal.classList.add('hide'); printCurrentPhoto(false, G.gCopyN); });
         if (G.pkBack) G.pkBack.addEventListener('click', (e) => { e.stopPropagation(); if (pickOpen && pickBackAllowed) finishPick('__back__'); });
-        if (G.gNext) G.gNext.addEventListener('click', (e) => { e.stopPropagation(); if (G.d && G.d.body) G.d.body.classList.remove('g-qr-open'); if (state === 'result' && typeof resetForNextGuest === 'function') resetForNextGuest(); });
+        if (G.gNext) G.gNext.addEventListener('click', (e) => { e.stopPropagation(); if (guestDoneHeld()) return; if (G.d && G.d.body) G.d.body.classList.remove('g-qr-open'); if (state === 'result' && typeof resetForNextGuest === 'function') resetForNextGuest(); });
         if (G.gScan) G.gScan.addEventListener('click', (e) => { e.stopPropagation(); if (G.d && G.d.body) G.d.body.classList.add('g-qr-open'); });
         if (G.gQrClose) G.gQrClose.addEventListener('click', (e) => { e.stopPropagation(); if (G.d && G.d.body) G.d.body.classList.remove('g-qr-open'); });
         if (G.gQrWrap) G.gQrWrap.addEventListener('click', (e) => { if (e.target === G.gQrWrap) { e.stopPropagation(); G.d.body.classList.remove('g-qr-open'); } });
@@ -78560,6 +78622,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         guestCall('camera');
         guestPayRender();
         guestRender();
+        syncConsentChip();
         if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive && !lebChoices) syncGuestEditorPreview(true);
         try { pvGuestShapeChanged(); } catch (e) { }
       }
@@ -78791,8 +78854,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }
             G.gNext.classList.toggle('hide', !ps.nextShow);
             G.gNext.textContent = ps.nextLabel || 'Done';
+            G.gNext.disabled = guestDoneHeld();
             try { applyResBtnGuest(G, ps); } catch (e) { }
+            guestExtrasPlace();
           }
+          guestRatingRender();
           const rev = !!(sess && sess.reviewing);
           if (rev) {
             G.msg.textContent = 'Check your photos';
@@ -78807,6 +78873,193 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         [retakeBtn, doneBtn].forEach(b => guestSync.observe(b, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true }));
         guestSync.observe(filmTrack, { subtree: true, attributes: true, attributeFilter: ['class'] });
       } catch (e) { }
+      // Where the "OK to post" tick sits: { x, y } in percent of the free space, or null = the owner has not moved it.
+      var welcomeConsentPos = null;
+      function consentPosClean(v) {
+        if (!v || typeof v !== 'object' || v.x == null || v.y == null) return null;
+        var x = Number(v.x), y = Number(v.y);
+        if (!isFinite(x) || !isFinite(y)) return null;
+        return { x: Math.round(Math.max(0, Math.min(100, x)) * 10) / 10, y: Math.round(Math.max(0, Math.min(100, y)) * 10) / 10 };
+      }
+      // Not moved yet: at the top on a booth with a guest screen (the looks button is at the bottom there), at the bottom on a one-screen booth, where it always was.
+      function consentPosNow() { return welcomeConsentPos || { x: 50, y: isTraditional() || localGuestOpen() ? 0 : 100 }; }
+      // Puts the tick at the owner's spot. If one of the booth's own buttons is there (looks, Start, Full screen, Lock), it moves just above or below it.
+      function consentPlace(el, avoid) {
+        var pos = consentPosNow(), host = el.parentNode;
+        el.style.setProperty('--cx', String(pos.x / 100));
+        el.style.setProperty('--cy', String(pos.y / 100));
+        el.style.setProperty('--cdy', '0px');
+        var r = el.getBoundingClientRect(), hr = host.getBoundingClientRect();
+        if (!r.width || !hr.height) return;
+        var GAP = 8, boxes = [];
+        avoid.forEach(function (o) {
+          if (!o || (o.checkVisibility && !o.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))) return;
+          var b = o.getBoundingClientRect();
+          if (b.width && b.height && b.right + GAP > r.left && b.left - GAP < r.right) boxes.push(b);
+        });
+        function shift(dir) {
+          var dy = 0;
+          for (var i = 0; i <= boxes.length; i++) {
+            var hit = null;
+            for (var k = 0; k < boxes.length && !hit; k++) if (boxes[k].bottom + GAP > r.top + dy + .5 && boxes[k].top - GAP < r.bottom + dy - .5) hit = boxes[k];
+            if (!hit) return dy;
+            dy = dir > 0 ? hit.bottom + GAP - r.top : hit.top - GAP - r.bottom;
+            if (r.top + dy < hr.top + 4 || r.bottom + dy > hr.bottom - 4) return null;
+          }
+          return null;
+        }
+        var first = pos.y > 50 ? -1 : 1, dy = shift(first);
+        if (dy === null) dy = shift(-first);
+        if (dy) el.style.setProperty('--cdy', dy.toFixed(1) + 'px');
+      }
+      function consentPlaceBooth() {
+        var chip = document.getElementById('welcomeConsentChip');
+        if (!chip || chip.hidden) return;
+        var list = ['tabBar', 'opDock', 'welcomeCtaBtn', 'welcomeLastThumb', 'mirrorQuickBtn'].map(function (id) { return document.getElementById(id); });
+        consentPlace(chip, list.concat([].slice.call(document.querySelectorAll('#welcomeIconDock > *'))));
+      }
+      function consentPlaceGuest() {
+        try { if (localGuestOpen() && G.gCons && !G.gCons.classList.contains('hide')) consentPlace(G.gCons, ['fs', 'lkPill', 'lkRow', 'gCtaBtn'].map(function (id) { return G.d.getElementById(id); })); } catch (e) { /* guest window closed */ }
+      }
+      var consentPlaceT = 0;
+      // Buttons around the tick come and go a moment later (lock, looks, full screen), so it looks again after that.
+      function consentPlaceSoon() {
+        if (!welcomeConsentOn) return;
+        clearTimeout(consentPlaceT);
+        consentPlaceT = setTimeout(function () { consentPlaceBooth(); consentPlaceGuest(); consentPvSync(); }, 120);
+      }
+      // The tick on the Setup preview, as large as it will be on the real screen.
+      function consentPvSync() {
+        var pv = document.getElementById('welcomePvConsent'), host = pv && pv.parentNode;
+        if (!pv) return;
+        pv.hidden = !welcomeConsentOn;
+        if (pv.hidden || !host.clientWidth) return;
+        var pos = consentPosNow(), scr = pvScreenWH(), w = scr.w || 1280, h = scr.h || 720;
+        if ((w > h) !== (host.clientWidth > host.clientHeight)) { var t = w; w = h; h = t; }      // preview turned to the other direction
+        var k = host.clientWidth / w, guest = scr.guest || isTraditional();
+        var px = guest ? Math.max(12, Math.min(34, Math.min(w, h) * .018)) : Math.max(13, Math.min(18, w * .024));
+        pv.style.setProperty('--pvs', k.toFixed(4));
+        pv.style.fontSize = (px * k).toFixed(2) + 'px';
+        pv.style.setProperty('--cx', String(pos.x / 100));
+        pv.style.setProperty('--cy', String(pos.y / 100));
+        document.getElementById('welcomePvConsentLbl').textContent = consentText();
+      }
+      function consentPosUI() {
+        var pos = consentPosNow();
+        ['X', 'Y'].forEach(function (a) {
+          var v = pos[a.toLowerCase()], el = document.getElementById('consentPos' + a), out = document.getElementById('consentPos' + a + 'V');
+          if (el) el.value = String(v);
+          if (out) out.textContent = Math.round(v) + '%';
+        });
+        [].forEach.call(document.querySelectorAll('#consentPosChips .chip'), function (c) { c.classList.toggle('active', pos.x === 50 && pos.y === Number(c.dataset.cpos)); });
+        consentPlaceBooth(); consentPlaceGuest(); consentPvSync();
+      }
+      function setConsentPos(x, y, save) {
+        welcomeConsentPos = consentPosClean({ x: x, y: y });
+        consentPosUI();
+        if (save && typeof scheduleSetupSave === 'function') scheduleSetupSave();
+      }
+      function wireConsentPos() {
+        var ex = document.getElementById('consentPosX'), ey = document.getElementById('consentPosY'), chips = document.getElementById('consentPosChips'), pv = document.getElementById('welcomePvConsent');
+        [ex, ey].forEach(function (el) {
+          if (!el) return;
+          el.addEventListener('input', function () { setConsentPos(Number(ex.value), Number(ey.value), false); });
+          el.addEventListener('change', function () { setConsentPos(Number(ex.value), Number(ey.value), true); });
+        });
+        if (chips) chips.addEventListener('click', function (e) { var b = e.target.closest('[data-cpos]'); if (b) setConsentPos(50, Number(b.dataset.cpos), true); });
+        if (pv) {
+          var drag = null;
+          pv.addEventListener('pointerdown', function (e) {
+            if (e.button > 0) return;
+            var pos = consentPosNow(), hr = pv.parentNode.getBoundingClientRect(), r = pv.getBoundingClientRect();
+            drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: pos.x, y: pos.y, tw: Math.max(1, hr.width - r.width), th: Math.max(1, hr.height - r.height), moved: false };
+            try { pv.setPointerCapture(e.pointerId); } catch (er) { }
+            e.preventDefault(); e.stopPropagation();
+          });
+          pv.addEventListener('pointermove', function (e) {
+            if (!drag || e.pointerId !== drag.id) return;
+            var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+            if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+            if (!drag.moved) return;
+            var x = drag.x + dx / drag.tw * 100, y = drag.y + dy / drag.th * 100;
+            if (Math.abs(x - 50) * drag.tw / 100 < 5) x = 50;      // holds on to the middle
+            setConsentPos(x, y, false);
+          });
+          var end = function (e) {
+            if (!drag || (e && e.pointerId !== drag.id)) return;
+            var moved = drag.moved; drag = null;
+            if (moved) { if (typeof scheduleSetupSave === 'function') scheduleSetupSave(); return; }
+            var tab = document.querySelector('#welcomeSubTabs button[data-w7="text"]');      // a tap opens its settings
+            if (tab && !tab.classList.contains('on')) tab.click();
+          };
+          ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { pv.addEventListener(n, end); });
+          pv.addEventListener('click', function (e) { e.stopPropagation(); });
+          try { new ResizeObserver(consentPlaceSoon).observe(pv.parentNode); } catch (e) { }
+        }
+        try { new ResizeObserver(consentPlaceSoon).observe(document.getElementById('welcomeOverlay')); } catch (e) { }
+        try { new MutationObserver(consentPlaceSoon).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch (e) { }      // locked, tabs hidden, Welcome on
+      }
+      // "OK to post my photos" on the guest screen's Welcome picture. The answer itself lives in consentChipOn.
+      function guestConsentRender() {
+        if (!localGuestOpen() || !G.gCons) return;
+        try {
+          const looksOver = guestWelcomeStyle === 'panel' && guestLookOpen;      // a small picture there: the open looks need the room
+          G.gCons.classList.toggle('hide', !(welcomeConsentOn && G.welOn) || looksOver || gbOnly());
+          G.gCons.classList.toggle('on', !!consentChipOn);
+          G.gCons.setAttribute('aria-pressed', consentChipOn ? 'true' : 'false');
+          const t = consentText(); if (G.gConsLbl.textContent !== t) G.gConsLbl.textContent = t;
+          consentPlaceGuest(); consentPlaceSoon();
+        } catch (e) { /* guest window closed */ }
+      }
+      // The 1-5 rating: a copy of the booth's own row.
+      function guestRatingRender() {
+        if (!localGuestOpen() || !G.gRate) return;
+        try {
+          const box = document.getElementById('resRating'), on = !!(box && !box.hidden && state === 'result');
+          G.gRate.classList.toggle('hide', !on);
+          G.d.body.classList.toggle('has-rate', on);
+          if (!on) return;
+          G.gRateLbl.textContent = document.getElementById('resRatingLbl').textContent;
+          G.gRate.querySelectorAll('button[data-r]').forEach((b) => {
+            const m = box.querySelector('button[data-r="' + b.dataset.r + '"]');
+            b.classList.toggle('on', !!(m && m.classList.contains('on')));
+          });
+        } catch (e) { /* guest window closed */ }
+      }
+      // "Print first, then the QR": Done waits here too, or a guest leaves before the QR code has been shown.
+      function guestDoneHeld() { return !!(printFirstHolding && !printFirstState.canSkip); }
+      function guestHoldRender(on) {
+        if (!G || !G.gHold) return;
+        G.gHold.classList.toggle('hide', !on);
+        if (!on) return;
+        const skip = document.getElementById('printFirstSkipBtn');
+        G.gHoldT.textContent = printFirstState.guestMsg || 'Printing your photo…';
+        G.gHoldS.textContent = printFirstState.guestSub || 'Your QR code will appear once printing is done.';
+        G.gHoldSkip.textContent = skip.textContent;
+        G.gHoldSkip.classList.toggle('hide', skip.style.display === 'none');
+      }
+      // Icons on top of the photo: those two would cover it there, so they sit at the bottom of the screen instead.
+      function guestExtrasPlace() {
+        if (!G || !G.gBot) return;
+        const top = G.d.body.classList.contains('ps') && G.d.body.classList.contains('rb-top');
+        if (top === (G.gRate.parentNode === G.gBot)) return;
+        if (top) G.gBot.append(G.gHold, G.gRate);
+        else { G.gQrWrap.before(G.gHold); G.gResActs.before(G.gRate); }
+      }
+      // "Photos Ready! ... at the Sharing Station" for sec seconds; 0 takes it away.
+      function guestHandoff(sec) {
+        if (!localGuestOpen() || !G.gHand) return;
+        try {
+          G.gHand.classList.toggle('hide', !sec);
+          if (!sec) return;
+          const ov = document.getElementById('shareStationHandoffOverlay');
+          G.gHandT.textContent = ov.querySelector('.share-handoff-title').textContent;
+          G.gHandS.textContent = ov.querySelector('.share-handoff-sub').textContent;
+          G.gHandB.style.cssText = 'transition:none;width:100%;';
+          void G.gHandB.offsetWidth;
+          G.gHandB.style.cssText = 'transition:width ' + sec + 's linear;width:0%;';
+        } catch (e) { /* guest window closed */ }
+      }
       // The payment screen on the guest screen (extended monitor). Guests tap START there, so they must also see the
       // price / options / QR / voucher pad there, not only on the laptop. Same look: the laptop's pay-sheet styles are copied in.
       // ---- Screens moved onto a touch guest monitor (card / certificate details and design, stickers) ----
@@ -79079,6 +79332,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const slots = [...qrResults.querySelectorAll('.qr-result')];
           const showQr = result && slots.length > 0 && !printFirstHolding && !hideQrOn;   // Setup "No QR" covers the guest monitor too
           G.qrw.classList.toggle('hide', !showQr);
+          guestHoldRender(psMode && result && !!printFirstHolding);      // "With logo & side text" already says it beside the photo
+          if (!result) guestHandoff(0);
           G.d.body.classList.toggle('is-result', psMode && result);
           G.d.body.classList.toggle('has-qr', psMode && showQr);
           G.d.body.classList.toggle('qr-guide', psMode && showQr && (qrSection.classList.contains('qr-steps') || !!qrNoteNow()));   // two steps or a note: more room for the card
@@ -79114,7 +79369,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
           if (showQr) {
             const qrInfo = slots.map(sl => qrGuideSlotInfo(sl)), qrGuestNote = qrNoteNow();
-            const sig = slots.map((sl, i) => sl.dataset.kind + '|' + ((sl.querySelector('.qr-img') || {}).src || 'wait') + '|' + qrInfo[i].sub.join('|')).join(',') + '|' + qrGuestNote;
+            const sig = slots.map((sl, i) => sl.dataset.kind + '|' + ((sl.querySelector('.qr-img') || {}).src || 'wait:' + ((sl.querySelector('.qr-wait') || {}).textContent || '')) + '|' + qrInfo[i].sub.join('|')).join(',') + '|' + qrGuestNote;
             if (G.qrSig !== sig) {
               G.qrSig = sig;
               G.qrw.innerHTML = '';
@@ -79151,6 +79406,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const welFull = !!(welcome && !psMode && welcomeGeo && guestWelcomeStyle !== 'panel');
           G.d.body.classList.toggle('wel', welFull);
           G.d.body.classList.toggle('wel-full', !!(psMode && welcome));
+          G.welOn = !!welcome; guestConsentRender();
           if (G.gReady) {
             const showGReady = psMode && ready && !pickOpen;
             G.gReady.classList.toggle('hide', !showGReady);
@@ -79541,12 +79797,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!welcomeConsentOn) return '';
         return sessionConsent ? '_OK-TO-POST' : '_PRIVATE';
       }
+      function consentText() { return (welcomeConsentText || '').trim() || 'OK to post my photos on social media'; }
       function syncConsentChip() {
         var chip = document.getElementById('welcomeConsentChip');
         var lbl = document.getElementById('welcomeConsentLbl');
-        if (lbl) lbl.textContent = (welcomeConsentText || '').trim() || 'OK to post my photos on social media';
+        if (lbl) lbl.textContent = consentText();
         if (chip) {
-          chip.hidden = !welcomeConsentOn;
+          // Laptop + guest screen: the guest is asked on the guest screen (guestConsentRender), not on the operator's laptop.
+          chip.hidden = !welcomeConsentOn || (typeof localGuestOpen === 'function' && localGuestOpen());
           chip.classList.toggle('on', !!consentChipOn);
           chip.setAttribute('aria-pressed', consentChipOn ? 'true' : 'false');
         }
@@ -79556,6 +79814,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (row) row.style.display = welcomeConsentOn ? '' : 'none';
         var inp = document.getElementById('welcomeConsentText');
         if (inp && document.activeElement !== inp) inp.value = welcomeConsentText || '';
+        if (typeof guestConsentRender === 'function') guestConsentRender();
+        if (typeof consentPosUI === 'function') consentPosUI();
+      }
+      function toggleConsentChip() {
+        consentChipOn = !consentChipOn;
+        if (consentChipTimer) { clearTimeout(consentChipTimer); consentChipTimer = null; }
+        if (consentChipOn) consentChipTimer = setTimeout(consentChipIdle, 45000);
+        syncConsentChip();
+      }
+      // A guest who ticks and walks away must not pass the tick on to the next guest. One who is still paying or choosing a layout keeps it.
+      function consentChipIdle() {
+        if (typeof flowBusy !== 'undefined' && flowBusy) { consentChipTimer = setTimeout(consentChipIdle, 3000); return; }
+        resetConsentChip();
       }
       function resetConsentChip() {
         consentChipOn = false;
@@ -79634,12 +79905,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function renderResultRating() {
         var box = document.getElementById('resRating');
         if (!box) return;
-        if (!resultRatingOn || state !== 'result') { box.hidden = true; return; }
+        if (!resultRatingOn || state !== 'result') { box.hidden = true; guestRatingRender(); return; }
         box.hidden = false;
         box.querySelectorAll('button[data-r]').forEach(function (b) { b.classList.remove('on'); });
         var l = document.getElementById('resRatingLbl'); if (l) l.textContent = 'How was it?';
+        guestRatingRender();
       }
-      function hideResultRating() { var box = document.getElementById('resRating'); if (box) box.hidden = true; }
+      function hideResultRating() { var box = document.getElementById('resRating'); if (box) box.hidden = true; guestRatingRender(); }
       function wireResultRating() {
         var box = document.getElementById('resRating');
         if (!box || box._wired) return;
@@ -79653,6 +79925,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (r < 1 || r > 5) return;
           box.querySelectorAll('button[data-r]').forEach(function (x) { x.classList.toggle('on', (parseInt(x.getAttribute('data-r'), 10) || 0) <= r); });
           var l = document.getElementById('resRatingLbl'); if (l) l.textContent = 'Thank you!';
+          guestRatingRender();
           sessLogNote(sessionNumber || 0, { rating: r });
         });
       }
@@ -82312,9 +82585,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var dur = 2.4;
           bar.style.transition = 'width ' + dur + 's linear';
           bar.style.width = '0%';
+          guestHandoff(dur);
           if (secEl) secEl.textContent = '2';
           shareStationHandoffTimer = setTimeout(function () {
             ov.hidden = true;
+            guestHandoff(0);
             if (state === 'result') resetForNextGuest();
           }, dur * 1000);
         } else {
@@ -105278,6 +105553,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             welcomeLastThumbOn: !!welcomeLastThumbOn,
             welcomeConsentOn: !!welcomeConsentOn,
             welcomeConsentText: String(welcomeConsentText || ''),
+            welcomeConsentPos: consentPosClean(welcomeConsentPos),
             resultRatingOn: !!resultRatingOn,
             pvOrient: typeof pvOrient === 'string' ? pvOrient : 'auto',
             camOverlayFit: typeof camOverlayFit === 'string' ? camOverlayFit : 'cover',
@@ -105355,6 +105631,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof w.welcomeLastThumbOn === 'boolean') welcomeLastThumbOn = w.welcomeLastThumbOn;
         if (typeof w.welcomeConsentOn === 'boolean') welcomeConsentOn = w.welcomeConsentOn;
         if (typeof w.welcomeConsentText === 'string') welcomeConsentText = w.welcomeConsentText.slice(0, 60);
+        if (w.welcomeConsentPos !== undefined) welcomeConsentPos = consentPosClean(w.welcomeConsentPos);
         if (typeof w.resultRatingOn === 'boolean') resultRatingOn = w.resultRatingOn;
         try { syncSessLogUI(); } catch (e) { }
         try { syncConsentChip(); } catch (e) { }
@@ -105812,11 +106089,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (consentTxt) {
           consentTxt.addEventListener('input', function () {
             welcomeConsentText = consentTxt.value.slice(0, 60);
-            var l = document.getElementById('welcomeConsentLbl');
-            if (l) l.textContent = welcomeConsentText.trim() || 'OK to post my photos on social media';
+            syncConsentChip();
             if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
           });
         }
+        wireConsentPos();
         var consentChip = document.getElementById('welcomeConsentChip');
         if (consentChip) {
           ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'keydown'].forEach(function (ev) {
@@ -105825,11 +106102,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           consentChip.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
-            consentChipOn = !consentChipOn;
-            if (consentChipTimer) { clearTimeout(consentChipTimer); consentChipTimer = null; }
-            // A guest who ticks and walks away must not pass the tick on to the next guest.
-            if (consentChipOn) consentChipTimer = setTimeout(resetConsentChip, 45000);
-            syncConsentChip();
+            toggleConsentChip();
           });
         }
         try { syncConsentChip(); } catch (e) { }
@@ -118676,6 +118949,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           welcomeLastThumbOn: !!welcomeLastThumbOn,
           welcomeConsentOn: !!welcomeConsentOn,
           welcomeConsentText: String(welcomeConsentText || ''),
+          welcomeConsentPos: consentPosClean(welcomeConsentPos),
           resultRatingOn: !!resultRatingOn,
           guestWelcomeStyle: guestWelcomeStyle,
           attractPosterId: attractPosterId || '',
@@ -119116,6 +119390,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           welcomeLastThumbOn = !!s.welcomeLastThumbOn;
           welcomeConsentOn = !!s.welcomeConsentOn;
           welcomeConsentText = typeof s.welcomeConsentText === 'string' ? s.welcomeConsentText.slice(0, 60) : '';
+          welcomeConsentPos = consentPosClean(s.welcomeConsentPos);
           resultRatingOn = !!s.resultRatingOn;
           try { syncSessLogUI(); } catch (e) { }
           try { if (typeof syncConsentChip === 'function') syncConsentChip(); } catch (e) { }

@@ -2509,6 +2509,7 @@ export const LIVE_UI_SECTIONS = [
       "Greeting line",
       "Welcome headline font",
       "Subtitle / Date line",
+      "Where it shows",
       "Button style",
       "Branded icon tiles (drag freely on preview)",
       "Quick-access mode shortcuts",

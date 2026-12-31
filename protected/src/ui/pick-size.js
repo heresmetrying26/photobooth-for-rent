@@ -160,6 +160,7 @@
         try {
           if (boothType === 'photo') {
             syncActiveDesignSlot();
+            if (typeof lfPreview === 'function' && lfPreview()) return;      // Put layouts in folders
             var tiers = tierSplitSummary();
             if (tiers) { pickTierChoice(tiers); return; }
             var tops = guestTopDesignOptions();

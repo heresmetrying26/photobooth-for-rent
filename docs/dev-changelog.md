@@ -4,6 +4,21 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-31 - Layout folders for guests (website on merge; laptop, Android and iPad with their next version, NOT tried on a real booth, tablet or guest monitor)
+
+- **Report (client, Messenger):** guests tap the wrong layout. Her printer does not cut, so 2x6, polaroid and 4x6 designs are all 4x6 sheets cut by hand and look alike. Asked for: a folder per package, named by her, that opens to its layouts.
+- **Why not by paper size:** every one of her sheets is 4x6, so the size says nothing. The owner makes the folders. Only the very first switch-on suggests folders by size, and only when there is more than one size.
+- **Where:** `protected/src/ui/layout-folders.js` / `.css`. State `lfOn`, `layoutFolders` (`{id, name, keys}`), saved as `layoutFolders` in the setup, and only once it was used. Keys as in a payment option's list: `frame:`, `sheet:`, `framesheet`, a built-in layout, `design:<id>` (with 2+ Ready designs a design goes in as a whole).
+- **Guest flow:** `beginGuestFlow` calls `lfGuestFlow()` first. It returns null when it is off or fewer than 2 folders have something in them, and the old flow runs untouched. `lfLeaves()` asks the same functions as the old flow, so ticks, a paid option and Guests see only my frames all apply before the folders.
+- **Never lost:** what is in no folder shows under Other layouts. A key that is not on offer stays in the list (frames load after the setup, and a frame can be unticked for one event).
+- **Many folders:** with How guests see the choices on Follow the screen, more than 4 folders (2 on an upright screen) go in rows with smaller pictures, so seven fit without scrolling (`lfWrap`, `.pkg.many` on the guest monitor). The layouts inside keep the arrangement chosen in Setup.
+- **With Separate B&W and colour prints on:** the folders take the place of the B&W / Coloured question. A frame that fits both prints as when that question is not asked.
+- **Older app versions** ignore `layoutFolders` and show all layouts together.
+- **Not merged with PR 84**, which also regenerates `protected/booth.html`: rebuild after the second merge.
+- **Checked:** `scripts/test-layout-folders.mjs` (real page in Chrome, guest monitor, payments, two designs, five screen sizes).
+
+---
+
 ## 2026-12-31 - Tablets: the saved photo is the moment of the flash (NOT tried on a real iPad or Android tablet)
 
 - **Report (owner):** on iPad and Android tablet the photo is taken, but if guests move about 1 s after the flash a different photo is saved.

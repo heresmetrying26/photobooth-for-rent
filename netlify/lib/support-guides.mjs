@@ -2013,6 +2013,8 @@ export const LIVE_UI_SECTIONS = [
       "Top to bottom",
       "Grid",
       "Make them bigger or smaller →",
+      "+ Add folder",
+      "See what guests see →",
       "+ Add box",
       "+ Add circle",
       "✓ Done",

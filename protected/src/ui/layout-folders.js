@@ -119,13 +119,30 @@
       }
 
       // ---- Setup > Layout ----
+      // A Ready design's picture: the one guests get when it was drawn already, the open design's own card, or a sample drawn from the
+      // template it was made from (once, and only a few at a time: a slow laptop would stand still for 24 of them).
+      var lfPics = {}, lfDrawLeft = 0;
+      function lfDesignThumb(idx) {
+        var sl = guestDesigns[idx], lay = designSlotFallbackLayout(sl), id = (sl.settings && sl.settings.themeId) || '', key = sl.id + '|' + id + '|' + lay;
+        var now = getCachedDesignThumb(sl, lay, false) || (idx === activeDesignIdx && ltCache.urls[lay]) || '';
+        if (now) return (lfPics[key] = now);
+        if (lfPics[key] || !id) return lfPics[key] || '';
+        var t = THEMES.concat(myThemes).find(function (x) { return x.id === id; });
+        if (!t || t.mine) return (t && t.thumb) || '';
+        if (lfDrawLeft-- <= 0) { lfRefreshSoon(); return ''; }
+        var cv = document.createElement('canvas');
+        drawThemeThumb(cv, t);
+        lfPics[key] = cv.toDataURL('image/jpeg', 0.8);
+        cv.width = cv.height = 0;
+        return lfPics[key];
+      }
       // The choices on offer, one row each (a design once, with all its layouts).
-      function lfItems() {
-        var out = [], seen = {};
+      function lfItems(pics) {
+        var out = [], seen = {}; lfDrawLeft = 3;
         lfLeaves().forEach(function (l) {
           var k = lfItemOf(l); if (seen[k]) return; seen[k] = 1;
           var design = /^design:/.test(k), th = '';
-          try { th = (!design && ltCache.urls[k]) || (/^frame:/.test(k) && typeof assetThumbUrl === 'function' ? assetThumbUrl(k.slice(6)) : ''); } catch (e) { }      // the picture on the layout's card below
+          if (pics) try { th = design ? lfDesignThumb(l.idx) : ltCache.urls[k] || (/^frame:/.test(k) && typeof assetThumbUrl === 'function' ? assetThumbUrl(k.slice(6)) : ''); } catch (e) { }      // the picture on the layout's card below
           out.push({ k: k, name: payLayoutKeyName(k), meta: design ? 'Ready design' : pickShotsText([k]), thumb: th || '' });
         });
         return out;
@@ -151,7 +168,7 @@
       function lfRowHtml(f, it) {
         var also = layoutFolders.filter(function (o) { return o !== f && o.keys.indexOf(it.k) >= 0; }).map(lfName);
         return '<label class="lf-row"><input type="checkbox" data-lf-key="' + payEsc(it.k) + '"' + (f.keys.indexOf(it.k) >= 0 ? ' checked' : '') + '>' +
-          (it.thumb ? '<img alt="" src="' + payEsc(it.thumb) + '">' : '<i aria-hidden="true"></i>') +
+          (it.thumb ? '<img alt="" src="' + payEsc(it.thumb) + '">' : '<i aria-hidden="true">🖼</i>') +
           '<span class="lf-nm">' + payEsc(it.name) + '</span><small>' + payEsc(also.length ? (f.keys.indexOf(it.k) >= 0 ? 'also in ' : 'in ') + also.join(', ') : it.meta) + '</small></label>';
       }
       function lfCardHtml(f, i, items) {
@@ -174,7 +191,7 @@
       function lfRefresh(force) {
         var box = document.getElementById('lfBox'); if (!box) return;
         if (flowBusy || state !== 'idle') return;          // a guest is busy: leave Setup (and the open frame) alone
-        var items = boothType === 'photo' && !nothingTicked() ? lfItems() : [];
+        var items = boothType === 'photo' && !nothingTicked() ? lfItems(lfOn && layoutFolders.some(function (f) { return lfOpen[f.id]; })) : [];
         box.hidden = boothType !== 'photo' || (items.length < 2 && !lfOn);
         if (box.hidden) return;
         document.getElementById('lfToggle').checked = lfOn;

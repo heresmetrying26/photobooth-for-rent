@@ -162,6 +162,20 @@ try {
       ok(!out, `folder names fit their cards at ${w}x${h}`); await b.ctx.close();
     }
   }
+  { // Names: a renamed frame and a renamed design show their new name in the folder and to guests. Designs are picked in the Design step.
+    const b = await open(); await b.ev(FRAMES); await b.ev(`layTabSet('frames'); 0`); await b.ev(TWO); await b.ev(`lfOpen = { fa: true }; lfRefresh(true); 0`);
+    await b.p.fill('.frame-name-input', 'Barkada'); await b.p.press('.frame-name-input', 'Tab'); await b.until(`[...document.querySelectorAll('.lf-nm')].some((x) => x.textContent === 'Barkada')`);
+    ok(await b.ev(`document.querySelector('[data-lf="fa"] .lf-nm').textContent`) === 'Barkada', 'a renamed frame has its new name in the folder');
+    await b.guest(); await b.tap(1); eq(await b.names(), ['Barkada', 'Blue'], 'and for guests'); await b.cancel(); await b.ctx.close();
+    const d = await open(); await d.ev(`goStep(1); document.getElementById('gdMultiBtn').click(); 0`); await d.wait(400);
+    for (const i of [1, 2]) { await d.ev(`document.querySelectorAll('#themeSection .theme-card')[${i}].querySelector('.theme-pick').click(); 0`); await d.until(`guestDesigns.length === ${i + 1}`); await d.wait(500); }
+    await d.ev(`guestDesigns[2].name = 'Debut'; guestDesigns[2].customNamed = true; goStep(3); 0`); await d.until(shown);
+    await d.ev(`layoutFolders = [{ id: 'fa', name: 'Package A', keys: ['design:' + guestDesigns[1].id, 'design:' + guestDesigns[2].id] }]; lfOn = true; lfOpen = { fa: true }; lfRefresh(true); 0`);
+    await d.until(`document.querySelectorAll('.lf-row img').length >= 2`);
+    ok(await d.ev(`document.querySelectorAll('.lf-row').length`) === 3 && await d.ev(`[...document.querySelectorAll('.lf-row')].slice(1).every((r) => r.querySelector('img'))`), 'Ready designs are listed with their picture');
+    await d.guest(); await d.tap(1); ok((await d.names()).length === 2 && (await d.names())[1] === 'Debut', 'guests pick a Ready design inside the folder');
+    await d.tap(2); await d.until('pickOpen || state !== "idle"'); ok(await d.ev('activeDesignIdx') === 2, 'and get that design'); await d.ctx.close();
+  }
   { // 10. Every built-in layout on (30), in seven folders: all folders in sight at once, and pictures in the tick lists
     const ALL = `allLayoutsTicked() || document.getElementById('tickAllLayoutsBtn').click();
       layoutFolders = [['A', ['strip', 'strip4']], ['B', ['grid4', 'duo']], ['C', ['grid', 'solo']], ['D', ['keychain']], ['E', ['news1', 'news2']], ['F', ['receipt', 'receiptc']]].map((f, i) => ({ id: 'x' + i, name: 'Package ' + f[0], keys: f[1] })); lfOn = true; lfOpen = { x1: true }; lfRefresh(true); 0`;

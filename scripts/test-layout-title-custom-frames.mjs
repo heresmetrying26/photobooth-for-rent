@@ -96,7 +96,7 @@ check('keys not an array keep the design name', page.__fn.pickTitleForDesign(fro
 {
   assert(/function pickTitleForDesign\(slot, keys\)/.test(html), 'pickTitleForDesign is missing from the built page');
   const helperUses = (html.match(/title: pickTitleForDesign\(/g) || []).length;
-  assert.equal(helperUses, 3, 'three pickLayout() calls must take their title from pickTitleForDesign');
+  assert.equal(helperUses, 4, 'four pickLayout() calls must take their title from pickTitleForDesign (three in the guest flow, one inside a layout folder)');
   assert(/activeSlotTitle = guestDesigns\[activeDesignIdx\] \? pickTitleForDesign\(/.test(html), 'the single-design path must use pickTitleForDesign');
   assert(!/title: isCustomNamedDesign\(/.test(html), 'a pickLayout() call still heads the screen with the raw design name');
   n += 4;

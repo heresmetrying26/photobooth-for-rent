@@ -8455,6 +8455,7 @@
 
     /*@include ui/guestbook-only.css*/
     /*@include ui/airdrop.css*/
+    /*@include ui/layout-folders.css*/
     /* Video guestbook: guests record a short message */
     .vg-ov {
       z-index: 9710;
@@ -33747,6 +33748,19 @@
             <button type="button" data-pickdir="grid" role="radio" aria-checked="false">Grid</button>
           </div>
           <p class="panel-hint" style="margin:8px 0 10px;">Size of the choices: <b id="pickSizeLayoutVal">100%</b>. <button type="button" class="link-btn" id="pickSizeLayoutBtn">Make them bigger or smaller &rarr;</button></p>
+          <!-- Layout folders for guests, off by default. Only shown when guests have 2 or more layouts to choose from (layout-folders.js). -->
+          <div id="lfBox" hidden>
+            <label class="lay-guest-toggle"><input type="checkbox" id="lfToggle"> <span>Put layouts in folders</span></label>
+            <p class="panel-hint">Guests pick a folder first, then a layout inside it. Good when your layouts look alike.</p>
+            <div id="lfBody" hidden>
+              <div id="lfList"></div>
+              <div class="lf-acts">
+                <button type="button" class="action-btn" id="lfAdd">+ Add folder</button>
+                <button type="button" class="link-btn" id="lfSee">See what guests see &rarr;</button>
+              </div>
+              <p class="panel-hint" id="lfNote" aria-live="polite"></p>
+            </div>
+          </div>
           <!-- Two tabs: the built-in layouts (for Ready designs) and the renter's own frames. Shown/hidden by layout-tabs.js. -->
           <div class="seg-tabs lay-tabs" id="layTabs" role="tablist" aria-label="Which layouts">
             <button type="button" class="on" data-laytab="ready" role="tab" aria-selected="true">Ready design layouts<small id="layTabReadySum"></small></button>
@@ -78379,6 +78393,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '.pkb .pkn{max-width:28vw;text-align:center;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;line-height:1.2;}' +
         '.pkb img{height:52vh;max-width:28vw;object-fit:contain;border-radius:10px;background:#fff;}' +
         '.pkg.tier .pkb img{height:50vh;max-width:36vw;}' +
+        '.pkg.folders .pkn{font-size:clamp(18px,2vw,38px);font-weight:800;-webkit-line-clamp:3;}' +
         '.pkg.tier-bw .pkb img{filter:grayscale(1) contrast(1.06);}' +
         '.pkb .pks{font-size:clamp(10px,.8vw,14px);font-weight:700;color:rgba(255,255,255,.8);background:rgba(255,255,255,.14);padding:2px 10px;border-radius:99px;margin-top:-0.3vh;}' +
         '.pkb .pktag{font-size:clamp(10px,.85vw,15px);font-weight:800;padding:3px 10px;border-radius:99px;}' +
@@ -79239,6 +79254,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const pksb = G.pk.querySelector('.pksb'); if (pksb) pksb.textContent = pickSubText();
           if (G.pkBack) G.pkBack.classList.toggle('hide', !pickBackAllowed);
           G.pkg.classList.toggle('tier', !!pickTierMode);
+          G.pkg.classList.toggle('folders', !!pickDesignMode && pickDesignsList.some(o => o && o.kind === 'folder'));
           G.pkg.classList.toggle('tier-bw', !pickTierMode && pickTierFilter === 'receipt');
           const nameSig = pickDesignMode ? (typeof pickDesignsList !== 'undefined' ? pickDesignsList.map(o => o.name || '').join('|') : '') : pickKeys.map(pickName).join('|');
           const sig = (pickTierMode ? 'T:' : (pickDesignMode ? 'D:' : 'L:')) + (pickTierFilter || '') + ':' + pickTitleText() + ':' + pickKeys.join(',') + ':' + nameSig;
@@ -111869,6 +111885,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       }
       function refreshGuestLayoutChoices() {
+        if (typeof lfRefreshSoon === 'function') lfRefreshSoon();      // the folders below follow the ticks (ui/layout-folders.js)
         if (guestNoneTicked && (chooseIds.length || guestLayoutSet.length)) guestNoneTicked = false;   // ticked again some other way (a frame was added ...)
         var none = nothingTicked();
         layoutGrid.classList.toggle('guest-on', guestPickOn);
@@ -112636,7 +112653,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var wantGray = tier === 'receipt';
           var hasMixedKinds = opts.some(function (x) { return x.kind === 'design'; }) && opts.some(function (x) { return x.kind === 'framecat' || x.kind === 'frame'; });
           opts.forEach(function (o, i) {
-            var b = document.createElement('button'); b.type = 'button'; b.className = 'pick-btn';
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'pick-btn' + (o.kind === 'folder' ? ' pick-folder' : '');
             var im = document.createElement('img'); im.alt = ''; im.decoding = 'async';
             var prefLay = null, cachedUrl = '';
             if (o.kind === 'design') {
@@ -112651,6 +112668,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 if (quickFr) im.src = quickFr;
                 pending.push({ i: i, slot: o.slot, idx: o.idx, lay: prefLay || designSlotFallbackLayout(o.slot), gray: wantGray, im: im });
               }
+            } else if (o.kind === 'folder' && o.slot) {      // a folder that starts with a Ready design
+              cachedUrl = getCachedDesignThumb(o.slot, o.repKey, false);
+              if (cachedUrl) im.src = cachedUrl;
+              else pending.push({ i: i, slot: o.slot, idx: o.idx, lay: o.repKey, gray: false, im: im });
             } else {
               var thumbKey = o.repKey || o.key;
               cachedUrl = !wantGray ? (pickThumbs.urls[thumbKey] || '') : '';
@@ -112664,7 +112685,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }
             var sp = document.createElement('span'); sp.className = 'pick-name'; sp.textContent = o.name;
             var shBadge = document.createElement('span'); shBadge.className = 'pick-shots';
-            if (o.kind === 'design') {
+            if (o.badge) {
+              shBadge.textContent = o.badge;      // folders, and layouts inside one
+            } else if (o.kind === 'design') {
               var nLay = Array.isArray(o.tierKeys) ? o.tierKeys.length : designSlotChoiceCount(o.slot, o.idx);
               var fbLay = (Array.isArray(o.tierKeys) && o.tierKeys.length) ? o.tierKeys[0] : designSlotFallbackLayout(o.slot);
               var dKeys = Array.isArray(o.tierKeys) ? o.tierKeys : (shouldSeparateCustomFrames() ? designSlotStandardKeys(o.slot, o.idx) : designSlotCandidateKeys(o.slot, o.idx));
@@ -113003,7 +113026,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             var keys = [];
             if (boothType === 'photo') {
               syncActiveDesignSlot();
-              var tierSum = tierSplitSummary();
+              // Setup > Layout > Put layouts in folders. null = off, or fewer than 2 folders to show: everything below is as it always was.
+              var folded = typeof lfGuestFlow === 'function' ? await lfGuestFlow() : null;
+              if (folded && folded.cancel) { resetForNextGuest(); return; }
+              if (folded) { key = folded.key; didPickTop = true; }
+              var tierSum = key ? null : tierSplitSummary();
               if (tierSum) {
                 while (true) {
                   guestPickedTier = null;
@@ -113113,7 +113140,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                     break;
                   }
                 }
-              } else {
+              } else if (!key) {
                 var topOpts = guestTopDesignOptions();
                 if (topOpts.length >= 2) {
                   while (true) {
@@ -117643,6 +117670,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       /*@include sound/voice-clips.js*/
       /*@include ui/booth-animations.js*/
       /*@include ui/layout-tabs.js*/
+      /*@include ui/layout-folders.js*/
       /*@include ui/layout-print.js*/
       /*@include ui/frame-studio.js*/
       function fxBeep(n) { const k = n === 1 ? 'b1' : 'b2'; if (fxOnTablet(k)) return; if (playOwn(fx.sTick)) return; fxPlay(k); }
@@ -118869,7 +118897,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           keychainCount: typeof cleanKeychainCount === 'function' ? cleanKeychainCount(keychainCount) : 2,
           keychainSize: (typeof keySizeMm === 'object' && keySizeMm) || undefined,
           guestPick: guestPickOn, guestLayouts: guestLayoutSet.slice(), guestNone: nothingTicked() || undefined,   // only saved when true, so older profiles don't show as changed
-          guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, framesOnly: !!guestFramesOnly, choiceDir: guestChoiceDir !== 'auto' ? guestChoiceDir : undefined, customFramesLabel: customFramesLabel,
+          guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, framesOnly: !!guestFramesOnly, choiceDir: guestChoiceDir !== 'auto' ? guestChoiceDir : undefined, layoutFolders: typeof lfSnapshot === 'function' ? lfSnapshot() : undefined, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, shotTrigger: shotNoCountdown() ? shotTrigger : undefined, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
           reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, mallExtra: mallExtraRounds, mallTime: mallTimeLimitSec, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, sessUi: sessUiAuto ? 'auto' : sessUiPct, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, airdrop: airdropOn, qrPopDelay: qrPopDelay, qrWifiStep: qrWifiStepOn || undefined, qrNoteOn: qrNoteOn || undefined, qrNote: qrNoteText || undefined, qrCard: qrCardSize === 'l' ? 'l' : undefined, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
@@ -119840,6 +119868,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             includeFramesInDesignPick = true;
             guestFramesOnly = !!s.framesOnly;
             pickDirSet(s.choiceDir);
+            try { lfApply(s.layoutFolders); } catch (e) { }
             try { layTabApply(); } catch (e) { }
             customFramesLabel = typeof s.customFramesLabel === 'string' ? s.customFramesLabel.slice(0, 28) : 'Customised frames';
             if (Array.isArray(s.guestDesigns) && s.guestDesigns.length) {

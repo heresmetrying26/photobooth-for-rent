@@ -53,6 +53,7 @@
     "test:filters": "node scripts/test-filter-colour.mjs",
     "test:natural-colour": "node scripts/test-natural-colour.mjs",
     "test:sharpen": "node scripts/test-sharpen-before-printing.mjs",
+    "test:folders": "node scripts/test-layout-folders.mjs",
     "filters:sheet": "node scripts/render-filter-contact-sheet.mjs"
   },
   "dependencies": {

@@ -1,0 +1,24 @@
+    /* Setup > Layout: Put layouts in folders (ui/layout-folders.js) */
+    #lfBox { margin: 0 0 14px; }
+    #lfBox[hidden], #lfBody[hidden], #lfAdd[hidden], #lfSee[hidden] { display: none; }
+    #lfBox > .panel-hint { margin: 6px 0 0; }
+    #lfBody { margin-top: 10px; }
+    .lf-card { border: 1.5px solid var(--line); border-radius: 12px; background: #fff; padding: 10px 12px; margin: 0 0 8px; }
+    .lf-top { display: flex; align-items: center; gap: 8px; }
+    .lf-top .lf-name { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; }
+    .lf-btn { flex: none; min-width: 36px; height: 36px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: 700 15px 'Manrope', sans-serif; cursor: pointer; }
+    .lf-btn.lf-sure { padding: 0 10px; font-size: 12.5px; border-color: #c0392b; color: #c0392b; }
+    .lf-card details { margin-top: 8px; }
+    .lf-card summary { cursor: pointer; padding: 6px 0; font: 600 13px 'Manrope', sans-serif; color: var(--ink); }
+    .lf-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 3px 0; border-top: 1px solid var(--line); font: 600 13px 'Manrope', sans-serif; color: var(--ink); cursor: pointer; }
+    .lf-row input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--blue-deep); }
+    .lf-row img, .lf-row i { flex: none; width: 34px; height: 40px; object-fit: contain; border-radius: 4px; background: rgba(0, 0, 0, .05); }
+    .lf-nm { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    .lf-row small { flex: 0 1 auto; max-width: 45%; text-align: right; font-weight: 500; color: var(--ink-dim); }
+    .lf-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+    .lf-acts .action-btn { width: auto; margin: 0; }
+    #lfNote { margin: 8px 0 0; }
+
+    /* The guest's folder cards: the name is what tells look-alike layouts apart, so it is bigger, and the picture looks like a pile */
+    #pickGrid .pick-folder .pick-name { font-size: clamp(16px, 2.7vmin, 26px); overflow-wrap: anywhere; }
+    #pickGrid .pick-folder img[src]:not([src=""]) { margin: 10px 10px 0 0; box-shadow: 5px -5px 0 -1px rgba(255, 255, 255, .6), 10px -10px 0 -2px rgba(255, 255, 255, .32), 0 6px 18px rgba(0, 0, 0, .35); }

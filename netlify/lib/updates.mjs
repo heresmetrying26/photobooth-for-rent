@@ -544,6 +544,16 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-31', title: 'Website: put your layouts in folders, so guests pick the right one', for: ['website'],
+    items: [
+      '📁 New, only if you want it: Put layouts in folders. Guests pick a folder first, such as Package A, then see only the layouts inside it. Handy when your layouts look alike.',
+      '👆 In Setup, Layout, switch on Put layouts in folders. Type a name for each folder and tick its layouts. It only shows when guests have two or more layouts to choose from.',
+      '✅ It starts switched off, so nothing changes for your guests until you turn it on. Layouts you forget to put in a folder show under Other layouts.',
+      '👀 Tap See what guests see to check it first.',
+      '🧪 This was tested on simulated screens. Before an event, please run one full session on your own booth.'
+    ]
+  },
+  {
     date: '2026-12-31', title: 'Laptop app 1.1.213: new Sharpen before printing, for crisper prints', for: ['app'], app: '1.1.213',
     items: [
       '🔎 New: Sharpen before printing. In Setup, Printer, All settings, open Fine-tune print, then Quality & paper. Pick Off, Low, Medium or High for each printer. It works on every photo printer.',

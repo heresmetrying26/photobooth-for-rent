@@ -8524,6 +8524,30 @@
       #qrSection .result-actions:has(#resAirBtn:not([hidden]):not(.rb-tilebtn)) { flex-wrap: wrap; }
       #qrSection #resAirBtn:not(.rb-tilebtn) { flex: 1 0 100%; }
     }
+    /* Setup > Layout: Put layouts in folders (ui/layout-folders.js) */
+    #lfBox { margin: 0 0 14px; }
+    #lfBox[hidden], #lfBody[hidden], #lfAdd[hidden], #lfSee[hidden] { display: none; }
+    #lfBox > .panel-hint { margin: 6px 0 0; }
+    #lfBody { margin-top: 10px; }
+    .lf-card { border: 1.5px solid var(--line); border-radius: 12px; background: #fff; padding: 10px 12px; margin: 0 0 8px; }
+    .lf-top { display: flex; align-items: center; gap: 8px; }
+    .lf-top .lf-name { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; }
+    .lf-btn { flex: none; min-width: 36px; height: 36px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: 700 15px 'Manrope', sans-serif; cursor: pointer; }
+    .lf-btn.lf-sure { padding: 0 10px; font-size: 12.5px; border-color: #c0392b; color: #c0392b; }
+    .lf-card details { margin-top: 8px; }
+    .lf-card summary { cursor: pointer; padding: 6px 0; font: 600 13px 'Manrope', sans-serif; color: var(--ink); }
+    .lf-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 3px 0; border-top: 1px solid var(--line); font: 600 13px 'Manrope', sans-serif; color: var(--ink); cursor: pointer; }
+    .lf-row input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--blue-deep); }
+    .lf-row img, .lf-row i { flex: none; width: 34px; height: 40px; object-fit: contain; border-radius: 4px; background: rgba(0, 0, 0, .05); }
+    .lf-nm { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    .lf-row small { flex: 0 1 auto; max-width: 45%; text-align: right; font-weight: 500; color: var(--ink-dim); }
+    .lf-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+    .lf-acts .action-btn { width: auto; margin: 0; }
+    #lfNote { margin: 8px 0 0; }
+
+    /* The guest's folder cards: the name is what tells look-alike layouts apart, so it is bigger, and the picture looks like a pile */
+    #pickGrid .pick-folder .pick-name { font-size: clamp(16px, 2.7vmin, 26px); overflow-wrap: anywhere; }
+    #pickGrid .pick-folder img[src]:not([src=""]) { margin: 10px 10px 0 0; box-shadow: 5px -5px 0 -1px rgba(255, 255, 255, .6), 10px -10px 0 -2px rgba(255, 255, 255, .32), 0 6px 18px rgba(0, 0, 0, .35); }
     /* Video guestbook: guests record a short message */
     .vg-ov {
       z-index: 9710;
@@ -34259,6 +34283,19 @@ If you want to offset all timestamps of a track such that the first one is zero,
             <button type="button" data-pickdir="grid" role="radio" aria-checked="false">Grid</button>
           </div>
           <p class="panel-hint" style="margin:8px 0 10px;">Size of the choices: <b id="pickSizeLayoutVal">100%</b>. <button type="button" class="link-btn" id="pickSizeLayoutBtn">Make them bigger or smaller &rarr;</button></p>
+          <!-- Layout folders for guests, off by default. Only shown when guests have 2 or more layouts to choose from (layout-folders.js). -->
+          <div id="lfBox" hidden>
+            <label class="lay-guest-toggle"><input type="checkbox" id="lfToggle"> <span>Put layouts in folders</span></label>
+            <p class="panel-hint">Guests pick a folder first, then a layout inside it. Good when your layouts look alike.</p>
+            <div id="lfBody" hidden>
+              <div id="lfList"></div>
+              <div class="lf-acts">
+                <button type="button" class="action-btn" id="lfAdd">+ Add folder</button>
+                <button type="button" class="link-btn" id="lfSee">See what guests see &rarr;</button>
+              </div>
+              <p class="panel-hint" id="lfNote" aria-live="polite"></p>
+            </div>
+          </div>
           <!-- Two tabs: the built-in layouts (for Ready designs) and the renter's own frames. Shown/hidden by layout-tabs.js. -->
           <div class="seg-tabs lay-tabs" id="layTabs" role="tablist" aria-label="Which layouts">
             <button type="button" class="on" data-laytab="ready" role="tab" aria-selected="true">Ready design layouts<small id="layTabReadySum"></small></button>
@@ -63965,6 +64002,7 @@ async function encodeMp4(framesObj, opts) {
         try {
           if (boothType === 'photo') {
             syncActiveDesignSlot();
+            if (typeof lfPreview === 'function' && lfPreview()) return;      // Put layouts in folders
             var tiers = tierSplitSummary();
             if (tiers) { pickTierChoice(tiers); return; }
             var tops = guestTopDesignOptions();
@@ -87543,6 +87581,7 @@ function gbSayInit() {
         '.pkb .pkn{max-width:28vw;text-align:center;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;line-height:1.2;}' +
         '.pkb img{height:52vh;max-width:28vw;object-fit:contain;border-radius:10px;background:#fff;}' +
         '.pkg.tier .pkb img{height:50vh;max-width:36vw;}' +
+        '.pkg.folders .pkn{font-size:clamp(18px,2vw,38px);font-weight:800;-webkit-line-clamp:3;}' +
         '.pkg.tier-bw .pkb img{filter:grayscale(1) contrast(1.06);}' +
         '.pkb .pks{font-size:clamp(10px,.8vw,14px);font-weight:700;color:rgba(255,255,255,.8);background:rgba(255,255,255,.14);padding:2px 10px;border-radius:99px;margin-top:-0.3vh;}' +
         '.pkb .pktag{font-size:clamp(10px,.85vw,15px);font-weight:800;padding:3px 10px;border-radius:99px;}' +
@@ -88403,6 +88442,7 @@ function gbSayInit() {
           const pksb = G.pk.querySelector('.pksb'); if (pksb) pksb.textContent = pickSubText();
           if (G.pkBack) G.pkBack.classList.toggle('hide', !pickBackAllowed);
           G.pkg.classList.toggle('tier', !!pickTierMode);
+          G.pkg.classList.toggle('folders', !!pickDesignMode && pickDesignsList.some(o => o && o.kind === 'folder'));
           G.pkg.classList.toggle('tier-bw', !pickTierMode && pickTierFilter === 'receipt');
           const nameSig = pickDesignMode ? (typeof pickDesignsList !== 'undefined' ? pickDesignsList.map(o => o.name || '').join('|') : '') : pickKeys.map(pickName).join('|');
           const sig = (pickTierMode ? 'T:' : (pickDesignMode ? 'D:' : 'L:')) + (pickTierFilter || '') + ':' + pickTitleText() + ':' + pickKeys.join(',') + ':' + nameSig;
@@ -126217,6 +126257,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       }
       function refreshGuestLayoutChoices() {
+        if (typeof lfRefreshSoon === 'function') lfRefreshSoon();      // the folders below follow the ticks (ui/layout-folders.js)
         if (guestNoneTicked && (chooseIds.length || guestLayoutSet.length)) guestNoneTicked = false;   // ticked again some other way (a frame was added ...)
         var none = nothingTicked();
         layoutGrid.classList.toggle('guest-on', guestPickOn);
@@ -126984,7 +127025,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
           var wantGray = tier === 'receipt';
           var hasMixedKinds = opts.some(function (x) { return x.kind === 'design'; }) && opts.some(function (x) { return x.kind === 'framecat' || x.kind === 'frame'; });
           opts.forEach(function (o, i) {
-            var b = document.createElement('button'); b.type = 'button'; b.className = 'pick-btn';
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'pick-btn' + (o.kind === 'folder' ? ' pick-folder' : '');
             var im = document.createElement('img'); im.alt = ''; im.decoding = 'async';
             var prefLay = null, cachedUrl = '';
             if (o.kind === 'design') {
@@ -126999,6 +127040,10 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
                 if (quickFr) im.src = quickFr;
                 pending.push({ i: i, slot: o.slot, idx: o.idx, lay: prefLay || designSlotFallbackLayout(o.slot), gray: wantGray, im: im });
               }
+            } else if (o.kind === 'folder' && o.slot) {      // a folder that starts with a Ready design
+              cachedUrl = getCachedDesignThumb(o.slot, o.repKey, false);
+              if (cachedUrl) im.src = cachedUrl;
+              else pending.push({ i: i, slot: o.slot, idx: o.idx, lay: o.repKey, gray: false, im: im });
             } else {
               var thumbKey = o.repKey || o.key;
               cachedUrl = !wantGray ? (pickThumbs.urls[thumbKey] || '') : '';
@@ -127012,7 +127057,9 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
             }
             var sp = document.createElement('span'); sp.className = 'pick-name'; sp.textContent = o.name;
             var shBadge = document.createElement('span'); shBadge.className = 'pick-shots';
-            if (o.kind === 'design') {
+            if (o.badge) {
+              shBadge.textContent = o.badge;      // folders, and layouts inside one
+            } else if (o.kind === 'design') {
               var nLay = Array.isArray(o.tierKeys) ? o.tierKeys.length : designSlotChoiceCount(o.slot, o.idx);
               var fbLay = (Array.isArray(o.tierKeys) && o.tierKeys.length) ? o.tierKeys[0] : designSlotFallbackLayout(o.slot);
               var dKeys = Array.isArray(o.tierKeys) ? o.tierKeys : (shouldSeparateCustomFrames() ? designSlotStandardKeys(o.slot, o.idx) : designSlotCandidateKeys(o.slot, o.idx));
@@ -127351,7 +127398,11 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
             var keys = [];
             if (boothType === 'photo') {
               syncActiveDesignSlot();
-              var tierSum = tierSplitSummary();
+              // Setup > Layout > Put layouts in folders. null = off, or fewer than 2 folders to show: everything below is as it always was.
+              var folded = typeof lfGuestFlow === 'function' ? await lfGuestFlow() : null;
+              if (folded && folded.cancel) { resetForNextGuest(); return; }
+              if (folded) { key = folded.key; didPickTop = true; }
+              var tierSum = key ? null : tierSplitSummary();
               if (tierSum) {
                 while (true) {
                   guestPickedTier = null;
@@ -127461,7 +127512,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
                     break;
                   }
                 }
-              } else {
+              } else if (!key) {
                 var topOpts = guestTopDesignOptions();
                 if (topOpts.length >= 2) {
                   while (true) {
@@ -137024,6 +137075,243 @@ function layTabsInit() {
   });
 }
 try { layTabsInit(); } catch (e) { }
+      // ---- Layout folders (Setup > Layout > Put layouts in folders) ----
+      // Asked for by a client whose layouts all print on the same 4x6 sheet and are cut by hand: they look alike, so guests tapped the wrong
+      // one. Guests see the folders first ("Package A"), then only the layouts inside. The owner makes and names the folders, because the
+      // paper size says nothing about the package there. Off by default: lfGroups() is then null and the guest flow is the one from before.
+      //   layoutFolders = [{ id, name, keys }]. keys: 'frame:id', 'sheet:id', 'framesheet', a built-in layout, or 'design:id' (with 2 or more
+      //   Ready designs a design goes in as a whole). A key that is not on offer right now stays in the list: frames load after the setup.
+      // Whatever is on offer but in no folder shows under "Other layouts", so nothing can go missing. Fewer than 2 folders with something
+      // in them = no folder screen. A paid package, B&W only and so on are applied first, by the same functions as before.
+      // `var` and functions only: pasted into the booth script.
+      var LF_MAX = 12, LF_NAME_MAX = 28;
+      var lfOn = false, layoutFolders = [];
+      var lfOpen = {}, lfSig = '', lfTimer = 0, lfDelArmed = '';
+
+      function lfClean(v) {
+        var on = !!(v && v.on), seen = {}, list = [];
+        (v && Array.isArray(v.list) ? v.list : []).slice(0, LF_MAX).forEach(function (f, i) {
+          if (!f || typeof f !== 'object') return;
+          var id = typeof f.id === 'string' && /^[\w-]{1,24}$/.test(f.id) && f.id !== 'other' && !seen[f.id] ? f.id : 'f' + (i + 1) + '-' + i;
+          seen[id] = 1;
+          var keys = [];
+          (Array.isArray(f.keys) ? f.keys : []).forEach(function (k) { if (typeof k === 'string' && k && k.length < 80 && keys.length < 300 && keys.indexOf(k) < 0) keys.push(k); });
+          list.push({ id: id, name: typeof f.name === 'string' ? f.name.replace(/[<>]/g, '').slice(0, LF_NAME_MAX) : '', keys: keys });
+        });
+        return { on: on && list.length > 0, list: list };
+      }
+      // Only saved once folders were used, so older profiles don't show as changed.
+      function lfSnapshot() { return lfOn || layoutFolders.length ? JSON.parse(JSON.stringify({ on: lfOn, list: layoutFolders })) : undefined; }
+      function lfApply(v) { var c = lfClean(v); lfOn = c.on; layoutFolders = c.list; lfDelArmed = ''; lfRefreshSoon(); }
+      function lfName(f) { return (f && String(f.name || '').trim()) || 'Folder ' + (layoutFolders.indexOf(f) + 1); }
+
+      // ---- What guests can pick now ----
+      // Every choice as { k: layout key, idx: guest design number, or -1 for the owner's own frames }: the same lists the normal flow uses.
+      function lfLeaves() {
+        var out = [], seen = {}, keepFrame = activeFrameId;
+        var add = function (k, idx) { var id = k + '|' + idx; if (k && !seen[id]) { seen[id] = 1; out.push({ id: id, k: k, idx: idx }); } };
+        try {
+          var top = guestTopDesignOptions(), paid = !!(sessionPaySize() || sessionPayLayouts() || sessionPayDesigns());
+          if (top.length >= 2 || (top.length === 1 && paid)) {
+            top.forEach(function (o) {
+              if (o.kind === 'design') (o.tierKeys || designSlotCandidateKeys(o.slot, o.idx)).forEach(function (k) { add(k, o.idx); });
+              else (o.keys || [o.key]).forEach(function (k) { add(k, -1); });
+            });
+          } else guestChoiceKeys().forEach(function (k) { add(k, isCustomFrameKey(k) ? -1 : activeDesignIdx); });
+        } finally { activeFrameId = keepFrame; }        // only looking: guestChoiceKeys() opens the frame when it is the only choice
+        return out;
+      }
+      function lfManyDesigns() { return Array.isArray(guestDesigns) && guestDesigns.length >= 2; }
+      // What a folder holds for a choice: the whole design when guests pick between Ready designs, else the layout itself.
+      function lfItemOf(l) { return lfManyDesigns() && l.idx >= 0 && guestDesigns[l.idx] ? 'design:' + guestDesigns[l.idx].id : l.k; }
+      // The folders with something in them now, or null when guests go straight to the layouts.
+      function lfGroups() {
+        if (!lfOn || boothType !== 'photo' || !layoutFolders.length) return null;
+        var leaves = lfLeaves(), used = {}, out = [];
+        layoutFolders.forEach(function (f) {
+          var mine = leaves.filter(function (l) { return f.keys.indexOf(lfItemOf(l)) >= 0; });
+          mine.forEach(function (l) { used[l.id] = 1; });
+          if (mine.length) out.push({ id: f.id, name: lfName(f), leaves: mine });
+        });
+        var rest = leaves.filter(function (l) { return !used[l.id]; });
+        if (rest.length && out.length) out.push({ id: 'other', name: 'Other layouts', leaves: rest });
+        return out.length >= 2 ? out : null;
+      }
+
+      // ---- The guest's side ----
+      var LF_UI = { title: 'What would you like?', sub: 'Tap one to see its layouts' };
+      function lfCards(groups) {
+        return groups.map(function (g) {
+          var l = g.leaves[0], own = lfManyDesigns() && l.idx >= 0, n = {}, count;
+          g.leaves.forEach(function (x) { n[lfItemOf(x)] = 1; });
+          count = Object.keys(n).length;
+          return {
+            key: 'folder:' + g.id, kind: 'folder', name: g.name, group: g, repKey: l.k, slot: own ? guestDesigns[l.idx] : null, idx: own ? l.idx : 0,
+            badge: count + (count === 1 ? ' layout' : ' layouts')
+          };
+        });
+      }
+      // One guest: null = no folders (the normal flow goes on), { cancel: true }, or { key } = the layout. A Ready design is opened here.
+      async function lfGuestFlow() {
+        var groups = lfGroups(); if (!groups) return null;
+        while (true) {
+          var card = await pickTopOptions(lfCards(groups), LF_UI);
+          if (!card) return { cancel: true };
+          var r = await lfInside(card.group);
+          if (r !== '__back__') return r ? { key: r } : { cancel: true };
+        }
+      }
+      // Inside a folder: the layout key, '__back__' or null.
+      async function lfInside(g) {
+        var ui = { canBack: true, title: g.name, sub: 'Tap a layout to start your session' };
+        var many = lfManyDesigns(), loose = [], designs = [];
+        g.leaves.forEach(function (l) {
+          if (many && l.idx >= 0) { if (designs.indexOf(l.idx) < 0) designs.push(l.idx); }
+          else if (loose.indexOf(l.k) < 0) loose.push(l.k);
+        });
+        if (!designs.length) return loose.length > 1 ? await pickLayout(loose, ui) : loose[0];
+        var cards = designs.map(function (i) {
+          var o = { key: 'gd:' + i, kind: 'design', idx: i, slot: guestDesigns[i], name: guestDesigns[i].name || ('Design ' + (i + 1)) };
+          o.tierKeys = g.leaves.filter(function (l) { return l.idx === i; }).map(function (l) { return l.k; });
+          return o;
+        }).concat(loose.map(function (k) { return { key: k, kind: 'layout', name: pickName(k), badge: pickShotsText([k]) }; }));
+        while (true) {
+          var c = cards.length > 1 ? await pickTopOptions(cards, ui) : cards[0];
+          if (!c || c === '__back__') return c;
+          if (c.kind === 'layout') return c.key;
+          await applyDesignSlot(c.slot, c.idx, true, { fastGuest: true });
+          var keys = guestChoiceKeys();
+          if (keys.length < 2) return keys[0] || setupLayout;
+          var k = await pickLayout(keys, { canBack: true, title: pickTitleForDesign(c.slot, keys) || g.name, sub: ui.sub });
+          if (k !== '__back__' || cards.length < 2) return k;
+        }
+      }
+      // "See what guests see": the folder screen, when it is the first one (see openPickPreview).
+      function lfPreview() {
+        var groups = lfGroups(); if (!groups) return false;
+        pickTopOptions(lfCards(groups), LF_UI);
+        return true;
+      }
+
+      // ---- Setup > Layout ----
+      // The choices on offer, one row each (a design once, with all its layouts).
+      function lfItems() {
+        var out = [], seen = {};
+        lfLeaves().forEach(function (l) {
+          var k = lfItemOf(l); if (seen[k]) return; seen[k] = 1;
+          var design = /^design:/.test(k), th = '';
+          try { th = /^frame:/.test(k) && typeof assetThumbUrl === 'function' ? assetThumbUrl(k.slice(6)) : (!design && pickThumbs.urls[k]) || ''; } catch (e) { }
+          out.push({ k: k, name: payLayoutKeyName(k), meta: design ? 'Ready design' : pickShotsText([k]), thumb: th || '' });
+        });
+        return out;
+      }
+      function lfSaved(force) {
+        try { if (typeof G !== 'undefined' && G) G.pkSig = ''; } catch (e) { }
+        if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        lfRefresh(force);
+      }
+      function lfNewId() { return 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+      // Switched on for the first time: folders by print size when there is more than one size, else one empty folder to fill.
+      function lfStart() {
+        var by = {}, order = [], names = { strip: '2×6 strips', '4r': '4×6 photos', receipt: 'Receipt', key: 'Keychain', stripkey: 'Strip + keychain' };
+        lfItems().forEach(function (it) {
+          if (/^design:/.test(it.k)) return;
+          var z = layoutKeyKind(it.k) || layoutPaySizePlain(it.k);
+          if (!by[z]) { by[z] = []; order.push(z); }
+          by[z].push(it.k);
+        });
+        layoutFolders = order.length > 1 ? order.map(function (z) { return { id: lfNewId(), name: names[z] || 'Folder', keys: by[z] }; }) : [{ id: lfNewId(), name: '', keys: [] }];
+        if (order.length < 2) lfOpen[layoutFolders[0].id] = true;
+      }
+      function lfRowHtml(f, it) {
+        var also = layoutFolders.filter(function (o) { return o !== f && o.keys.indexOf(it.k) >= 0; }).map(lfName);
+        return '<label class="lf-row"><input type="checkbox" data-lf-key="' + payEsc(it.k) + '"' + (f.keys.indexOf(it.k) >= 0 ? ' checked' : '') + '>' +
+          (it.thumb ? '<img alt="" src="' + payEsc(it.thumb) + '">' : '<i aria-hidden="true"></i>') +
+          '<span class="lf-nm">' + payEsc(it.name) + '</span><small>' + payEsc(also.length ? (f.keys.indexOf(it.k) >= 0 ? 'also in ' : 'in ') + also.join(', ') : it.meta) + '</small></label>';
+      }
+      function lfCardHtml(f, i, items) {
+        var n = items.filter(function (it) { return f.keys.indexOf(it.k) >= 0; }).length, armed = lfDelArmed === f.id;
+        return '<div class="lf-card" data-lf="' + payEsc(f.id) + '"><div class="lf-top"><span aria-hidden="true">📁</span>' +
+          '<input type="text" class="label-input lf-name" maxlength="' + LF_NAME_MAX + '" value="' + payEsc(f.name) + '" placeholder="Folder name, e.g. Package A" aria-label="Name of folder ' + (i + 1) + '" autocomplete="off">' +
+          (i ? '<button type="button" class="lf-btn" data-lf-up aria-label="Move this folder up">&uarr;</button>' : '') +
+          '<button type="button" class="lf-btn' + (armed ? ' lf-sure' : '') + '" data-lf-del aria-label="Remove this folder">' + (armed ? 'Remove?' : '&times;') + '</button></div>' +
+          '<details' + (lfOpen[f.id] ? ' open' : '') + '><summary>Layouts in this folder: <b>' + n + '</b></summary>' + items.map(function (it) { return lfRowHtml(f, it); }).join('') + '</details></div>';
+      }
+      function lfNoteText() {
+        var g = lfGroups();
+        if (g) return 'Guests see: ' + g.map(function (x) { return x.name + ' (' + lfCards([x])[0].badge.split(' ')[0] + ')'; }).join(', ') + '.' +
+          (g[g.length - 1].id === 'other' ? ' Layouts you have not put in a folder show under Other layouts.' : '');
+        return layoutFolders.some(function (f) { return f.keys.length; }) ? 'Guests skip the folders for now, because everything is in one folder. Add another folder.'
+          : 'Guests still see all layouts together. Tick the layouts for this folder to start.';
+      }
+      function lfRefreshSoon() { clearTimeout(lfTimer); lfTimer = setTimeout(function () { try { payWhenSettled(function () { lfRefresh(); }); } catch (e) { } }, 80); }
+      // The box in Setup: only offered when guests have two or more layouts to choose from.
+      function lfRefresh(force) {
+        var box = document.getElementById('lfBox'); if (!box) return;
+        if (flowBusy || state !== 'idle') return;          // a guest is busy: leave Setup (and the open frame) alone
+        var items = boothType === 'photo' && !nothingTicked() ? lfItems() : [];
+        box.hidden = boothType !== 'photo' || (items.length < 2 && !lfOn);
+        if (box.hidden) return;
+        document.getElementById('lfToggle').checked = lfOn;
+        document.getElementById('lfBody').hidden = !lfOn;
+        if (!lfOn) { lfSig = ''; return; }
+        document.getElementById('lfNote').textContent = lfNoteText();
+        document.getElementById('lfAdd').hidden = layoutFolders.length >= LF_MAX;
+        document.getElementById('lfSee').hidden = !lfGroups();
+        var list = document.getElementById('lfList'), sig = JSON.stringify([layoutFolders, items, lfDelArmed]);
+        var typing = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('lf-name') && list.contains(document.activeElement);
+        if (sig === lfSig || (typing && force !== true)) return;                // never redraw under someone who is typing a name
+        lfSig = sig;
+        var at = document.activeElement, back = '';
+        if (at && list.contains(at) && lfOf(at)) back = '[data-lf="' + lfOf(at).id + '"] ' + (at.dataset.lfKey ? '[data-lf-key="' + CSS.escape(at.dataset.lfKey) + '"]' : at.tagName === 'SUMMARY' ? 'summary' : '.lf-name');
+        list.innerHTML = layoutFolders.map(function (f, i) { return lfCardHtml(f, i, items); }).join('');
+        if (back) { var again = list.querySelector(back); if (again && again.type !== 'text') again.focus({ preventScroll: true }); }      // the keyboard stays where it was
+      }
+      function lfOf(el) { var c = el && el.closest ? el.closest('[data-lf]') : null, id = c && c.dataset.lf; return layoutFolders.find(function (f) { return f.id === id; }) || null; }
+      function lfInit() {
+        var box = document.getElementById('lfBox'); if (!box || box._lfBound) return;
+        box._lfBound = true;
+        document.getElementById('lfToggle').addEventListener('change', function (e) {
+          lfOn = e.target.checked;
+          if (lfOn && !layoutFolders.length) lfStart();
+          lfSaved();
+        });
+        document.getElementById('lfAdd').addEventListener('click', function () {
+          if (layoutFolders.length >= LF_MAX) return;
+          var f = { id: lfNewId(), name: '', keys: [] };
+          layoutFolders.push(f); lfOpen = {}; lfOpen[f.id] = true; lfSaved(true);      // the other lists fold up, so the new one is in sight
+          var el = document.querySelector('[data-lf="' + f.id + '"] .lf-name'); if (el) el.focus();
+        });
+        document.getElementById('lfSee').addEventListener('click', function () { openLayoutEditor('choices'); });
+        var list = document.getElementById('lfList');
+        list.addEventListener('input', function (e) {
+          var f = lfOf(e.target); if (!f || !e.target.classList.contains('lf-name')) return;
+          f.name = e.target.value.replace(/[<>]/g, '').slice(0, LF_NAME_MAX); lfSaved();
+        });
+        list.addEventListener('focusout', function (e) { if (e.target.classList.contains('lf-name')) setTimeout(lfRefresh, 200); });      // after the tap that ended the typing
+        list.addEventListener('change', function (e) {
+          var f = lfOf(e.target), k = e.target.dataset ? e.target.dataset.lfKey : ''; if (!f || !k) return;
+          f.keys = f.keys.filter(function (x) { return x !== k; }); if (e.target.checked) f.keys.push(k);
+          lfSaved(true);
+        });
+        list.addEventListener('toggle', function (e) { var f = lfOf(e.target); if (f) lfOpen[f.id] = e.target.open; }, true);
+        list.addEventListener('click', function (e) {
+          var b = e.target.closest ? e.target.closest('button') : null, f = b && lfOf(b); if (!f) return;
+          var i = layoutFolders.indexOf(f);
+          if ('lfUp' in b.dataset && i > 0) { layoutFolders.splice(i, 1); layoutFolders.splice(i - 1, 0, f); lfSaved(true); }
+          else if ('lfDel' in b.dataset) {
+            if (f.keys.length && lfDelArmed !== f.id) {      // a folder with layouts in it asks once more
+              lfDelArmed = f.id; lfRefresh(true);
+              setTimeout(function () { if (lfDelArmed === f.id) { lfDelArmed = ''; lfRefresh(); } }, 4000);
+              return;
+            }
+            lfDelArmed = ''; layoutFolders.splice(i, 1);
+            if (!layoutFolders.length) lfOn = false;
+            lfSaved(true);
+          }
+        });
+      }
+      try { lfInit(); } catch (e) { }
 /* ===========================================================================================
    Setup > Layout: each layout or frame can have its own paper size and its own printer.
      layoutPaperMap  (pb_layout_paper_map)    card key -> paper size     (declared next to setLayout)
@@ -140211,7 +140499,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
           keychainCount: typeof cleanKeychainCount === 'function' ? cleanKeychainCount(keychainCount) : 2,
           keychainSize: (typeof keySizeMm === 'object' && keySizeMm) || undefined,
           guestPick: guestPickOn, guestLayouts: guestLayoutSet.slice(), guestNone: nothingTicked() || undefined,   // only saved when true, so older profiles don't show as changed
-          guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, framesOnly: !!guestFramesOnly, choiceDir: guestChoiceDir !== 'auto' ? guestChoiceDir : undefined, customFramesLabel: customFramesLabel,
+          guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, framesOnly: !!guestFramesOnly, choiceDir: guestChoiceDir !== 'auto' ? guestChoiceDir : undefined, layoutFolders: typeof lfSnapshot === 'function' ? lfSnapshot() : undefined, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, shotTrigger: shotNoCountdown() ? shotTrigger : undefined, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
           reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, mallExtra: mallExtraRounds, mallTime: mallTimeLimitSec, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, sessUi: sessUiAuto ? 'auto' : sessUiPct, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, airdrop: airdropOn, qrPopDelay: qrPopDelay, qrWifiStep: qrWifiStepOn || undefined, qrNoteOn: qrNoteOn || undefined, qrNote: qrNoteText || undefined, qrCard: qrCardSize === 'l' ? 'l' : undefined, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
@@ -141182,6 +141470,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
             includeFramesInDesignPick = true;
             guestFramesOnly = !!s.framesOnly;
             pickDirSet(s.choiceDir);
+            try { lfApply(s.layoutFolders); } catch (e) { }
             try { layTabApply(); } catch (e) { }
             customFramesLabel = typeof s.customFramesLabel === 'string' ? s.customFramesLabel.slice(0, 28) : 'Customised frames';
             if (Array.isArray(s.guestDesigns) && s.guestDesigns.length) {

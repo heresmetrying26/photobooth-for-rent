@@ -4,7 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-31 - Sharpen before printing: Off / Low / Medium / High (website on merge; laptop, Android and iPad with their next version, NOT tried on a real printer)
+## 2026-12-31 - Release: Desktop 1.1.213, Android 1.2.133 (335), iPad & iPhone 1.1.137 (build 146)
+
+- **What goes out:** PR 85 (Sharpen before printing). Android and iPad also get PR 83's OK-to-post tick position and the 45-second fix, which the laptop had in 1.1.212.
+- **Not released:** Photoman (separate app), Rush ID, 360 Arm Cam, Roving and Print Helper. Photoman and Rush ID were not rebuilt.
+- **Not tried** on a real printer, booth, tablet or iPad.
+
+---
+
+## 2026-12-31 - Sharpen before printing: Off / Low / Medium / High (goes out with Desktop 1.1.213, Android 1.2.133, iPad 1.1.137 and the website, NOT tried on a real printer)
 
 - **Asked for (owner):** a separate print sharpening that really shows on paper, like DSLRBooth's. The older Print sharpness (Soft / Normal / Extra, `printSharp`) only scales what each printer gets by itself: 0 on most inkjets at Normal, and `pbSharpenPage` looks one pixel around, so on a 600 / 720 dpi page (L3210 and Canon G on Android, L8050 on iPad) it was about a third to a fifth as strong as at 300 dpi.
 - **Setting:** `sharpLevel` in the print options, per printer, default `off` (old setups have no value = off, so no client's prints change). While it is on, the Print sharpness row is hidden and not used.

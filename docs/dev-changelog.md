@@ -4,6 +4,20 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-31 - Tickets & Retro and New Year designs, faster design gallery (website on merge; NOT printed on a real printer yet)
+
+- **Asked for (owner):** designs in the style of 13 reference strips, in the right categories, without slowing the app. The references only set the theme: drawings, words and names are our own, and no booth's name or logo is used.
+- **Where:** `protected/src/ui/ticket-designs.js` (`TK_STYLES`, `composeTicket`), registered at the end of `ui/occasion-designs.js`. 14 designs, ids `tk-*`, one new category `Tickets & Retro`. The design id sits in `art`, as with the newspapers, so saving, syncing and guest lineups needed no change.
+- **Hook:** `composeCanvas` calls `composeTicket` when `tkDraws(ld)`: a `tk-*` art key on a strip, sheet, polaroid or landscape layout, and no uploaded photo as the backdrop. Canvas sizes are the same as the normal engine (600 x 1800, 1200 x 1800, 1800 x 1200, XL 600 x 2400), so print code and saved print alignment are untouched.
+- **Solo GIF:** follows `gifShapeAspect`, like the Solo sheet.
+- **Edit text:** `rtIsTicket` lets `rtFields` dry-run these designs. `tkYear()` is next year from October on; the renter can overtype it.
+- **Older app versions** drop the unknown art key and show a plain design in the same colours, font and title.
+- **Gallery speed:** `drawThemeThumb` marks its canvas `_thumb`, and `offlineOutputScale` then draws at half size (never set for prints or previews). Finished thumbnails are kept as JPEG blobs (`thumbPics`) and dropped when `thumbSig()` changes. The queue only holds cards on or near the screen. Lettering is loaded before a card is drawn. The gallery is built once at start-up, was twice.
+- **Measured** (Chrome, CPU slowed 4 x, 366 designs before, 380 after): drawing one thumbnail 124 to 54 ms; going back to a category 683 to 52 ms; scrolling to the end of All 11.0 to 2.0 s; canvas memory held by the gallery 39 to 0 MB; start-up 4.20 to 4.19 s; page +17 KB gzipped.
+- **Checked:** `scripts/test-templates.mjs` (all 14 on 18 layouts, with short, long and no name). All 366 older thumbnails compared before and after: same look, only fine border patterns (checker, peppermint) come out slightly larger in the thumbnail.
+
+---
+
 ## 2026-12-31 - Release: Desktop 1.1.214, Android 1.2.134 (336), iPad & iPhone 1.1.138 (build 147)
 
 - **What goes out:** PR 86 (layout folders) on every device, PR 87 (saved photo is the moment of the flash) on Android and iPad. The laptop page has PR 87's code too, but it only acts on a tablet.

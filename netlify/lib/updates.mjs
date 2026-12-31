@@ -546,6 +546,17 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-31', title: 'Website: 14 new designs, and the design list opens much faster', for: ['website'],
+    items: [
+      '🎟️ New group in Ready designs: Tickets & Retro. It has a movie ticket, an airmail letter, a barcode ticket, an event stub, a music player and big poster lettering.',
+      '🎆 Five new New Year designs: gold pennants, black and gold countdown, black ink, paper white, and blue sparkle on a sideways 4R. The year fills in by itself.',
+      '📰 Two newspaper strips for 2×6 paper, and a candy stripe Christmas strip with a gingerbread man and a snowman.',
+      '✏️ Tap Edit text on a design to change its words, such as Best seats in the house. Your event name, date and colours work as usual, and you can use these designs on strips, 4R sheets and sideways layouts.',
+      '⚡ The design list is faster: what is on your screen is drawn first, and a group you opened before comes back almost at once. Your prints look the same as before.',
+      '🧪 This was tested on simulated screens. Before an event, please print one test of the design you picked.'
+    ]
+  },
+  {
     date: '2026-12-31', title: 'Laptop app 1.1.214: put your layouts in folders, so guests pick the right one', for: ['app'], app: '1.1.214',
     items: [
       '📁 New, only if you want it: Put layouts in folders. Guests pick a folder first, such as Package A, then see only the layouts inside it. Handy when your layouts look alike.',

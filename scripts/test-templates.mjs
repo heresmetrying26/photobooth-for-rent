@@ -62,7 +62,7 @@ function makeSandbox() {
           restore() { if (stack.length > 1) stack.pop(); },
           setTransform(a, b, c, d) { if (a === 1 && b === 0 && c === 0 && d === 1) { cur().tx = 0; cur().ty = 0; } },
           translate(x, y) { cur().tx += x; cur().ty += y; },
-          rotate() {}, scale() {},
+          rotate() {}, scale() {}, setLineDash() {},
           beginPath() { cv._lastRect = null; },
           rect(x, y, w, h) { cv._lastRect = { x: x + cur().tx, y: y + cur().ty, w, h }; },
           roundRect() {}, moveTo() {}, lineTo() {}, arcTo() {}, bezierCurveTo() {}, quadraticCurveTo() {},
@@ -379,6 +379,62 @@ await test('every occasion has ten newspaper, ten receipt and ten colour designs
     assert.equal(inCat.filter((t) => t.id.startsWith('rc-' + rc + '-')).length, 10, cat + ' receipt designs');
     assert.equal(inCat.filter((t) => t.id.startsWith(col + '-')).length, 10, cat + ' colour designs');
   }
+});
+
+await test('Tickets & Retro designs: right groups, right paper size on every layout, every photo drawn, nothing left open', () => {
+  const sb = makeSandbox();
+  const rt = loadTemplateRuntime(sb);
+  const mk = () => ({ naturalWidth: 800, naturalHeight: 1000, width: 800, height: 1000 });
+  const tk = Array.from(sb.THEMES).filter((t) => t.id.startsWith('tk-'));
+  assert.equal(tk.length, 14);
+  const inCat = (c) => tk.filter((t) => Array.from(t.cats).includes(c)).map((t) => t.id.slice(3)).sort().join(' ');
+  assert.equal(inCat('New Year'), 'bluesparkle countdown ink paper pennant');
+  assert.equal(inCat('Christmas'), 'candy');
+  assert.equal(inCat('Newspaper'), 'breaking frontpage');
+  assert.equal(inCat('Tickets & Retro'), 'airmail bluehour breaking frontpage movie player stub velvet');
+  const size = { strip: '600x1800', strip4: '600x1800', stripxl: '600x2400', keychain: '600x1800', keychain4: '600x1800', land2: '1800x1200', land2t: '1800x1200', land3: '1800x1200', land3b: '1800x1200', land4: '1800x1200' };
+  ['strip', 'strip4', 'stripxl', 'keychain', 'keychain4', 'grid', 'grid4', 'hero', 'solo', 'duo', 'trio', 'feature', 'film6', 'land2', 'land2t', 'land3', 'land3b', 'land4'].forEach((lay) => tk.forEach((t) => {
+    ['Mia', '', 'The Villanueva-Santiago Family Grand Reunion'].forEach((name) => {
+      const shots = Array.from({ length: rt.LAYOUT_DEFS[lay].shots }, mk), cv = sb._createCanvas();
+      sb._opsLog.length = 0;
+      sb.withThemeState(t, () => { sb.labelInput.value = name; sb.composeCanvas(lay, cv, shots); });
+      assert.equal(cv.width + 'x' + cv.height, size[lay] || '1200x1800', t.id + ' on ' + lay);
+      const drawn = new Set(sb._opsLog.filter((o) => o.type === 'drawImage' && o.cv === cv).map((o) => o.src));
+      shots.forEach((s, i) => assert.ok(drawn.has(s), `${t.id} on ${lay}: photo ${i + 1} is missing`));
+      assert.equal(cv.getContext('2d')._stackDepth, 0, `${t.id} on ${lay} leaked ctx stack`);
+    });
+  }));
+});
+
+await test('Tickets & Retro designs: Edit text lists their words, never the event name, date, time or photo number', () => {
+  const sb = makeSandbox();
+  loadTemplateRuntime(sb);
+  Array.from(sb.THEMES).filter((t) => t.id.startsWith('tk-')).forEach((t) => {
+    const f = sb.withThemeState(t, () => { sb.labelInput.value = 'Rice Distribution'; return Array.from(sb.rtFields(t.layout)); });
+    assert.ok(f.length >= 1, t.id + ' has no words to edit');
+    assert.equal(new Set(f.map((x) => x.k)).size, f.length, t.id + ' lists a box twice');
+    f.forEach((x) => assert.ok(!/rice|distribution|nov 27|november|0012|0001|\d:\d\d [ap]m/i.test(x.d), t.id + ' lists something that changes by itself: ' + x.d));
+  });
+  const movie = sb.THEMES.find((t) => t.id === 'tk-movie');
+  sb._opsLog.length = 0;
+  sb.withThemeState(movie, () => { sb.receiptTexts = { 'tk-movie': { 'KEEP THIS TICKET': 'SALAMAT PO', ROW: '' } }; sb.composeCanvas('strip4', sb._createCanvas(), []); });
+  const words = sb._opsLog.filter((o) => o.type === 'fillText').map((o) => o.text);
+  assert.ok(words.join('').includes('SALAMAT PO') && !words.includes('ROW') && words.includes('SEAT'));
+});
+
+await test('New Year designs print the year being welcomed', () => {
+  const sb = makeSandbox();
+  loadTemplateRuntime(sb);
+  const year = (d) => { sb.dateInput.value = d; return sb.tkYear(); };
+  assert.equal(year('2026-12-31'), '2027'); assert.equal(year('2027-01-01'), '2027'); assert.equal(year('2027-06-10'), '2027'); assert.equal(year('2027-12-30'), '2028');
+});
+
+await test('the design gallery stays light: small drawings, kept pictures, screen first', () => {
+  assert.ok(/if \(cv && cv\._thumb\) return kind === 'receipt' \? 1 : 0\.5;/.test(html), 'a thumbnail is drawn at half size');
+  assert.ok(/big\._thumb = true;/.test(html) && !/_thumb = true/.test(html.replace(/big\._thumb = true;/g, '')), 'only thumbnails are');
+  assert.ok(/else if \(at >= 0\) thumbQueue\.splice\(at, 1\);/.test(html), 'a card scrolled past leaves the queue');
+  const src = readFileSync(join(ROOT, 'protected', 'src', 'ui', 'ticket-designs.js'), 'utf8');
+  assert.ok(!/data:image|new Image\(|\.png|\.jpe?g/i.test(src), 'the new designs carry no pictures');
 });
 
 console.log('All template tests passed (' + passed + '/' + passed + ').');

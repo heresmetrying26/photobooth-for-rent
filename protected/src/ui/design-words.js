@@ -119,19 +119,22 @@
 
       // ---- Which design, and what can be edited in it (both read the current look, or the one withThemeState puts in place) ----
       function rtKind(lk) { var d = typeof layoutDef === 'function' && layoutDef(lk); return (d && d.kind) || ''; }
+      // A Tickets & Retro design (ui/ticket-designs.js): a photo layout whose own words can be changed too.
+      function rtIsTicket(lk) { return typeof tkDraws === 'function' && tkDraws(layoutDef(lk)); }
       function rtStyleId(lk) {
         var k = rtKind(lk);
         if (k === 'receipt') return receiptStyle;
         if (k === 'news') return npStyleId() || 'np-plain';
+        if (rtIsTicket(lk)) return tkStyleId();
         return themeArt.indexOf('crosshair') >= 0 ? 'photo' : '';
       }
       // Every text of the design, top to bottom: [{ k: key, d: the design's own text, l: label }]
       function rtFields(lk) {
         lk = lk || currentLayout;
-        var kind = rtKind(lk), keep = rtLog, list = [];
-        if (kind !== 'receipt' && kind !== 'news') return rtStyleId(lk) ? [{ k: 'REC', d: 'REC', l: '' }] : [];
+        var kind = rtKind(lk), keep = rtLog, list = [], tk = rtIsTicket(lk);
+        if (kind !== 'receipt' && kind !== 'news' && !tk) return rtStyleId(lk) ? [{ k: 'REC', d: 'REC', l: '' }] : [];
         rtLog = list;
-        try { (kind === 'news' ? composeNewspaper : composeReceipt)(lk, document.createElement('canvas'), []); }
+        try { (tk ? composeTicket : kind === 'news' ? composeNewspaper : composeReceipt)(lk, document.createElement('canvas'), []); }
         catch (e) { list = []; console.warn('design words', e); }
         finally { rtLog = keep; }
         list.forEach(function (f, i) { var nx = list[i + 1]; if (nx && nx.head && /^story\d+$/.test(f.k)) { list[i] = nx; list[i + 1] = f; } });
@@ -201,7 +204,7 @@
         box.style.display = id ? '' : 'none';
         if (!id) return;
         document.getElementById('rtTitle').textContent = 'Edit the words on this ' + (kind === 'receipt' ? 'receipt' : kind === 'news' ? 'newspaper' : 'design');
-        document.getElementById('rtNoBox').style.display = kind === 'receipt' || kind === 'news' ? '' : 'none';
+        document.getElementById('rtNoBox').style.display = kind === 'receipt' || kind === 'news' || rtIsTicket() ? '' : 'none';
         rtRefreshHead();
         if (!box.open) return;
         var fields = rtFields();

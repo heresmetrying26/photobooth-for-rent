@@ -11,6 +11,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Where:** `protected/src/ui/layout-folders.js` / `.css`. State `lfOn`, `layoutFolders` (`{id, name, keys}`), saved as `layoutFolders` in the setup, and only once it was used. Keys as in a payment option's list: `frame:`, `sheet:`, `framesheet`, a built-in layout, `design:<id>` (with 2+ Ready designs a design goes in as a whole).
 - **Guest flow:** `beginGuestFlow` calls `lfGuestFlow()` first. It returns null when it is off or fewer than 2 folders have something in them, and the old flow runs untouched. `lfLeaves()` asks the same functions as the old flow, so ticks, a paid option and Guests see only my frames all apply before the folders.
 - **Never lost:** what is in no folder shows under Other layouts. A key that is not on offer stays in the list (frames load after the setup, and a frame can be unticked for one event).
+- **Many folders:** with How guests see the choices on Follow the screen, more than 4 folders (2 on an upright screen) go in rows with smaller pictures, so seven fit without scrolling (`lfWrap`, `.pkg.many` on the guest monitor). The layouts inside keep the arrangement chosen in Setup.
 - **With Separate B&W and colour prints on:** the folders take the place of the B&W / Coloured question. A frame that fits both prints as when that question is not asked.
 - **Older app versions** ignore `layoutFolders` and show all layouts together.
 - **Not merged with PR 84**, which also regenerates `protected/booth.html`: rebuild after the second merge.

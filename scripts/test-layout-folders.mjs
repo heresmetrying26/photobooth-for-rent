@@ -162,6 +162,18 @@ try {
       ok(!out, `folder names fit their cards at ${w}x${h}`); await b.ctx.close();
     }
   }
+  { // 10. Every built-in layout on (30), in seven folders: all folders in sight at once, and pictures in the tick lists
+    const ALL = `allLayoutsTicked() || document.getElementById('tickAllLayoutsBtn').click();
+      layoutFolders = [['A', ['strip', 'strip4']], ['B', ['grid4', 'duo']], ['C', ['grid', 'solo']], ['D', ['keychain']], ['E', ['news1', 'news2']], ['F', ['receipt', 'receiptc']]].map((f, i) => ({ id: 'x' + i, name: 'Package ' + f[0], keys: f[1] })); lfOn = true; lfOpen = { x1: true }; lfRefresh(true); 0`;
+    for (const [w, h] of [[800, 1280], [1280, 800], [1024, 768]]) {
+      const b = await open({ width: w, height: h }); await b.ev(ALL); await b.guest(); await b.wait(500);
+      ok((await b.names()).length === 7 && await b.p.evaluate(() => { const g = document.getElementById('pickGrid').getBoundingClientRect(); return [...document.querySelectorAll('#pickGrid .pick-btn')].every((x) => { const r = x.getBoundingClientRect(); return r.top >= g.top - 1 && r.bottom <= g.bottom + 1 && r.left >= 0 && r.right <= innerWidth; }); }), `seven folders fit without scrolling at ${w}x${h}`);
+      await b.tap(2); ok(!(await b.p.evaluate(() => document.getElementById('pickOverlay').classList.contains('pick-wrap'))), 'the layouts inside keep the arrangement chosen in Setup');
+      await b.cancel();
+      if (w === 800) { await b.ev(`switchTab('setup', { keepCam: true }); goStep(3); 0`); const pics = `[...document.querySelectorAll('[data-lf="x1"] .lf-row')].filter((r) => r.querySelector('img')).length`; await b.until(pics + ' === 30', 12000); ok(await b.ev(pics) === 30 && await b.ev(`document.querySelectorAll('.lf-row').length`) === 30, 'every layout has its picture, and only the open list is drawn'); }
+      await b.ctx.close();
+    }
+  }
   eq(errs, [], 'no page errors');
 } catch (e) { bad++; console.error('FAIL: stopped: ' + ((e && e.stack) || e)); }
 await browser.close(); srv.close();

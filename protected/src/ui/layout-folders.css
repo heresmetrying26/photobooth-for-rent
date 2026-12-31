@@ -22,3 +22,11 @@
     /* The guest's folder cards: the name is what tells look-alike layouts apart, so it is bigger, and the picture looks like a pile */
     #pickGrid .pick-folder .pick-name { font-size: clamp(16px, 2.7vmin, 26px); overflow-wrap: anywhere; }
     #pickGrid .pick-folder img[src]:not([src=""]) { margin: 10px 10px 0 0; box-shadow: 5px -5px 0 -1px rgba(255, 255, 255, .6), 10px -10px 0 -2px rgba(255, 255, 255, .32), 0 6px 18px rgba(0, 0, 0, .35); }
+    .pick-overlay.pick-vert.pick-wrap #pickGrid .pick-btn.pick-folder { flex: 0 0 clamp(146px, 27vw, 230px); }
+    .pick-overlay.pick-vert.pick-wrap #pickGrid .pick-folder img[src]:not([src=""]) { max-height: min(17vh, calc(var(--stage-h, 600px) * 0.27)); }
+    .pick-overlay.pick-vert.pick-wrap #pickGrid .pick-folder .pick-name { font-size: clamp(15px, 2.4vmin, 24px); }
+    @media (orientation: landscape) {
+      .pick-overlay.pick-vert.pick-wrap #pickGrid .pick-btn.pick-folder { flex-basis: clamp(140px, 15vw, 210px); gap: 5px; padding: 9px 9px 8px; }
+      .pick-overlay.pick-vert.pick-wrap #pickGrid .pick-folder img[src]:not([src=""]) { max-height: min(14.5vh, calc(var(--stage-h, 600px) * 0.24)); }
+      .pick-overlay.pick-vert.pick-wrap #pickGrid .pick-folder .pick-name { font-size: clamp(14px, 2.2vmin, 22px); }
+    }

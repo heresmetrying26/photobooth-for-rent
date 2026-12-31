@@ -8548,6 +8548,14 @@
     /* The guest's folder cards: the name is what tells look-alike layouts apart, so it is bigger, and the picture looks like a pile */
     #pickGrid .pick-folder .pick-name { font-size: clamp(16px, 2.7vmin, 26px); overflow-wrap: anywhere; }
     #pickGrid .pick-folder img[src]:not([src=""]) { margin: 10px 10px 0 0; box-shadow: 5px -5px 0 -1px rgba(255, 255, 255, .6), 10px -10px 0 -2px rgba(255, 255, 255, .32), 0 6px 18px rgba(0, 0, 0, .35); }
+    .pick-overlay.pick-vert.pick-wrap #pickGrid .pick-btn.pick-folder { flex: 0 0 clamp(146px, 27vw, 230px); }
+    .pick-overlay.pick-vert.pick-wrap #pickGrid .pick-folder img[src]:not([src=""]) { max-height: min(17vh, calc(var(--stage-h, 600px) * 0.27)); }
+    .pick-overlay.pick-vert.pick-wrap #pickGrid .pick-folder .pick-name { font-size: clamp(15px, 2.4vmin, 24px); }
+    @media (orientation: landscape) {
+      .pick-overlay.pick-vert.pick-wrap #pickGrid .pick-btn.pick-folder { flex-basis: clamp(140px, 15vw, 210px); gap: 5px; padding: 9px 9px 8px; }
+      .pick-overlay.pick-vert.pick-wrap #pickGrid .pick-folder img[src]:not([src=""]) { max-height: min(14.5vh, calc(var(--stage-h, 600px) * 0.24)); }
+      .pick-overlay.pick-vert.pick-wrap #pickGrid .pick-folder .pick-name { font-size: clamp(14px, 2.2vmin, 22px); }
+    }
     /* Video guestbook: guests record a short message */
     .vg-ov {
       z-index: 9710;
@@ -87582,6 +87590,8 @@ function gbSayInit() {
         '.pkb img{height:52vh;max-width:28vw;object-fit:contain;border-radius:10px;background:#fff;}' +
         '.pkg.tier .pkb img{height:50vh;max-width:36vw;}' +
         '.pkg.folders .pkn{font-size:clamp(18px,2vw,38px);font-weight:800;-webkit-line-clamp:3;}' +
+        '.pkg.folders.many{column-gap:1.6vw;row-gap:1.6vh;}.pkg.folders.many .pkb img{height:auto;max-height:21vh;max-width:18vw;}.pkg.folders.many .pkn{max-width:19vw;font-size:clamp(16px,1.6vw,32px);}' +
+        '@media (orientation:portrait){.pkg.folders.many .pkb img{max-height:18vh;max-width:25vw;}.pkg.folders.many .pkn{max-width:26vw;font-size:clamp(16px,2.5vw,32px);}}' +
         '.pkg.tier-bw .pkb img{filter:grayscale(1) contrast(1.06);}' +
         '.pkb .pks{font-size:clamp(10px,.8vw,14px);font-weight:700;color:rgba(255,255,255,.8);background:rgba(255,255,255,.14);padding:2px 10px;border-radius:99px;margin-top:-0.3vh;}' +
         '.pkb .pktag{font-size:clamp(10px,.85vw,15px);font-weight:800;padding:3px 10px;border-radius:99px;}' +
@@ -88442,7 +88452,8 @@ function gbSayInit() {
           const pksb = G.pk.querySelector('.pksb'); if (pksb) pksb.textContent = pickSubText();
           if (G.pkBack) G.pkBack.classList.toggle('hide', !pickBackAllowed);
           G.pkg.classList.toggle('tier', !!pickTierMode);
-          G.pkg.classList.toggle('folders', !!pickDesignMode && pickDesignsList.some(o => o && o.kind === 'folder'));
+          const nFold = pickDesignMode ? pickDesignsList.filter(o => o && o.kind === 'folder').length : 0;
+          G.pkg.classList.toggle('folders', nFold > 0); G.pkg.classList.toggle('many', nFold > 4);
           G.pkg.classList.toggle('tier-bw', !pickTierMode && pickTierFilter === 'receipt');
           const nameSig = pickDesignMode ? (typeof pickDesignsList !== 'undefined' ? pickDesignsList.map(o => o.name || '').join('|') : '') : pickKeys.map(pickName).join('|');
           const sig = (pickTierMode ? 'T:' : (pickDesignMode ? 'D:' : 'L:')) + (pickTierFilter || '') + ':' + pickTitleText() + ':' + pickKeys.join(',') + ':' + nameSig;
@@ -127213,7 +127224,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
       // One row, one column or a grid. "Follow the screen": an upright screen stacks the choices, a sideways one puts them side by side.
       function pickDirSync() {
         var shown = pickOverlay.clientHeight > 0;
-        var wrap = guestChoiceDir === 'grid';
+        var wrap = guestChoiceDir === 'grid' || (guestChoiceDir === 'auto' && shown && typeof lfWrap === 'function' && lfWrap(pickOverlay.clientHeight > pickOverlay.clientWidth));   // many folders: in rows, so guests see them all at once
         var vert = wrap || guestChoiceDir === 'column' || (guestChoiceDir === 'auto' && shown && pickOverlay.clientHeight > pickOverlay.clientWidth);
         if (vert !== pickIsVert() || wrap !== pickOverlay.classList.contains('pick-wrap')) {
           pickOverlay.classList.toggle('pick-vert', vert);
@@ -137151,6 +137162,8 @@ try { layTabsInit(); } catch (e) { }
           };
         });
       }
+      // "Follow the screen": more folders than fit side by side (or stacked, on an upright screen) go in rows.
+      function lfWrap(upright) { return pickOpen && pickDesignMode && pickDesignsList.length > (upright ? 2 : 4) && pickDesignsList[0].kind === 'folder'; }
       // One guest: null = no folders (the normal flow goes on), { cancel: true }, or { key } = the layout. A Ready design is opened here.
       async function lfGuestFlow() {
         var groups = lfGroups(); if (!groups) return null;
@@ -137200,7 +137213,7 @@ try { layTabsInit(); } catch (e) { }
         lfLeaves().forEach(function (l) {
           var k = lfItemOf(l); if (seen[k]) return; seen[k] = 1;
           var design = /^design:/.test(k), th = '';
-          try { th = /^frame:/.test(k) && typeof assetThumbUrl === 'function' ? assetThumbUrl(k.slice(6)) : (!design && pickThumbs.urls[k]) || ''; } catch (e) { }
+          try { th = (!design && ltCache.urls[k]) || (/^frame:/.test(k) && typeof assetThumbUrl === 'function' ? assetThumbUrl(k.slice(6)) : ''); } catch (e) { }      // the picture on the layout's card below
           out.push({ k: k, name: payLayoutKeyName(k), meta: design ? 'Ready design' : pickShotsText([k]), thumb: th || '' });
         });
         return out;
@@ -137235,7 +137248,7 @@ try { layTabsInit(); } catch (e) { }
           '<input type="text" class="label-input lf-name" maxlength="' + LF_NAME_MAX + '" value="' + payEsc(f.name) + '" placeholder="Folder name, e.g. Package A" aria-label="Name of folder ' + (i + 1) + '" autocomplete="off">' +
           (i ? '<button type="button" class="lf-btn" data-lf-up aria-label="Move this folder up">&uarr;</button>' : '') +
           '<button type="button" class="lf-btn' + (armed ? ' lf-sure' : '') + '" data-lf-del aria-label="Remove this folder">' + (armed ? 'Remove?' : '&times;') + '</button></div>' +
-          '<details' + (lfOpen[f.id] ? ' open' : '') + '><summary>Layouts in this folder: <b>' + n + '</b></summary>' + items.map(function (it) { return lfRowHtml(f, it); }).join('') + '</details></div>';
+          '<details' + (lfOpen[f.id] ? ' open' : '') + '><summary>Layouts in this folder: <b>' + n + '</b></summary>' + (lfOpen[f.id] ? items.map(function (it) { return lfRowHtml(f, it); }).join('') : '') + '</details></div>';      // a closed list has no rows: 12 folders of 30 pictures is a lot for a tablet
       }
       function lfNoteText() {
         var g = lfGroups();
@@ -137258,7 +137271,7 @@ try { layTabsInit(); } catch (e) { }
         document.getElementById('lfNote').textContent = lfNoteText();
         document.getElementById('lfAdd').hidden = layoutFolders.length >= LF_MAX;
         document.getElementById('lfSee').hidden = !lfGroups();
-        var list = document.getElementById('lfList'), sig = JSON.stringify([layoutFolders, items, lfDelArmed]);
+        var list = document.getElementById('lfList'), sig = JSON.stringify([layoutFolders, items.map(function (it) { return [it.k, it.name, it.meta, it.thumb.length]; }), lfDelArmed, lfOpen]);
         var typing = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('lf-name') && list.contains(document.activeElement);
         if (sig === lfSig || (typing && force !== true)) return;                // never redraw under someone who is typing a name
         lfSig = sig;
@@ -137294,7 +137307,7 @@ try { layTabsInit(); } catch (e) { }
           f.keys = f.keys.filter(function (x) { return x !== k; }); if (e.target.checked) f.keys.push(k);
           lfSaved(true);
         });
-        list.addEventListener('toggle', function (e) { var f = lfOf(e.target); if (f) lfOpen[f.id] = e.target.open; }, true);
+        list.addEventListener('toggle', function (e) { var f = lfOf(e.target); if (f && !!lfOpen[f.id] !== e.target.open) { lfOpen[f.id] = e.target.open; lfRefresh(true); } }, true);
         list.addEventListener('click', function (e) {
           var b = e.target.closest ? e.target.closest('button') : null, f = b && lfOf(b); if (!f) return;
           var i = layoutFolders.indexOf(f);
@@ -155284,7 +155297,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         if (ltBusy) return;
         if (typeof fdrag !== 'undefined' && fdrag) { ltBusy = true; setTimeout(function () { ltBusy = false; pumpLayoutThumbs(); }, 250); return; }
         if (typeof spotEdit !== 'undefined' && spotEdit) { ltBusy = true; setTimeout(function () { ltBusy = false; pumpLayoutThumbs(); }, 400); return; }
-        var b = ltQueue.shift(); if (!b) return;
+        var b = ltQueue.shift(); if (!b) { if (typeof lfRefreshSoon === 'function') lfRefreshSoon(); return; }      // all drawn: the folder lists show them too
         ltBusy = true;
         var delay = ltQueue.length > 8 ? 16 : 0;
         setTimeout(function () {

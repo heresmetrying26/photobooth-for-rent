@@ -74,6 +74,8 @@
           };
         });
       }
+      // "Follow the screen": more folders than fit side by side (or stacked, on an upright screen) go in rows.
+      function lfWrap(upright) { return pickOpen && pickDesignMode && pickDesignsList.length > (upright ? 2 : 4) && pickDesignsList[0].kind === 'folder'; }
       // One guest: null = no folders (the normal flow goes on), { cancel: true }, or { key } = the layout. A Ready design is opened here.
       async function lfGuestFlow() {
         var groups = lfGroups(); if (!groups) return null;
@@ -123,7 +125,7 @@
         lfLeaves().forEach(function (l) {
           var k = lfItemOf(l); if (seen[k]) return; seen[k] = 1;
           var design = /^design:/.test(k), th = '';
-          try { th = /^frame:/.test(k) && typeof assetThumbUrl === 'function' ? assetThumbUrl(k.slice(6)) : (!design && pickThumbs.urls[k]) || ''; } catch (e) { }
+          try { th = (!design && ltCache.urls[k]) || (/^frame:/.test(k) && typeof assetThumbUrl === 'function' ? assetThumbUrl(k.slice(6)) : ''); } catch (e) { }      // the picture on the layout's card below
           out.push({ k: k, name: payLayoutKeyName(k), meta: design ? 'Ready design' : pickShotsText([k]), thumb: th || '' });
         });
         return out;
@@ -158,7 +160,7 @@
           '<input type="text" class="label-input lf-name" maxlength="' + LF_NAME_MAX + '" value="' + payEsc(f.name) + '" placeholder="Folder name, e.g. Package A" aria-label="Name of folder ' + (i + 1) + '" autocomplete="off">' +
           (i ? '<button type="button" class="lf-btn" data-lf-up aria-label="Move this folder up">&uarr;</button>' : '') +
           '<button type="button" class="lf-btn' + (armed ? ' lf-sure' : '') + '" data-lf-del aria-label="Remove this folder">' + (armed ? 'Remove?' : '&times;') + '</button></div>' +
-          '<details' + (lfOpen[f.id] ? ' open' : '') + '><summary>Layouts in this folder: <b>' + n + '</b></summary>' + items.map(function (it) { return lfRowHtml(f, it); }).join('') + '</details></div>';
+          '<details' + (lfOpen[f.id] ? ' open' : '') + '><summary>Layouts in this folder: <b>' + n + '</b></summary>' + (lfOpen[f.id] ? items.map(function (it) { return lfRowHtml(f, it); }).join('') : '') + '</details></div>';      // a closed list has no rows: 12 folders of 30 pictures is a lot for a tablet
       }
       function lfNoteText() {
         var g = lfGroups();
@@ -181,7 +183,7 @@
         document.getElementById('lfNote').textContent = lfNoteText();
         document.getElementById('lfAdd').hidden = layoutFolders.length >= LF_MAX;
         document.getElementById('lfSee').hidden = !lfGroups();
-        var list = document.getElementById('lfList'), sig = JSON.stringify([layoutFolders, items, lfDelArmed]);
+        var list = document.getElementById('lfList'), sig = JSON.stringify([layoutFolders, items.map(function (it) { return [it.k, it.name, it.meta, it.thumb.length]; }), lfDelArmed, lfOpen]);
         var typing = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('lf-name') && list.contains(document.activeElement);
         if (sig === lfSig || (typing && force !== true)) return;                // never redraw under someone who is typing a name
         lfSig = sig;
@@ -217,7 +219,7 @@
           f.keys = f.keys.filter(function (x) { return x !== k; }); if (e.target.checked) f.keys.push(k);
           lfSaved(true);
         });
-        list.addEventListener('toggle', function (e) { var f = lfOf(e.target); if (f) lfOpen[f.id] = e.target.open; }, true);
+        list.addEventListener('toggle', function (e) { var f = lfOf(e.target); if (f && !!lfOpen[f.id] !== e.target.open) { lfOpen[f.id] = e.target.open; lfRefresh(true); } }, true);
         list.addEventListener('click', function (e) {
           var b = e.target.closest ? e.target.closest('button') : null, f = b && lfOf(b); if (!f) return;
           var i = layoutFolders.indexOf(f);

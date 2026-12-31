@@ -37,7 +37,7 @@
         try {
           var ys = [];
           rtMarks = {};
-          if (tplKind !== 'receipt' && tplKind !== 'news') {           // photo designs: note where the title is painted
+          if (tplKind !== 'receipt' && tplKind !== 'news' && !tplWith(t, function () { return rtIsTicket(lk); })) {   // photo designs: note where the title is painted
             var bx = big.getContext('2d');
             bx.fillText = function (s, x, y) {
               if (/[^\d\s]/.test(s)) { var m = bx.getTransform(); ys.push((m.b * x + m.d * y + m.f) / Math.max(1, big.height)); }
@@ -76,14 +76,14 @@
         tplModal.firstChild.classList.toggle('editing', open);
         if (!open) return;
         var t = tplPending, lk = tplLayout(), info = tplWith(t, function () {
-          return { id: rtStyleId(lk), kind: rtKind(lk), fields: rtFields(lk), line: titleNeedsLine(rtKind(lk)) };
+          return { id: rtStyleId(lk), kind: rtKind(lk), tk: rtIsTicket(lk), fields: rtFields(lk), line: titleNeedsLine(rtKind(lk)) };
         });
         var isRc = info.kind === 'receipt', isNews = info.kind === 'news', $ = function (id) { return document.getElementById(id); };
         $('tplFLineRow').hidden = !(tplEd.line || (info.line && !isNews));       // a newspaper's headline is one of its own words below
         $('tplFNoteRow').hidden = !(isRc || isNews);
         $('tplFLineRow').firstChild.textContent = isNews ? 'Headline' : 'Small line';
         $('tplFNoteRow').firstChild.textContent = isNews ? '@handle at the bottom (optional)' : 'Note or @handle (optional)';
-        $('tplFDateRow').firstChild.textContent = isRc || isNews ? 'Date (blank = today)' : 'Date (blank = no date)';
+        $('tplFDateRow').firstChild.textContent = isRc || isNews || info.tk ? 'Date (blank = today)' : 'Date (blank = no date)';
         $('tplFName').placeholder = 'e.g. ' + (t.sample || 'Sofia’s 7th Birthday');
         $('tplFName').value = tplEd.label; $('tplFLine').value = tplEd.line; $('tplFNote').value = tplEd.note; $('tplFDate').value = tplEd.dateOn ? tplEd.date : '';
         var has = info.fields.length > 0;

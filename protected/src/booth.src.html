@@ -17518,6 +17518,10 @@
       background: var(--panel-2);
     }
 
+    .theme-card img.theme-pic {
+      object-fit: contain;
+    }
+
     .theme-del {
       position: absolute;
       top: -7px;
@@ -44560,6 +44564,7 @@
         } catch (e) { return false; }
       }
       function offlineOutputScale(cv, kind) {
+        if (cv && cv._thumb) return kind === 'receipt' ? 1 : 0.5;      // a gallery thumbnail (240 px wide): never drawn at full size
         if (!isOutputTarget(cv)) return 1;
         if (kind === 'receipt') return 1;
         const lowIos = !!(typeof window !== 'undefined' && window && window.__PB && window.__PB.iosLowRam);
@@ -65293,6 +65298,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const ld = layoutDef(layoutKey);
         if (ld.kind === 'pm') return composePmCanvas(layoutKey, targetCanvas, shots);
         if (ld.kind === 'frame') return composeFrameCanvas(layoutKey, targetCanvas, shots);
+        if (tkDraws(ld)) return composeTicket(layoutKey, targetCanvas, shots);     // Tickets & Retro designs (ui/ticket-designs.js)
         if (ld.kind === 'landscape') return composeLandscape(layoutKey, targetCanvas, shots);
         if (ld.kind === 'card') return composeCard(layoutKey, targetCanvas, shots);
         if (ld.kind === 'cert') return composeCert(layoutKey, targetCanvas, shots);
@@ -65457,6 +65463,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       /*@include ui/receipt-occasions.js*/
       /*@include ui/design-words.js*/
       /*@include ui/occasion-art.js*/
+      /*@include ui/ticket-designs.js*/
       var BLOCK_FONT = "'Fredoka', 'Poppins', sans-serif";
       function styleBandFactor() { return { classic: 1, wedding: 1.6, turns: 1.4, blocks: 1.65, monogram: 2, bignum: 1.6, minimal: 1.35, editorial: 1.45, filmframe: 1.4, scriptstack: 1.75, retroscript: 1.65, arched: 1.95, goldnum: 1.95 }[titleStyle] || 1; }
       function hasArt(k) { return themeArt.indexOf(k) >= 0; }
@@ -120452,7 +120459,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // ---- Themes: ready-made designs (backdrop + colors + fonts) ----
       // Picking one sets the backdrop, Polaroid color, text color, fonts and text
       // style; everything can still be fine-tuned afterwards.
-      var THEME_CATS = ['All', 'Newspaper', 'Receipt', 'Minimalist', 'Wedding', 'Valentines', 'Birthday', 'Debut', 'Kids Party', 'Baby Shower', 'Graduation', 'Christening', 'Christmas', 'New Year', 'Summer', 'Anniversary', 'Prom', 'Corporate'];
+      var THEME_CATS = ['All', 'Tickets & Retro', 'Newspaper', 'Receipt', 'Minimalist', 'Wedding', 'Valentines', 'Birthday', 'Debut', 'Kids Party', 'Baby Shower', 'Graduation', 'Christening', 'Christmas', 'New Year', 'Summer', 'Anniversary', 'Prom', 'Corporate'];
       var THEMES = [
         { id: 'charm-up', name: 'Charm Up (Cute Aesthetic)', cats: ['Birthday', 'Debut', 'Wedding', 'Corporate'], tags: 'charm up blush pink cute aesthetic pastel ribbon chic', preset: 'blush', color: '#FFF5F7', frame: '#ffffff', text: '#111827', font: "'Dancing Script', cursive", dateFont: "'Quicksand', sans-serif", titleBg: false, welcomeSampleOn: false, welcomeCardBg: '#ffffff', welcomeCardFontColor: '#111827', welcomeBtnColor: '#F28DA0', welcomeFont: "'Dancing Script', cursive", welcomeDecoStyle: 'ribbon-waves', welcomePalette: 'charm-pink' },
         // ---- Boutique Editorial, Watercolor Floral, Coquette & Landscape Collection ----
@@ -121334,6 +121341,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function drawThemeThumb(canvas, t) {
         var big = document.createElement('canvas');
+        big._thumb = true;
         try {
           var lk = t.layout && LAYOUT_DEFS[t.layout] ? t.layout : 'hero';
           withThemeState(t, function () { composeCanvas(lk, big, buildPlaceholderShots(260, shotsNeeded(lk))); });
@@ -121368,30 +121376,75 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
       }
       var thumbQueue = [], thumbBusy = false, thumbIO = null;
-      // Thumbnails are drawn only when they scroll into view, so a long list of designs never slows the app.
+      // Thumbnails are drawn only while they are on (or near) the screen, one at a time, so a long list of designs never slows the
+      // app. A card that is scrolled past before its turn leaves the queue: what is on screen is always drawn first.
       function queueThumb(cv, t) {
         var job = { canvas: cv, theme: t };
         if (!('IntersectionObserver' in window)) { thumbQueue.push(job); return; }
         if (!thumbIO) {
           thumbIO = new IntersectionObserver(function (es) {
             es.forEach(function (e) {
-              if (!e.isIntersecting) return;
-              thumbIO.unobserve(e.target);
-              if (e.target.__thumbJob) thumbQueue.push(e.target.__thumbJob);
+              var j = e.target.__thumbJob, at = j ? thumbQueue.indexOf(j) : -1;
+              if (!j) return;
+              if (e.isIntersecting) { if (at < 0) thumbQueue.push(j); }
+              else if (at >= 0) thumbQueue.splice(at, 1);
             });
             pumpThumbs();
           }, { rootMargin: '300px' });
         }
         cv.__thumbJob = job; thumbIO.observe(cv);
       }
+      // A drawn thumbnail is kept as a small JPEG (about 15 KB) and shown as a picture, so going back to a category is instant and
+      // the canvas memory is given back. All of them are dropped when something they show changes (name, date, sample photo, look).
+      var thumbPics = Object.create(null), thumbPicsSig = '';
+      function thumbSig() {
+        return [labelInput.value, dateOn ? dateInput.value : todayISO(), typeof _previewSampleVer === 'number' ? _previewSampleVer : 0, filterKey, softSkin ? 1 : 0, photoFit,
+          typeof dateStamp !== 'undefined' && dateStamp ? 1 : 0, titleSizeMultiplier, JSON.stringify(shotCrops || {})].join('|');
+      }
+      function thumbPicsCheck() {
+        var sig = thumbSig();
+        if (sig === thumbPicsSig) return sig;
+        Object.keys(thumbPics).forEach(function (k) { try { URL.revokeObjectURL(thumbPics[k]); } catch (e) { } });
+        thumbPics = Object.create(null); thumbPicsSig = sig;
+        return sig;
+      }
+      function thumbImg(url) {
+        var im = document.createElement('img'); im.alt = ''; im.className = 'theme-pic'; im.decoding = 'async'; im.src = url;
+        return im;
+      }
+      function keepThumb(cv, t) {
+        if (!cv.toBlob || typeof URL === 'undefined' || !URL.createObjectURL) return;
+        var sig = thumbPicsCheck();
+        cv.toBlob(function (blob) {
+          if (!blob || sig !== thumbPicsSig) return;
+          var url = thumbPics[t.id] || (thumbPics[t.id] = URL.createObjectURL(blob)), im = thumbImg(url);
+          im.onload = function () { if (cv.parentNode) { cv.parentNode.replaceChild(im, cv); pbReleaseCanvas(cv); } };
+        }, 'image/jpeg', 0.88);
+      }
+      // The lettering a design uses is loaded before its thumbnail is drawn (at most 1.5 s: offline it draws with what there is).
+      var thumbFontP = Object.create(null);
+      function thumbFonts(t) {
+        if (!document.fonts || !document.fonts.load) return Promise.resolve(false);
+        var css = [t.font, t.dateFont || t.font].map(function (f) { return '40px ' + f; });
+        var all = css.map(function (f) { return thumbFontP[f] || (thumbFontP[f] = document.fonts.load(f).catch(function () { })); });
+        if (t.art && /^tk-/.test(t.art[0])) all.push(tkFonts());
+        var ok = function () { try { return css.every(function (f) { return document.fonts.check(f); }); } catch (e) { return false; } };
+        return Promise.race([Promise.all(all), new Promise(function (done) { setTimeout(done, 1500); })]).then(ok, ok);
+      }
       function pumpThumbs() {
         if (thumbBusy) return;
         var job = thumbQueue.shift(); if (!job) return;
         thumbBusy = true;
-        setTimeout(function () {
-          try { drawThemeThumb(job.canvas, job.theme); } catch (e) { console.error('theme thumb', e); }
-          thumbBusy = false; pumpThumbs();
-        }, 16);
+        thumbQueue.slice(0, 5).forEach(function (j) { thumbFonts(j.theme); });      // the next ones load their lettering meanwhile
+        var next = function () { thumbBusy = false; pumpThumbs(); };
+        thumbFonts(job.theme).then(function (ready) {
+          setTimeout(function () {
+            if (!job.canvas.isConnected) { next(); return; }          // the list was rebuilt while the lettering loaded
+            if (thumbIO) thumbIO.unobserve(job.canvas);
+            try { drawThemeThumb(job.canvas, job.theme); if (ready) keepThumb(job.canvas, job.theme); } catch (e) { console.error('theme thumb', e); }
+            next();
+          }, 16);
+        });
       }
       function filteredThemeList() {
         var q = (themeSearchEl.value || '').trim().toLowerCase();
@@ -121549,6 +121602,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         themeGridEl.innerHTML = '';
         thumbQueue = [];
         if (thumbIO) thumbIO.disconnect();
+        thumbPicsCheck();
+        var frag = document.createDocumentFragment();
         if (!list.length) { themeGridEl.innerHTML = '<p class="theme-empty">No themes match. Try another word or category.</p>'; return; }
         list.forEach(function (t) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'theme-card' + (t.mine ? ' mine' : ''); b.dataset.theme = t.id;
@@ -121572,16 +121627,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             });
           } else {
             // Keep backing store 0x0 until IntersectionObserver scrolls this card into view (CSS aspect-ratio:2/3 reserves the box).
-            var cv = document.createElement('canvas'); cv.width = 0; cv.height = 0;
-            b.append(cv, pk, n, c, pen);
+            // A thumbnail drawn earlier is shown straight away.
+            var cv = null;
+            if (!thumbPics[t.id]) { cv = document.createElement('canvas'); cv.width = 0; cv.height = 0; }
+            b.append(cv || thumbImg(thumbPics[t.id]), pk, n, c, pen);
             b.addEventListener('click', function () {
               if (themeMultiMode || guestDesigns.length >= 2) { toggleThemeInLineup(t); return; }
               openTemplatePreview(t);
             });
-            queueThumb(cv, t);
+            if (cv) queueThumb(cv, t);
           }
-          themeGridEl.appendChild(b);
+          frag.appendChild(b);
         });
+        themeGridEl.appendChild(frag);
         markThemeCards();
         pumpThumbs();
       }
@@ -131783,7 +131841,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       buildThemeCats();
       markAccentChips();
       refreshDecorUI();
-      (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { buildThemeGrid(); loadMyThemes(); if (typeof scheduleWelcomeRender === 'function') scheduleWelcomeRender(); }, buildThemeGrid);
+      (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { loadMyThemes(); if (!themeGridEl.children.length) buildThemeGrid(); if (typeof scheduleWelcomeRender === 'function') scheduleWelcomeRender(); }, buildThemeGrid);
       refreshGuestLayoutChoices();
       markFilterChips();
       scheduleWelcomeRender();

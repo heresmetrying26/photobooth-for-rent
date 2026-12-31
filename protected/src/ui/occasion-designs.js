@@ -111,3 +111,43 @@
         v('sweet', 'Sweet Treats', { layout: 'land3', color: '#ffc2d4', frame: '#ffffff', text: '#7d1040', font: 'fun', date: 'round', style: 'turns', kicker: 'You are so sweet', art: ['cupcakes', 'heartpairs'], pal: { a: '#e8457c', b: '#ffffff', c: '#ffd166' }, sample: 'Love Team', tags: 'sweet cupcake pink landscape' });
         v('galentine', 'Galentines Party', { layout: 'film6', color: '#b794f6', frame: '#ffffff', text: '#ffffff', font: 'fun', date: 'round', style: 'turns', kicker: 'Happy Galentines', elements: 'hearts', art: ['balloonpair'], pal: { a: '#ff5d8f', b: '#ffd6e7', c: '#ff8fab', line: '#ffffff', heartA: '#ffd6e7', heartB: '#ff8fc0' }, sample: 'The Girls', tags: 'galentines friends purple six' });
       })();
+      // ---- Tickets & Retro ready designs: drawn by ui/ticket-designs.js ----
+      (function () {
+        var TR = 'Tickets & Retro';
+        var add = function (id, name, cats, layout, tags, o) {
+          THEMES.push({
+            id: 'tk-' + id, name: name, cats: cats, tags: tags, sample: o.sample, layout: layout, preset: 'none', color: o.color, elements: 'none', frame: o.frame || '#ffffff', text: o.text,
+            font: o.font, dateFont: o.dateFont, titleBg: false, outline: false, shadow: false, titleStyle: 'wedding', kicker: o.kicker, art: ['tk-' + id], artPal: o.pal || {}
+          });
+        };
+        var script = "'Great Vibes', cursive", serif = "'Playfair Display', serif", caps = "'Cinzel', serif", sans = "'Montserrat', sans-serif", mono = "'Courier New', monospace", tall = "'Bebas Neue', cursive", brush = "'Satisfy', cursive", abril = "'Abril Fatface', cursive";
+        add('movie', 'Movie Night Ticket', [TR, 'Birthday', 'Valentines', 'Anniversary'], 'strip4', 'movie cinema ticket film retro navy cream red love date night',
+          { sample: 'Mia & Leo', kicker: 'Now Showing', color: '#235082', text: '#8a2a24', font: script, dateFont: serif, pal: { card: '#fcf4e3', acc: '#235082' } });
+        add('airmail', 'Airmail Love Letter', [TR, 'Valentines', 'Wedding', 'Anniversary'], 'strip4', 'airmail mail post stamp postcard envelope letter love vintage travel',
+          { sample: 'Ana & Miguel', kicker: 'With all my love', color: '#f1ebdd', text: '#33302c', font: "'Caveat', cursive", dateFont: mono, pal: { acc: '#c8323b', acc2: '#3c4a72', a: '#c8323b', b: '#3c4a72' } });
+        add('velvet', 'Velvet Barcode Ticket', [TR, 'Birthday', 'Debut', 'Corporate'], 'strip4', 'barcode ticket maroon red kraft gold stars event concert',
+          { sample: 'Sofia Turns 18', kicker: 'One night only', color: '#6a120f', text: '#3a120e', font: caps, dateFont: sans, pal: { card: '#dcc59b', acc: '#8d1712' } });
+        add('stub', 'Special Day Stub', [TR, 'Birthday', 'Graduation', 'Wedding'], 'strip', 'ticket stub barcode maroon white camera hearts special day',
+          { sample: 'Special Day', kicker: 'Admit one', color: '#4a090c', text: '#4a090c', font: brush, dateFont: sans, pal: { card: '#ffffff', acc: '#e8557a' } });
+        add('bluehour', 'Good Times Blue', [TR, 'Birthday', 'Graduation', 'Corporate'], 'strip', 'bold poster modern blue gradient grain barcode big letters y2k',
+          { sample: 'Happy Birthday', kicker: 'only', color: '#1f5cc0', text: '#1b4fae', font: sans, dateFont: sans });
+        add('player', 'Now Playing Strip', [TR, 'Birthday', 'Debut', 'Prom', 'Valentines'], 'strip', 'music player song playlist red dark now playing',
+          { sample: 'Our Best Night', kicker: 'You & Me', color: '#8f1518', text: '#ffffff', font: sans, dateFont: sans });
+        add('frontpage', 'Front Page Strip', ['Newspaper', TR, 'Birthday', 'Corporate'], 'strip', 'newspaper strip news headline masthead front page vintage 2x6',
+          { sample: 'The Good Times', kicker: 'Too much fun', color: '#f3f0e8', text: '#15181c', font: abril, dateFont: serif });
+        add('breaking', 'Breaking News Strip', ['Newspaper', TR, 'Birthday', 'Corporate'], 'strip', 'breaking news newspaper strip headline worn poster 2x6 cafe',
+          { sample: 'Jay Turns Thirty', kicker: 'Everyone was there', color: '#e9e6dc', text: '#2c2d2b', font: tall, dateFont: serif });
+        add('candy', 'Candy Stripe Christmas', ['Christmas', 'Kids Party'], 'strip4', 'christmas candy cane stripe gingerbread holly snowman cute red green',
+          { sample: 'The Reyes Family', kicker: 'Merry Christmas', color: '#fdfcf5', text: '#3f6b46', font: "'Fredoka', sans-serif", dateFont: sans, pal: { acc: '#bf2432', acc2: '#2f6a45' } });
+        var NY = 'New Year';
+        add('pennant', 'Golden Pennant New Year', [NY, 'Corporate'], 'strip', 'new year pennant banner gold green confetti fireworks party popper countdown',
+          { sample: 'Cheers to Us', kicker: 'Happy New Year', color: '#1c2621', text: '#f1dfa6', font: script, dateFont: sans });
+        add('countdown', 'Black Gold Countdown', [NY, 'Corporate'], 'strip4', 'new year eve countdown black gold glitter party',
+          { sample: 'Team Sunrise', kicker: 'Countdown Party', color: '#0d0b09', text: '#e9cf87', font: caps, dateFont: sans });
+        add('ink', 'Midnight Ink New Year', [NY, 'Minimalist'], 'strip', 'new year black white minimal elegant year stars',
+          { sample: 'Cheers to Us', kicker: 'Happy New Year', color: '#0b0b0c', text: '#ffffff', font: script, dateFont: sans });
+        add('paper', 'Paper White New Year', [NY, 'Minimalist'], 'strip', 'new year white black minimal elegant year stars',
+          { sample: 'Cheers to Us', kicker: 'Happy New Year', color: '#faf9f5', text: '#101012', font: script, dateFont: sans });
+        add('bluesparkle', 'Blue Sparkle New Year', [NY, 'Corporate'], 'land3b', 'new year blue sparkle lights silver champagne landscape 4r',
+          { sample: 'Cheers to Us', kicker: 'New Year', color: '#0a2a66', text: '#e6f1ff', font: serif, dateFont: sans });
+      })();

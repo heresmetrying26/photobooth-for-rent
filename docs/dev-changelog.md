@@ -4,6 +4,24 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-31 - Tablets: the saved photo is the moment of the flash (NOT tried on a real iPad or Android tablet)
+
+- **Report (owner):** on iPad and Android tablet the photo is taken, but if guests move about 1 s after the flash a different photo is saved.
+- **Android, cause:** `captureShot` saves the live-view frame at the shutter, then `tabletStillUpgrade` swaps in `ImageCapture.takePhoto()`, exposed later. `shotSceneMatch` only refuses another scene (score under 0.5); a guest who moved 8 % of the picture passed. Reproduced in Chrome: 2560 x 1440 saved with the guest in the later place.
+- **iPad, cause:** `AVCapturePhotoOutput` exposes after the shutter command, and there was nothing to compare its photo with. Reproduced with a stand-in `__PBCam`.
+- **Both:** the screen flash went off 0.3 s after the shutter whether or not the camera had taken its photo, so that photo was also lit differently.
+- **Fix:** `protected/src/camera/flash-moment.js`. `fmCompare` lines up the two pictures (160 px wide, zoom up to 21 % on Android, 6 % on iPad, shift up to 3 px), fits one brightness curve, and looks for 3 touching 8 x 8 px parts that differ. Any = somebody moved = the frame of the flash is the photo. About 30 ms at 6 x CPU slowdown (the first one about 180 ms).
+- **iPad frame of the flash:** `GET /avcam/frame?max=2400` at the shutter, next to `capture()`. Installed apps limit it to 1280 px; `IccCameraHelper.swift` now allows 2400 (1920 on a 3 GB iPad), so it is sharper after the next iPad version. No photo from the camera at all: this frame is used instead of one taken after the wait.
+- **Flash:** `fmFlashOff` keeps the white screen on, with Hold still, until the camera has the photo, at most 1.5 s more. On Android less when the pause between photos is short, so it does not run into the next countdown. Laptops and a DSLR on a tablet: unchanged.
+- **Also fixed:** guests who moved a lot counted as a camera fault, and two of them switched full-size photos off for that camera until the app was restarted.
+- **Camera limits are asked during the countdown** (`tabletStillWarm`), not at the shutter of photo 1.
+- **Trade-off:** a kept Android frame is 1280 x 720, against 2560+ for the camera photo, so it prints softer. The Camera menu counts how many were kept. Log: `flash-moment` (kept, parts, zoom).
+- **Cannot see:** movement under about 3 % of the picture width, a blink, or one guest who steps straight towards the camera in front of a plain white wall (it looks like a camera that shows a bit more).
+- **Unchanged:** a laptop webcam on Full camera resolution has the same kind of swap, and a tablet used as the laptop's camera has no comparison (its live picture is only 960 px wide).
+- **Checked:** `scripts/test-flash-moment.mjs`. With `BOOTH=<old page>` it shows the fault.
+
+---
+
 ## 2026-12-31 - Release: Desktop 1.1.213, Android 1.2.133 (335), iPad & iPhone 1.1.137 (build 146)
 
 - **What goes out:** PR 85 (Sharpen before printing). Android and iPad also get PR 83's OK-to-post tick position and the 45-second fix, which the laptop had in 1.1.212.

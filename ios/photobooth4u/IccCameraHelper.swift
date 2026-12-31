@@ -4287,7 +4287,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
                     let kv = pair.split(separator: "=", maxSplits: 1)
                     if kv.count == 2 {
                         if kv[0] == "max", let v = Double(kv[1]), v >= 120 {
-                            maxSide = CGFloat(min(1280, v))
+                            maxSide = CGFloat(min(NativeCameraBridge.isLowRamDevice ? 1920 : 2400, v))   // 2400: the frame of the flash (booth page, fmPadFrame)
                         } else if kv[0] == "q", let v = Double(kv[1]), v >= 0.35 && v <= 0.95 {
                             quality = CGFloat(v)
                         }

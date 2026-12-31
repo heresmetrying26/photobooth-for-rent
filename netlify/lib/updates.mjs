@@ -544,6 +544,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-31', title: 'iPad and Android tablets: the saved photo is now the moment of the flash', for: ['website'],
+    items: [
+      '📸 Fixed: on an iPad or Android tablet, if guests moved right after the flash, a later photo could be saved. Now the picture from the flash is kept.',
+      '✋ With Screen flash on, the screen stays white a little longer and says Hold still until the camera has its photo. This is usually about one second.',
+      '🔎 When guests hold still, you get the full-size photo as before. When they move, the flash picture is used, which is a little less sharp. Asking guests to hold their pose gives the best prints.',
+      '🧪 This was tested with a simulated camera. Before an event, please run one full session on your own tablet.'
+    ]
+  },
+  {
     date: '2026-12-31', title: 'Laptop app 1.1.213: new Sharpen before printing, for crisper prints', for: ['app'], app: '1.1.213',
     items: [
       '🔎 New: Sharpen before printing. In Setup, Printer, All settings, open Fine-tune print, then Quality & paper. Pick Off, Low, Medium or High for each printer. It works on every photo printer.',

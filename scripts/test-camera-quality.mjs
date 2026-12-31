@@ -461,7 +461,7 @@ function tabletSandbox(opts) {
   const bmp = { width: opts.photoW || 4000, height: opts.photoH || 3000, close() { } };
   const sb = {
     console, Math, Object, Array, Map, Set, Promise, Date, String, Number, Error, Uint8Array,
-    IS_ANDROID_APP: !opts.desktop, DESKTOP: !!opts.desktop, USB_CAM_ID: 'usb-remote', UVC_ID: 'pb-uvc-webcam', currentDeviceId: 'cam0',
+    IS_ANDROID_APP: !opts.desktop, IS_IOS_APP: false, DESKTOP: !!opts.desktop, USB_CAM_ID: 'usb-remote', UVC_ID: 'pb-uvc-webcam', currentDeviceId: 'cam0',
     webcamRes: { photo: opts.photo || 'hd' }, tabletStill: { jobs: new Set(), fails: 0, off: false, why: '', offDevice: '', maxW: 0, lastW: 0, lastH: 0, lastMs: 0, caps: null, capsTrack: null },
     ImageCapture: opts.noImageCapture ? undefined : function () { return { getPhotoCapabilities: async () => (opts.noCaps ? {} : { imageWidth: { max: opts.capMax || 4000 }, imageHeight: { max: Math.round((opts.capMax || 4000) * 0.75) }, fillLightMode: ['off', 'auto'] }), takePhoto: async o => { calls.takePhoto++; calls.opts = o; if (opts.slow) await new Promise(r => setTimeout(r, 40)); if (opts.reject) throw new Error('boom'); return { size: 999999 }; } }; },
     bgRep: { mode: opts.bgMode || 'off' },
@@ -480,8 +480,8 @@ function tabletSandbox(opts) {
     setTimeout, clearTimeout,
   };
   vm.createContext(sb);
-  const names = ['tabletStillEligible', 'tabletStillMaxPx', 'tabletStillUpgrade', 'tabletStillStart', 'tabletStillSettle'];
-  vm.runInContext('const TABLET_STILL_MAX_MS = ' + (opts.maxMs || 4500) + ';\n' + names.map(pageFunction).join('\n'), sb);
+  const names = ['tabletStillEligible', 'tabletStillMaxPx', 'tabletStillCaps', 'tabletStillUpgrade', 'tabletStillStart', 'tabletStillSettle'];
+  vm.runInContext('const TABLET_STILL_MAX_MS = ' + (opts.maxMs || 4500) + ';\n' + readFileSync(join(ROOT, 'protected', 'src', 'camera', 'flash-moment.js'), 'utf8') + '\n' + names.map(pageFunction).join('\n'), sb);
   sb.calls = calls; sb.bmp = bmp; sb.get = expr => vm.runInContext(expr, sb);
   return sb;
 }

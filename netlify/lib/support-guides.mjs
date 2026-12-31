@@ -2056,7 +2056,9 @@ export const LIVE_UI_SECTIONS = [
       "+ Save as…",
       "Save",
       "🎨 Make colour version",
-      "Remove overlay"
+      "Remove overlay",
+      "Show steps ▾",
+      "Open Printer tab →"
     ]
   },
   {
@@ -2187,6 +2189,7 @@ export const LIVE_UI_SECTIONS = [
       "Too dark or too light?",
       "Lines across the picture?",
       "Print sharpness",
+      "Sharpen before printing",
       "Photo size on paper",
       "Large / XL sheet resolution",
       "Cut line between the 2 strips",
@@ -2262,9 +2265,13 @@ export const LIVE_UI_SECTIONS = [
       "Matte paper · Best quality",
       "Soft",
       "Extra",
+      "Off",
+      "Low",
+      "Medium",
+      "High",
+      "Print all 4 on one sheet",
       "300 DPI PNG (default)",
       "200 DPI JPEG (faster XL)",
-      "Off",
       "Faint",
       "Clear",
       "Print edge test",
@@ -2277,7 +2284,8 @@ export const LIVE_UI_SECTIONS = [
       "Configure strip printer",
       "Test whole 4×6 page",
       "Test 2×6 strips (cut)",
-      "+ Add Printer 2 (optional)"
+      "+ Add Printer 2 (optional)",
+      "Connect Bluetooth Printer"
     ]
   },
   {
@@ -2599,7 +2607,12 @@ export const LIVE_UI_SECTIONS = [
       "Numbered (1, 2, 3)",
       "Clean dots (•)",
       "Minimalist (None)",
-      "Remove"
+      "Remove",
+      "✨ Copy Result screen background, logo & footer here",
+      "Upper half",
+      "Left half",
+      "Reset window",
+      "Edit / hide Start button →"
     ]
   },
   {
@@ -2705,7 +2718,12 @@ export const LIVE_UI_SECTIONS = [
       "◽ Off (Instant)",
       "Side-by-side + QR Photo next to the scan QR card",
       "Full photo, then QR pop-up Big finished photo first, then QR pop-up",
-      "Side panel · No QR Photo, Print and Done only (prints only)"
+      "Side panel · No QR Photo, Print and Done only (prints only)",
+      "Sharing Station Booth stays free; guests scan QR on 2nd screen",
+      "Set the booth Wi-Fi",
+      "Use English sample",
+      "Use Taglish sample",
+      "Turn on Auto-print"
     ]
   },
   {
@@ -2963,7 +2981,12 @@ export const LIVE_UI_SECTIONS = [
       "👁 Preview",
       "📸 Different photos",
       "🔁 Repeat 1 photo",
-      "+ New template"
+      "+ New template",
+      "🎨 Customize in Template Maker",
+      "📥 Done — Go to Queue →",
+      "Refresh",
+      "Copy link",
+      "Choose photos"
     ]
   },
   {
@@ -3026,7 +3049,12 @@ export const LIVE_UI_SECTIONS = [
       "None",
       "My text",
       "Guest's name",
-      "📱 Sync to 360 Arm Cam"
+      "📱 Sync to 360 Arm Cam",
+      "💾 Save As Preset",
+      "🗑️ Delete",
+      "↺ Reset",
+      "🎲 Surprise me",
+      "⚡ Auto-edit this video"
     ]
   }
 ];

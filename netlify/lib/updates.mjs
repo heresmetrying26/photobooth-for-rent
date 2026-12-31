@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.213', date: '2026-12-31' },
   { version: '1.1.212', date: '2026-12-31' },
   { version: '1.1.211', date: '2026-12-30' },
   { version: '1.1.210', date: '2026-12-30' },
@@ -320,6 +321,7 @@ export const APP = APP_RELEASES[0];
 // that has no matching Mac installers. Keep these newest first; the updater checks the
 // Windows asset before offering a version.
 export const WINDOWS_ONLY_APP_RELEASES = [
+  { version: '1.1.213', date: '2026-12-31', tag: 'desktop-v1.1.213' },
   { version: '1.1.212', date: '2026-12-31', tag: 'desktop-v1.1.212' },
   { version: '1.1.211', date: '2026-12-30', tag: 'desktop-v1.1.211' },
   { version: '1.1.210', date: '2026-12-30', tag: 'desktop-v1.1.210' },
@@ -541,6 +543,50 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-31', title: 'Laptop app 1.1.213: new Sharpen before printing, for crisper prints', for: ['app'], app: '1.1.213',
+    items: [
+      '🔎 New: Sharpen before printing. In Setup, Printer, All settings, open Fine-tune print, then Quality & paper. Pick Off, Low, Medium or High for each printer. It works on every photo printer.',
+      '🖨️ Not sure which one? Take a photo, then tap Print all 4 on one sheet. Compare them on your own paper and tap the one you like best.',
+      '✅ Off is the starting choice, so your prints stay as they are until you turn it on. Medium is a good first try for Epson and Canon ink printers.',
+      '📱 It changes the print only. Colours and guests’ digital photos stay the same. Receipt and Instax printers do not use it.',
+      '🧪 This has not been tried on a real printer yet. Please print the test sheet before an event. High can make skin and dark photos look rough.'
+    ]
+  },
+  {
+    date: '2026-12-31', title: 'Android 1.2.133: new Sharpen before printing, for crisper prints', for: ['android'], android: '1.2.133',
+    items: [
+      '🔎 New: Sharpen before printing. In Setup, Printer, All settings, open Fine-tune print, then Quality & paper. Pick Off, Low, Medium or High for each printer. It works on every photo printer.',
+      '🖨️ Not sure which one? Take a photo, then tap Print all 4 on one sheet. Compare them on your own paper and tap the one you like best.',
+      '✅ Off is the starting choice, so your prints stay as they are until you turn it on. Medium is a good first try for Epson and Canon ink printers.',
+      '📱 It changes the print only. Colours and guests’ digital photos stay the same. Receipt and Instax printers do not use it.',
+      '👆 New: move the OK to post on social media tick. Open Setup, Session, Welcome, Button & text, then tap Top, Middle or Bottom, or drag it on the Live preview.',
+      '🔧 Fixed: a guest who ticked OK to post, then took longer than 45 seconds to pay or choose a layout, was saved as private.',
+      '🧪 This has not been tried on a real printer yet. Please print the test sheet before an event. High can make skin and dark photos look rough.'
+    ]
+  },
+  {
+    date: '2026-12-31', title: 'iPad & iPhone 1.1.137: new Sharpen before printing, for crisper prints', for: ['ipad'], ipad: '1.1.137',
+    items: [
+      '🔎 New: Sharpen before printing. In Setup, Printer, All settings, open Fine-tune print, then Quality & paper. Pick Off, Low, Medium or High for each printer. It works on every photo printer.',
+      '🖨️ Not sure which one? Take a photo, then tap Print all 4 on one sheet. Compare them on your own paper and tap the one you like best.',
+      '✅ Off is the starting choice, so your prints stay as they are until you turn it on. Medium is a good first try for Epson and Canon ink printers.',
+      '📱 It changes the print only. Colours and guests’ digital photos stay the same. Receipt and Instax printers do not use it.',
+      '👆 New: move the OK to post on social media tick. Open Setup, Session, Welcome, Button & text, then tap Top, Middle or Bottom, or drag it on the Live preview.',
+      '🔧 Fixed: a guest who ticked OK to post, then took longer than 45 seconds to pay or choose a layout, was saved as private.',
+      '🧪 This has not been tried on a real printer yet. Please print the test sheet before an event. High can make skin and dark photos look rough.'
+    ]
+  },
+  {
+    date: '2026-12-31', title: 'Website: new Sharpen before printing, for crisper prints', for: ['website'],
+    items: [
+      '🔎 New: Sharpen before printing. In Setup, Printer, All settings, open Fine-tune print, then Quality & paper. Pick Off, Low, Medium or High for each printer. It works on every photo printer.',
+      '🖨️ Not sure which one? Take a photo, then tap Print all 4 on one sheet. Compare them on your own paper and tap the one you like best.',
+      '✅ Off is the starting choice, so your prints stay as they are until you turn it on. Medium is a good first try for Epson and Canon ink printers.',
+      '📱 It changes the print only. Guests’ digital photos stay the same. Receipt and Instax printers do not use it.',
+      '🧪 This has not been tried on a real printer yet. Please print the test sheet before an event. High can make skin and dark photos look rough.'
+    ]
+  },
   {
     date: '2026-12-31', title: 'Laptop app 1.1.212: your guests now see everything on the guest screen', for: ['app'], app: '1.1.212',
     items: [

@@ -52,6 +52,7 @@
     "test:voice-clips": "node scripts/test-voice-clips.mjs",
     "test:filters": "node scripts/test-filter-colour.mjs",
     "test:natural-colour": "node scripts/test-natural-colour.mjs",
+    "test:sharpen": "node scripts/test-sharpen-before-printing.mjs",
     "filters:sheet": "node scripts/render-filter-contact-sheet.mjs"
   },
   "dependencies": {

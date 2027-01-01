@@ -139,14 +139,20 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          # Same as android.yml: start from the newest main with no build leftovers. Two builds can push at the same moment,
+          # and "git pull" refuses while there are changed files (that lost the website copy of 1.1.17).
+          cp android/dist/roving-dslr-bridge-android.apk "$RUNNER_TEMP/roving-dslr-bridge-android.apk"
+          git checkout -- .
           git fetch origin main
-          git checkout main
+          git checkout -B main origin/main
           mkdir -p public/downloads
-          cp android/dist/roving-dslr-bridge-android.apk public/downloads/roving-dslr-bridge-android.apk
+          cp "$RUNNER_TEMP/roving-dslr-bridge-android.apk" public/downloads/roving-dslr-bridge-android.apk
           git add public/downloads/roving-dslr-bridge-android.apk
           git commit -m "Deploy Roving DSLR Bridge ${{ env.RELEASE_TAG }} APK to Netlify CDN" || echo "No changes to commit"
+          pushed=
           for i in 1 2 3 4 5; do
-            git push origin main && break
+            if git push origin main; then pushed=1; break; fi
             git pull --rebase origin main
             sleep 2
           done
+          [ -n "$pushed" ] || { echo "::error::Could not push the APK to main after 5 tries"; exit 1; }

@@ -57,8 +57,27 @@ check('an unconfirmed photo is not held for when the USB printer is back', () =>
 });
 check('without the print queue it is not sent to the print screen either', () => {
   const i = page.indexOf('if (printMayBeOut(wErr)) {');
-  assert.ok(i > 0 && page.slice(i, i + 260).includes('return false;'));
+  assert.ok(i > 0 && page.slice(i, i + 260).includes('return maybeSent();'));
   assert.ok(i < page.indexOf('Opening the print dialog instead.', i));
+});
+const auto = () => {
+  const b = { prints: 0, timers: [] };
+  const run = new Function('b', 'setTimeout', `let _pbAutoPrintPendingUntil = 0, shotCanvases = [1]; var _pbAutoPrintAskedFor = null;
+    const autoPrint = true, printSize = '4x6', printSettings = () => ['4x6'], sizeFitsLayout = () => true, defaultSessionPrintCopies = () => 1;
+    const printCurrentPhoto = async () => { _pbAutoPrintPendingUntil = 0; b.prints++; };
+    ${fn('maybeAutoPrint')}
+    return { ask: maybeAutoPrint, nextGuest: () => { _pbAutoPrintPendingUntil = 0; shotCanvases = [2]; } };`);
+  return Object.assign(b, run(b, (f) => b.timers.push(f)), { wait() { b.timers.splice(0).forEach((f) => f()); } });
+};
+check('auto-print asked twice at the end of a session (Sharing Station): one print', () => {
+  const b = auto(); b.ask(); b.ask(); b.wait();
+  assert.equal(b.prints, 1);
+});
+check('auto-print: the next guest gets a print too', () => {
+  const b = auto(); b.ask(); b.wait(); b.nextGuest(); b.ask(); b.wait();
+  assert.equal(b.prints, 2);
+  const c = auto(); c.ask(); c.nextGuest(); c.ask(); c.wait();          // also when the first is still waiting
+  assert.equal(c.prints, 2);
 });
 check('the built page has it', () => assert.ok(rd('protected/booth.html').includes('function printMayBeOut(')));
 console.log('OK: ' + n + ' checks passed');

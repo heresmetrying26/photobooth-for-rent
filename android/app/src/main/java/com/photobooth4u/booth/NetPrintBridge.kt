@@ -96,7 +96,14 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         @Volatile var lastAttempts: List<String> = emptyList() // per-attempt trace from the most recent IPP job
         @Volatile var lastJobStatus: String = ""               // post-print Get-Job-Attributes state / reasons
         @Volatile var copiesDefault: Int = 0                   // copies-default: how many it prints when a job does not say (0 = it did not tell)
-        @Volatile var noCheck = false                          // it gives no usable answer to Validate-Job: do not ask that again until the app restarts
+        // Canon SELPHY, until the app restarts (see sendSelphyOnce):
+        @Volatile var noCheck = false                          // it gives no usable answer to Validate-Job: do not ask that again
+        @Volatile var noState = false                          // it always says "printing": its printer-state is of no use
+        @Volatile var goodWay = ""                             // the way of asking it took last: asked first next time
+        val badWays = ConcurrentHashMap<String, Int>()         // ways it refused with the photo, nothing printed. 2 or more: not asked again
+        @Volatile var tookAt = 0L                              // when it last took a photo (0: that sheet is done), and the job's number if it gave one
+        @Volatile var tookJob: Int? = null
+        val cantMake: MutableSet<String> = ConcurrentHashMap.newKeySet()  // formats the app cannot make a page in for this printer
     }
 
     private val found = ConcurrentHashMap<String, Entry>()
@@ -3321,6 +3328,13 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         }
     }
 
+    // Numbers of the requests a USB printer did not answer in time. Its answer can still come, during the next request: it is then thrown away
+    // instead of being taken for the answer to that one. Every request gets a number of its own; a printer repeats it in its answer.
+    private val usbUnanswered: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+    private val usbRequestNo = java.util.concurrent.atomic.AtomicInteger(1000)
+    private fun ippRequestNo(b: ByteArray): Int = if (b.size < 8) 0 else
+        ((b[4].toInt() and 0xFF) shl 24) or ((b[5].toInt() and 0xFF) shl 16) or ((b[6].toInt() and 0xFF) shl 8) or (b[7].toInt() and 0xFF)
+
     /** One IPP request/response over IPP-over-USB: HTTP carried on the printer's bulk endpoints. */
     private fun usbPost(d: UsbDevice, path: String, body: ByteArray, replyMs: Long = 90_000L): Reply {
         val iface = usbIppIface(d) ?: throw IllegalStateException("This USB printer requires a dedicated driver or print station.")
@@ -3333,6 +3347,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                     val stale = try { conn.bulkTransfer(inn, tmp, tmp.size, 30) } catch (_: Exception) { -1 }
                     if (stale <= 0) break
                 }
+                val no = usbRequestNo.incrementAndGet()
+                if (body.size >= 8) for (k in 0..3) body[4 + k] = (no ushr (24 - 8 * k)).toByte()
                 val head = "POST $path HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/ipp\r\nContent-Length: ${body.size}\r\n\r\n"
                 // A printer that rejects or stalls mid-job often answers early and stops reading bulk-OUT;
                 // keep any write error but still read the IN pipe to capture the printer's real IPP status code.
@@ -3348,10 +3364,15 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 while (System.currentTimeMillis() < deadline) {
                     val n = conn.bulkTransfer(inn, tmp, tmp.size, if (writeErr != null) 1000 else 3000)
                     if (n > 0) buf.write(tmp, 0, n)
-                    if (buf.size() > 0 && httpComplete(buf.toByteArray())) break
+                    if (buf.size() > 0 && httpComplete(buf.toByteArray())) {
+                        if (usbUnanswered.isEmpty() || !usbUnanswered.remove(ippRequestNo(parseReply(buf.toByteArray()).body))) break
+                        buf.reset()                                       // the answer to an earlier request: keep waiting for this one's
+                        continue
+                    }
                     if (writeErr != null && n <= 0 && buf.size() > 0) break
                 }
                 if (buf.size() == 0) {
+                    if (writeErr == null) usbUnanswered.add(no)
                     throw writeErr ?: NoReply("Printer did not respond to status request.")
                 }
                 parseReply(buf.toByteArray())
@@ -3850,6 +3871,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             parseIppGrouped(r.body) { grp, name, tag, raw ->
                 if (grp != 0x05 && name == "job-state" && tag == 0x23 && raw.size == 4) st = raw[3].toInt() and 0xFF
             }
+            if (st >= 7) e.tookAt = 0L
             if (st == 0 || st >= 7) return   // 7 canceled, 8 aborted, 9 completed
         }
     }
@@ -4076,11 +4098,16 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         val paths = if (e.attrsTried && e.ippPath.isNotBlank()) listOf(e.ippPath) else ippPaths(e).toList()
         val asks = ArrayList<Ask>()
         for ((format, make) in candidates) {
+            if (format in e.cantMake) continue
             val list = if (format == "image/pwg-raster") ways.map { it.copy(scaling = "") }.distinct() else ways
             for (at in list) for (path in paths) asks.add(Ask(format, make, at, path, 1))
         }
-        // Last of all without a number of copies, for a printer that refuses a job because of it.
-        for ((format, make) in candidates) for (path in paths) asks.add(Ask(format, make, IppAttempt(false, false, "", ""), path, 0))
+        // Last of all without a number of copies, for a printer that refuses a job because of it. Never when its own number is more than one.
+        if (e.copiesDefault <= 1) for ((format, make) in candidates) for (path in paths) if (format !in e.cantMake) asks.add(Ask(format, make, IppAttempt(false, false, "", ""), path, 0))
+        fun key(a: Ask) = "${a.format} ${a.at} ${a.path} ${a.copies}"
+        asks.sortBy { if (key(it) == e.goodWay) 0 else 1 }             // keeps the order of the others
+        fun isBad(a: Ask) = (e.badWays[key(a)] ?: 0) >= 2
+        if (asks.all { isBad(it) }) e.badWays.clear()                  // it refused everything: start again
 
         val log = ArrayList<String>()
         fun say(s: String) { log.add(s); e.lastAttempts = log.toList(); note("SELPHY: $s"); Log.i(TAG, "selphy: $s") }
@@ -4099,18 +4126,30 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 if (at.sizeH > 0) at.sizeH else hMm, scaling = at.scaling, mediaName = at.mediaName, marginMm100 = at.marginMm100,
                 opCode = op, copies = a.copies)
         }
-        val made = HashMap<String, ByteArray>()
+        val made = HashMap<String, ByteArray?>()
         var lastErr = "The printer didn't accept the job."
         var taken: Reply? = null
+
+        // Photos queued one after the other: wait for the sheet before this one. A printer says "idle" for a moment after it took a photo, and
+        // "busy" to the next one, which would then look as if it printed this one.
+        val statePath = asks[0].path
+        fun sinceLast() = System.currentTimeMillis() - e.tookAt
+        if (e.tookAt != 0L && sinceLast() < 90_000L) {
+            awaitSelphyIppIdle(e, statePath, e.tookJob)
+            while (e.tookAt != 0L && sinceLast() < 12_000L && !e.noState && queryPrinterState(e, statePath) == IppSendOnce.IDLE) {
+                try { Thread.sleep(1500) } catch (_: InterruptedException) { break }
+            }
+        }
         var photos = 0
         var hangups = 0
         var lastState = -1
+        var noToThisWay = false
 
         val res = IppSendOnce.run(
             asks = asks.size,
             check = { i ->
                 val a = asks[i]
-                if (e.noCheck) IppSendOnce.Said.UNCLEAR else {
+                if (isBad(a)) IppSendOnce.Said.NO else if (e.noCheck) IppSendOnce.Said.UNCLEAR else {
                     var s = IppSendOnce.Said.UNCLEAR
                     var what: String
                     try {
@@ -4128,10 +4167,12 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             },
             send = { i ->
                 val a = asks[i]
-                val doc = try { made.getOrPut(a.format) { a.make() } } catch (ex: Exception) {
+                if (a.format !in made) made[a.format] = try { a.make() } catch (ex: Exception) {
                     say("could not make the page as ${a.format}: ${ex.message}")
+                    e.cantMake.add(a.format)
                     null
                 }
+                val doc = made[a.format]
                 if (doc == null) IppSendOnce.Said.NOT_HERE else try {          // nothing left the tablet: on to the next way
                     photos++
                     val r = doPost(e, a.path, request(a, doc, 0x0002))
@@ -4139,6 +4180,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                     say("photo sent (${how(a)}): ${answer(r)}")
                     if (s == IppSendOnce.Said.YES) taken = r
                     if (s == IppSendOnce.Said.NO) {
+                        noToThisWay = r.http != 200 || r.ipp < 0x0500
                         val unsup = if (r.http == 200) extractUnsupported(r.body) else emptyList()
                         lastErr = if (r.http == 200) "The printer refused the photo (code 0x" + Integer.toHexString(r.ipp) +
                             (if (unsup.isNotEmpty()) "; unsupported: ${unsup.take(4).joinToString(", ")}" else "") + ")."
@@ -4149,6 +4191,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 } catch (nf: NetFail) {
                     if (!nf.connected) throw nf
                     lastErr = nf.message ?: lastErr
+                    noToThisWay = false
                     say("photo sent (${how(a)}): " + (if (nf.gotAll) "no answer" else "the printer hung up before it had the whole photo"))
                     if (!nf.gotAll && ++hangups >= 3) throw nf
                     if (nf.gotAll) IppSendOnce.Said.UNCLEAR else IppSendOnce.Said.NO
@@ -4157,14 +4200,24 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                     IppSendOnce.Said.UNCLEAR
                 }
             },
-            state = { queryPrinterState(e, asks[0].path).also { st ->
+            state = { if (e.noState) 0 else queryPrinterState(e, statePath).also { st ->
                 if (st != lastState) say("printer says it is " + when (st) { 3 -> "idle"; 4 -> "printing"; 5 -> "stopped"; else -> "(no answer)" })
-                lastState = st                                            // said once, not every 2.5 s of waiting
+                lastState = st                                            // said once, not at every look
             } },
-            pause = { ms -> try { Thread.sleep(ms) } catch (_: InterruptedException) {} }
+            pause = { ms -> try { Thread.sleep(ms) } catch (_: InterruptedException) {} },
+            // "I don't do that" (0x04xx): another way next time. Trouble in the printer (0x05xx: ink, paper, too hot) says little about the way:
+            // only when it happens twice. A way that worked before always stays.
+            refused = { i -> val k = key(asks[i]); if (k != e.goodWay) e.badWays[k] = (e.badWays[k] ?: 0) + (if (noToThisWay) 2 else 1) }
         )
 
         val last = asks[res.ask]
+        if (res.end == IppSendOnce.End.TAKEN) { e.goodWay = key(last); e.badWays.entries.removeIf { it.value < 2 } }
+        if (photos == 0 && res.end == IppSendOnce.End.REFUSED) e.badWays.clear()
+        if (res.end == IppSendOnce.End.TAKEN || res.end == IppSendOnce.End.MAY_HAVE_PRINTED) {
+            e.tookJob = taken?.let { extractJobId(it.body) }
+            e.tookAt = System.currentTimeMillis()
+        }
+        if (res.alwaysPrinting) e.noState = true
         say("photos sent $photos, result " + res.end.name.lowercase().replace('_', ' ') +
             (if (e.copiesDefault > 0) ", printer's own number of copies ${e.copiesDefault}" else ""))
         return when (res.end) {

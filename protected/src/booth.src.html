@@ -77564,6 +77564,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         let printSucceeded = false, printViaAirPrint = false;
         let sheetsOut = 0;                 // sheets this print added to the paper count: given back when nothing was sent
         const notSent = () => { _pbDupGuardUntil = 0; if (sheetsOut > 0) { try { if (typeof sheetsTake === 'function') sheetsTake(sheetsOut); } catch (e) { } sheetsOut = 0; } return false; };
+        // The printer has the photo but did not confirm it: the sheet stays counted and the double-tap guard stays on, because it may be coming out.
+        const maybeSent = () => false;
         let pages = null, keepPagesForQueue = false;
         const releasePages = () => { if (pages) { pbReleaseCanvasList(pages); pages = null; } };
         try {
@@ -77817,7 +77819,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             } catch (wErr) {
               if (printMayBeOut(wErr)) {
                 showToast((wf.usb ? 'USB' : 'Wi-Fi') + ' print: ' + (wErr.message || wErr), 12000);
-                return false;          // counted, and the double-tap guard stays on: the sheet may be coming out
+                return maybeSent();
               }
               if (iosSkipAirPrintFallback(wf)) {
                 const wm = (wf.usb ? 'USB' : 'Wi-Fi') + ' print failed: ' + (wErr.message || wErr);
@@ -78151,10 +78153,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         setAutoPrint(true, false);
         setTimeout(() => showToast('Auto-print is on (' + paperFor(printSize).name + ').', 4500), 1600);
       }
+      var _pbAutoPrintAskedFor = null;      // the photos the waiting automatic print is for
       function maybeAutoPrint() {
         if (!autoPrint || !printSize || !printSettings()) return;
         if (typeof noPrintSession === 'function' && noPrintSession()) return;
         if (!printSettings().includes(printSize) || !sizeFitsLayout(printSize)) return;
+        // With the Sharing Station on, the end of a session asks twice at the same moment. One print per guest: on a tablet the first one is
+        // handed to the printer so fast that printCurrentPhoto no longer saw it as busy, and both went out.
+        if (_pbAutoPrintPendingUntil > Date.now() && _pbAutoPrintAskedFor === shotCanvases) return;
+        _pbAutoPrintAskedFor = shotCanvases;
         _pbAutoPrintPendingUntil = Date.now() + 850;
         const keepPhotos = typeof pbKeepStart === 'function' ? pbKeepStart('print') : null;      // Done waits for the page of this print
         setTimeout(async () => {

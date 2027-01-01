@@ -52,6 +52,7 @@ jobs:
       - name: Look inside the app
         run: |
           APP="$(find build/Build/Products -name photobooth4u.app -type d | head -n 1)"
+          find build/Build/Products -maxdepth 4 -name '*.dext'; grep -nE 'dext|SYSTEM_EXT|DnpPrinterDriver' build.log | cut -c1-260 | head -60   # DEBUG
           find "$APP" -name '*.dext' -o -name Settings.bundle
           DEXT="$APP/SystemExtensions/com.photobooth4u.booth.dnpdriver.dext"
           if [ "${{ matrix.app }}" = normal ]; then

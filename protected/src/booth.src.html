@@ -42305,7 +42305,7 @@
             <div class="qr" id="deskPhoneQr"></div>
             <div><b>📱 Roving DSLR / Phone Live Streaming</b><br><span id="deskPhoneNote">One moment…</span>
               <div class="lnk" id="deskPhoneLink"></div><button type="button" class="desk-btn" id="deskPhoneCopy">Copy
-                link</button>
+                link</button> <button type="button" class="desk-btn" id="deskPhoneVia" hidden></button>
             </div>
           </div>
           <div class="desk-drop" id="deskDrop">Drop the photographer's photos here, or <button type="button"
@@ -85753,7 +85753,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           rows.push({
             ic: phoneOk ? '\u2705' : '\u26A0\uFE0F',
             t: phoneOk ? 'Roving DSLR / Phone QR ready' : 'Booth Wi-Fi / LAN address needed for Phone QR',
-            s: phoneOk ? roveLink : NO_LAN_TEXT
+            s: phoneOk ? roveLink : ROVE_IPAD ? ROVE_IPAD_NO_WIFI : NO_LAN_TEXT
           });
           if (!phoneOk) warn = true;
         } else {
@@ -93320,7 +93320,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var PBX = (function () {
         if (window.pb4u && (window.pb4u.roveScan || window.pb4u.spinScan)) return window.pb4u;
         var L = window.__PBLocal;
-        if (!((ANDROID_LOCAL || (IOS_LOCAL && PHOTOMAN_APP)) && L && (typeof L.roveScan === 'function' || typeof L.spinScan === 'function'))) return null;
+        if (!(TABLET_LOCAL && L && (typeof L.roveScan === 'function' || typeof L.spinScan === 'function'))) return null;
         var bytes = function (t) { if (!t) return null; var bin = atob(t), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; };
         var rove = {
           roveInfo: async function () { return { sendUrl: L.roveInfo() || null }; },
@@ -93340,6 +93340,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         };
       })();
       function roveLaptop() { return !!PBX; }
+      // The iPad booth app in Online Mode can take photos both ways: straight over the Wi-Fi / hotspot (shown first), or through the event's Drive folder.
+      var ROVE_IPAD = IOS_LOCAL && !PHOTOMAN_APP, ROVE_BOTH = ROVE_IPAD && roveLaptop() && TABLET_ONLINE;
+      var roveViaWeb = false, roveWebAt = 0, roveShowNo = 0;
+      var ROVE_IPAD_NO_WIFI = 'This iPad is not on a Wi-Fi yet. Turn on the hotspot of the phone that runs Roving DSLR Bridge, then join it in iPad Settings → Wi-Fi (or put both on the same Wi-Fi). The QR appears here by itself. No internet needed.';
       function roveAvailable() { return extraOn('roving') && (roveLaptop() || !LOCALSHARE); }    // not the offline Android app (yet)
       function roveFolderId() {
         var u = ''; try { u = getCachedFolderUrl() || ''; } catch (e) { }
@@ -93388,9 +93392,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       async function roveNow() {
         if (roveBusy || !roveAvailable() || !deskIsLeader()) return;
         if (!roveLaptop() && !roveWebOn) return;                    // the website only checks Drive once the phone QR has been shown
+        if (ROVE_IPAD && state === 'capturing') return;             // the iPad waits while it reads a photo: not during a guest's countdown. The photos stay in the inbox.
         roveBusy = true;
-        try { if (roveLaptop()) await rovePollLaptop(); else if (document.visibilityState !== 'hidden') await rovePollWeb(); }
-        catch (e) { /* try again next time */ }
+        try {
+          if (roveLaptop()) await rovePollLaptop();
+          if (ROVE_BOTH && roveWebOn && Date.now() - roveWebAt > (deskOverlay.hidden ? 30000 : 8000)) { roveWebAt = Date.now(); await rovePollWeb(); }
+          if (!roveLaptop() && document.visibilityState !== 'hidden') await rovePollWeb();
+        } catch (e) { /* try again next time */ }
         roveBusy = false;
       }
       function roveSchedule() {
@@ -93399,7 +93407,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!roveLaptop() && !roveWebOn) { try { var rid = roveFolderId(); if (rid && localStorage.getItem('pb_rove_on_' + rid) === '1') roveWebOn = true; } catch (e) { } }
         if (!roveLaptop() && !roveWebOn) return;
         var open = !deskOverlay.hidden;
-        var ms = roveLaptop() ? (open ? 450 : 900) : (open ? 8000 : 30000);
+        var ms = roveLaptop() ? (ROVE_IPAD ? (open ? 800 : 2000) : open ? 450 : 900) : (open ? 8000 : 30000);
         roveTimer = setTimeout(async function () { await roveNow(); roveSchedule(); }, ms);
       }
       window.addEventListener('online', function () {
@@ -93411,13 +93419,27 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // The phone-upload QR code in the Photographer desk.
       function roveShowPhone() {
         var box = document.getElementById('deskPhoneQr'), note = document.getElementById('deskPhoneNote'), lnk = document.getElementById('deskPhoneLink');
+        var via = document.getElementById('deskPhoneVia'), no = ++roveShowNo;
         box.innerHTML = ''; lnk.textContent = ''; roveLink = null;
+        if (via) { via.hidden = !ROVE_BOTH; via.textContent = roveViaWeb ? 'Use Wi-Fi / hotspot instead' : 'Send over the internet instead'; }
         function show(url, text) {
+          if (no !== roveShowNo) return;                            // another QR was asked for in the meantime
+          box.innerHTML = '';
           roveLink = url;
+          if (ROVE_IPAD) deskConnectRefresh();
           var im = document.createElement('img'); im.src = qrImageUrl(url); im.alt = 'QR code to send photos'; box.appendChild(im);
           note.textContent = text; lnk.textContent = url;
         }
-        if (roveLaptop()) {
+        if (ROVE_IPAD && roveLaptop() && !roveViaWeb) {
+          note.textContent = 'One moment…';
+          PBX.roveInfo().then(function (info) {
+            if (no !== roveShowNo) return;
+            if (info && info.sendUrl) show(info.sendUrl, 'Scan with the Roving DSLR Bridge app (Scan QR Code) or a phone camera. The iPad must be on the phone’s hotspot, or both on the same Wi-Fi. No internet needed. Every shot goes straight into this list. Keep this app open on the iPad.');
+            else { note.textContent = ROVE_IPAD_NO_WIFI; deskConnectRefresh(); }
+          }).catch(function () { if (no === roveShowNo) note.textContent = 'Could not get the link. Try again.'; });
+          return;
+        }
+        if (roveLaptop() && !roveViaWeb) {
           note.textContent = 'One moment…';
           PBX.roveInfo().then(function (info) {
             if (info && info.sendUrl) show(info.sendUrl, 'Scan with the Roving DSLR Bridge Android app (tap 📷 Scan QR Code) or phone camera. Every shot taken on the DSLR streams directly into this queue.');
@@ -93434,7 +93456,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             'Scan with the photographer’s phone, on any internet. Each photo appears in the list below within about 10 seconds.' + (until ? ' The link works until ' + until.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '; scan the code again after that.' : ''));
           roveWebOn = true; try { if (roveFolderId()) localStorage.setItem('pb_rove_on_' + roveFolderId(), '1'); } catch (e) { }
           roveSchedule();
-        }).catch(function () { note.textContent = 'Could not get permission to receive photos. Check the internet and try again.'; });
+        }).catch(function () { if (no === roveShowNo) note.textContent = 'Could not get permission to receive photos. Check the internet and try again.'; });
       }
       function deskPhoneUi() {
         var panel = document.getElementById('deskPhone');
@@ -93442,6 +93464,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!panel.hidden) roveShowPhone();
         roveSchedule(); roveNow();
       }
+      document.getElementById('deskPhoneVia').addEventListener('click', function () { roveViaWeb = !roveViaWeb; roveShowPhone(); });
+      // iPad: the QR holds the iPad's address, so joining the phone's hotspot (or another Wi-Fi) with the desk open makes a new one.
+      if (ROVE_IPAD && roveLaptop()) window.addEventListener('pb-lan-change', function () {
+        if (deskOverlay.hidden || !roveAvailable() || roveViaWeb) return;
+        PBX.roveInfo().then(function (info) { if (((info && info.sendUrl) || '') !== (roveLink || '')) roveShowPhone(); }).catch(function () { });
+      });
       document.getElementById('deskPhoneCopy').addEventListener('click', function () {
         if (!roveLink) return;
         try { if (window.pb4u && window.pb4u.copy) { window.pb4u.copy(roveLink); showToast('Link copied.', 2000); return; } } catch (e) { }

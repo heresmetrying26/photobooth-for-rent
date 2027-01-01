@@ -153,6 +153,14 @@ final class RovingBridgeViewController: UIViewController,
         return URLSession(configuration: cfg)
     }()
 
+    /// For a desk that joined this iPhone's own hotspot. The phone is then usually on mobile data only, and a session without
+    /// mobile data could refuse to start ("not connected to the internet") although the hotspot is right there.
+    private lazy var hotspotSession: URLSession = {
+        let cfg = (lanSession.configuration.copy() as? URLSessionConfiguration) ?? .ephemeral
+        cfg.allowsCellularAccess = true
+        return URLSession(configuration: cfg)
+    }()
+
     private lazy var publicSession: URLSession = {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.allowsCellularAccess = true
@@ -2614,9 +2622,26 @@ final class RovingBridgeViewController: UIViewController,
 
     private func sessionFor(url: URL) -> URLSession {
         if let host = url.host, isPrivateLanHost(host) {
-            return lanSession
+            return isOnOwnHotspot(host) ? hotspotSession : lanSession
         }
         return publicSession
+    }
+
+    /// Is this address on this iPhone's own Personal Hotspot (the desk iPad or laptop joined it)? Its interface is called bridge100.
+    private func isOnOwnHotspot(_ host: String) -> Bool {
+        var target = in_addr()
+        guard inet_pton(AF_INET, host, &target) == 1 else { return false }
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0, let first = list else { return false }
+        defer { freeifaddrs(list) }
+        for p in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            guard let a = p.pointee.ifa_addr, a.pointee.sa_family == UInt8(AF_INET), let m = p.pointee.ifa_netmask,
+                  String(cString: p.pointee.ifa_name).hasPrefix("bridge") else { continue }
+            let ip = a.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr.s_addr }
+            let mask = m.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr.s_addr }
+            if mask != 0 && (ip & mask) == (target.s_addr & mask) { return true }
+        }
+        return false
     }
 
     // MARK: - Storage & Offline Disk Queue

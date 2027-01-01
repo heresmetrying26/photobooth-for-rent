@@ -4,6 +4,26 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2027-01-01 - Release: iPad & iPhone 1.1.140 (build 149), Android 1.2.136 (338), Roving DSLR Bridge Android 1.1.17 and iOS 1.0.13
+
+- **What goes out:** PR 90 (Photographer desk on the iPad receives over the hotspot). No laptop release: nothing changed there.
+- **Not tried** on a real iPad, phone or camera.
+
+---
+
+## 2027-01-01 - iPad booth app: Photographer desk receives from the Roving DSLR Bridge over the hotspot (iPad 1.1.140, Android 1.2.136, Roving 1.1.17 / 1.0.13; NOT tried on real devices)
+
+- **Asked for (owner):** the desk in the iPad app should work when the iPad is on the local hotspot of the phone that runs the Roving DSLR Bridge.
+- **Cause:** the receiver (`/send/<token>/photo`, `roveInfo` / `roveScan` / `roveTake`) was already in the iPad app, but `PBX` in the booth page was only made for iOS when it was the Photoman app. Offline iPads had no QR at all.
+- **Page:** `PBX` for every iPad app that has the receiver. `ROVE_IPAD` has its own texts, a slower check (0.8 s desk open, 2 s closed) and does not read photos while `state` is `capturing`, because `roveTake` blocks the page. `pb-lan-change` makes a new QR when the iPad joins another Wi-Fi.
+- **Online Mode (trial iPads):** Wi-Fi QR first, with a button for the internet link that was there before. Both are checked.
+- **Roving Android:** with the phone on a Wi-Fi as well as hosting the hotspot, `resolveLanNetwork` bound the upload to that Wi-Fi. A target on one of the phone's own interfaces is now left unbound.
+- **Roving iOS:** uploads to the phone's own hotspot (`bridge*`) use `hotspotSession`, which allows mobile data; the session without it may refuse when the phone has no Wi-Fi. A precaution, not seen on a phone.
+- **iPad native:** photos the desk took are kept in `Roving inbox/done`; those older than 14 days are now removed.
+- **Checked:** `scripts/test-ipad-desk-receive.mjs` (real page in Chrome, stand-in iPad app).
+
+---
+
 ## 2026-12-31 - Release: Desktop 1.1.215, Android 1.2.135 (337), iPad & iPhone 1.1.139 (build 148)
 
 - **What goes out:** PR 89 (Tickets & Retro and New Year designs, faster design gallery) on every device. Page change only: no native code, camera or print code changed.

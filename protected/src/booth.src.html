@@ -74829,7 +74829,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // when they fail only covers the real Wi-Fi error behind "No AirPrint Printers Found".
       function iosSkipAirPrintFallback(p) {
         if (!IOS_APP || !p || p.dialog) return false;
-        if (p.escpr || p.epsonL || p.raw || isEpsonL8050(p) || epsonLNetPrinter(p)) return true;
+        if (p.escpr || p.epsonL || p.raw || p.dnp || isEpsonL8050(p) || epsonLNetPrinter(p)) return true;      // dnp: on a USB cable, AirPrint can't reach it
         const pip = String(p.ip || '').split(':')[0].trim();
         if (/^192\.168\.223\./.test(pip)) return true;
         return false;
@@ -77812,7 +77812,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               return true;
             } catch (wErr) {
               if (iosSkipAirPrintFallback(wf)) {
-                const wm = 'Wi-Fi print failed: ' + (wErr.message || wErr);
+                const wm = (wf.usb ? 'USB' : 'Wi-Fi') + ' print failed: ' + (wErr.message || wErr);
                 showToast(wm, 12000);
                 return notSent();
               }

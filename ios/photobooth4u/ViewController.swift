@@ -915,6 +915,11 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
         let script = WKUserScript(source: bridgeJs, injectionTime: .atDocumentStart, forMainFrameOnly: true)
         userContent.addUserScript(script)
+        #if PB_USB_PRINTER      // only in the separate USB printer build (ios/usbprinter/README.md)
+        userContent.add(self, name: DnpUsbPrinter.message)
+        userContent.addUserScript(WKUserScript(source: DnpUsbPrinter.pageScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        DnpUsbPrinter.shared.start { [weak self] in self?.pushNetPrintersState() }
+        #endif
         config.userContentController = userContent
         config.allowsInlineMediaPlayback = true
         config.allowsPictureInPictureMediaPlayback = false
@@ -2553,12 +2558,17 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         netAddNoteLock.lock()
         let probing = netProbingIps
         netAddNoteLock.unlock()
-        let printers: [[String: Any]] = loadTcpPrinters().map { e in
+        let saved: [[String: Any]] = loadTcpPrinters().map { e in
             guard let ip = e["ip"] as? String, probing.contains(ip) else { return e }
             var c = e
             c["probing"] = true
             return c
         }
+        #if PB_USB_PRINTER
+        let printers = DnpUsbPrinter.shared.listEntries() + saved
+        #else
+        let printers = saved
+        #endif
         let obj: [String: Any] = ["printers": printers, "scanning": isNetScanning(), "addNote": getNetAddNote()]
         guard let data = try? JSONSerialization.data(withJSONObject: obj, options: []),
               let str = String(data: data, encoding: .utf8) else {
@@ -3384,6 +3394,15 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     // MARK: - WKScriptMessageHandler & Sync Prompts
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        #if PB_USB_PRINTER
+        if message.name == DnpUsbPrinter.message {
+            guard let body = message.body as? [String: Any] else { return }
+            DnpUsbPrinter.shared.handle(body, on: printQueue, over: self) { [weak self] job, error in
+                self?.emitNetResult(job: job, ok: error == nil, error: error)
+            }
+            return
+        }
+        #endif
         if message.name == "pbVoiceSpeak" {
             if let dict = message.body as? [String: Any] {
                 let text = (dict["text"] as? String) ?? ""

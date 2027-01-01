@@ -1,0 +1,24 @@
+// USB driver for the DNP DS-RX1 / DS-RX1HS photo printer on an iPad with an M-series chip (iPadOS 16 or later).
+// It only carries bytes to and from the printer. What the bytes mean is in the app (app/DnpJob.swift).
+#ifndef DnpUsbDriver_h
+#define DnpUsbDriver_h
+
+#include <Availability.h>
+#include <DriverKit/IOService.iig>
+#include <DriverKit/IOUserClient.iig>
+
+class DnpUsbDriver: public IOService
+{
+public:
+    virtual bool init() override;
+    virtual void free() override;
+    virtual kern_return_t Start(IOService * provider) override;
+    virtual kern_return_t Stop(IOService * provider) override;
+    virtual kern_return_t NewUserClient(uint32_t type, IOUserClient ** userClient) override;
+
+    // Called by DnpUsbUserClient inside the driver. *moved is filled in also when the call fails part way.
+    virtual kern_return_t Send(const void * bytes, uint32_t length, uint32_t timeoutMs, uint32_t * moved) LOCALONLY;
+    virtual kern_return_t Receive(void * bytes, uint32_t length, uint32_t timeoutMs, uint32_t * moved) LOCALONLY;
+};
+
+#endif

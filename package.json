@@ -35,6 +35,7 @@
     "test:instax": "node scripts/test-instax.mjs",
     "test:table-sign": "node scripts/test-table-sign.mjs",
     "test:airdrop": "node scripts/test-airdrop.mjs",
+    "test:ipad-usb-printer": "node scripts/test-ipad-usb-printer.mjs",
     "test:qr-guide": "node scripts/test-qr-guide.mjs",
     "test:updates": "node scripts/test-updates-notes.mjs",
     "test:support": "node scripts/test-support-chat.mjs",

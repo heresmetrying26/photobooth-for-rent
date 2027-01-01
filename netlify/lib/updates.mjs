@@ -547,6 +547,18 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2027-01-01', title: 'iPad & iPhone 1.1.140, Android 1.2.136 and Roving DSLR Bridge 1.1.17 (Android) / 1.0.13 (iPhone & iPad): roving photos go straight to the Photographer Desk on your iPad', for: ['ipad', 'android'], ipad: '1.1.140', android: '1.2.136',
+    items: [
+      '📷 The Photographer Desk on the iPad can now receive photos straight from the Roving DSLR Bridge. No internet and no laptop needed.',
+      '📶 How: turn on the hotspot of the phone that runs the bridge, join it in iPad Settings, Wi-Fi, then open Photographer Desk, Connect & QR and scan the QR with the bridge app. The same Wi-Fi for both works too.',
+      '🔄 The QR appears by itself when the iPad joins the hotspot, and changes by itself on another Wi-Fi.',
+      '🙂 Photos that arrive while guests are in a session wait, and show in the desk right after.',
+      '📱 Update the Roving DSLR Bridge too: sending to an iPad or laptop that joined the phone\'s own hotspot is more reliable.',
+      'ℹ️ The Photographer desk extra must be on for your code. Keep the booth app open on the iPad while you shoot.',
+      '🧪 This was tested with a simulated iPad only. Before an event, please connect your own iPad and phone and take a few test photos.'
+    ]
+  },
+  {
     date: '2026-12-31', title: 'Desktop 1.1.215, Android 1.2.135, iPad & iPhone 1.1.139 & Website: 14 new designs, and the design list opens much faster', for: ['website', 'app', 'android', 'ipad'], app: '1.1.215', android: '1.2.135', ipad: '1.1.139',
     items: [
       '🎟️ New group in Ready designs: Tickets & Retro. It has a movie ticket, an airmail letter, a barcode ticket, an event stub, a music player and big poster lettering.',

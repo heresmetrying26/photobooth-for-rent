@@ -4,7 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2027-01-01 - iPad booth app: Photographer desk receives from the Roving DSLR Bridge over the hotspot (page: on merge; native parts NOT released; NOT tried on real devices)
+## 2027-01-01 - Release: iPad & iPhone 1.1.140 (build 149), Android 1.2.136 (338), Roving DSLR Bridge Android 1.1.17 and iOS 1.0.13
+
+- **What goes out:** PR 90 (Photographer desk on the iPad receives over the hotspot). No laptop release: nothing changed there.
+- **Not tried** on a real iPad, phone or camera.
+
+---
+
+## 2027-01-01 - iPad booth app: Photographer desk receives from the Roving DSLR Bridge over the hotspot (iPad 1.1.140, Android 1.2.136, Roving 1.1.17 / 1.0.13; NOT tried on real devices)
 
 - **Asked for (owner):** the desk in the iPad app should work when the iPad is on the local hotspot of the phone that runs the Roving DSLR Bridge.
 - **Cause:** the receiver (`/send/<token>/photo`, `roveInfo` / `roveScan` / `roveTake`) was already in the iPad app, but `PBX` in the booth page was only made for iOS when it was the Photoman app. Offline iPads had no QR at all.

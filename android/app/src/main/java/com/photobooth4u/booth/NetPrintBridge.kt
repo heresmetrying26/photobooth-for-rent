@@ -95,6 +95,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         @Volatile var lastUnsupported: List<String> = emptyList() // group 0x05 unsupported-attributes echoed by printer
         @Volatile var lastAttempts: List<String> = emptyList() // per-attempt trace from the most recent IPP job
         @Volatile var lastJobStatus: String = ""               // post-print Get-Job-Attributes state / reasons
+        @Volatile var copiesDefault: Int = 0                   // copies-default: how many it prints when a job does not say (0 = it did not tell)
+        @Volatile var noCheck = false                          // it gives no usable answer to Validate-Job: do not ask that again until the app restarts
     }
 
     private val found = ConcurrentHashMap<String, Entry>()
@@ -313,7 +315,9 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 sb.append("Paper loaded now: ").append(list(e.mediaReady)).append("\n")
                 sb.append("Papers it lists: ").append(list(e.mediaSupported)).append("\n")
                 sb.append("Paper types: ").append(list(e.mediaTypes)).append("\n")
+                if (e.copiesDefault > 0) sb.append("Copies it prints when a job does not say: ").append(e.copiesDefault).append("\n")
                 sb.append("Last photo accepted as: ").append(if (e.lastSent.isEmpty()) "no photo sent yet since the app opened" else e.lastSent).append("\n")
+                if (e.lastAttempts.isNotEmpty()) sb.append("Last attempts:\n  ").append(e.lastAttempts.takeLast(8).joinToString("\n  ")).append("\n")
             }
             sb.append("App: ").append(ver)
             return sb.toString()
@@ -488,6 +492,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     fun printIpp(job: String, ip: String, widthMm: Double, heightMm: Double, copies: Int, pagesJson: String, optionsJson: String): String {
         pool.execute {
             val r = JSONObject().put("job", job)
+            val notes = java.util.Collections.synchronizedList(ArrayList<String>())      // what was sent and what the printer said, for the diagnostics log
             try {
                 val o = try { JSONObject(optionsJson) } catch (_: Exception) { JSONObject() }
                 val opts = Opts(o.optString("quality"), o.optString("color"), o.optString("media"), o.optBoolean("borderless"), o.optInt("dpi", 0))
@@ -550,7 +555,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 var lastJpath = ""
                 for (c in 0 until copyCount) {
                     for (p in pages) {
-                        val (jid, jpath) = sendIppJob(e, job, p, widthMm, heightMm, opts)
+                        val (jid, jpath) = sendIppJob(e, job, p, widthMm, heightMm, opts) { notes.add(it) }
                         lastJid = jid
                         lastJpath = jpath
                         sentCount++
@@ -570,6 +575,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 Log.w(TAG, "ipp print failed", ex)
                 r.put("ok", false).put("error", ex.message ?: "Couldn't reach the printer.")
             }
+            if (notes.isNotEmpty()) r.put("diag", JSONArray(notes.toList().takeLast(8)))
             deliver(r)
         }
         return "started"
@@ -3316,7 +3322,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     }
 
     /** One IPP request/response over IPP-over-USB: HTTP carried on the printer's bulk endpoints. */
-    private fun usbPost(d: UsbDevice, path: String, body: ByteArray): Reply {
+    private fun usbPost(d: UsbDevice, path: String, body: ByteArray, replyMs: Long = 90_000L): Reply {
         val iface = usbIppIface(d) ?: throw IllegalStateException("This USB printer requires a dedicated driver or print station.")
         return synchronized(usbLockFor("usb:" + d.deviceName)) {
             usbSession(d, iface) { conn, out, inn ->
@@ -3338,7 +3344,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                     writeErr = ex
                 }
                 val buf = ByteArrayOutputStream()
-                val deadline = System.currentTimeMillis() + (if (writeErr != null) 8_000L else 90_000L)
+                val deadline = System.currentTimeMillis() + (if (writeErr != null) 8_000L else replyMs)
                 while (System.currentTimeMillis() < deadline) {
                     val n = conn.bulkTransfer(inn, tmp, tmp.size, if (writeErr != null) 1000 else 3000)
                     if (n > 0) buf.write(tmp, 0, n)
@@ -3346,7 +3352,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                     if (writeErr != null && n <= 0 && buf.size() > 0) break
                 }
                 if (buf.size() == 0) {
-                    throw writeErr ?: IllegalStateException("Printer did not respond to status request.")
+                    throw writeErr ?: NoReply("Printer did not respond to status request.")
                 }
                 parseReply(buf.toByteArray())
             }
@@ -3461,6 +3467,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 val stateReasons = ArrayList<String>()
                 var model = ""
                 var zeroMargin = false
+                var copiesDefault = 0
                 parseIppGrouped(r.body) { grp, name, tag, raw ->
                     if (grp == 0x05) return@parseIppGrouped
                     // A margin of 0 in the list of supported margins (1/100 mm, a 4-byte integer) is how a printer says it can print edge to edge.
@@ -3476,6 +3483,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                     if (name == "media-ready" && (tag == 0x44 || tag == 0x42)) mediaReady.add(value)
                     if (name == "media-supported" && (tag == 0x44 || tag == 0x42)) mediaSupported.add(value)
                     if (name == "printer-state-reasons" && tag == 0x44) stateReasons.add(value)
+                    if (name == "copies-default" && tag == 0x21 && raw.size == 4) copiesDefault = raw[3].toInt() and 0xFF
                     // resolution value: 4 bytes across, 4 bytes down, 1 byte units (3 = dots per inch)
                     if (name == "pwg-raster-document-resolution-supported" && tag == 0x32 && raw.size == 9 && raw[8].toInt() == 3) {
                         pwgRes.add(((raw[0].toInt() and 0xFF) shl 24) or ((raw[1].toInt() and 0xFF) shl 16) or ((raw[2].toInt() and 0xFF) shl 8) or (raw[3].toInt() and 0xFF))
@@ -3490,6 +3498,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 e.mediaReady = mediaReady
                 e.mediaSupported = mediaSupported
                 e.stateReasons = stateReasons
+                e.copiesDefault = copiesDefault
                 e.borderlessCap = zeroMargin || mediaSupported.any { Regex("(?i)[-_.](borderless|full-?bleed)$").containsMatchIn(it) }
                 if (model.isNotBlank()) { e.model = model; if (e.name.isBlank()) e.name = model }
                 e.ippPath = path
@@ -3694,6 +3703,19 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         } catch (_: Exception) { emptyList() }
     }
 
+    /** printer-state right now: 3 idle, 4 printing, 5 stopped, 0 when it does not say. */
+    private fun queryPrinterState(e: Entry, path: String): Int {
+        return try {
+            val r = doPost(e, path, ippGetAttributes(ippUri(e, path)), 10_000L)
+            if (r.http != 200 || r.ipp !in 0..2) return 0
+            var st = 0
+            parseIppGrouped(r.body) { grp, name, tag, raw ->
+                if (grp != 0x05 && name == "printer-state" && tag == 0x23 && raw.size == 4) st = raw[3].toInt() and 0xFF
+            }
+            st
+        } catch (_: Exception) { 0 }
+    }
+
     /** Background job watcher after Print-Job returns HTTP 200: warns if the printer stops, cancels, or aborts the job. */
     private fun watchIppJob(e: Entry, path: String, jobId: Int) {
         try {
@@ -3832,7 +3854,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         }
     }
 
-    private fun sendIppJob(e: Entry, job: String, jpegIn: ByteArray, wMm: Double, hMm: Double, opts: Opts): Pair<Int?, String> {
+    private fun sendIppJob(e: Entry, job: String, jpegIn: ByteArray, wMm: Double, hMm: Double, opts: Opts, note: (String) -> Unit = {}): Pair<Int?, String> {
         fetchAttrs(e)
         // Only ask for settings this printer says it supports (quality, colour mode, paper type).
         // Exception, hardcoded: an Epson L8050 on USB does not list its print qualities or paper types, so nothing was ever
@@ -3938,6 +3960,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             rBase.flatMap { a -> if (rasterHasOpts) listOf(a.copy(withOpts = true), a) else listOf(a) }
         } else stdAttempts
 
+        if (selphy) return sendSelphyOnce(e, job, candidates, stdAttempts.distinct(), wMm, hMm, note)
+
         val attemptLog = ArrayList<String>()
         var drops = 0
         val maxDrops = 6
@@ -3959,15 +3983,21 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                         (if (at.withOpts) " q=$qv mt=${jobMt.ifEmpty { "-" }}" else " no-opts")
                     // Always place media-type inside media-col (RFC 8011 / PWG 5100.7), never as a non-standard top-level attribute alongside media-col.
                     val body = ippPrintJob(ippUri(e, path), job, format, data, if (at.withMedia) (if (at.sizeW > 0) at.sizeW else wMm) else 0.0, if (at.sizeH > 0) at.sizeH else hMm,
-                        if (at.withOpts) qv else 0, if (at.withOpts) cm else "", if (at.withOpts) jobMt else "", sc, at.mediaName, true, at.marginMm100)
+                        if (at.withOpts) qv else 0, if (at.withOpts) cm else "", if (at.withOpts) jobMt else "", sc, at.mediaName, true, at.marginMm100,
+                        copies = if (e.copiesDefault > 1) 1 else 0)
                     var busyRetries = 0
                     var r = try { doPost(e, path, body) } catch (nf: NetFail) {
                         attemptLog.add("$desc -> NET_FAIL(connected=${nf.connected}): ${nf.message}")
                         e.lastAttempts = attemptLog.toList()
-                        // Can't connect at all: stop now. Connected but dropped mid-job: move on to the next attempt (do not burn retries on alternate paths).
-                        if (!nf.connected || ++drops >= maxDrops) throw nf
+                        // Can't connect at all: stop now. It got the whole photo and then went quiet: it may be printing, so never send it again.
+                        // Connected but dropped mid-job: move on to the next attempt (do not burn retries on alternate paths).
+                        if (!nf.connected || nf.gotAll || ++drops >= maxDrops) throw nf
                         lastErr = nf.message ?: lastErr
                         break
+                    } catch (_: NoReply) {
+                        attemptLog.add("$desc -> no answer over USB")
+                        e.lastAttempts = attemptLog.toList()
+                        throw IllegalStateException(MAY_HAVE_PRINTED)
                     }
                     // Canon SELPHY (CP1300 / CP1500) returns 0x0507 (server-error-busy) for ~45s while finishing the previous sheet;
                     // non-SELPHY inkjets (e.g. Epson L8050) fail faster (~20s) and query printer-state-reasons to explain any blinking error.
@@ -3976,9 +4006,9 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                         busyRetries++
                         try { Thread.sleep(2500) } catch (_: InterruptedException) { break }
                         r = try { doPost(e, path, body) } catch (nf: NetFail) {
-                            if (!nf.connected || ++drops >= maxDrops) throw nf
+                            if (!nf.connected || nf.gotAll || ++drops >= maxDrops) throw nf
                             break
-                        }
+                        } catch (_: NoReply) { throw IllegalStateException(MAY_HAVE_PRINTED) }
                     }
                     val unsup = if (r.http == 200) extractUnsupported(r.body) else emptyList()
                     val smsg = if (r.http == 200) extractStatusMessage(r.body) else ""
@@ -4030,6 +4060,135 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         }
         e.lastAttempts = attemptLog.toList()
         throw IllegalStateException(lastErr)
+    }
+
+    // The booth page knows these words (wifiJobMayHavePrinted): it then neither sends the photo again nor opens the Android print screen.
+    private val MAY_HAVE_PRINTED = "The printer stopped answering while printing, so this photo may be on its way. Look at the printer first, and print again only if nothing comes out."
+
+    /**
+     * Sends one photo to a Canon SELPHY, once (the rules are in IppSendOnce.kt). "Copies each time" is counted by the callers: each copy is a
+     * job of its own, and each job says "1 copy", so the printer never uses a number of its own.
+     */
+    private fun sendSelphyOnce(e: Entry, job: String, candidates: List<Pair<String, () -> ByteArray>>, ways: List<IppAttempt>,
+                               wMm: Double, hMm: Double, note: (String) -> Unit): Pair<Int?, String> {
+        class Ask(val format: String, val make: () -> ByteArray, val at: IppAttempt, val path: String, val copies: Int)
+        // The address is known once the printer has answered a question there.
+        val paths = if (e.attrsTried && e.ippPath.isNotBlank()) listOf(e.ippPath) else ippPaths(e).toList()
+        val asks = ArrayList<Ask>()
+        for ((format, make) in candidates) {
+            val list = if (format == "image/pwg-raster") ways.map { it.copy(scaling = "") }.distinct() else ways
+            for (at in list) for (path in paths) asks.add(Ask(format, make, at, path, 1))
+        }
+        // Last of all without a number of copies, for a printer that refuses a job because of it.
+        for ((format, make) in candidates) for (path in paths) asks.add(Ask(format, make, IppAttempt(false, false, "", ""), path, 0))
+
+        val log = ArrayList<String>()
+        fun say(s: String) { log.add(s); e.lastAttempts = log.toList(); note("SELPHY: $s"); Log.i(TAG, "selphy: $s") }
+        fun how(a: Ask) = (if (a.at.mediaName.isNotEmpty()) "paper " + a.at.mediaName
+            else if (a.at.withMedia) "page ${if (a.at.sizeW > 0) a.at.sizeW else wMm}x${if (a.at.sizeH > 0) a.at.sizeH else hMm} mm, margins ${a.at.marginMm100 / 100} mm" else "no paper named") +
+            ", scaling " + a.at.scaling.ifEmpty { "not set" } + ", " + (if (a.copies > 0) "${a.copies} copy" else "copies not set") +
+            (if (a.format == "image/jpeg") "" else ", " + a.format.removePrefix("image/"))
+        fun answer(r: Reply) = when {
+            r.http != 200 -> "HTTP ${r.http}"
+            r.ipp < 0 -> "an answer that could not be read"
+            else -> ippStatusName(r.ipp)
+        }
+        fun request(a: Ask, doc: ByteArray, op: Int): ByteArray {
+            val at = a.at
+            return ippPrintJob(ippUri(e, a.path), job, a.format, doc, if (at.withMedia) (if (at.sizeW > 0) at.sizeW else wMm) else 0.0,
+                if (at.sizeH > 0) at.sizeH else hMm, scaling = at.scaling, mediaName = at.mediaName, marginMm100 = at.marginMm100,
+                opCode = op, copies = a.copies)
+        }
+        val made = HashMap<String, ByteArray>()
+        var lastErr = "The printer didn't accept the job."
+        var taken: Reply? = null
+        var photos = 0
+        var hangups = 0
+        var lastState = -1
+
+        val res = IppSendOnce.run(
+            asks = asks.size,
+            check = { i ->
+                val a = asks[i]
+                if (e.noCheck) IppSendOnce.Said.UNCLEAR else {
+                    var s = IppSendOnce.Said.UNCLEAR
+                    var what: String
+                    try {
+                        val r = doPost(e, a.path, request(a, ByteArray(0), 0x0004), 15_000L)
+                        s = IppSendOnce.saidToCheck(r.http, r.ipp)
+                        what = answer(r)
+                    } catch (nf: NetFail) {
+                        if (!nf.connected) throw nf                       // the printer is not there at all
+                        what = "no answer"
+                    } catch (_: NoReply) { what = "no answer" }
+                    if (s == IppSendOnce.Said.UNCLEAR) e.noCheck = true
+                    say("asked without the photo (${how(a)}): $what")
+                    s
+                }
+            },
+            send = { i ->
+                val a = asks[i]
+                val doc = try { made.getOrPut(a.format) { a.make() } } catch (ex: Exception) {
+                    say("could not make the page as ${a.format}: ${ex.message}")
+                    null
+                }
+                if (doc == null) IppSendOnce.Said.NOT_HERE else try {          // nothing left the tablet: on to the next way
+                    photos++
+                    val r = doPost(e, a.path, request(a, doc, 0x0002))
+                    val s = IppSendOnce.said(r.http, r.ipp)
+                    say("photo sent (${how(a)}): ${answer(r)}")
+                    if (s == IppSendOnce.Said.YES) taken = r
+                    if (s == IppSendOnce.Said.NO) {
+                        val unsup = if (r.http == 200) extractUnsupported(r.body) else emptyList()
+                        lastErr = if (r.http == 200) "The printer refused the photo (code 0x" + Integer.toHexString(r.ipp) +
+                            (if (unsup.isNotEmpty()) "; unsupported: ${unsup.take(4).joinToString(", ")}" else "") + ")."
+                            else "The printer answered with HTTP ${r.http}."
+                    }
+                    if (s == IppSendOnce.Said.NOT_HERE) lastErr = "The printer says it has no print queue at ${a.path}. Choose it again with Find printers."
+                    s
+                } catch (nf: NetFail) {
+                    if (!nf.connected) throw nf
+                    lastErr = nf.message ?: lastErr
+                    say("photo sent (${how(a)}): " + (if (nf.gotAll) "no answer" else "the printer hung up before it had the whole photo"))
+                    if (!nf.gotAll && ++hangups >= 3) throw nf
+                    if (nf.gotAll) IppSendOnce.Said.UNCLEAR else IppSendOnce.Said.NO
+                } catch (_: NoReply) {
+                    say("photo sent (${how(a)}): no answer")
+                    IppSendOnce.Said.UNCLEAR
+                }
+            },
+            state = { queryPrinterState(e, asks[0].path).also { st ->
+                if (st != lastState) say("printer says it is " + when (st) { 3 -> "idle"; 4 -> "printing"; 5 -> "stopped"; else -> "(no answer)" })
+                lastState = st                                            // said once, not every 2.5 s of waiting
+            } },
+            pause = { ms -> try { Thread.sleep(ms) } catch (_: InterruptedException) {} }
+        )
+
+        val last = asks[res.ask]
+        say("photos sent $photos, result " + res.end.name.lowercase().replace('_', ' ') +
+            (if (e.copiesDefault > 0) ", printer's own number of copies ${e.copiesDefault}" else ""))
+        return when (res.end) {
+            IppSendOnce.End.TAKEN -> {
+                val body = taken?.body ?: ByteArray(0)
+                e.lastUnsupported = extractUnsupported(body)
+                e.lastJobStatus = ""
+                e.lastSent = how(last) + ", " + last.format + ", path " + last.path +
+                    (if (e.lastUnsupported.isNotEmpty()) " [ignored: ${e.lastUnsupported.joinToString(", ")}]" else "")
+                val jobId = extractJobId(body)
+                if (jobId != null && e.usbDev == null) pool.execute { watchIppJob(e, last.path, jobId) }
+                jobId to last.path
+            }
+            IppSendOnce.End.BUSY -> {
+                val reasonHint = formatPrinterReasons(queryPrinterStateReasons(e, last.path))
+                val detail = if (reasonHint.isNotEmpty()) " ($reasonHint)" else ""
+                throw IllegalStateException("The printer is still busy with the previous photo (code 0x507)$detail. If its light keeps blinking, press the printer's Stop/Cancel button or turn it off and back on, then print again.")
+            }
+            IppSendOnce.End.MAY_HAVE_PRINTED -> throw IllegalStateException(MAY_HAVE_PRINTED)
+            IppSendOnce.End.REFUSED -> {
+                val reasonHint = formatPrinterReasons(queryPrinterStateReasons(e, last.path))
+                throw IllegalStateException(lastErr + (if (reasonHint.isNotEmpty()) " Printer: $reasonHint." else ""))
+            }
+        }
     }
 
     private val selphyCpModelRx = Regex("(?i)\\bCP[\\s_-]?(?:820|910|1000|1200|1300|1500)\\b")
@@ -4167,7 +4326,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         for (n in listOf("document-format-supported", "print-quality-supported", "print-color-mode-supported", "media-type-supported",
             "pwg-raster-document-resolution-supported", "pwg-raster-document-type-supported", "media-ready", "media-supported",
             "media-top-margin-supported", "media-bottom-margin-supported", "media-left-margin-supported", "media-right-margin-supported",
-            "printer-state-reasons")) {
+            "printer-state-reasons", "printer-state", "copies-default")) {
             u8(0x44); u16(0); str(n)
         }
         u8(0x03)
@@ -4192,11 +4351,18 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
 
     private class Reply(val http: Int, val ipp: Int, val body: ByteArray = ByteArray(0))
 
-    /** A network failure talking to the printer. [connected] is true when the printer did answer the connection, then dropped it. */
-    private class NetFail(msg: String, val connected: Boolean) : IllegalStateException(msg)
+    /**
+     * A network failure talking to the printer. [connected] is true when the printer did answer the connection, then dropped it.
+     * [gotAll] is true when everything was handed over and only the answer is missing: it may be printing.
+     */
+    private class NetFail(msg: String, val connected: Boolean, val gotAll: Boolean = false) : IllegalStateException(msg)
+
+    /** A USB printer that took everything and did not answer. */
+    private class NoReply(msg: String) : IllegalStateException(msg)
 
     private fun post(ip: String, port: Int, path: String, body: ByteArray, connectTimeoutMs: Int = 5000, readTimeoutMs: Int = 90_000, maxReplyBytes: Int = 262144): Reply {
         var connected = false
+        var gotAll = false
         try {
             newSocket(ip).use { s ->
                 s.connect(InetSocketAddress(ip, port), connectTimeoutMs)
@@ -4212,6 +4378,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                     out.write(head.toByteArray(Charsets.ISO_8859_1))
                     out.write(body)
                     out.flush()
+                    gotAll = true
                 } catch (ex: java.io.IOException) { sendErr = ex }
                 val buf = ByteArrayOutputStream()
                 val tmp = ByteArray(4096)
@@ -4241,7 +4408,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 val active = currentNets().joinToString(", ") { "${it.addr.hostAddress}/${it.prefix}" }
                 if (active.isNotEmpty()) " (Tablet Wi-Fi is $active — if you switched between Wi-Fi and Wi-Fi Direct, tap Find printers.)" else ""
             } else ""
-            throw NetFail("Could not reach printer at $ip: $why. Check it is on, and on the same Wi-Fi as the tablet.$subnetHint", connected)
+            throw NetFail("Could not reach printer at $ip: $why. Check it is on, and on the same Wi-Fi as the tablet.$subnetHint", connected, gotAll && ex is java.net.SocketTimeoutException)
         }
     }
 
@@ -4268,13 +4435,13 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
 
     private fun ippUri(e: Entry, path: String) = if (e.usbDev != null) "ipp://localhost$path" else "ipp://${e.ip}:${e.ippPort}$path"
 
-    private fun doPost(e: Entry, path: String, body: ByteArray): Reply =
-        if (e.usbDev != null) usbPost(e.usbDev!!, path, body) else post(e.ip, e.ippPort, path, body)
+    private fun doPost(e: Entry, path: String, body: ByteArray, replyMs: Long = 90_000L): Reply =
+        if (e.usbDev != null) usbPost(e.usbDev!!, path, body, replyMs) else post(e.ip, e.ippPort, path, body, readTimeoutMs = replyMs.toInt())
 
     private fun ippPrintJob(uri: String, job: String, format: String, doc: ByteArray, wMm: Double, hMm: Double,
                             quality: Int = 0, colorMode: String = "", mediaType: String = "", scaling: String = "fill",
                             mediaName: String = "", mediaTypeInCol: Boolean = true, marginMm100: Int = 0,
-                            opCode: Int = 0x0002, mediaTypeMode: String = ""): ByteArray {
+                            opCode: Int = 0x0002, mediaTypeMode: String = "", copies: Int = 0): ByteArray {
         val o = ByteArrayOutputStream()
         fun u8(v: Int) = o.write(v and 0xFF)
         fun u16(v: Int) { u8(v shr 8); u8(v) }
@@ -4294,6 +4461,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         attr(0x42, "job-name", job)
         attr(0x49, "document-format", format)
         u8(0x02)                                                // job attributes
+        if (copies > 0) { u8(0x21); str("copies"); u16(4); u32(copies) }   // integer. Not said: the printer uses its own number
         val margin = marginMm100.coerceAtLeast(0)
         var sentMtInCol = false
         if (mediaName.isNotEmpty()) {

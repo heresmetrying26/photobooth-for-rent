@@ -74821,6 +74821,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       const wifiEscprFirst = {};
       // An error that means the printer may already have the job (it was printing, busy with a prior job, or took too long): never send the photo twice.
       function wifiJobMayHavePrinted(e) { return /stopped answering while printing|took too long to answer|still busy|code 0x507|server-error-busy/i.test((e && e.message) || ''); }
+      // Android app: the printer has the photo but never confirmed it. It may be printing, so opening the Android print screen or holding the
+      // photo for later would put a second sheet on the table. ("still busy" is not here: that photo was turned away.)
+      function printMayBeOut(e) { return !IOS_APP && /stopped answering while printing|took too long to answer/i.test((e && e.message) || String(e || '')); }
       // An error that means nothing reached the printer: the other way of sending can still be tried.
       // ("connection reset" / "broken pipe" are NOT in this list: those happen after the photo started to go out.)
       function wifiJobNeverSent(e) { return /could not reach|failed to connect|connection refused|refused the connection|connect timed out|econnrefused|etimedout|ehostunreach|enetunreach|unreachable|no route to host|did not answer within/i.test((e && e.message) || ''); }
@@ -77128,6 +77131,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           showToast(why, 12000);
           return;
         }
+        if (printMayBeOut(why)) { showToast(why, 12000); return; }
         showToast(why + (IOS_APP ? ' Opening AirPrint instead.' : ' Opening the Android print screen instead.'), 6500);
         try {
           if (window.__PBPrint && typeof window.__PBPrint.print === 'function') {
@@ -77798,7 +77802,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                   if (typeof cashSend === 'function') { try { cashSend('print_done'); } catch (e) { } }
                 }, (wErr) => {
                   if (typeof cashSend === 'function') { try { cashSend('print_done'); } catch (e) { } }
-                  if (wp.usb && !pwUsbHere(wp) && pwHoldUsb(wp, label, wHeldRun, wHeldFail)) return;     // switched off / unplugged while it printed
+                  if (wp.usb && !printMayBeOut(wErr) && !pwUsbHere(wp) && pwHoldUsb(wp, label, wHeldRun, wHeldFail)) return;     // switched off / unplugged while it printed
                   wHeldFail(wErr);
                 });
                 showToast(ahead > 0 ? 'Added to the print queue (' + ahead + ' ahead): ' + label + '.' : (auto === true ? 'Auto-printing on ' : 'Printing on ') + wp.name + ' (' + label + ').');
@@ -77811,6 +77815,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               armAutoPrintAfterFirst(auto === true);
               return true;
             } catch (wErr) {
+              if (printMayBeOut(wErr)) {
+                showToast((wf.usb ? 'USB' : 'Wi-Fi') + ' print: ' + (wErr.message || wErr), 12000);
+                return false;          // counted, and the double-tap guard stays on: the sheet may be coming out
+              }
               if (iosSkipAirPrintFallback(wf)) {
                 const wm = (wf.usb ? 'USB' : 'Wi-Fi') + ' print failed: ' + (wErr.message || wErr);
                 showToast(wm, 12000);
@@ -97416,7 +97424,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (androidQueueOn()) {
               var wAhead = printQueued;
               enqueuePrint('w:' + wifiPKey(wp), wRun).catch(function (wErr) {
-                if (wp.usb && !pwUsbHere(wp) && pwHoldUsb(wp, label, wRun, wFail)) return;
+                if (wp.usb && !printMayBeOut(wErr) && !pwUsbHere(wp) && pwHoldUsb(wp, label, wRun, wFail)) return;
                 wFail(wErr);
               });
               var wqMsg = wAhead > 0 ? ('Added to print queue (' + wAhead + ' ahead): ' + wp.name + '.') : ('Printing on ' + wp.name + ' (' + label + ').');

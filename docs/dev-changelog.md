@@ -4,6 +4,22 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## Unreleased (2027-01-01) - Android: a Canon SELPHY prints exactly the number of copies that is set (NOT tried on a real SELPHY)
+
+- **Report (client, Android 1.2.136, SELPHY CP1500 by USB cable on the tablet):** two sheets of 4R for every session with Copies each time = 1. Laptop app and Print Helper: one sheet. The diagnostics log shows one tap, one page, one copy, one job, finished OK in 2.5 s, so the extra sheet was made after the page handed the photo over.
+- **Two gaps in `sendIppJob` that each give two sheets** (which one it was on that printer is not known: the log did not hold the attempts):
+  1. The job never said how many copies (`copies`), so the printer used its own number (`copies-default`).
+  2. Every answer that was not a clean "ok" counted as a refusal and sent the photo again in the next of about 11 ways of asking: a 200 with no readable IPP body, HTTP 5xx, a hang-up without an answer, also a refusal from a printer that prints the photo anyway.
+- **Now, for every SELPHY on the Android app (USB and Wi-Fi), `IppSendOnce.kt` + `sendSelphyOnce`:** each job says `copies` = 1 (the callers already make one job per copy). The way of asking is found with Validate-Job, which carries no photo. After that the photo goes out again only when the printer clearly refused it (or is busy with the sheet before) and then says it is idle (`printer-state` 3). No clear answer = the job ends with "Look at the printer first".
+- **Other IPP printers:** the order of attempts is as it was. Two changes: `copies` = 1 is added when the printer reports a `copies-default` above 1, and a printer that took the whole photo and then stayed silent is not sent it again.
+- **Booth page, `printMayBeOut` (Android only):** an unconfirmed photo no longer opens the Android print screen and is not held for when the USB printer is back. Photos that were turned away still do.
+- **Diagnostics:** the log now has the lines of each SELPHY job (asked without the photo, photo sent, answer, photos sent, the printer's own number of copies). The USB & IPP report shows the last attempts and that number too.
+- **Not changed:** laptop app, Print Helper, iPad, and the raw USB drivers (CP1300 and older on a cable, DNP, Epson).
+- **Checked:** `android/tests/ipp-send-once/run.sh` runs the app's own functions against a pretend CP1500 (18 cases; `BRIDGE=` runs them on the code before this change, where 12 go wrong), `scripts/test-one-photo-one-sheet.mjs`.
+- **Left:** a print on a real CP1500, then a release (version number, client note).
+
+---
+
 ## Unreleased (2027-01-01) - iPad booth app: DNP DS-RX1 by USB cable, as a separate build (NOT tried on a real iPad or RX1; needs Apple's permission)
 
 - **Asked for (owner):** print from the iPad straight to a DNP RX1, without a laptop or a WCM Plus.

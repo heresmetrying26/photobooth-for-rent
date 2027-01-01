@@ -10,9 +10,9 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **How:** a USBDriverKit driver extension inside the app (`ios/usbprinter/`), vendor 0x1343 product 0x0005. Only iPads with an M-series chip on iPadOS 16+ run such drivers. The old note that iPads have no USB printing is true for every other iPad.
 - **Separate build on purpose:** `ios/scripts/make-usb-printer-variant.mjs` adds the driver to a copy of the project. An app with a driver cannot be installed with Sideloadly and a free Apple ID, so the normal app keeps its project file, and its code for this is behind `#if PB_USB_PRINTER`.
 - **Print job:** `DnpJob.swift` follows `DnpJob.kt` and `desktop/lib/dnpusb.mjs` (same commands, planes, cut, waiting for a free buffer). 4x6, 2x6 (two up, cut) and 6x8 only, the papers the RX1 has.
-- **Page:** no change. It gets a USB entry with `dnp: true` and `__PBNet.printDnp`, as on Android. The line shown while no printer is there has its own id (`usb:dnp-help`), so the page still holds prints for an unplugged printer.
+- **Page (`protected/src/booth.src.html`, two lines):** `iosSkipAirPrintFallback` now covers `p.dnp`, so a failed DNP print (paper end) shows the printer's message and does not open AirPrint, which can't reach a printer on a cable; that message says "USB" for a USB printer. No other printer is affected, and no iPad has a `dnp` printer without this build. The rest was there for Android: a USB entry with `dnp: true` and `__PBNet.printDnp`. The line shown while no printer is there has its own id (`usb:dnp-help`), so the page still holds prints for an unplugged printer.
 - **Never sends a piece twice:** a failed USB write ends the job, as on Android.
-- **Checked:** `ios/tests/dnp-usb/run.sh` (jobs against the laptop encoder, and a pretend printer), and both iPad builds compiled on GitHub Actions (`ipad-usb-printer.yml`).
+- **Checked:** `ios/tests/dnp-usb/run.sh` (jobs against the laptop encoder, and a pretend printer), `scripts/test-ipad-usb-printer.mjs` (real page in Chrome, stand-in iPad app), and both iPad builds compiled on GitHub Actions (`ipad-usb-printer.yml`).
 - **Left:** Apple developer account, the DriverKit permission, a signed TestFlight build, and a real print. Steps in `ios/usbprinter/README.md`.
 
 ---

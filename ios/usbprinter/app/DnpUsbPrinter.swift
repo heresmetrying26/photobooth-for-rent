@@ -30,21 +30,26 @@ final class DnpUsbPrinter {
     })();
     """
 
-    /// USB drivers only run on iPads with an M-series chip, and the chip's name is the only thing that says so.
+    /// USB drivers only run on iPads with an M-series chip, and the chip's name is the only thing that says so. Only used to choose
+    /// what the help says: a printer that the driver has found is always offered.
     static let iPadCanPrint: Bool = {
-        guard #available(iOS 16.0, *), UIDevice.current.userInterfaceIdiom == .pad else { return false }
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return false }
         return MTLCreateSystemDefaultDevice()?.name.range(of: #"^Apple M\d"#, options: .regularExpression) != nil
     }()
 
     /// Looks for the printer now and each time it is plugged in or out.
     func start(changed: @escaping () -> Void) {
         lock.lock(); let first = !watching; watching = true; lock.unlock()
-        guard first, Self.iPadCanPrint else { return }
-        pb_dnp_watch(watchQueue) { [weak self] in
+        guard first else { return }
+        let look = { [weak self] in
             guard let self = self else { return }
             let here = pb_dnp_count() > 0
             self.lock.lock(); let was = self.connected; self.connected = here; self.lock.unlock()
             if here != was { changed() }
+        }
+        pb_dnp_watch(watchQueue) { [watchQueue] in
+            look()
+            watchQueue.asyncAfter(deadline: .now() + 1, execute: look)      // a pulled printer can still be counted for a moment
         }
     }
 

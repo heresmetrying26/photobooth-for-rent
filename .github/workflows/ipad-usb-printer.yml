@@ -52,19 +52,19 @@ jobs:
       - name: Look inside the app
         run: |
           APP="$(find build/Build/Products -name photobooth4u.app -type d | head -n 1)"
-          find build/Build/Products -maxdepth 4 -name '*.dext'; grep -nE 'dext|SYSTEM_EXT|DnpPrinterDriver' build.log | cut -c1-260 | head -60   # DEBUG
-          find "$APP" -name '*.dext' -o -name Settings.bundle
+          # A text from DnpUsbPrinter.swift. It must be long: Swift keeps texts of up to 15 letters where "strings" can't see them.
+          CODE='DNP RX1 by USB cable'
           DEXT="$APP/SystemExtensions/com.photobooth4u.booth.dnpdriver.dext"
           if [ "${{ matrix.app }}" = normal ]; then
             [ ! -e "$APP/SystemExtensions" ] || { echo "The normal app has a driver in it."; exit 1; }
-            ! strings "$APP/photobooth4u" | grep -q pbUsbDnp || { echo "The normal app has the USB printer code in it."; exit 1; }
+            if strings "$APP/photobooth4u" | grep -c "$CODE"; then echo "The normal app has the USB printer code in it."; exit 1; fi
             echo "OK: no driver in the normal app"
           else
             plutil -p "$DEXT/Info.plist"
             [ "$(plutil -extract 'IOKitPersonalities.DNP DS-RX1.idVendor' raw "$DEXT/Info.plist")" = 4931 ]
             [ "$(plutil -extract CFBundleIdentifier raw "$DEXT/Info.plist")" = com.photobooth4u.booth.dnpdriver ]
             file "$DEXT/com.photobooth4u.booth.dnpdriver"
-            strings "$APP/photobooth4u" | grep -q pbUsbDnp
+            strings "$APP/photobooth4u" | grep -c "$CODE"
             [ -f "$APP/Settings.bundle/Root.plist" ]
             echo "OK: the driver is in the USB printer app"
           fi

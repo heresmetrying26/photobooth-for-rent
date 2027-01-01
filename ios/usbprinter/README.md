@@ -26,8 +26,7 @@ Until then the list shows **DNP RX1 by USB cable**. Tapping it explains these st
 
 1. Join the Apple Developer Program (99 USD a year): https://developer.apple.com/programs/enroll/
 2. Under Certificates, Identifiers & Profiles, make two App IDs: `com.photobooth4u.booth` and `com.photobooth4u.booth.dnpdriver`.
-3. Ask for the driver permission at https://developer.apple.com/contact/request/system-extension/ (or the DriverKit request page that
-   Apple's site shows after signing in). Suggested text:
+3. Ask for the driver permission at https://developer.apple.com/contact/request/system-extension/. Suggested text:
 
    > photobooth4u is an iPad photo booth app. It contains a USB driver (com.photobooth4u.booth.dnpdriver) for one printer family, the
    > DNP DS-RX1 and DS-RX1HS dye-sublimation photo printers, which have no iPadOS driver and no AirPrint. Only our own app talks to
@@ -38,7 +37,11 @@ Until then the list shows **DNP RX1 by USB cable**. Tapping it explains these st
 4. When it is approved, turn on **DriverKit** and **DriverKit USB Transport - VendorID** for the `.dnpdriver` App ID (both are needed),
    and **Communicates with Drivers** for the app's App ID.
 
-Then the signed TestFlight build can be added to GitHub Actions. It needs the account's certificate and profiles, so it is not made yet.
+Step 3 is for giving the app to clients. Apple lets a paid account test a driver on its own registered iPads without that permission,
+so the first real print does not have to wait for it.
+
+The signed builds (test and TestFlight) can be added to GitHub Actions once the account exists. They need its certificate and profiles,
+so they are not made yet.
 
 Two things to know first:
 
@@ -54,9 +57,10 @@ Two things to know first:
 | `driver/` | The driver extension (USBDriverKit). It only carries bytes to and from the printer. |
 | `app/DnpJob.swift` | The print job and the talk with the printer. The same as Android's `DnpJob.kt` and the laptop's `desktop/lib/dnpusb.mjs`. |
 | `app/DnpUsbLink.c` | The app's calls to the driver, through IOKit. |
-| `app/DnpUsbPrinter.swift` | Puts the printer in the booth page's list and takes its prints. The page needs no change: it already knows a USB DNP from Android. |
+| `app/DnpUsbPrinter.swift` | Puts the printer in the booth page's list and takes its prints. The page already knows a USB DNP from Android. |
 | `../scripts/make-usb-printer-variant.mjs` | Turns a copy of the iPad project into this build. |
 | `../tests/dnp-usb/run.sh` | Tests the print jobs on a Mac, without a printer. |
+| `../../scripts/test-ipad-usb-printer.mjs` | Tests the booth page with a stand-in iPad app: find, pick, print, cut, errors, a pulled cable. |
 
 `.github/workflows/ipad-usb-printer.yml` runs the tests and compiles both apps on each pull request that touches these files.
 

@@ -147,6 +147,7 @@ edit(`\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = ${APP_ID};\n`, `\t\t\t\tPRODUCT_BUNDLE
 const driverConfig = (key, name) => `\t\t${id(key)} /* ${name} */ = {
 \t\t\tisa = XCBuildConfiguration;
 \t\t\tbuildSettings = {
+\t\t\t\tARCHS = arm64;
 \t\t\t\tCODE_SIGN_ENTITLEMENTS = usbprinter/driver/Driver.entitlements;
 \t\t\t\tCODE_SIGN_IDENTITY = "";
 \t\t\t\tCODE_SIGN_STYLE = Manual;

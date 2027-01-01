@@ -1297,6 +1297,23 @@ extension PBLocal {
         if (try? FileManager.default.moveItem(at: src, to: done.appendingPathComponent(name))) == nil {
             try? FileManager.default.removeItem(at: src)
         }
+        roveTidyOnce(done)
         return data.base64EncodedString()
+    }
+
+    /// Photos the desk took stay in done/ as a spare copy nobody can open on an iPad: remove those older than 14 days (once per run).
+    private func roveTidyOnce(_ done: URL) {
+        struct Once { static var ran = false }
+        guard !Once.ran else { return }      // roveTake only runs on the main thread
+        Once.ran = true
+        DispatchQueue.global(qos: .utility).async {
+            let old = Date().addingTimeInterval(-14 * 86_400)
+            let files = (try? FileManager.default.contentsOfDirectory(at: done, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+            for f in files {
+                if let d = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate, d < old {
+                    try? FileManager.default.removeItem(at: f)
+                }
+            }
+        }
     }
 }

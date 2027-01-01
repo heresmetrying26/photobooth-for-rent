@@ -67,6 +67,7 @@ import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.NetworkInterface
 import java.net.URI
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -4251,7 +4252,27 @@ class RovingBridgeActivity : AppCompatActivity() {
                 }
             }
         }
+        // The desk joined this phone's own hotspot while the phone is also on a Wi-Fi: binding to that Wi-Fi never reaches it.
+        // Android's default route does know the hotspot, so leave the connection unbound.
+        if (targetLong != null && onOwnInterface(targetLong)) return null
         return if (isPrivateLanHost(host)) fallbackLan else null
+    }
+
+    /** Is this address on a network this phone itself is part of (its hotspot is one, but Android does not list it as a Network)? */
+    private fun onOwnInterface(target: Long): Boolean {
+        try {
+            for (ni in NetworkInterface.getNetworkInterfaces()) {
+                if (!ni.isUp || ni.isLoopback || ni.isPointToPoint) continue
+                for (ia in ni.interfaceAddresses) {
+                    val a = ia.address as? Inet4Address ?: continue
+                    val bits = ia.networkPrefixLength.toInt()
+                    if (bits !in 8..30) continue
+                    val mask = subnetMask(bits)
+                    if ((ipLong(a) and mask) == (target and mask)) return true
+                }
+            }
+        } catch (_: Exception) { }
+        return false
     }
 
     private fun openLanConnection(url: URL, connectMs: Int, readMs: Int, forceDefault: Boolean = false): Pair<HttpURLConnection, Network?> {

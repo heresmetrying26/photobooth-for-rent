@@ -4,7 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## Unreleased (2027-01-01) - Android: a Canon SELPHY prints exactly the number of copies that is set (NOT tried on a real SELPHY)
+## 2027-01-01 - Release: Android 1.2.137 (339)
+
+- Android only: the SELPHY copies fix below. The Sharing Station auto-print fix is in the shared booth page, so it also reaches the website on merge.
+- Released at the owner's request before the client's test on a real CP1500. To go back: 1.2.136 is still on its GitHub release, but a tablet only installs an older version after an uninstall, so ship 1.2.138 with the old sender instead.
+- **Left:** the client's count (1 copy, 2 copies, two sessions in a row) and her diagnostics log. Look for the `SELPHY:` lines.
+
+---
+
+## 2027-01-01 - Android: a Canon SELPHY prints exactly the number of copies that is set (Android 1.2.137, NOT tried on a real SELPHY)
 
 - **Report (client, Android 1.2.136, SELPHY CP1500 by USB cable on the tablet):** two sheets of 4R for every session with Copies each time = 1. Laptop app and Print Helper: one sheet. The diagnostics log shows one tap, one page, one copy, one job, finished OK in 2.5 s, so the extra sheet was made after the page handed the photo over.
 - **Two gaps in `sendIppJob` that each give two sheets** (which one it was on that printer is not known: the log did not hold the attempts):
@@ -22,7 +30,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Diagnostics:** the log now has the lines of each SELPHY job (asked without the photo, photo sent, answer, photos sent, the printer's own number of copies). The USB & IPP report shows the last attempts and that number too.
 - **Not changed:** laptop app, Print Helper, the iPad's own printing code, and the raw USB drivers (CP1300 and older on a cable, DNP, Epson).
 - **Checked:** `android/tests/ipp-send-once/run.sh` runs the app's own code from `printIpp` down to the USB cable against a pretend CP1500: 39 known cases, then printers with random faults and several prints in a row (200,000 printers, 500,721 prints: none gave more sheets than the copies set, and no good printer gave fewer). `BRIDGE=` runs it on another version. The real booth page in Chrome on top of that: 21 sessions (Print, fast taps, auto-print, Sharing Station, print before the QR, guests in a row, 1 to 3 copies). `scripts/test-one-photo-one-sheet.mjs`.
-- **Left:** a print on a real CP1500, then a release (version number, client note).
+- **Left:** a print on a real CP1500.
 
 ---
 

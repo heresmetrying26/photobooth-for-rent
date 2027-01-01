@@ -547,6 +547,16 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2027-01-01', title: 'Android 1.2.137: a Canon SELPHY prints exactly the number of copies you set', for: ['android', 'website'], android: '1.2.137',
+    items: [
+      '🖨️ Canon SELPHY printing straight from an Android tablet: 1 copy is now 1 sheet, 2 copies are 2 sheets. Some booths got two sheets for every session.',
+      '🔎 If the printer does not confirm a photo, the booth now says to look at the printer first. Press Print again only if nothing comes out.',
+      '📲 Auto-print with the Sharing Station on: each guest now gets one print on a tablet, not two.',
+      '💻 The laptop app and Print Helper already printed the right number, so nothing changes there.',
+      '🧪 This was tested with a simulated printer only. Before an event, please print a test with 1 copy and one with 2 copies, and count the sheets.'
+    ]
+  },
+  {
     date: '2027-01-01', title: 'iPad & iPhone 1.1.140, Android 1.2.136 and Roving DSLR Bridge 1.1.17 (Android) / 1.0.13 (iPhone & iPad): roving photos go straight to the Photographer Desk on your iPad', for: ['ipad', 'android'], ipad: '1.1.140', android: '1.2.136',
     items: [
       '📷 The Photographer Desk on the iPad can now receive photos straight from the Roving DSLR Bridge. No internet and no laptop needed.',

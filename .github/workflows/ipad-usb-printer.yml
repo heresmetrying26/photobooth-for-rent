@@ -1,0 +1,69 @@
+# Checks the iPad app's USB printer build (DNP RX1 by cable, ios/usbprinter/README.md): tests the print jobs, compiles the app with
+# the driver inside, and compiles the normal iPad app to show it has no driver in it. Nothing is signed or released here: an app
+# with a driver needs Apple's permission first.
+name: iPad USB printer check
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'ios/usbprinter/**'
+      - 'ios/tests/dnp-usb/**'
+      - 'ios/scripts/make-usb-printer-variant.mjs'
+      - 'ios/photobooth4u/ViewController.swift'
+      - 'ios/photobooth4u.xcodeproj/**'
+      - 'desktop/lib/dnpusb.mjs'
+      - '.github/workflows/ipad-usb-printer.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  print-jobs:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: ios/tests/dnp-usb/run.sh
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [usb-printer, normal]
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode.app && xcodebuild -version
+      - name: Turn it into the USB printer build
+        if: matrix.app == 'usb-printer'
+        run: node ios/scripts/make-usb-printer-variant.mjs
+      - name: Build
+        run: |
+          set -o pipefail
+          cp protected/booth.html ios/photobooth4u/booth.html
+          xcodebuild -project ios/photobooth4u.xcodeproj -scheme photobooth4u -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_STYLE=Manual > build.log 2>&1 \
+            || { grep -E 'error:|warning: .*usbprinter|BUILD' build.log | head -60; tail -30 build.log; exit 1; }
+          grep -E 'usbprinter/.*(warning|error):' build.log | sort -u || true
+      - name: Look inside the app
+        run: |
+          APP="$(find build/Build/Products -name photobooth4u.app -type d | head -n 1)"
+          find "$APP" -name '*.dext' -o -name Settings.bundle
+          DEXT="$APP/SystemExtensions/com.photobooth4u.booth.dnpdriver.dext"
+          if [ "${{ matrix.app }}" = normal ]; then
+            [ ! -e "$APP/SystemExtensions" ] || { echo "The normal app has a driver in it."; exit 1; }
+            ! strings "$APP/photobooth4u" | grep -q pbUsbDnp || { echo "The normal app has the USB printer code in it."; exit 1; }
+            echo "OK: no driver in the normal app"
+          else
+            plutil -p "$DEXT/Info.plist"
+            [ "$(plutil -extract 'IOKitPersonalities.DNP DS-RX1.idVendor' raw "$DEXT/Info.plist")" = 4931 ]
+            [ "$(plutil -extract CFBundleIdentifier raw "$DEXT/Info.plist")" = com.photobooth4u.booth.dnpdriver ]
+            file "$DEXT/com.photobooth4u.booth.dnpdriver"
+            strings "$APP/photobooth4u" | grep -q pbUsbDnp
+            [ -f "$APP/Settings.bundle/Root.plist" ]
+            echo "OK: the driver is in the USB printer app"
+          fi

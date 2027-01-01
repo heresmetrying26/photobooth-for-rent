@@ -84915,6 +84915,9 @@ function gbSayInit() {
       const wifiEscprFirst = {};
       // An error that means the printer may already have the job (it was printing, busy with a prior job, or took too long): never send the photo twice.
       function wifiJobMayHavePrinted(e) { return /stopped answering while printing|took too long to answer|still busy|code 0x507|server-error-busy/i.test((e && e.message) || ''); }
+      // Android app: the printer has the photo but never confirmed it. It may be printing, so opening the Android print screen or holding the
+      // photo for later would put a second sheet on the table. ("still busy" is not here: that photo was turned away.)
+      function printMayBeOut(e) { return !IOS_APP && /stopped answering while printing|took too long to answer/i.test((e && e.message) || String(e || '')); }
       // An error that means nothing reached the printer: the other way of sending can still be tried.
       // ("connection reset" / "broken pipe" are NOT in this list: those happen after the photo started to go out.)
       function wifiJobNeverSent(e) { return /could not reach|failed to connect|connection refused|refused the connection|connect timed out|econnrefused|etimedout|ehostunreach|enetunreach|unreachable|no route to host|did not answer within/i.test((e && e.message) || ''); }
@@ -87222,6 +87225,7 @@ function gbSayInit() {
           showToast(why, 12000);
           return;
         }
+        if (printMayBeOut(why)) { showToast(why, 12000); return; }
         showToast(why + (IOS_APP ? ' Opening AirPrint instead.' : ' Opening the Android print screen instead.'), 6500);
         try {
           if (window.__PBPrint && typeof window.__PBPrint.print === 'function') {
@@ -87654,6 +87658,8 @@ function gbSayInit() {
         let printSucceeded = false, printViaAirPrint = false;
         let sheetsOut = 0;                 // sheets this print added to the paper count: given back when nothing was sent
         const notSent = () => { _pbDupGuardUntil = 0; if (sheetsOut > 0) { try { if (typeof sheetsTake === 'function') sheetsTake(sheetsOut); } catch (e) { } sheetsOut = 0; } return false; };
+        // The printer has the photo but did not confirm it: the sheet stays counted and the double-tap guard stays on, because it may be coming out.
+        const maybeSent = () => false;
         let pages = null, keepPagesForQueue = false;
         const releasePages = () => { if (pages) { pbReleaseCanvasList(pages); pages = null; } };
         try {
@@ -87892,7 +87898,7 @@ function gbSayInit() {
                   if (typeof cashSend === 'function') { try { cashSend('print_done'); } catch (e) { } }
                 }, (wErr) => {
                   if (typeof cashSend === 'function') { try { cashSend('print_done'); } catch (e) { } }
-                  if (wp.usb && !pwUsbHere(wp) && pwHoldUsb(wp, label, wHeldRun, wHeldFail)) return;     // switched off / unplugged while it printed
+                  if (wp.usb && !printMayBeOut(wErr) && !pwUsbHere(wp) && pwHoldUsb(wp, label, wHeldRun, wHeldFail)) return;     // switched off / unplugged while it printed
                   wHeldFail(wErr);
                 });
                 showToast(ahead > 0 ? 'Added to the print queue (' + ahead + ' ahead): ' + label + '.' : (auto === true ? 'Auto-printing on ' : 'Printing on ') + wp.name + ' (' + label + ').');
@@ -87905,6 +87911,10 @@ function gbSayInit() {
               armAutoPrintAfterFirst(auto === true);
               return true;
             } catch (wErr) {
+              if (printMayBeOut(wErr)) {
+                showToast((wf.usb ? 'USB' : 'Wi-Fi') + ' print: ' + (wErr.message || wErr), 12000);
+                return maybeSent();
+              }
               if (iosSkipAirPrintFallback(wf)) {
                 const wm = (wf.usb ? 'USB' : 'Wi-Fi') + ' print failed: ' + (wErr.message || wErr);
                 showToast(wm, 12000);
@@ -88237,10 +88247,15 @@ function gbSayInit() {
         setAutoPrint(true, false);
         setTimeout(() => showToast('Auto-print is on (' + paperFor(printSize).name + ').', 4500), 1600);
       }
+      var _pbAutoPrintAskedFor = null;      // the photos the waiting automatic print is for
       function maybeAutoPrint() {
         if (!autoPrint || !printSize || !printSettings()) return;
         if (typeof noPrintSession === 'function' && noPrintSession()) return;
         if (!printSettings().includes(printSize) || !sizeFitsLayout(printSize)) return;
+        // With the Sharing Station on, the end of a session asks twice at the same moment. One print per guest: on a tablet the first one is
+        // handed to the printer so fast that printCurrentPhoto no longer saw it as busy, and both went out.
+        if (_pbAutoPrintPendingUntil > Date.now() && _pbAutoPrintAskedFor === shotCanvases) return;
+        _pbAutoPrintAskedFor = shotCanvases;
         _pbAutoPrintPendingUntil = Date.now() + 850;
         const keepPhotos = typeof pbKeepStart === 'function' ? pbKeepStart('print') : null;      // Done waits for the page of this print
         setTimeout(async () => {
@@ -112694,7 +112709,7 @@ document.body.classList.toggle('gb-only', gbOnly());                         // 
             if (androidQueueOn()) {
               var wAhead = printQueued;
               enqueuePrint('w:' + wifiPKey(wp), wRun).catch(function (wErr) {
-                if (wp.usb && !pwUsbHere(wp) && pwHoldUsb(wp, label, wRun, wFail)) return;
+                if (wp.usb && !printMayBeOut(wErr) && !pwUsbHere(wp) && pwHoldUsb(wp, label, wRun, wFail)) return;
                 wFail(wErr);
               });
               var wqMsg = wAhead > 0 ? ('Added to print queue (' + wAhead + ' ahead): ' + wp.name + '.') : ('Printing on ' + wp.name + ' (' + label + ').');

@@ -4,6 +4,36 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2027-01-01 - Release: Android 1.2.137 (339)
+
+- Android only: the SELPHY copies fix below. The Sharing Station auto-print fix is in the shared booth page, so it also reaches the website on merge.
+- Released at the owner's request before the client's test on a real CP1500. To go back: 1.2.136 is still on its GitHub release, but a tablet only installs an older version after an uninstall, so ship 1.2.138 with the old sender instead.
+- **Left:** the client's count (1 copy, 2 copies, two sessions in a row) and her diagnostics log. Look for the `SELPHY:` lines.
+
+---
+
+## 2027-01-01 - Android: a Canon SELPHY prints exactly the number of copies that is set (Android 1.2.137, NOT tried on a real SELPHY)
+
+- **Report (client, Android 1.2.136, SELPHY CP1500 by USB cable on the tablet):** two sheets of 4R for every session with Copies each time = 1. Laptop app and Print Helper: one sheet. The diagnostics log shows one tap, one page, one copy, one job, finished OK in 2.5 s, so the extra sheet was made after the page handed the photo over.
+- **Two gaps in `sendIppJob` that each give two sheets** (which one it was on that printer is not known: the log did not hold the attempts):
+  1. The job never said how many copies (`copies`), so the printer used its own number (`copies-default`).
+  2. Every answer that was not a clean "ok" counted as a refusal and sent the photo again in the next of about 11 ways of asking: a 200 with no readable IPP body, HTTP 5xx, also a refusal or a "busy" from a printer that prints the photo anyway.
+- **Now, for every SELPHY on the Android app (USB and Wi-Fi), `IppSendOnce.kt` + `sendSelphyOnce`:**
+  - Waits until the sheet before is done (`printer-state` 4), then finds the way of asking with Validate-Job, which carries no photo. Each job says `copies` = 1 (the callers already make one job per copy).
+  - After a clear "no" or "busy" the printer is watched for 12 s. Printing, or no answer: the job ends with "Look at the printer first". Idle all the time: "busy" gets the photo again (3 times at most); a "no" is only asked another way when Validate-Job is not available. A printer that said yes without the photo and no with it ends the job, and the next print starts with another way. So on such a printer one print can fail where 1.2.136 would have tried again by itself: paper is never spent on a guess.
+  - Photos queued straight after each other wait for the job before (`tookAt` / `tookJob`, Get-Job-Attributes): a printer says idle for a moment after it took a photo.
+  - The way that worked is asked first next time, also after trouble such as no ink. No way without `copies` for a printer whose own number is above 1.
+- **Late answers over USB (`usbPost`, all USB IPP printers):** every request has its own number. The answer to a request that was given up on is thrown away instead of being read as the answer to the next one.
+- **Other IPP printers:** the order of attempts is as it was. Two changes: `copies` = 1 is added when the printer reports a `copies-default` above 1, and a printer that took the whole photo and then stayed silent is not sent it again.
+- **Booth page, `printMayBeOut` (Android only):** an unconfirmed photo no longer opens the Android print screen and is not held for when the USB printer is back. Photos that were turned away still do.
+- **Booth page, `maybeAutoPrint` (found while simulating, also in 1.2.136):** auto-print with the Sharing Station on asks twice at the end of a session. On a tablet the first print was handed over before the second looked, so both went out: two sheets. The second ask is now dropped. The laptop app already printed one.
+- **Diagnostics:** the log now has the lines of each SELPHY job (asked without the photo, photo sent, answer, photos sent, the printer's own number of copies). The USB & IPP report shows the last attempts and that number too.
+- **Not changed:** laptop app, Print Helper, the iPad's own printing code, and the raw USB drivers (CP1300 and older on a cable, DNP, Epson).
+- **Checked:** `android/tests/ipp-send-once/run.sh` runs the app's own code from `printIpp` down to the USB cable against a pretend CP1500: 39 known cases, then printers with random faults and several prints in a row (200,000 printers, 500,721 prints: none gave more sheets than the copies set, and no good printer gave fewer). `BRIDGE=` runs it on another version. The real booth page in Chrome on top of that: 21 sessions (Print, fast taps, auto-print, Sharing Station, print before the QR, guests in a row, 1 to 3 copies). `scripts/test-one-photo-one-sheet.mjs`.
+- **Left:** a print on a real CP1500.
+
+---
+
 ## Unreleased (2027-01-01) - iPad booth app: DNP DS-RX1 by USB cable, as a separate build (NOT tried on a real iPad or RX1; needs Apple's permission)
 
 - **Asked for (owner):** print from the iPad straight to a DNP RX1, without a laptop or a WCM Plus.

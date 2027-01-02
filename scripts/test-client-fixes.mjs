@@ -125,8 +125,14 @@ ok(
   const kt = read('android', 'app', 'src', 'main', 'java', 'com', 'photobooth4u', 'booth', 'MainActivity.kt');
   ok(
     kt.includes('@Volatile private var boothLocked = false') && kt.includes('inner class LockBridge') && kt.includes('addJavascriptInterface(LockBridge(), "__PBLock")') &&
-    kt.includes('if (!boothLocked) showOperatorMenu()') && /if \(boothLocked\) \{\s*Toast\.makeText\(this@MainActivity, "Booth is locked/.test(kt),
+    kt.includes('if (!boothLocked) showLongPressMenu()') && /if \(boothLocked\) \{\s*Toast\.makeText\(this@MainActivity, "Booth is locked/.test(kt),
     'MainActivity.kt: long press (operator menu) and Back-button Exit do nothing while the booth is locked; state comes from the page'
+  );
+  // Photo Session: the long press only offers Online / Offline (no laptop bridge, address box, kiosk or tablet settings)
+  ok(
+    kt.includes("classList.contains('in-session')") && kt.includes('if (inSession) showUrlConfigDialog(onlineOfflineOnly = true) else showOperatorMenu()') &&
+    kt.includes('if (!onlineOfflineOnly) setView(wrap)') && src.includes("document.body.classList.toggle('in-session', toSession)"),
+    'MainActivity.kt: in the Photo Session the long press only offers Online / Offline; the full menu is for Setup'
   );
   ok(src.includes("window.__PBLock.setLocked(!!on)") && html.includes("window.__PBLock.setLocked(!!on)"), 'booth page tells the Android app when it locks / unlocks (applyLock)');
 }

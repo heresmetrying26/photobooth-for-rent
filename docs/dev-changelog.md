@@ -4,6 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2027-01-02 - Release: Android 1.2.138 (340) - in the Photo Session the long-press pop-up only has Online / Offline (NOT tried on a real tablet)
+
+- **Asked for (owner):** during a photo session the pop-up for Online / Offline should not show the other options, such as the laptop guest screen.
+- **Now (`MainActivity.kt`, `showLongPressMenu`):** the app asks the page whether the Photo Session is open (`body.in-session`). If so, the long press opens `showUrlConfigDialog(onlineOfflineOnly = true)`: Online, Offline and Cancel. No laptop bridge, web address box, auto-open, Home app or tablet settings. Online uses the saved address. In Setup the full Operator Menu is as before, and a locked booth still shows nothing.
+- No answer from the page within 1.5 s counts as Photo Session. The booth page itself is not changed, so nothing changes for the website, laptop app or iPad.
+- **Not changed:** the Back button's Exit / Tablet Settings question (only a locked booth hides it). The iPad app has no such pop-up.
+
+---
+
 ## 2027-01-01 - Release: Android 1.2.137 (339)
 
 - Android only: the SELPHY copies fix below. The Sharing Station auto-print fix is in the shared booth page, so it also reaches the website on merge.

@@ -35,7 +35,7 @@ A dedicated Android native wrapper for **photobooth4u** designed for tablets (Sa
    - Nothing is uploaded anywhere. Photos stay on the tablet until you delete them.
 
 5. **Operator URL Configuration**
-   - Long-press anywhere on the screen to open the **Booth Configuration dialog**.
+   - In Setup, long-press an empty spot for the **Operator Menu**, then **Booth Mode & URL**. In the Photo Session the long press only offers **Online** or **Offline**, and while the booth is locked it does nothing.
    - Quickly switch between your live domain, a trial URL, or a local network testing URL (`http://192.168.x.x:8888/`).
 
 ---

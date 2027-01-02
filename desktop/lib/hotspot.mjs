@@ -684,7 +684,9 @@ export function initHotspot({ get, save, logger, dir, onChange, skipAuto, isOffl
   const c = get();
   // A name and password made once per laptop (not one shared by every booth).
   if (!c.ssid || !c.pass) { c.ssid = 'photobooth4u-' + rand(4); c.pass = rand(10); }
-  if (typeof c.autoRecycle !== 'boolean') c.autoRecycle = true;   // smart crowd slot recycling ON by default
+  // Auto-clear is OFF since Desktop 1.1.216 (owner's decision 2027-01-02): Windows can't drop one phone, so every clear also cuts off the operator's
+  // phone and the booth iPad. Older versions had it on for everyone, so it is switched off once; the switch in Setup still turns it on again.
+  if (c.autoClearOff !== 1) { c.autoRecycle = false; c.autoClearOff = 1; }
   c.on = false;   // it was switched off when the app last closed
 
   if (dropLegacyLock(c)) log('an old booth Wi-Fi lock was removed - the switch can always be tried again');   // before counting a new crash
@@ -745,7 +747,7 @@ export function hotspotInfo() {
     clients: up ? (st.clients || 0) : 0, maxClients, hwMaxClients, regMaxClients, effectiveMaxClients,
     targetMaxClients: TARGET_MAX_CLIENTS,
     canBoostLimit: IS_WIN && !st.noAdapter && maxClients < TARGET_MAX_CLIENTS && regMaxClients < TARGET_MAX_CLIENTS,
-    autoRecycle: c.autoRecycle !== false,
+    autoRecycle: c.autoRecycle === true,
     lastRecycleAt: st.lastRecycleAt || 0,
     recycleCount: st.recycleCount || 0,
     recycleBlockedByStation: up ? !!st.recycleBlockedByStation : false,
@@ -963,7 +965,7 @@ export function hotspotStopOnQuit() {
 
 // Windows & Mac keepalive: if the hotspot goes off while wanted, start it again quickly (15 s),
 // poll connected guest count + venue Wi-Fi conflicts (every 15 s under crowd load, else 30 s),
-// and auto-clear idle phones: after about 3 minutes with nobody using it, sooner when approaching capacity so guests never stall at 8+
+// and, only when the operator switched it on, auto-clear idle phones: after about 3 minutes with nobody using it, sooner when approaching capacity so guests never stall at 8+
 // (with an operator phone or a booth iPad on it: only when full, and between guests).
 let lastUp = false;
 let statusPolling = false;
@@ -1005,7 +1007,7 @@ function keepAlive() {
           const nextActiveDl = Number(traffic.activeTransfers) || 0;
           st.recycleTimestamps = (st.recycleTimestamps || []).filter((t) => now - t < 3600_000);
           const decision = evaluateAutoRecycle({
-            enabled: c.autoRecycle !== false,
+            enabled: c.autoRecycle === true,
             paused: !!st.autoRecyclePaused,
             hadCrash: (c.crashes || 0) > 0,
             clients: nextClients,

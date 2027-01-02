@@ -551,7 +551,9 @@ export const NOTES = [
     date: '2027-01-02', title: 'Laptop app 1.1.216: your booth phone stays connected while guests take photos', for: ['app'], app: '1.1.216',
     items: [
       '📱 Fixed: the phone that confirms GCash payments or sends reprints could say Can’t reach the booth in the middle of a session, even on the booth Wi-Fi. The laptop was restarting the booth Wi-Fi to clear idle guest phones.',
-      '📶 While your booth phone or booth iPad is in use, the booth Wi-Fi no longer restarts just because guest phones are idle. If the Wi-Fi is full, it clears idle phones only between guests, never during a session.',
+      '📶 Auto-clear idle phones is now off for everyone, so the booth Wi-Fi no longer restarts by itself to clear phones. Clearing always drops every phone, your own booth phone too.',
+      '👥 Up to 20 phones can join at once, your booth phone and booth iPad included. Some laptop Wi-Fi cards take only 8. When it is full, open Setup, 6 Share, and tap Clear idle phones between guests. For bigger crowds, use a pocket router.',
+      '⚙️ Want it automatic again? Turn on Auto-clear idle phones in Setup, 6 Share. It then waits for the session to end while your booth phone is in use.',
       '🔄 If the Wi-Fi does drop for a moment, the booth phone connects again by itself within a few seconds. Keep the page open, no need to reload it.',
       '🖥️ The iPad guest screen also notices a lost connection sooner and comes back by itself.',
       '💡 For the steadiest booth Wi-Fi, disconnect the laptop from the venue Wi-Fi, and turn mobile data off on the booth phone.',

@@ -36389,7 +36389,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
                 <li><b>&ldquo;No internet connection&rdquo; prompt:</b> Tap <b>Stay connected</b> / <b>Keep trying Wi-Fi</b> &mdash; the phone is talking directly to the booth, so no internet is needed.</li>
                 <li><b>Mobile data taking over:</b> Turn <b>Mobile Data OFF</b> briefly (or <b>Airplane Mode ON &rarr; Wi-Fi ON</b>) so the phone opens the booth&rsquo;s local QR instead of cellular data.</li>
                 <li><b>Windows Firewall / Antivirus blocking phones:</b> The laptop app sets up Windows Firewall by itself the first time it opens after an install or update, and again each time you turn the booth Wi-Fi on. Choose <b>Yes</b> if Windows asks. If you run a 3rd-party antivirus (McAfee, Avast, ESET, Norton, Kaspersky), temporarily pause its firewall or allow <b>photobooth4u</b> / port <b>47777</b>.</li>
-                <li><b>Big crowds (8&ndash;20 phones) / weak venue Wi-Fi:</b> Installing or updating the laptop app already raises Windows&rsquo; limit from 8 to 20 phones (if <b>Allow up to 20 phones</b> still shows here, tap it once and choose Yes). Some laptop Wi-Fi cards take only 8 at a time: that number shows here while the booth Wi-Fi is on. Keep <b>Auto-clear idle phones</b> ON so guests who finished downloading free up slots (when no phone has opened a photo for about 3 minutes, the booth Wi-Fi restarts for about 3 seconds; while your own booth phone or iPad is on it, only when it is full and between guests), and disconnect from weak venue Wi-Fi (or use a pocket router for 20+ phones all at once).</li>
+                <li><b>Big crowds (8&ndash;20 phones) / weak venue Wi-Fi:</b> Installing or updating the laptop app already raises Windows&rsquo; limit from 8 to 20 phones (if <b>Allow up to 20 phones</b> still shows here, tap it once and choose Yes). Some laptop Wi-Fi cards take only 8 at a time: that number shows here while the booth Wi-Fi is on. Your booth phone and booth iPad count too. When it is full, tap <b>Clear idle phones</b> between guests: the booth Wi-Fi restarts, everyone drops for a few seconds, and your booth phone connects again by itself. Disconnect from weak venue Wi-Fi, or use a pocket router for bigger crowds. <b>Auto-clear idle phones</b> does the same by itself and is off, because it cuts off your booth phone and iPad too.</li>
               </ul>
               <p class="tb-g-foot"><a href="https://photobooth4u.netlify.app/how-to-offline-qr/" target="_blank" rel="noopener">Open full visual Offline QR &amp; Booth Wi-Fi guide ↗</a></p>
             </div>
@@ -36399,7 +36399,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
                   needed)</span><input type="checkbox" id="deskHotspotOn"></label>
               <label class="switch-row"><span>Turn it on whenever the app opens</span><input type="checkbox"
                   id="deskHotspotAuto"></label>
-              <label class="switch-row" id="deskHotspotAutoRecycleRow" style="display:none;"><span>Auto-clear idle phones (after about 3 minutes, sooner when full)</span><input type="checkbox"
+              <label class="switch-row" id="deskHotspotAutoRecycleRow" style="display:none;"><span>Auto-clear idle phones (restarts the booth Wi-Fi, so your booth phone and iPad drop too)</span><input type="checkbox"
                   id="deskHotspotAutoRecycle"></label>
               <p class="panel-hint" id="deskHotspotHint" style="margin:6px 0 0;"></p>
               <div class="desk-row" id="deskHotspotSetupRow" style="display:none;"><button type="button"
@@ -157419,7 +157419,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
             setupRow.style.display = i.needsSetup ? '' : 'none';
             if (autoRecRow && autoRec) {
               autoRecRow.style.display = (isWinHs && api.hotspotAutoRecycle) ? '' : 'none';
-              autoRec.checked = i.autoRecycle !== false;
+              autoRec.checked = i.autoRecycle === true;
               autoRec.disabled = !!i.busy;
             }
             var maxC = Number(i.maxClients) || 8, curC = Number(i.clients) || 0;
@@ -157451,14 +157451,14 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
               var fullNote = '';
               if (nearFull) {
                 if (i.recycleBlockedByStation) fullNote = ' \u2014 full! Auto-clear paused while a booth tablet/station is on Booth Wi-Fi; tap Clear idle phones when ready';
-                else if (i.autoRecycle !== false) fullNote = ' \u2014 nearly full! Idle phones will auto-clear once downloads finish, or tap Clear idle phones now';
-                else fullNote = ' \u2014 nearly full! Tap Clear idle phones, or turn on Auto-clear idle phones';
+                else if (i.autoRecycle === true) fullNote = ' \u2014 nearly full! Idle phones will auto-clear once downloads finish, or tap Clear idle phones now';
+                else fullNote = (curC >= effC ? ' \u2014 full! ' : ' \u2014 nearly full! ') + 'Between guests, tap Clear idle phones: everyone drops for a few seconds, and your booth phone connects again by itself';
               }
               var capMsg = ' (' + curC + '/' + maxC + ' phones connected' + fullNote + ')';
               var hwNote = '';
               if (showBoost) hwNote = ' Click \u201cAllow up to ' + targetC + ' phones\u201d below to raise Windows\u2019 8-phone limit.';
-              else if (regC >= targetC && maxC < targetC) hwNote = ' Windows boost applied; this Wi-Fi driver limits simultaneous phones to ' + maxC + ', so Auto-clear keeps 15\u201320+ guests moving smoothly (or use a pocket router for 20 at once).';
-              else if (hwC > 0 && hwC < 15 && maxC >= 15) hwNote = ' Wi-Fi chip handles ~' + hwC + ' at once; Auto-clear keeps 15\u201320+ guests moving smoothly.';
+              else if (regC >= targetC && maxC < targetC) hwNote = ' Windows boost applied; this Wi-Fi driver limits simultaneous phones to ' + maxC + '. Tap Clear idle phones between guests when it is full, or use a pocket router for 20 at once.';
+              else if (hwC > 0 && hwC < 15 && maxC >= 15) hwNote = ' Wi-Fi chip handles ~' + hwC + ' at once. Tap Clear idle phones between guests when it is full, or use a pocket router for bigger crowds.';
               var venueWarn = (!DESKTOP_ONLINE && i.venueWifi)
                 ? ' \u26a0 Also joined to venue Wi-Fi \u201c' + i.venueWifi + '\u201d \u2014 weak venue Wi-Fi can make iPhones drop off Booth Wi-Fi; disconnect from venue Wi-Fi for the most stable offline QR.'
                 : '';
@@ -157510,7 +157510,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
                   var mc = Number((r.info && r.info.maxClients) || r.maxClients) || 20;
                   showToast(mc >= 15
                     ? 'Booth Wi-Fi limit raised to ' + mc + ' phones \u2713'
-                    : 'Windows boost applied \u2713 Auto-clear idle phones is ON to keep 15\u201320+ guests moving.', 6000);
+                    : 'Windows boost applied \u2713 This laptop\u2019s Wi-Fi card takes ' + mc + ' phones at once. Use a pocket router for bigger crowds.', 6000);
                 } else if (r && r.error) {
                   showToast(r.error, 6000);
                 }

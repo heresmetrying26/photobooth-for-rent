@@ -1,6 +1,6 @@
 // The operator's phone (/pay/<token>) on the booth Wi-Fi (client report 2027-01-02, Windows laptop app 1.1.215): "Can't reach the booth" and Safari
 // "the server stopped responding" while a guest was in a session, although the phone was on the booth Wi-Fi.
-//   1. Pretend evenings through the app's own rules (hotspot.mjs, photos.mjs, pay-phone.mjs): how often is the booth Wi-Fi restarted under the
+//   1. Auto-clear is off since 1.1.216. For who switches it on: pretend evenings through the app's own rules (hotspot.mjs, photos.mjs, pay-phone.mjs): how often is the booth Wi-Fi restarted under the
 //      operator's phone in the middle of a guest's session? Must be never.
 //   2. The real phone page in Chrome, behind a network that swallows everything for 6 s and never brings the old connections back (a Wi-Fi
 //      restart): how long until it is connected again?
@@ -102,6 +102,14 @@ for (const [name, o] of [
   const sum = { mid: 0, between: 0, turnedAway: 0, sessions: 0 };
   for (let i = 1; i <= 25; i++) { const r = evening({ seed: i * 7919, ...o }); for (const k of Object.keys(sum)) sum[k] += r[k]; }
   check(name + ': never restarted during a session', sum.mid === 0, '25 evenings, ' + sum.sessions + ' sessions: ' + sum.mid + ' restarts during a session, ' + sum.between + ' between guests, ' + sum.turnedAway + ' guest phones found it full');
+}
+if (!OTHER) {
+  // Auto-clear is off: for a new laptop and, once, for one that had it on. Switched on again by the operator, it stays on.
+  const start = (cfg) => { hotspot.initHotspot({ get: () => cfg, save: () => {}, logger: () => {} }); return hotspot.hotspotInfo().autoRecycle; };
+  const fresh = {}, older = { ssid: 'x', pass: 'y', autoRecycle: true };
+  check('auto-clear is off on a new laptop and after the update', start(fresh) === false && start(older) === false && older.ssid === 'x' && older.pass === 'y');
+  hotspot.hotspotSetAutoRecycle(true);
+  check('switched on by the operator, it stays on at the next start', hotspot.hotspotInfo().autoRecycle === true && start(older) === true);
 }
 photos.resetHotspotTrafficForTest();
 pay.payPhoneStateSet({ ready: true, count: 137, total: 30663, waiting: null });

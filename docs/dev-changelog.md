@@ -4,6 +4,22 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2027-01-02 - Auto-clear idle phones removed; operator phone "Can't reach the booth" during sessions (Desktop 1.1.216; NOT tried on a real laptop hotspot, iPhone or iPad)
+
+- **Report (client, Messenger, Windows app, latest version):** once a guest's session starts, the operator phone (`/pay/<token>`) and the iPad guest screen lose the booth although they are on the booth Wi-Fi, "sometimes OK, sometimes not". Photos: red dot on the phone page, and Safari "the server stopped responding" on 192.168.137.1. Mobile data was off.
+- **Likely cause (from the code, reproduced by running the app's own timer; her log was not available):** the idle clear of 1.1.207 (entry of 2026-12-27) restarted the whole hotspot when no guest phone asked for anything for 2.5 minutes, and the operator's phone did not count. Guests who pose ask for nothing, so the restart landed in the session. 4 pretend hours with forgotten phones: 1.1.215 restarts 24 times, 40 when the Wi-Fi is full; now 0.
+- **Removed (owner's decision, same day):** Windows has no command to drop one phone (`NetworkOperatorTetheringManager` only lists them), so every clear cuts off the operator's phone and the booth iPad too. Gone: `evaluateAutoRecycle` and its constants, the switch in Setup, `hotspotAutoRecycle` (IPC, preload), the staff / station tracking in `photos.mjs`, `payPhoneBusy`, `hasHotspotBridgeClient`. The saved `autoRecycle` setting is deleted at start-up. Do not bring an automatic clear back.
+- **Stays:** the Clear idle phones button (a person taps it; it still waits up to 4 s for a guest's download), the phone count in Setup, the raised limit of 20, and the restart of a booth Wi-Fi that went off by itself.
+- **How many fit:** 20 at once (`TARGET_MAX_CLIENTS`), or what the Wi-Fi card takes (Intel AX201: 8), the booth's own phone and iPad included. Setup, the help box and the website guides say so now.
+- **Phone page (`pay-phone.mjs`):** its `fetch` had no time limit, so one answer lost in a restart kept it on "Can't reach the booth" (over 2 minutes in Chrome) after the Wi-Fi was back. `go()` gives up after 5 s (10 s after three misses) and asks again on a new connection; one question at a time (each unlock of the phone used to add another loop). While the booth is away it says Reconnecting and what to check, not "No guest is waiting to pay".
+- **Log:** `[phone] the operator phone could not reach the booth for N s` in camera.log, next to the `[hotspot]` lines, so a client's diagnostics show both.
+- **iPad guest screen (`guest-bridge.mjs`):** heartbeat every 5 s (was 10), a dead link is noticed after 18 s (was 28), a stuck connect after 8 s (was 12).
+- **If it still happens on 1.1.216:** look for `hotspot went off during active event` (Windows or the driver drops it) and the venue Wi-Fi warning on the `on:` line (one Wi-Fi card serving the venue and the booth).
+- **Checked:** `scripts/test-operator-phone-wifi.mjs` (new; `DESKTOP_LIB=<older desktop/lib>` shows the fault), `test-hotspot-capacity`, the phone and guest screen tests, and the release checks that run without Windows.
+- **PR 95** also uses Desktop 1.1.216 (and iPad 1.1.141, released today with PR 98): it needs new numbers and a rebuild after this.
+
+---
+
 ## 2027-01-02 - Bluetooth label printers (Qirui QR-368BT, AiYin, Beeprt): no long blank paper after a photo, and no repeat of the last photo when paper is put in again (iPad 1.1.141, website on merge; NOT yet confirmed on the client's printer)
 
 - **Report (client, iPad app 1.1.140, iPad 10th gen, `QR-368BT_2B8A-BLE`):** it prints, but when thermal paper is put in again the last photo is printed again.

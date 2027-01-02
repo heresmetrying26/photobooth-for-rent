@@ -18,7 +18,7 @@ import { initServer, setBoothHtml, syncRecord, handleApi, boothPage } from './li
 import { initSetupSync, handleSetupRequest, syncAllNow } from './lib/setup-sync.mjs';
 import { allowBoothRequest } from './lib/netguard.mjs';
 import { createLanHandler, newPin, validPin } from './lib/lan.mjs';
-import { initPhotos, setLanHandler, driveRequest, startShareServer, stopShareServer, shareBase, lanAddress, sharePortNow, photosRoot, setPhotosRoot, folderPathOf, setSpinDir, spinDirNow, spinEditedDir, spinSendUrl, spinPreviewBase, spinList, spinShare, spinSaveVideo, spinConnectInfo, spinLookOfferSet, spinSendCfgSet, spinClipsSet, spinSendTake, spinArmStateNow, spinArmCmdPush, spinLookPicksTake, spinStatsFor, setWallCue, roveDirNow, roveSendUrl, rovePreviewBase, roveList, roveTake, roveStateSet, roveCmdTake, setRovePreviewHandler, setPayPhoneHandler, payPhoneStateSet, payPhoneForget, payPhoneInfoNow, setGuestPrint, setGuestView, printReqList, printReqDone, printReqRead, printNowTake, printNowDone, setPrintNowConfig, studioFolders, studioList, studioRead, studioFiles, deleteEventFiles, setTrash, setExternalWifi, getHotspotTrafficState } from './lib/photos.mjs';
+import { initPhotos, setLanHandler, driveRequest, startShareServer, stopShareServer, shareBase, lanAddress, sharePortNow, photosRoot, setPhotosRoot, folderPathOf, setSpinDir, spinDirNow, spinEditedDir, spinSendUrl, spinPreviewBase, spinList, spinShare, spinSaveVideo, spinConnectInfo, spinLookOfferSet, spinSendCfgSet, spinClipsSet, spinSendTake, spinArmStateNow, spinArmCmdPush, spinLookPicksTake, spinStatsFor, setWallCue, roveDirNow, roveSendUrl, rovePreviewBase, roveList, roveTake, roveStateSet, roveCmdTake, setRovePreviewHandler, setPayPhoneHandler, setPayPhoneLog, payPhoneStateSet, payPhoneForget, payPhoneInfoNow, setGuestPrint, setGuestView, printReqList, printReqDone, printReqRead, printNowTake, printNowDone, setPrintNowConfig, studioFolders, studioList, studioRead, studioFiles, deleteEventFiles, setTrash, setExternalWifi, getHotspotTrafficState } from './lib/photos.mjs';
 import { initBridge, getBridgeInfo, renewBridgeToken, pushBridgeState, sendBridgeEvent, sendCamCommand } from './lib/guest-bridge.mjs';
 import { initLanStation, getLanStationInfo, rotateLanStationPin, setStationPrinterFilter, setStationTestSizes, setStationMode, getPendingStationJobPages, approvePendingStationJob, dismissPendingStationJob, printAllPendingStationJobs, dismissAllPendingStationJobs, buildStationTestJob, recordStationJob } from './lib/lan-print-station.mjs';
 import { initHelper, handleHelper, stopHelper } from './lib/helper.mjs';
@@ -29,7 +29,7 @@ import { makeDnpJobBuilder } from './lib/dnpusb.mjs';
 import { makeEscprJobBuilder } from './lib/escprusb.mjs';
 import * as SPIN from './lib/spin.mjs';
 import { detectWifi } from './lib/wifi.mjs';
-import { initHotspot, hotspotInfo, hotspotStart, hotspotStop, hotspotStopOnQuit, hotspotSetAuto, hotspotSetAutoRecycle, hotspotRecycle, hotspotRaiseLimit, hotspotSetup, hotspotFixFirewall, hotspotSetCreds, hotspotWake, hotspotTouch, hotspotSuspend, hotspotResume, ensureFirewall } from './lib/hotspot.mjs';
+import { initHotspot, hotspotInfo, hotspotStart, hotspotStop, hotspotStopOnQuit, hotspotSetAuto, hotspotRecycle, hotspotRaiseLimit, hotspotSetup, hotspotFixFirewall, hotspotSetCreds, hotspotWake, hotspotTouch, hotspotSuspend, hotspotResume, ensureFirewall } from './lib/hotspot.mjs';
 import { freeCamera, guardCamera, stopGuardCamera } from './lib/camfree.mjs';
 import { scanUsb } from './lib/usbscan.mjs';
 import { stopUsbEnum } from './lib/usb-enum.mjs';
@@ -864,8 +864,7 @@ function wireIpc() {
   ipcMain.handle('pb4u:hotspotWake', () => { if (!isOnlineMode()) hotspotWake(); return hotspotInfo(); });   // Option 1: UI signals session start
   ipcMain.handle('pb4u:hotspotSet', (e, on) => (on ? hotspotStart({ ask: true }) : hotspotStop()));
   ipcMain.handle('pb4u:hotspotAuto', (e, on) => hotspotSetAuto(!!on));
-  ipcMain.handle('pb4u:hotspotAutoRecycle', (e, on) => hotspotSetAutoRecycle(!!on));
-  ipcMain.handle('pb4u:hotspotRecycle', async () => hotspotRecycle({ auto: false }));
+  ipcMain.handle('pb4u:hotspotRecycle', async () => hotspotRecycle());
   ipcMain.handle('pb4u:hotspotRaiseLimit', async (e, target) => hotspotRaiseLimit(target));
   ipcMain.handle('pb4u:hotspotCreds', (e, ssid, pass) => {
     setExternalWifi(ssid, pass);
@@ -1016,6 +1015,7 @@ function wireIpc() {
   ipcMain.handle('pb4u:payPhoneSet', (e, st) => { try { return payPhoneStateSet(st); } catch { return false; } });
   ipcMain.handle('pb4u:payPhoneInfo', () => { try { return payPhoneInfoNow(); } catch { return null; } });
   ipcMain.handle('pb4u:payPhoneForget', () => { try { return payPhoneForget(); } catch { return false; } });
+  setPayPhoneLog((m) => writeCamLogAsync('[phone] ' + m));   // in the log a client sends from Setup > Diagnostics
   const pendingPayPhone = new Map();
   let payPhoneSeq = 0;
   ipcMain.on('pb4u:payPhoneRes', (e, reqId, result) => {

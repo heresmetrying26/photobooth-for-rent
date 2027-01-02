@@ -18,31 +18,22 @@ export const HOTSPOT_IP = '192.168.137.1';   // where Windows puts the laptop on
 export const TARGET_MAX_CLIENTS = 20;        // Windows WifiMaxPeers target (default OS cap is 8)
 export const MIN_GUEST_PHONES = 15;          // the laptop must let at least this many phones join, without the operator doing anything
 const MORE_PHONES_TRIES = 2;                 // "No"s before the app stops asking for that by itself (the button stays)
-export const RECYCLE_COOLDOWN_MS = 180_000;  // never auto-clear more than once per 3 minutes (protects Wi-Fi drivers)
-export const RECYCLE_MAX_PER_HOUR = 10;      // hard hourly circuit breaker so flaky drivers are never hammered
-export const RECYCLE_IDLE_FULL_MS = 30_000;  // wait 30 s after last guest HTTP activity before clearing at cap
-export const RECYCLE_IDLE_NEAR_MS = 120_000; // wait 2 min idle before proactively clearing at cap - 1 (only when cap <= 8)
-export const RECYCLE_JOIN_GRACE_MS = 40_000; // never auto-clear within 40 s of a new phone joining
-// Phones that nobody uses are cleared also when the Wi-Fi is not full (client request 2026-12-27): no guest has opened or saved anything for
-// 2.5 minutes. The count is read every 30 s, so it happens between 2.5 and 3 minutes. Windows cannot drop one phone: the booth Wi-Fi restarts
-// for about 3 seconds with the same name, password and QR.
-export const RECYCLE_IDLE_ANY_MS = 150_000;
-export const RECYCLE_IDLE_ANY_MAX_PER_HOUR = 6;       // of the 10 above, so clears for a FULL Wi-Fi are always left over
-export const RECYCLE_IDLE_REPEAT_MS = 10 * 60_000;    // phones that came back by themselves, with nothing opened since: wait 10 minutes
-export const RECYCLE_AFTER_PHOTO_MS = 60_000;         // a photo was just saved: that guest is about to join and scan the QR
+// The booth Wi-Fi is never restarted to make room by itself (removed in Desktop 1.1.216, owner's decision 2027-01-02). Windows can list the phones
+// on its hotspot but not drop one, so every clear restarts the whole Wi-Fi and cuts off the operator's phone and the booth iPad too. From 1.1.207
+// to 1.1.215 that happened about 6 times an hour, in the middle of guests' sessions ("Can't reach the booth"). Only a person clears it now, with
+// the Clear idle phones button (hotspotRecycle). Do not bring an automatic one back.
 let log = (m) => console.log('[hotspot] ' + m);
 let cfgStore = { get: () => ({}), save: () => {} };
 const st = { busy: false, recycling: false, error: '', needsSetup: false, started: false, fails: 0,
   noAdapter: false, clients: 0, maxClients: 8, hwMaxClients: 0, regMaxClients: 0, venueWifi: '',
-  lastClientJoinAt: 0, lastRecycleAt: 0, recycleCount: 0, recycleTimestamps: [], autoRecyclePaused: false,
-  recycleBlockedByStation: false, activeDownloads: 0,
+  lastRecycleAt: 0, recycleCount: 0, activeDownloads: 0,
   // noAdapter: Windows reported no Wi-Fi adapter at start-up. It is looked at again each time the switch is tapped.
   // fw: what the app's own Windows Firewall check / repair is doing (state: unknown | fixing | ok | declined | failed).
   fw: { state: 'unknown', message: '', warning: '' }, fwCheckedAt: 0 };
 let keepTimer = null;
 let keepTick = 0;
 let offlineCheck = () => true;
-let trafficCheck = () => ({ activeTransfers: 0, lastGuestActivityAt: 0, stationOnHotspot: false });
+let trafficCheck = () => ({ activeTransfers: 0 });
 // main.mjs passes this in: the page is told when the hotspot changes, so it does not have to keep asking.
 let notify = () => {};
 function ping() { try { notify(hotspotInfo()); } catch { /* ignore */ } }
@@ -63,71 +54,11 @@ export function parseHwMaxClients(output) {
 
 // Effective simultaneous client ceiling before phones may start failing:
 // if the Wi-Fi adapter advertises a lower hardware/driver cap (e.g. Intel AX201 reports 8)
-// than Windows' software MaxClientCount (e.g. 20), watch the lower cap for smart idle-slot clearing.
+// than Windows' software MaxClientCount (e.g. 20), the lower one is when the booth Wi-Fi is full.
 export function computeEffectiveCap(maxClients, hwMaxClients) {
   const sw = Number(maxClients) > 0 ? Number(maxClients) : 8;
   const hw = Number(hwMaxClients) > 0 ? Number(hwMaxClients) : 0;
   return hw > 0 ? Math.min(sw, hw) : sw;
-}
-
-// Pure decision helper for automatic idle-phone slot clearing (unit-testable).
-// Returns { shouldRecycle: boolean, reason: string, blockedByStation: boolean }.
-export function evaluateAutoRecycle({
-  enabled = true,
-  paused = false,
-  hadCrash = false,
-  clients = 0,
-  maxClients = 8,
-  hwMaxClients = 0,
-  activeTransfers = 0,
-  lastGuestActivityAt = 0,
-  lastClientJoinAt = 0,
-  lastRecycleAt = 0,
-  recyclesLastHour = 0,
-  stationOnHotspot = false,
-  staffBusy = false,
-  staffPhones = 0,
-  lastPhotoAt = 0,
-  now = Date.now()
-} = {}) {
-  const cap = computeEffectiveCap(maxClients, hwMaxClients);
-  const allowNear = cap <= 8;
-  const threshold = allowNear ? Math.max(1, cap - 1) : cap;
-  if (!enabled || paused || hadCrash || clients <= 0) {
-    return { shouldRecycle: false, reason: hadCrash ? 'crash-guard' : (paused ? 'paused' : 'disabled-or-empty'), blockedByStation: false };
-  }
-  if (clients < threshold) {
-    // Not full: only when nobody has used it for a while. Everything that protects a guest, a booth tablet or the Wi-Fi driver comes first.
-    const no = (reason) => ({ shouldRecycle: false, reason, blockedByStation: false });
-    const usedAt = Math.max(lastGuestActivityAt || 0, lastClientJoinAt || 0);
-    if (now - usedAt < RECYCLE_IDLE_ANY_MS) return no('below-threshold');
-    if (stationOnHotspot) return no('station-connected');
-    if (activeTransfers > 0) return no('active-transfer');
-    if (staffBusy) return no('staff-busy');
-    if (clients <= staffPhones) return no('only-staff-phones');      // nobody to clear: the owner's own phone page is open
-    if (lastPhotoAt > 0 && now - lastPhotoAt < RECYCLE_AFTER_PHOTO_MS) return no('photo-just-saved');
-    if (recyclesLastHour >= RECYCLE_IDLE_ANY_MAX_PER_HOUR) return no('hourly-limit');
-    if (lastRecycleAt > 0 && now - lastRecycleAt < RECYCLE_COOLDOWN_MS) return no('cooldown');
-    if (lastRecycleAt > 0 && (lastGuestActivityAt || 0) <= lastRecycleAt && now - lastRecycleAt < RECYCLE_IDLE_REPEAT_MS) return no('came-back-by-themselves');
-    return { shouldRecycle: true, reason: 'idle', blockedByStation: false };
-  }
-  if (stationOnHotspot) return { shouldRecycle: false, reason: 'station-connected', blockedByStation: true };
-  if (activeTransfers > 0) return { shouldRecycle: false, reason: 'active-transfer', blockedByStation: false };
-  if (staffBusy) return { shouldRecycle: false, reason: 'staff-busy', blockedByStation: false };
-  if (recyclesLastHour >= RECYCLE_MAX_PER_HOUR) {
-    return { shouldRecycle: false, reason: 'hourly-limit', blockedByStation: false };
-  }
-  if (lastRecycleAt > 0 && now - lastRecycleAt < RECYCLE_COOLDOWN_MS) {
-    return { shouldRecycle: false, reason: 'cooldown', blockedByStation: false };
-  }
-  if (lastClientJoinAt > 0 && now - lastClientJoinAt < RECYCLE_JOIN_GRACE_MS) {
-    return { shouldRecycle: false, reason: 'recent-join', blockedByStation: false };
-  }
-  const idleMs = lastGuestActivityAt > 0 ? (now - lastGuestActivityAt) : Infinity;
-  const isFull = clients >= cap;
-  const needIdleMs = isFull ? RECYCLE_IDLE_FULL_MS : RECYCLE_IDLE_NEAR_MS;
-  if (idleMs < needIdleMs) return { shouldRecycle: false, reason: 'recent-activity', blockedByStation: false };
-  return { shouldRecycle: true, reason: isFull ? 'full-idle' : 'near-full-idle', blockedByStation: false };
 }
 
 // Crash guard: a small file that exists only while Windows is starting the hotspot. If the app finds it at launch,
@@ -151,7 +82,6 @@ export function crashMessage(count) {
 export function noteStartCrash(c) {
   c.crashes = (c.crashes || 0) + 1;
   c.auto = false;          // never start by itself again after that
-  c.autoRecycle = false;   // never auto-cycle a Wi-Fi driver that crashed
   return c.crashes;
 }
 // Older versions switched the booth Wi-Fi off for good after two crashes (`unsafe`, a greyed-out switch). Not any more:
@@ -674,7 +604,7 @@ export function initHotspot({ get, save, logger, dir, onChange, skipAuto, isOffl
   const c = get();
   // A name and password made once per laptop (not one shared by every booth).
   if (!c.ssid || !c.pass) { c.ssid = 'photobooth4u-' + rand(4); c.pass = rand(10); }
-  if (typeof c.autoRecycle !== 'boolean') c.autoRecycle = true;   // smart crowd slot recycling ON by default
+  delete c.autoRecycle; delete c.autoClearOff;   // the removed automatic clearing
   c.on = false;   // it was switched off when the app last closed
 
   if (dropLegacyLock(c)) log('an old booth Wi-Fi lock was removed - the switch can always be tried again');   // before counting a new crash
@@ -686,7 +616,7 @@ export function initHotspot({ get, save, logger, dir, onChange, skipAuto, isOffl
       crashed = true;
       clearMark();
       noteStartCrash(c);
-      log('the last hotspot start never finished (crash?) - count ' + c.crashes + ', auto-start & auto-clear switched off');
+      log('the last hotspot start never finished (crash?) - count ' + c.crashes + ', auto-start switched off');
     }
   }
   save();
@@ -735,10 +665,8 @@ export function hotspotInfo() {
     clients: up ? (st.clients || 0) : 0, maxClients, hwMaxClients, regMaxClients, effectiveMaxClients,
     targetMaxClients: TARGET_MAX_CLIENTS,
     canBoostLimit: IS_WIN && !st.noAdapter && maxClients < TARGET_MAX_CLIENTS && regMaxClients < TARGET_MAX_CLIENTS,
-    autoRecycle: c.autoRecycle !== false,
     lastRecycleAt: st.lastRecycleAt || 0,
     recycleCount: st.recycleCount || 0,
-    recycleBlockedByStation: up ? !!st.recycleBlockedByStation : false,
     activeDownloads: up ? (st.activeDownloads || 0) : 0,
     venueWifi: up ? (st.venueWifi || '') : '',
     // Windows applies the name and password itself, so the operator can choose them. On a Mac, Internet Sharing keeps
@@ -952,8 +880,7 @@ export function hotspotStopOnQuit() {
 }
 
 // Windows & Mac keepalive: if the hotspot goes off while wanted, start it again quickly (15 s),
-// poll connected guest count + venue Wi-Fi conflicts (every 15 s under crowd load, else 30 s),
-// and auto-clear idle phones: after about 3 minutes with nobody using it, sooner when approaching capacity so guests never stall at 8+.
+// and poll the connected phone count + venue Wi-Fi conflicts (every 15 s when nearly full, else 30 s), only to show them. It never clears phones.
 let lastUp = false;
 let statusPolling = false;
 function keepAlive() {
@@ -965,7 +892,7 @@ function keepAlive() {
     const up = hotspotUp();
     if (up !== lastUp && !st.recycling) {
       lastUp = up;
-      if (!up) { st.clients = 0; st.venueWifi = ''; st.recycleBlockedByStation = false; st.activeDownloads = 0; }
+      if (!up) { st.clients = 0; st.venueWifi = ''; st.activeDownloads = 0; }
       ping();
     }
     if (!c.on || st.busy || st.noAdapter || st.fails >= 2) return;
@@ -980,51 +907,22 @@ function keepAlive() {
         const preferOffline = !!(typeof offlineCheck === 'function' && offlineCheck());
         tether('status', '', '', 12000, preferOffline).then((r) => {
           if (!r || !r.ok) return;
-          const now = Date.now();
-          const prevClients = st.clients;
           const nextClients = typeof r.clients === 'number' ? r.clients : st.clients;
           const nextMax = (typeof r.maxClients === 'number' && r.maxClients > 0) ? r.maxClients : st.maxClients;
           const nextReg = (typeof r.regMaxClients === 'number' && r.regMaxClients >= 0) ? r.regMaxClients : st.regMaxClients;
           const nextVenue = typeof r.venueWifi === 'string' ? r.venueWifi : st.venueWifi;
-          if (nextClients > prevClients) st.lastClientJoinAt = now;
-          if (nextClients === 0) st.lastClientJoinAt = 0;
           const traffic = (() => {
             try { return (typeof trafficCheck === 'function' && trafficCheck()) || {}; } catch { return {}; }
           })();
           const nextActiveDl = Number(traffic.activeTransfers) || 0;
-          st.recycleTimestamps = (st.recycleTimestamps || []).filter((t) => now - t < 3600_000);
-          const decision = evaluateAutoRecycle({
-            enabled: c.autoRecycle !== false,
-            paused: !!st.autoRecyclePaused,
-            hadCrash: (c.crashes || 0) > 0,
-            clients: nextClients,
-            maxClients: nextMax,
-            hwMaxClients: st.hwMaxClients,
-            activeTransfers: nextActiveDl,
-            lastGuestActivityAt: Number(traffic.lastGuestActivityAt) || 0,
-            lastClientJoinAt: st.lastClientJoinAt,
-            lastRecycleAt: st.lastRecycleAt,
-            recyclesLastHour: st.recycleTimestamps.length,
-            stationOnHotspot: !!traffic.stationOnHotspot,
-            staffBusy: !!traffic.staffBusy,
-            staffPhones: Number(traffic.staffPhones) || 0,
-            lastPhotoAt: lastSession,
-            now
-          });
           const changed = nextClients !== st.clients || nextMax !== st.maxClients || nextReg !== st.regMaxClients
-            || nextVenue !== st.venueWifi || nextActiveDl !== st.activeDownloads
-            || !!decision.blockedByStation !== !!st.recycleBlockedByStation;
+            || nextVenue !== st.venueWifi || nextActiveDl !== st.activeDownloads;
           st.clients = nextClients;
           st.maxClients = nextMax;
           st.regMaxClients = nextReg;
           st.venueWifi = nextVenue;
           st.activeDownloads = nextActiveDl;
-          st.recycleBlockedByStation = !!decision.blockedByStation;
           if (changed) ping();
-          if (decision.shouldRecycle && !st.busy) {
-            log('auto-clearing idle phones (' + nextClients + '/' + computeEffectiveCap(nextMax, st.hwMaxClients) + ', reason=' + decision.reason + ')');
-            hotspotRecycle({ auto: true }).catch(() => {});
-          }
         }).catch(() => {}).finally(() => { statusPolling = false; });
       }
       return;
@@ -1045,29 +943,20 @@ export function hotspotSetAuto(on) {
   return hotspotInfo();
 }
 
-export function hotspotSetAutoRecycle(on) {
-  const c = cfgStore.get();
-  c.autoRecycle = !!on; cfgStore.save();
-  ping();
-  return hotspotInfo();
-}
-
-// Quickly cycles the Windows Mobile Hotspot in a single WinRT session (~2-3 s) to drop lingering idle
-// pocket phones while keeping the same SSID, password, IP (192.168.137.1), and Join QR code.
-export async function hotspotRecycle({ auto = false } = {}) {
+// Quickly cycles the Windows Mobile Hotspot in a single WinRT session (~2-3 s) to drop every phone on it
+// (the Clear idle phones button) while keeping the same SSID, password, IP (192.168.137.1), and Join QR code.
+export async function hotspotRecycle() {
   if (!IS_WIN) return { ok: false, error: 'Clearing idle phones is only supported on Windows.', info: hotspotInfo() };
   if (st.noAdapter) return { ok: false, error: st.error || NO_ADAPTER, info: hotspotInfo() };
   if (st.busy) return { ok: false, error: 'The Wi-Fi is busy. Try again in a moment.', info: hotspotInfo() };
   const c = cfgStore.get();
   if (!hotspotUp()) return { ok: false, error: 'The booth Wi-Fi is not running.', info: hotspotInfo() };
-  // For manual clicks, briefly wait up to 4 s if a guest photo download is actively streaming.
-  if (!auto) {
-    for (let i = 0; i < 8; i++) {
-      let tr = null;
-      try { tr = typeof trafficCheck === 'function' ? trafficCheck() : null; } catch { tr = null; }
-      if (!tr || !tr.activeTransfers) break;
-      await new Promise((r) => setTimeout(r, 500));
-    }
+  // Briefly wait up to 4 s if a guest photo download is actively streaming.
+  for (let i = 0; i < 8; i++) {
+    let tr = null;
+    try { tr = typeof trafficCheck === 'function' ? trafficCheck() : null; } catch { tr = null; }
+    if (!tr || !tr.activeTransfers) break;
+    await new Promise((r) => setTimeout(r, 500));
   }
   const prevClients = st.clients || 0;
   st.busy = true;
@@ -1088,26 +977,12 @@ export async function hotspotRecycle({ auto = false } = {}) {
       st.venueWifi = typeof r.venueWifi === 'string' ? r.venueWifi : st.venueWifi;
       st.lastRecycleAt = Date.now();
       st.recycleCount = (st.recycleCount || 0) + 1;
-      if (auto) {
-        st.recycleTimestamps = (st.recycleTimestamps || []).filter((t) => st.lastRecycleAt - t < 3600_000);
-        st.recycleTimestamps.push(st.lastRecycleAt);
-      } else {
-        st.autoRecyclePaused = false;
-      }
-      st.lastClientJoinAt = 0;
-      st.recycleBlockedByStation = false;
-      log((auto ? 'auto-' : '') + 'cleared ' + prevClients + ' idle phone(s); back on (' + st.clients + '/' + st.maxClients + ')');
+      log('cleared ' + prevClients + ' phone(s), asked for in Setup; back on (' + st.clients + '/' + st.maxClients + ')');
       return { ok: true, cleared: prevClients, info: hotspotInfo() };
     }
-    if (auto) {
-      st.autoRecyclePaused = true;
-      log('auto-recycle paused for this run after driver error (' + String((r && r.error) || 'unknown') + ')');
-    } else {
-      log('recycle failed (' + String((r && r.error) || 'unknown') + ') - recovering with full start');
-    }
+    log('recycle failed (' + String((r && r.error) || 'unknown') + ') - recovering with full start');
     needFallbackStart = true;
   } catch (e) {
-    if (auto) st.autoRecyclePaused = true;
     log('recycle threw (' + String(e && e.message || e) + ') - recovering with full start');
     needFallbackStart = true;
   } finally {
@@ -1121,8 +996,6 @@ export async function hotspotRecycle({ auto = false } = {}) {
     if (info.on) {
       st.lastRecycleAt = Date.now();
       st.recycleCount = (st.recycleCount || 0) + 1;
-      st.lastClientJoinAt = 0;
-      st.recycleBlockedByStation = false;
       ping();
       return { ok: true, cleared: prevClients, info: hotspotInfo() };
     }

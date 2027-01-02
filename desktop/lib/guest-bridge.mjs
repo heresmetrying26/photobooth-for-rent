@@ -37,7 +37,7 @@ let camSocket = null;
 const guestSockets = new Set();
 let hbTimer = null;
 
-const WS_HB_MS = 10000;
+const WS_HB_MS = 5000;    // the guest screen takes a link that stays quiet for 18 s for dead (see its watchdog), so a few may get lost
 const WS_STALE_MS = 35000;
 
 function ensureHeartbeat() {
@@ -179,15 +179,6 @@ function socketVia(socket) {
 function socketRemote(socket) {
   return String((socket && socket.remoteAddress) || '').replace(/^::ffff:/, '');
 }
-export function hasHotspotBridgeClient() {
-  const isHs = (ip) => /^192\.168\.137\.(?!1$)\d+$/.test(ip);
-  if (camSocket && !camSocket.destroyed && isHs(socketRemote(camSocket))) return true;
-  for (const s of guestSockets) {
-    if (s && !s.destroyed && isHs(socketRemote(s))) return true;
-  }
-  return false;
-}
-
 export function getBridgeInfo() {
   const port = Number(cfg.getPort()) || 0;
   const addresses = allBridgeUrls();
@@ -2196,9 +2187,9 @@ body.is-result.pb-reveal-wait #frame img.res{opacity:0 !important;}
     setInterval(function(){
       if (!ws) return;
       var now = Date.now();
-      if (ws.readyState === 1 && lastHbAt && (now - lastHbAt) > 28000) forceReconnect();
-      else if (ws.readyState === 0 && connectingAt && (now - connectingAt) > 12000) forceReconnect();
-    }, 7000);
+      if (ws.readyState === 1 && lastHbAt && (now - lastHbAt) > 18000) forceReconnect();
+      else if (ws.readyState === 0 && connectingAt && (now - connectingAt) > 8000) forceReconnect();
+    }, 3000);
   }
   var lastVpSig = '', vpTimer = null;
   function reportViewport(forceInit){

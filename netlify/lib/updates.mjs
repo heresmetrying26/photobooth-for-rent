@@ -547,6 +547,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2027-01-02', title: 'Android 1.2.138: holding the screen in a photo session only shows Online and Offline', for: ['android', 'website'], android: '1.2.138',
+    items: [
+      '👆 Android tablet app: when you press and hold the screen during a photo session, the pop-up now has only Online, Offline and Cancel.',
+      '🖥️ The other choices, such as the laptop guest screen, the website address, opening by itself and tablet settings, no longer show there. To use them, go to Setup and press and hold an empty spot.',
+      '🔒 Tip: use Lock booth during an event. While the booth is locked, holding the screen shows nothing at all.',
+      '🧪 This was tested with a simulated tablet only. Before an event, please try it once on your own tablet.'
+    ]
+  },
+  {
     date: '2027-01-01', title: 'Android 1.2.137: a Canon SELPHY prints exactly the number of copies you set', for: ['android', 'website'], android: '1.2.137',
     items: [
       '🖨️ Canon SELPHY printing straight from an Android tablet: 1 copy is now 1 sheet, 2 copies are 2 sheets. Some booths got two sheets for every session.',

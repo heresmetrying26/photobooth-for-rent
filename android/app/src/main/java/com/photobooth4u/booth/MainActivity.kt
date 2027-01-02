@@ -1481,7 +1481,7 @@ class MainActivity : AppCompatActivity() {
         // Secret operator gesture: long press to change booth URL / kiosk settings.
         // Not while the booth is locked: a guest could otherwise leave the app or change its settings. Unlock with the PIN first.
         webView.setOnLongClickListener {
-            if (!boothLocked) showOperatorMenu()
+            if (!boothLocked) showLongPressMenu()
             true
         }
     }
@@ -1805,6 +1805,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Long press: the full operator menu in Setup, only Online / Offline in the Photo Session (guests are at the screen there).
+    // The page says which of the two is open. No answer in time (the page is busy or stuck) counts as Photo Session.
+    private var longPressMenuWait: Runnable? = null
+    private fun showLongPressMenu() {
+        if (longPressMenuWait != null) return
+        fun open(inSession: Boolean) {
+            val wait = longPressMenuWait ?: return
+            checkinHandler.removeCallbacks(wait)
+            longPressMenuWait = null
+            if (isFinishing || isDestroyed || boothLocked) return
+            if (inSession) showUrlConfigDialog(onlineOfflineOnly = true) else showOperatorMenu()
+        }
+        val wait = Runnable { open(true) }
+        longPressMenuWait = wait
+        checkinHandler.postDelayed(wait, 1500L)
+        webView.evaluateJavascript("(function(){try{return document.body.classList.contains('in-session')}catch(e){return false}})()") { answer ->
+            if (longPressMenuWait === wait) open(answer == "true")
+        }
+    }
+
     private fun showOperatorMenu() {
         val isHome = isCurrentDefaultHome()
         val hasOverlay = hasOverlayPermission()
@@ -1860,7 +1880,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showUrlConfigDialog() {
+    private fun showUrlConfigDialog(onlineOfflineOnly: Boolean = false) {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(px(20), px(8), px(20), px(4))
@@ -1871,9 +1891,9 @@ class MainActivity : AppCompatActivity() {
         wrap.addView(input)
 
         val dlg = AlertDialog.Builder(this)
-            .setTitle("Booth Configuration")
-            .setMessage("Choose how this tablet runs.\n\nOffline: works with no internet (no QR payment; photos, GIFs and vouchers still work).\n\nOnline: opens the live website below (QR payment available, needs internet).")
-            .setView(wrap)
+            .setTitle(if (onlineOfflineOnly) "Online or Offline" else "Booth Configuration")
+            .setMessage("Choose how this tablet runs.\n\nOffline: works with no internet (no QR payment; photos, GIFs and vouchers still work).\n\nOnline: opens the live website${if (onlineOfflineOnly) "" else " below"} (QR payment available, needs internet).")
+            .apply { if (!onlineOfflineOnly) setView(wrap) }   // the address box and the laptop bridge button are for Setup
             .setPositiveButton("Online (live site)") { _, _ ->
                 val newUrl = input.text.toString().trim()
                 if (newUrl.isNotBlank()) {

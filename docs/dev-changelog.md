@@ -20,6 +20,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2027-01-02 - Features page and Setup guide caught up with the December features (website only, no app release)
+
+- **Why:** the text of `/features/` was last edited on 13 December. Only its version numbers update by themselves (from `/api/updates`).
+- **Features page, added:** layout folders, paper size and printer for each layout, strip + keychain and price per design, Sharpen before printing, Tickets & Retro and Newspaper designs, AirDrop button, booth Wi-Fi QR first, OK to post tick and star ratings, Video guestbook only, voices and frames, roving to an iPad, Photoman, 360 Online mode.
+- **Features page, corrected:** the iPad app takes a Canon, Nikon or Sony DSLR over USB (it said webcam hub). Android has the 360 Arm Cam app (it said send to laptop). The word "free" is gone from the 360 app, because on its own it uses 1 device slot. Design groups are 18, not 14 (`THEME_CATS`).
+- **Setup guide, added:** Put layouts in folders, Sharpen before printing, OK to post tick and guest ratings, the Tickets & Retro group, and Hold still with Screen flash. New pictures: `step2-folders`, `step4-quality`, `step7-consent`; `step1-ready-designs` retaken.
+- **Left out on purpose:** printing from an iPad to a DNP RX1 by USB cable. It is a separate test build, so the public pages do not promise it yet.
+- **Phoebe:** `netlify/lib/support-guides.mjs` was rebuilt from the new guide text.
+
+---
+
 ## 2027-01-02 - Release: Android 1.2.138 (340) - in the Photo Session the long-press pop-up only has Online / Offline (NOT tried on a real tablet)
 
 - **Asked for (owner):** during a photo session the pop-up for Online / Offline should not show the other options, such as the laptop guest screen.

@@ -4,6 +4,29 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2027-01-02 - Release: Desktop 1.1.216, Android 1.2.139 (341), iPad & iPhone 1.1.141 (build 150)
+
+- **What goes out:** Lightroom presets as booth filters and as Photographer Desk presets (below), on every device. Page change only: no native, camera or print code changed.
+- **Not released:** the roving phone apps (they already list My presets) and the separate Photoman app.
+- **Not tried** on a real booth, tablet, iPad, roving phone or printer. Mac builds are not opened here.
+
+---
+
+## 2027-01-02 - Lightroom presets (.dng / .xmp) as booth filters and Desk presets (website on merge; Desktop 1.1.216, Android 1.2.139, iPad 1.1.141; NOT compared with Lightroom's own result)
+
+- **Asked for (client, through the owner):** upload DNG presets made for Lightroom and use them in the booth.
+- **Where:** Setup > 5 Extras > Decorations > Filter > "+ Add LUT or Lightroom preset", and "+ Own look" in the 360 Desk. Same button as the `.cube` import; `accept=".cube,.dng,.xmp"`. What a file is goes by its content (`lrSniff`), not its name.
+- **How (`protected/src/camera/lr-preset.js`, new):** a preset DNG keeps its edit settings as XMP text in TIFF tag 700. `lrReadPreset` reads only that part of the file (a DNG can be 50 MB), takes the photo's own `crs:` settings (not those of masks or of the profile, which use the same names deeper down) and works out a 33-point LUT. From there it is an ordinary custom LUT: live view, prints, Desk, iPad, tablet, 360, saved setups and older app versions on the same code need nothing new.
+- **In the LUT:** exposure, contrast, highlights, shadows, whites, blacks, parametric and point curves (also R / G / B), Temp / Tint when saved on a JPEG, vibrance, saturation, colour mixer, B&W mixer, colour grading / split toning, calibration, Dehaze as a contrast and colour change.
+- **Left out and named in the message:** clarity, texture, grain, vignette, masks, point colour, creative profiles, and white balance saved on a RAW photo (a colour temperature for that sensor; it does not fit a finished JPEG). Lens and sharpening settings are skipped without a word.
+- **iPad:** picking the DNG from Photos may hand over a JPEG without the settings. The message then says to use "Choose Files".
+- **Roving Photoman and the Desk (`lrToDesk`, button "+ Add Lightroom preset" in Edit photo > My presets):** the Desk and the phones have sliders, no LUT. Lightroom's numbers are the start, then the sliders are fitted (damped least squares against the LUT, with `pbDevRef.dev`) because curves and calibration have no slider. 432 public presets: average difference to the filter version 1.6 of 255 (median), 4.2 (90%), 12.4 at worst; above 5 the message says it is a rough match. Clarity, texture, dehaze, vignette and grain go to their own sliders. Saved like any My preset, so phones already installed list it (`deskRemoteState.editPresets` > `/rove-state`) and need no new version. Needs the laptop: a phone that prints on its own, never connected to a desk, has no My presets. The phones ignore Texture.
+- **Do not use the same look twice:** the booth's Filter is also put on Desk prints (unless the template says no), on top of a My preset.
+- **Maths:** our own, from what each slider is documented to do. A close match only. To tune it: a client's DNG plus one photo before and after in Lightroom.
+- **Checked:** `test-lr-preset` (new), 2 real Lightroom DNGs (one imported, one rightly turned away: it only has a profile and masks), 463 public .xmp presets (432 imported, 31 have no colour settings), Chrome run of the real page (import, live preview, filter on a photo, restart). Not tried on a real iPad or tablet.
+
+---
+
 ## 2027-01-02 - Release: Android 1.2.138 (340) - in the Photo Session the long-press pop-up only has Online / Offline (NOT tried on a real tablet)
 
 - **Asked for (owner):** during a photo session the pop-up for Online / Offline should not show the other options, such as the laptop guest screen.

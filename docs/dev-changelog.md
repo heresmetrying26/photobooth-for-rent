@@ -4,6 +4,23 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2027-01-02 - Qirui QR-368BT prints CPCL by itself, with a shorter gap (iPad 1.1.142, website on merge; CPCL confirmed on the client's printer, the shorter gap NOT yet)
+
+- **1.1.141 did not fix it.** Her full log shows "booth update installed" at 21:17:10 and two TSPL prints after it (21:18, 21:19); her video shows the last photo printing again when paper is put in. So firmware 8.46EP does not act on `SET REPRINT OFF`, and leaving out `FEED` was not enough.
+- **CPCL works.** Four CPCL prints (21:48 to 21:53) with the same app: the paper stops, and putting paper in again prints nothing (client, Messenger). Our CPCL job has no `FORM`, so the printer never looks for a label gap.
+- **Now (`booth.src.html`, `bt-thermal.mjs` x2):** `isCpclLabelDevice(name)` = QR-368 / QR-368BT only (not `_E`, not QR-368C). `effectiveCmd()` gives `cpcl` for it on Automatic, before the `tspl` the native bridges report. Every other label printer keeps TSPL.
+- **Saved TSPL:** we told QR-368BT owners to pick TSPL, so a `tspl` saved without `pick: true` does not count for this printer, and `__pbBtOldTspl` puts the setting back to Automatic once it is connected. A Picture mode picked from now on is stored with `pick: true` and is always obeyed.
+- **Gap:** measured on her photo (known points of the Now Playing design, homography): about 31 mm from the last printed line to the tear edge. 5.5 mm is the design's own white bottom margin, 15 mm was our tail, and about 10 mm the printer adds by itself after a page. Owner asked for the paper to end at the design.
+- **Now for this model:** no tail, and `CpclEncoder.encode(canvas, feed, keepBlank)` leaves out the empty white rows under the last printed row except 16 (2 mm). Expected about 12 mm from the last printed line to the tear edge. Printed rows are never cut; a design with a printed edge or background at the bottom is sent in full. Other CPCL printers keep 15 mm.
+- **The printer's own 10 mm stays:** the maker's CPCL pages and `@psdk/cpcl` 0.7.22 list no tear-off or back-feed command.
+- **Watch for:** she was holding the paper in the photo. If she pulled it, the printer adds less than 10 mm and the last line could sit close to the tear edge. Then raise 16.
+- **List names:** "Label, TSPL (AiYin, Beeprt, other Qirui)" and "Label, CPCL (Qirui QR-368BT)".
+- **Client note of 1.1.141 corrected:** it said the repeat was gone.
+- **Checked:** `test-bt-thermal-tspl` (new CPCL cases), the usual release checks, and the real page in headless Chrome with a stand-in bridge: old saved TSPL, saved CPCL, nothing saved, TSPL picked by hand, BY-480BT and XP-80C.
+- **Not changed:** the Roving iOS app still sends TSPL to a QR-368BT (`encodeTspl`), so it can repeat there. The Android and laptop apps get this with their next release.
+
+---
+
 ## 2027-01-02 - Auto-clear idle phones removed; operator phone "Can't reach the booth" during sessions (Desktop 1.1.216; NOT tried on a real laptop hotspot, iPhone or iPad)
 
 - **Report (client, Messenger, Windows app, latest version):** once a guest's session starts, the operator phone (`/pay/<token>`) and the iPad guest screen lose the booth although they are on the booth Wi-Fi, "sometimes OK, sometimes not". Photos: red dot on the phone page, and Safari "the server stopped responding" on 192.168.137.1. Mobile data was off.

@@ -4,6 +4,22 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2027-01-02 - Operator phone "Can't reach the booth" during sessions (Desktop 1.1.216; NOT tried on a real laptop hotspot, iPhone or iPad)
+
+- **Report (client, Messenger, Windows app, latest version):** once a guest's session starts, the operator phone (`/pay/<token>`) and the iPad guest screen lose the booth although they are on the booth Wi-Fi, "sometimes OK, sometimes not". Photos: red dot on the phone page, and Safari "the server stopped responding" on 192.168.137.1. Mobile data was off.
+- **Likely cause (from the code, reproduced with the app's own rules; her log was not available):** the idle clear of 1.1.207 (`evaluateAutoRecycle`, entry of 2026-12-27). It restarts the whole hotspot when no guest phone asked for anything for 2.5 minutes, and since then the operator's phone does not count as activity. Guests who pose for 2 to 5 minutes ask for nothing, so the restart lands in the session. 25 pretend evenings of 4 hours with the phone page open: 1.1.215 restarted 600 times, all during a session; now 0. An iPad guest screen on `/bridge/` blocks the clear while its socket is open, but not after it dropped; an iPad on `/ipad/<PIN>` counted as a guest's phone.
+- **Made worse by the phone page:** its `fetch` had no time limit. One answer lost in the restart kept it on "Can't reach the booth" (over 2 minutes in Chrome) after the Wi-Fi was back.
+- **Now (`hotspot.mjs`, `photos.mjs`):** `boothPhone` = a signed-in operator phone or a booth iPad (`/bridge`, `/ipad`, `/helper`, `/local`) seen on the hotspot in the last 30 minutes, also when locked. With one: no idle clear while there is room; a FULL Wi-Fi is still cleared, but not while `guestInSession`. Without one: as before, but the idle clear also waits for the session to end. This takes back part of the 2026-12-27 wish (clear idle phones also with the phone page open).
+- **`guestInSession`:** the booth page sends `session` with `payPhoneSet` (`payPhoneGuestOn`): choosing, paying, get ready, photos, retakes, decorating. Not the result screen. Not believed for more than 20 minutes.
+- **Phone page (`pay-phone.mjs`):** `go()` gives up after 5 s (10 s after three misses) and asks again on a new connection; one question at a time (each unlock of the phone used to add another loop). While the booth is away it says Reconnecting and what to check, not "No guest is waiting to pay".
+- **Log:** `[phone] the operator phone could not reach the booth for N s` in camera.log, next to the `[hotspot]` lines, so a client's diagnostics show both.
+- **iPad guest screen (`guest-bridge.mjs`):** heartbeat every 5 s (was 10), a dead link is noticed after 18 s (was 28), a stuck connect after 8 s (was 12).
+- **If it still happens on 1.1.216:** look for `hotspot went off during active event` (Windows or the driver drops it) and the venue Wi-Fi warning on the `on:` line (one Wi-Fi card serving the venue and the booth).
+- **Checked:** `scripts/test-operator-phone-wifi.mjs` (new; `DESKTOP_LIB=<older desktop/lib>` shows the fault), `test-hotspot-capacity`, the phone and guest screen tests, and the release checks that run without Windows.
+- **PR 95** also uses Desktop 1.1.216: it needs the next number and a rebuild after this.
+
+---
+
 ## 2027-01-02 - Release: Android 1.2.138 (340) - in the Photo Session the long-press pop-up only has Online / Offline (NOT tried on a real tablet)
 
 - **Asked for (owner):** during a photo session the pop-up for Online / Offline should not show the other options, such as the laptop guest screen.

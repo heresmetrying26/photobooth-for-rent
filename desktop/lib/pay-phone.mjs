@@ -23,6 +23,9 @@
 //   phone -> POST /pay/<token>/act { do:'printers', printer? }  owner key: prints waiting / what is wrong, for the booth's printers
 //   phone -> GET  /pay/<token>/qrjs                   the QR drawing code
 //   phone -> GET  /pay/<token>/job?id=<id>           how that print went
+//
+// Wi-Fi drops: the phone page gives up on a question after a few seconds and asks again on a new connection (`go` and `poll` below). Without that
+// one lost answer kept the page on "Can't reach the booth" for about a minute, long after the Wi-Fi was back (client report 2027-01-02).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -38,6 +41,9 @@ let prov = null;                     // { list(slug), thumb(slug,name), queue(sl
 let seenAt = 0;
 let handler = null;                  // (payload) => Promise<result>, answered by the booth page
 let state = { waiting: null, count: 0, total: 0, ready: false, reprint: null, updatedAt: Date.now() };
+const SESSION_MAX_MS = 20 * 60 * 1000;   // a booth page that says "a guest is busy" for longer than this is not believed (a screen left open)
+let guestOn = false, guestOnAt = 0;      // a guest is choosing, paying, getting ready or taking photos (the booth page says so)
+let logFn = () => {};
 
 function save() { if (!file) return; try { writeFileSync(file, JSON.stringify({ token, keys, roles })); } catch { /* read-only: keep in memory */ } }
 function prune() { const now = Date.now(); let changed = false; for (const k of Object.keys(keys)) if (!(keys[k] > now)) { delete keys[k]; delete roles[k]; changed = true; } if (changed) save(); }
@@ -62,6 +68,7 @@ export function isPayPhonePath(pathname) {
   const m = /^\/pay\/([A-Za-z0-9]+)(?:\/(state|act|reprints|thumb|job|qrjs))?\/?$/.exec(String(pathname || ''));
   return !!(m && m[1] === token);
 }
+export function setPayPhoneLog(fn) { logFn = typeof fn === 'function' ? fn : () => {}; }
 export function setPayPhoneHandler(fn) { handler = typeof fn === 'function' ? fn : null; }
 export function payPhoneToken() { return token; }
 
@@ -70,6 +77,7 @@ const int = (v, lo, hi) => { const n = Math.floor(Number(v)); return Number.isFi
 
 export function payPhoneStateSet(st) {
   if (!st || typeof st !== 'object') return false;
+  if (!!st.session !== guestOn) { guestOn = !!st.session; guestOnAt = Date.now(); }   // for the booth Wi-Fi only: not sent to the phone
   const w = st.waiting && typeof st.waiting === 'object' ? st.waiting : null;
   const next = {
     waiting: w && txt(w.id, 40) ? { id: txt(w.id, 40), amount: int(w.amount, 0, 1000000), label: txt(w.label, 60), at: int(w.at, 0, Number.MAX_SAFE_INTEGER) } : null,
@@ -118,6 +126,9 @@ export function reprintStats() {
 // is not restarted then to clear idle phones (hotspot.mjs).
 let actedAt = 0;
 export function payPhoneBusy(now = Date.now()) { return !!state.waiting || now - actedAt < 60000 || rlog.some((e) => (e.st === 'wait' || e.st === 'taken') && now - e.at < 130000); }
+// The booth Wi-Fi is never restarted in the middle of a session while the operator's phone is on it (hotspot.mjs).
+export function payPhoneGuestInSession(now = Date.now()) { return guestOn && now - guestOnAt < SESSION_MAX_MS; }
+export function payPhoneSignedIn(now = Date.now()) { return Object.values(keys).some((t) => t > now); }
 export function reprintLog() { refreshLog(); return rlog.map((e) => ({ ...e })); }
 // What the booth page last said about its papers and printers (photos.mjs keeps it). Never the computer's print window: nobody is at the laptop.
 function printChoices() {
@@ -165,6 +176,8 @@ export async function handlePayPhoneHttp(req, res, url, send) {
     if (req.method !== 'GET') { send(res, 405, 'text/plain', 'Method not allowed'); return true; }
     if (!keyOk(req)) { json(401, { ok: false, locked: true }); return true; }
     seenAt = Date.now();
+    const off = int(url.searchParams.get('off'), 0, 86400);   // the page was open but got no answer for this many seconds
+    if (off >= 8) logFn('the operator phone could not reach the booth for ' + off + ' s');
     const owner = isOwner(req); if (owner) ownerSeenAt = Date.now();
     const role = owner ? 'owner' : 'cashier';
     if (url.searchParams.get('since') === String(state.updatedAt)) { json(200, { ok: true, same: true, updatedAt: state.updatedAt, role }); return true; }
@@ -293,7 +306,7 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 <meta name="theme-color" content="#1C1A1E"><title>Booth phone</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100%}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif;background:#F5F1EA;color:#1C1A1E;-webkit-tap-highlight-color:transparent}
 .wrap{max-width:440px;margin:0 auto;padding:22px 18px 40px;min-height:100%;display:flex;flex-direction:column}
-.top{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:15px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2E9E5B;margin-right:7px;vertical-align:1px}.dot.off{background:#C93D27}
+.top{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:15px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2E9E5B;margin-right:7px;vertical-align:1px}.dot.off{background:#C93D27}.dot.try{background:#D99A2B}
 .lockb{border:0;background:transparent;color:#6B666C;font-family:inherit;font-size:14px;font-weight:600;padding:8px 4px;cursor:pointer}
 h1{font-size:24px;margin:26px 0 6px;letter-spacing:-.02em}.sub{color:#6B666C;font-size:15px;line-height:1.45;margin:0 0 18px}
 .dots{display:flex;gap:14px;justify-content:center;margin:20px 0 8px}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid #1C1A1E}.dots i.on{background:#1C1A1E}
@@ -319,13 +332,17 @@ h1{font-size:24px;margin:26px 0 6px;letter-spacing:-.02em}.sub{color:#6B666C;fon
 <script>(function(){
 var T=location.pathname.replace(/\\/(state|act)?\\/?$/,""),K="pb_pay_key_"+T.split("/").pop(),key="";try{key=localStorage.getItem(K)||""}catch(e){}
 var role="",tab="",rp=null,rpSig="",rpSel=-1,rpCopies=1,rpMsg="",rpErr=false,rpBusy=false,rpLoadT=0,rpDone=false,rpSz="",rpPr="",rpStrip={},rpQr=null,rpQrBusy=false,rpStat={},rpOpen="";try{role=localStorage.getItem(K+"_r")||""}catch(e){}
-var app=document.getElementById("app"),buf="",st=null,since="",okLast=0,timer=0,busy=false,flash="",flashErr=false,flashT=0,lastW="",pinFor="",pmsg="";
+var app=document.getElementById("app"),buf="",st=null,since="",okLast=0,timer=0,busy=false,flash="",flashErr=false,flashT=0,lastW="",pinFor="",pmsg="",wokeAt=Date.now(),pollN=0,fails=0,offAt=0,offSec=0;
 function peso(n){return "\\u20B1"+Number(n||0).toLocaleString("en-PH")}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function showFlash(m,isErr){clearTimeout(flashT);flash=m||"";flashErr=!!isErr;if(flash)flashT=setTimeout(function(){flash="";flashErr=false;render()},5000)}
-function act(o){return fetch(T+"/act",{method:"POST",headers:{"content-type":"application/json","x-pay-key":key},body:JSON.stringify(o)}).then(function(r){if(r.status===401){lockOut();throw 0}return r.json()})}
+function go(u,o,ms){var c=null;try{c=new AbortController();o.signal=c.signal}catch(e){}return new Promise(function(ok,no){
+ var t=setTimeout(function(){no(new Error("slow"));if(c)try{c.abort()}catch(e){}},ms);
+ fetch(u,o).then(function(r){return r.text().then(function(b){clearTimeout(t);ok({status:r.status,json:function(){return Promise.resolve().then(function(){return JSON.parse(b)})}})})}).catch(function(e){clearTimeout(t);no(e)})})}
+function act(o){return go(T+"/act",{method:"POST",headers:{"content-type":"application/json","x-pay-key":key},body:JSON.stringify(o)},o.do==="reprint"?40000:12000).then(function(r){if(r.status===401){lockOut();throw 0}return r.json()})}
 function lockOut(){key="";role="";rp=null;rpSel=-1;tab="";try{localStorage.removeItem(K);localStorage.removeItem(K+"_r")}catch(e){}st=null;since="";pinFor="";buf="";pmsg="";clearTimeout(flashT);flash="";flashErr=false;render()}
-function head(on){return '<div class="top"><span><span class="dot'+(on?"":" off")+'"></span>'+(on?"Connected to the booth":"Can\\u2019t reach the booth")+'</span>'+(key?'<button class="lockb" id="lk">Lock</button>':"")+"</div>"}
+function trying(){return Date.now()-wokeAt<6000}
+function head(on){var c=!on&&trying();return '<div class="top"><span><span class="dot'+(on?"":c?" try":" off")+'"></span>'+(on?"Connected to the booth":c?"Connecting\\u2026":"Can\\u2019t reach the booth")+'</span>'+(key?'<button class="lockb" id="lk">Lock</button>':"")+"</div>"}
 function padHtml(){return '<div class="dots" id="dots"><i></i><i></i><i></i><i></i></div><div class="msg" id="msg">'+esc(pmsg)+'</div><div class="pad" id="pad">'+[1,2,3,4,5,6,7,8,9].map(function(n){return"<button data-k="+n+">"+n+"</button>"}).join("")+'<span></span><button data-k=0>0</button><button class="ghost" data-k=b>Delete</button></div>'}
 function render(){
  if(!key){
@@ -345,6 +362,8 @@ function render(){
   return}
  if(w){var mins=Math.max(0,Math.round((Date.now()-w.at)/60000));
   h+='<div class="card"><div class="lbl">A guest is waiting to pay</div><div class="amt">'+peso(w.amount)+'</div><div class="lbl">'+esc(w.label&&w.label!=="1 photo session"?w.label:"Photo session")+'</div><div class="ago">'+(mins<1?"Just now":mins+" min ago")+'</div><button class="go" id="ok">Payment received</button></div><p class="sub" style="margin-top:14px;text-align:center">Check your GCash first. If it didn\\u2019t arrive, just talk to the guest. Nothing happens until you tap.</p>'}
+ else if(!on&&trying())h+='<div class="idle"><div class="big">\\u{1F4F6}</div>Connecting to the booth\\u2026</div>';
+ else if(!on)h+='<div class="idle"><div class="big">\\u{1F4F6}</div><b>Reconnecting to the booth\\u2026</b><br>It comes back by itself. Keep this page open.<br><br>Still not back after a minute? Check that this phone is on the <b>booth Wi-Fi</b> and that <b>mobile data is off</b>.</div>';
  else if(st&&st.ready===false){h+='<div class="idle"><div class="big">\\u23F8\\uFE0F</div>Own GCash QR is turned off on the booth.<br>Turn it on in Setup \\u2192 Payment when ready.</div>'}
  else h+='<div class="idle"><div class="big">\\u2615</div>No guest is waiting to pay.<br>Keep this page open. It updates by itself.</div>';
  if(flash)h+='<div class="'+(flashErr?"err":"done")+'">'+esc(flash)+"</div>";
@@ -386,7 +405,7 @@ function infoHtml(it){var a=it.to||{},r=[],g=goesTo(it),re=it.re;
  return '<div class="inf">'+r.map(function(x){return '<div><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>'}).join("")+'</div>'}
 function closeRp(){if(rpBusy)return;rpSel=-1;rpMsg="";rpQr=null;render()}
 function loadRp(force){clearTimeout(rpLoadT);if(!key||role!=="owner")return;
- fetch(T+"/reprints",{cache:"no-store",headers:{"x-pay-key":key}}).then(function(r){if(r.status===401){lockOut();throw 0}return r.json()}).then(function(j){okLast=Date.now();
+ go(T+"/reprints",{cache:"no-store",headers:{"x-pay-key":key}},15000).then(function(r){if(r.status===401){lockOut();throw 0}return r.json()}).then(function(j){okLast=Date.now();
   var sig=JSON.stringify(j);if(force||sig!==rpSig){rpSig=sig;rp=j;keepSel();if(!busy&&tab==="rp")render()}var o=rp&&rp.items&&rpSel>=0?rp.items[rpSel]:null;if(o&&!rpBusy)askStat(o)}).catch(function(){}).then(function(){if(key&&tab==="rp")rpLoadT=setTimeout(loadRp,10000)})}
 // A new photo came in while one is open: the list moves, the open photo stays the same one.
 function keepSel(){if(rpSel<0||!rpOpen)return;var i=((rp&&rp.items)||[]).findIndex(function(x){return x.n===rpOpen});rpSel=i}
@@ -423,7 +442,7 @@ function doReprint(it){if(rpBusy||!it)return;rpBusy=true;rpMsg="";render();
  act({do:"reprint",name:it.n,copies:rpCopies,size:rpSz,printer:rpPr}).then(function(j){
   if(!j.ok){rpBusy=false;rpErr=true;rpMsg=j.error||"Could not print.";render();return}
   rpMsg="Sent to the booth\u2026";rpErr=false;render();var n=0;
-  (function chk(){fetch(T+"/job?id="+encodeURIComponent(j.id),{cache:"no-store",headers:{"x-pay-key":key}}).then(function(r){return r.json()}).then(function(s){
+  (function chk(){go(T+"/job?id="+encodeURIComponent(j.id),{cache:"no-store",headers:{"x-pay-key":key}},8000).then(function(r){return r.json()}).then(function(s){
    if(s.state==="ok"){rpBusy=false;rpErr=false;rpDone=true;rpMsg=(s.msg||"Printing").indexOf("\u2713")>=0?s.msg:"\u2713 "+(s.msg||"Printing");loadRp(true);render();askStat(it);return}
    if(s.state==="fail"||s.state==="gone"){rpBusy=false;rpErr=true;rpMsg=s.msg||"The booth could not print it. Check the printer.";loadRp(true);render();return}
    if(++n>60){rpBusy=false;rpErr=true;rpMsg="The booth hasn\u2019t printed it yet. Is the app open on the laptop?";render();return}
@@ -445,8 +464,14 @@ app.addEventListener("click",function(e){var b=e.target.closest("[data-k]");if(!
  act({do:"unlock",pin:buf}).then(function(j){busy=false;buf="";if(j.ok&&j.key){key=j.key;okLast=Date.now();role=j.role||"";tab="";try{localStorage.setItem(K,key);localStorage.setItem(K+"_r",role)}catch(e){}since="";poll();render();return}
   var m=document.getElementById("msg");if(m)m.textContent=j.error||"Wrong PIN. Try again.";var d=document.getElementById("dots");if(d){d.classList.remove("bad");void d.offsetWidth;d.classList.add("bad")}drawDots()})
  .catch(function(){busy=false;buf="";var m=document.getElementById("msg");if(m)m.textContent="Can\\u2019t reach the booth. Is this phone on the booth\\u2019s Wi-Fi?";drawDots()})});
+// One question at a time. No answer in 5 s (10 s after three misses, for a very slow laptop): drop it and ask again on a new connection.
 function poll(){clearTimeout(timer);if(!key){return}
- fetch(T+"/state"+(since?"?since="+encodeURIComponent(since):""),{cache:"no-store",headers:{"x-pay-key":key}}).then(function(r){if(r.status===401){lockOut();throw 0}return r.json()}).then(function(j){okLast=Date.now();if(j.role&&j.role!==role){role=j.role;try{localStorage.setItem(K+"_r",role)}catch(e){}}if(!j.same){var nw=j.waiting&&j.waiting.id;if(nw&&nw!==lastW){try{navigator.vibrate&&navigator.vibrate([180,80,180])}catch(e){}}lastW=nw||"";st=j;since=String(j.updatedAt||"");if(!busy)render()}else if(!busy&&document.querySelector(".dot.off"))render()}).catch(function(){if(key&&!busy)render()}).then(function(){timer=setTimeout(poll,1500)})}
-document.addEventListener("visibilitychange",function(){if(!document.hidden&&key)poll()});
+ var n=++pollN,q=[],off=offSec;if(since)q.push("since="+encodeURIComponent(since));if(off)q.push("off="+off);
+ go(T+"/state"+(q.length?"?"+q.join("&"):""),{cache:"no-store",headers:{"x-pay-key":key}},fails>2?10000:5000).then(function(r){if(n!==pollN)return null;if(r.status===401){lockOut();throw 0}return r.json()}).then(function(j){if(n!==pollN||!j)return;
+  var was=Date.now()-okLast<9000;okLast=Date.now();fails=0;if(off)offSec=0;if(offAt){offSec=Math.round((okLast-offAt)/1000);offAt=0;if(offSec<8)offSec=0}
+  if(j.role&&j.role!==role){role=j.role;try{localStorage.setItem(K+"_r",role)}catch(e){}}if(!j.same){var nw=j.waiting&&j.waiting.id;if(nw&&nw!==lastW){try{navigator.vibrate&&navigator.vibrate([180,80,180])}catch(e){}}lastW=nw||"";st=j;since=String(j.updatedAt||"");if(!busy)render()}else if(!busy&&(!was||document.querySelector(".dot.off,.dot.try")))render()
+ }).catch(function(){if(n!==pollN||!key)return;fails++;if(!offAt&&!document.hidden)offAt=okLast||Date.now();if(!busy)render()}).then(function(){if(n===pollN&&key)timer=setTimeout(poll,fails?1000:1500)})}
+function wake(){if(document.hidden||!key)return;offAt=0;fails=0;if(Date.now()-okLast>=9000)wokeAt=Date.now();poll()}
+document.addEventListener("visibilitychange",wake);window.addEventListener("online",wake);window.addEventListener("pageshow",function(e){if(e.persisted)wake()});
 render();poll();setInterval(function(){if(key&&!busy&&!flash&&tab!=="rp")render()},15000);
 })();</script></body></html>`;

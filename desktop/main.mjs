@@ -18,7 +18,7 @@ import { initServer, setBoothHtml, syncRecord, handleApi, boothPage } from './li
 import { initSetupSync, handleSetupRequest, syncAllNow } from './lib/setup-sync.mjs';
 import { allowBoothRequest } from './lib/netguard.mjs';
 import { createLanHandler, newPin, validPin } from './lib/lan.mjs';
-import { initPhotos, setLanHandler, driveRequest, startShareServer, stopShareServer, shareBase, lanAddress, sharePortNow, photosRoot, setPhotosRoot, folderPathOf, setSpinDir, spinDirNow, spinEditedDir, spinSendUrl, spinPreviewBase, spinList, spinShare, spinSaveVideo, spinConnectInfo, spinLookOfferSet, spinSendCfgSet, spinClipsSet, spinSendTake, spinArmStateNow, spinArmCmdPush, spinLookPicksTake, spinStatsFor, setWallCue, roveDirNow, roveSendUrl, rovePreviewBase, roveList, roveTake, roveStateSet, roveCmdTake, setRovePreviewHandler, setPayPhoneHandler, payPhoneStateSet, payPhoneForget, payPhoneInfoNow, setGuestPrint, setGuestView, printReqList, printReqDone, printReqRead, printNowTake, printNowDone, setPrintNowConfig, studioFolders, studioList, studioRead, studioFiles, deleteEventFiles, setTrash, setExternalWifi, getHotspotTrafficState } from './lib/photos.mjs';
+import { initPhotos, setLanHandler, driveRequest, startShareServer, stopShareServer, shareBase, lanAddress, sharePortNow, photosRoot, setPhotosRoot, folderPathOf, setSpinDir, spinDirNow, spinEditedDir, spinSendUrl, spinPreviewBase, spinList, spinShare, spinSaveVideo, spinConnectInfo, spinLookOfferSet, spinSendCfgSet, spinClipsSet, spinSendTake, spinArmStateNow, spinArmCmdPush, spinLookPicksTake, spinStatsFor, setWallCue, roveDirNow, roveSendUrl, rovePreviewBase, roveList, roveTake, roveStateSet, roveCmdTake, setRovePreviewHandler, setPayPhoneHandler, setPayPhoneLog, payPhoneStateSet, payPhoneForget, payPhoneInfoNow, setGuestPrint, setGuestView, printReqList, printReqDone, printReqRead, printNowTake, printNowDone, setPrintNowConfig, studioFolders, studioList, studioRead, studioFiles, deleteEventFiles, setTrash, setExternalWifi, getHotspotTrafficState } from './lib/photos.mjs';
 import { initBridge, getBridgeInfo, renewBridgeToken, pushBridgeState, sendBridgeEvent, sendCamCommand } from './lib/guest-bridge.mjs';
 import { initLanStation, getLanStationInfo, rotateLanStationPin, setStationPrinterFilter, setStationTestSizes, setStationMode, getPendingStationJobPages, approvePendingStationJob, dismissPendingStationJob, printAllPendingStationJobs, dismissAllPendingStationJobs, buildStationTestJob, recordStationJob } from './lib/lan-print-station.mjs';
 import { initHelper, handleHelper, stopHelper } from './lib/helper.mjs';
@@ -1016,6 +1016,7 @@ function wireIpc() {
   ipcMain.handle('pb4u:payPhoneSet', (e, st) => { try { return payPhoneStateSet(st); } catch { return false; } });
   ipcMain.handle('pb4u:payPhoneInfo', () => { try { return payPhoneInfoNow(); } catch { return null; } });
   ipcMain.handle('pb4u:payPhoneForget', () => { try { return payPhoneForget(); } catch { return false; } });
+  setPayPhoneLog((m) => writeCamLogAsync('[phone] ' + m));   // in the log a client sends from Setup > Diagnostics
   const pendingPayPhone = new Map();
   let payPhoneSeq = 0;
   ipcMain.on('pb4u:payPhoneRes', (e, reqId, result) => {

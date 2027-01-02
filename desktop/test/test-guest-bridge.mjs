@@ -678,12 +678,12 @@ assert(gbSrc.includes('ensureHeartbeat') && gbSrc.includes('setKeepAlive') && gb
   now += 20000;
   firstWs.onmessage({ data: JSON.stringify({ type: 'hb' }) });
   assert(firstWs.sent.some((m) => m.type === 'hb'), 'guest page echoes heartbeat frame');
-  now += 15000; // only 15s since last hb (< 28s)
+  now += 15000; // only 15s since last hb (< 18s)
   intervals[0].fn();
   assert.equal(firstWs.closed, false, 'active heartbeat keeps socket open');
 
-  // Offline pocket router silently drops link -> >28s without hb closes zombie socket & schedules reconnect
-  now += 20000; // 35s since last hb
+  // Offline pocket router silently drops link -> >18s without hb closes zombie socket & schedules reconnect
+  now += 4000; // 19s since last hb
   intervals[0].fn();
   assert.equal(firstWs.closed, true, 'stale offline socket closed by watchdog');
   assert.equal(els.connDot.textContent, 'Reconnecting to laptop…');

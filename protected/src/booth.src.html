@@ -35845,7 +35845,7 @@
                 <li><b>&ldquo;No internet connection&rdquo; prompt:</b> Tap <b>Stay connected</b> / <b>Keep trying Wi-Fi</b> &mdash; the phone is talking directly to the booth, so no internet is needed.</li>
                 <li><b>Mobile data taking over:</b> Turn <b>Mobile Data OFF</b> briefly (or <b>Airplane Mode ON &rarr; Wi-Fi ON</b>) so the phone opens the booth&rsquo;s local QR instead of cellular data.</li>
                 <li><b>Windows Firewall / Antivirus blocking phones:</b> The laptop app sets up Windows Firewall by itself the first time it opens after an install or update, and again each time you turn the booth Wi-Fi on. Choose <b>Yes</b> if Windows asks. If you run a 3rd-party antivirus (McAfee, Avast, ESET, Norton, Kaspersky), temporarily pause its firewall or allow <b>photobooth4u</b> / port <b>47777</b>.</li>
-                <li><b>Big crowds (8&ndash;20 phones) / weak venue Wi-Fi:</b> Installing or updating the laptop app already raises Windows&rsquo; limit from 8 to 20 phones (if <b>Allow up to 20 phones</b> still shows here, tap it once and choose Yes). Some laptop Wi-Fi cards take only 8 at a time: that number shows here while the booth Wi-Fi is on. Keep <b>Auto-clear idle phones</b> ON so guests who finished downloading free up slots (when no phone has opened a photo for about 3 minutes, the booth Wi-Fi restarts for about 3 seconds), and disconnect from weak venue Wi-Fi (or use a pocket router for 20+ phones all at once).</li>
+                <li><b>Big crowds (8&ndash;20 phones) / weak venue Wi-Fi:</b> Installing or updating the laptop app already raises Windows&rsquo; limit from 8 to 20 phones (if <b>Allow up to 20 phones</b> still shows here, tap it once and choose Yes). Some laptop Wi-Fi cards take only 8 at a time: that number shows here while the booth Wi-Fi is on. Keep <b>Auto-clear idle phones</b> ON so guests who finished downloading free up slots (when no phone has opened a photo for about 3 minutes, the booth Wi-Fi restarts for about 3 seconds; while your own booth phone or iPad is on it, only when it is full and between guests), and disconnect from weak venue Wi-Fi (or use a pocket router for 20+ phones all at once).</li>
               </ul>
               <p class="tb-g-foot"><a href="https://photobooth4u.netlify.app/how-to-offline-qr/" target="_blank" rel="noopener">Open full visual Offline QR &amp; Booth Wi-Fi guide ↗</a></p>
             </div>
@@ -114307,9 +114307,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var b = document.getElementById('payGcashConfirm'); if (b) b.hidden = payPhoneOn;
         var t = document.getElementById('payGcashPhoneNote'); if (t) t.hidden = !payPhoneOn;
       }
+      // A guest is choosing, paying, getting ready or taking photos: the laptop then never restarts the booth Wi-Fi under the operator's phone
+      // (desktop/lib/hotspot.mjs). Not on the result screen: that guest may be the one who can't join a full Wi-Fi.
+      function payPhoneGuestOn() {
+        try {
+          return !!(state === 'capturing' || pickOpen || (typeof btdOpen !== 'undefined' && btdOpen) || (paySheet && !paySheet.hidden) || (sess && (sess.reviewing || sess.decorating))
+            || (readyOverlay && readyOverlay.classList.contains('ready-active')));
+        } catch (e) { return false; }
+      }
       function payPhoneStateObj() {
         var g = payPhoneWaiting(), st = gcashLogStats();
         return {
+          session: payPhoneGuestOn(),
           ready: payGcashOn() && !gcashMissing(), pinEach: payPhonePinEach(), waiting: g ? { id: g.id, amount: g.price, label: g.label, at: g.at } : null, count: st.count, total: st.total,
           reprint: rpPhoneOn() && rpPhoneSlug ? { on: true, slug: rpPhoneSlug } : null
         };

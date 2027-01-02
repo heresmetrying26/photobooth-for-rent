@@ -30,6 +30,9 @@ export const RECYCLE_IDLE_ANY_MS = 150_000;
 export const RECYCLE_IDLE_ANY_MAX_PER_HOUR = 6;       // of the 10 above, so clears for a FULL Wi-Fi are always left over
 export const RECYCLE_IDLE_REPEAT_MS = 10 * 60_000;    // phones that came back by themselves, with nothing opened since: wait 10 minutes
 export const RECYCLE_AFTER_PHOTO_MS = 60_000;         // a photo was just saved: that guest is about to join and scan the QR
+// The booth's own phone or iPad (operator page, iPad guest screen, iPad camera) lives on this Wi-Fi: every restart cuts it off in the middle
+// of the event (client report 2027-01-02, Desktop 1.1.207 - 1.1.215: "Can't reach the booth" once a guest's session started). While one was
+// used in the last half hour the Wi-Fi is not restarted just because phones are idle, and a FULL Wi-Fi only between guests (see below).
 let log = (m) => console.log('[hotspot] ' + m);
 let cfgStore = { get: () => ({}), save: () => {} };
 const st = { busy: false, recycling: false, error: '', needsSetup: false, started: false, fails: 0,
@@ -87,9 +90,12 @@ export function evaluateAutoRecycle({
   stationOnHotspot = false,
   staffBusy = false,
   staffPhones = 0,
+  boothPhone = false,        // an operator phone or a booth iPad used this Wi-Fi in the last half hour (it may be locked right now)
+  guestInSession = false,    // a guest is choosing, paying, getting ready or taking photos
   lastPhotoAt = 0,
   now = Date.now()
 } = {}) {
+  const ownPhone = boothPhone || staffPhones > 0;
   const cap = computeEffectiveCap(maxClients, hwMaxClients);
   const allowNear = cap <= 8;
   const threshold = allowNear ? Math.max(1, cap - 1) : cap;
@@ -105,6 +111,8 @@ export function evaluateAutoRecycle({
     if (activeTransfers > 0) return no('active-transfer');
     if (staffBusy) return no('staff-busy');
     if (clients <= staffPhones) return no('only-staff-phones');      // nobody to clear: the owner's own phone page is open
+    if (ownPhone) return no('operator-phone');                       // there is still room: not worth cutting the operator off
+    if (guestInSession) return no('guest-in-session');
     if (lastPhotoAt > 0 && now - lastPhotoAt < RECYCLE_AFTER_PHOTO_MS) return no('photo-just-saved');
     if (recyclesLastHour >= RECYCLE_IDLE_ANY_MAX_PER_HOUR) return no('hourly-limit');
     if (lastRecycleAt > 0 && now - lastRecycleAt < RECYCLE_COOLDOWN_MS) return no('cooldown');
@@ -114,6 +122,8 @@ export function evaluateAutoRecycle({
   if (stationOnHotspot) return { shouldRecycle: false, reason: 'station-connected', blockedByStation: true };
   if (activeTransfers > 0) return { shouldRecycle: false, reason: 'active-transfer', blockedByStation: false };
   if (staffBusy) return { shouldRecycle: false, reason: 'staff-busy', blockedByStation: false };
+  // Full: new guests can't join, so it is still cleared with an operator phone on it, but never in the middle of a session.
+  if (ownPhone && guestInSession) return { shouldRecycle: false, reason: 'guest-in-session', blockedByStation: false };
   if (recyclesLastHour >= RECYCLE_MAX_PER_HOUR) {
     return { shouldRecycle: false, reason: 'hourly-limit', blockedByStation: false };
   }
@@ -953,7 +963,8 @@ export function hotspotStopOnQuit() {
 
 // Windows & Mac keepalive: if the hotspot goes off while wanted, start it again quickly (15 s),
 // poll connected guest count + venue Wi-Fi conflicts (every 15 s under crowd load, else 30 s),
-// and auto-clear idle phones: after about 3 minutes with nobody using it, sooner when approaching capacity so guests never stall at 8+.
+// and auto-clear idle phones: after about 3 minutes with nobody using it, sooner when approaching capacity so guests never stall at 8+
+// (with an operator phone or a booth iPad on it: only when full, and between guests).
 let lastUp = false;
 let statusPolling = false;
 function keepAlive() {
@@ -1008,6 +1019,8 @@ function keepAlive() {
             stationOnHotspot: !!traffic.stationOnHotspot,
             staffBusy: !!traffic.staffBusy,
             staffPhones: Number(traffic.staffPhones) || 0,
+            boothPhone: !!traffic.boothPhone,
+            guestInSession: !!traffic.guestInSession,
             lastPhotoAt: lastSession,
             now
           });

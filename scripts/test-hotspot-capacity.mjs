@@ -204,7 +204,14 @@ await check('Idle phones are cleared after about 3 minutes also when the Wi-Fi i
   assert.equal(go({ stationOnHotspot: true }), 'station-connected', 'never while a booth tablet or station uses the Wi-Fi');
   assert.equal(go({ staffBusy: true }), 'staff-busy', 'never during a payment or a phone reprint');
   assert.equal(go({ clients: 1, staffPhones: 1 }), 'only-staff-phones', 'only the owner\'s phone is connected: nothing to clear');
-  assert.equal(go({ clients: 2, staffPhones: 1 }), 'CLEAR idle');
+  // the operator's phone is on it: there is still room, so the Wi-Fi is not restarted under it (client report 2027-01-02)
+  assert.equal(go({ clients: 2, staffPhones: 1 }), 'operator-phone');
+  assert.equal(go({ boothPhone: true }), 'operator-phone', 'also while that phone is locked, or a booth iPad dropped off for a moment');
+  assert.equal(go({ guestInSession: true }), 'guest-in-session');
+  const full = { clients: 20, lastGuestActivityAt: T - 35_000 };
+  assert.equal(go({ ...full, staffPhones: 1 }), 'CLEAR full-idle', 'full: new guests can\'t join, so it is cleared between guests');
+  assert.equal(go({ ...full, staffPhones: 1, guestInSession: true }), 'guest-in-session', 'but never during a session');
+  assert.equal(go({ ...full, guestInSession: true }), 'CLEAR full-idle', 'no operator phone: nobody at the booth is cut off');
   assert.equal(go({ lastPhotoAt: T - 20_000 }), 'photo-just-saved', 'a guest is about to join and scan');
   assert.equal(go({ enabled: false }), 'disabled-or-empty', 'the switch in Setup turns it off');
   assert.equal(go({ hadCrash: true }), 'crash-guard');

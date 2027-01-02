@@ -17,8 +17,8 @@ import { hotspotInfo } from './hotspot.mjs';
 import { attachBridgeUpgrade, handleBridgeHttp, hasHotspotBridgeClient, closeBridgeSockets } from './guest-bridge.mjs';
 import { handleLanStationHttp, getLanStationInfo } from './lan-print-station.mjs';
 import { startLanDiscovery, stopLanDiscovery } from './lan-discovery.mjs';
-import { initPayPhone, handlePayPhoneHttp, payPhoneInfo, setPayPhoneProviders, isPayPhonePath, payPhoneBusy } from './pay-phone.mjs';
-export { setPayPhoneHandler, payPhoneStateSet, payPhoneForget } from './pay-phone.mjs';
+import { initPayPhone, handlePayPhoneHttp, payPhoneInfo, setPayPhoneProviders, isPayPhonePath, payPhoneBusy, payPhoneGuestInSession, payPhoneSignedIn } from './pay-phone.mjs';
+export { setPayPhoneHandler, setPayPhoneLog, payPhoneStateSet, payPhoneForget } from './pay-phone.mjs';
 
 const QR_JS_PATH = fileURLToPath(new URL('qr.js', import.meta.url));
 let QR_JS_CODE = '';
@@ -3971,7 +3971,12 @@ function handleGuide(req, res, url) {
 // tablet/station (iPad camera, Sharing Station, Print Station, 360 Arm, Bridge) is on Booth Wi-Fi.
 const HS_STATION_RE = /^\/(?:ipad|bridge|station|qr|share|wall|send|lan-station)(?:\/|$)/i;
 const HS_STATION_TTL_MS = 65_000;
-const hsTraffic = { activeTransfers: 0, lastGuestActivityAt: 0, stationSeenAt: new Map(), staffSeenAt: new Map() };
+// The booth's own iPad: the guest screen (/bridge/) and the iPad that uses the laptop's camera. The second one opens /ipad/<PIN> once and then only
+// asks for /helper/ and /local/ (behind its PIN), which counted as a guest's phone.
+const HS_BOOTH_IPAD_RE = /^\/(?:ipad|bridge|helper|local)(?:\/|$)/i;
+// An operator phone locks its screen between guests, and an iPad can drop off for a moment. They still belong to the booth for this long.
+const HS_BOOTH_PHONE_MS = 30 * 60_000;
+const hsTraffic = { activeTransfers: 0, lastGuestActivityAt: 0, stationSeenAt: new Map(), staffSeenAt: new Map(), staffLastAt: 0, ipadLastAt: 0 };
 
 export function isHotspotClientIp(addr) {
   const ip = String(addr || '').replace(/^::ffff:/, '').trim();
@@ -3983,8 +3988,10 @@ export function noteHotspotTraffic(remoteIp, pathname, now = Date.now()) {
   const p = String(pathname || '/').split('?')[0];
   // The owner's / attendant's own phone page asks the laptop every 1.5 s for as long as it is open. Counted as a guest it kept the booth
   // Wi-Fi "busy" all day, so idle phones were never cleared. It is not a guest; payPhoneBusy() protects a payment or a reprint in progress.
-  if (/^\/pay\//.test(p)) { hsTraffic.staffSeenAt.set(ip, now); return 'staff'; }
-  if (HS_STATION_RE.test(p)) {
+  if (/^\/pay\//.test(p)) { hsTraffic.staffSeenAt.set(ip, now); hsTraffic.staffLastAt = now; return 'staff'; }
+  const ipad = HS_BOOTH_IPAD_RE.test(p);
+  if (ipad) hsTraffic.ipadLastAt = now;
+  if (ipad || HS_STATION_RE.test(p)) {
     hsTraffic.stationSeenAt.set(ip, now);
     return 'station';
   }
@@ -3998,7 +4005,7 @@ export function getHotspotTrafficState(now = Date.now()) {
     else hsTraffic.stationSeenAt.delete(ip);
   }
   if (!stationOnHotspot) {
-    try { if (hasHotspotBridgeClient()) stationOnHotspot = true; } catch { /* ignore */ }
+    try { if (hasHotspotBridgeClient()) { stationOnHotspot = true; hsTraffic.ipadLastAt = now; } } catch { /* ignore */ }
   }
   for (const [ip, at] of hsTraffic.staffSeenAt) if (now - at > HS_STATION_TTL_MS) hsTraffic.staffSeenAt.delete(ip);
   return {
@@ -4006,7 +4013,10 @@ export function getHotspotTrafficState(now = Date.now()) {
     lastGuestActivityAt: hsTraffic.lastGuestActivityAt,
     stationOnHotspot,
     staffBusy: payPhoneBusy(now),
-    staffPhones: hsTraffic.staffSeenAt.size
+    staffPhones: hsTraffic.staffSeenAt.size,
+    boothPhone: (hsTraffic.staffLastAt > 0 && now - hsTraffic.staffLastAt < HS_BOOTH_PHONE_MS && payPhoneSignedIn(now))
+      || (hsTraffic.ipadLastAt > 0 && now - hsTraffic.ipadLastAt < HS_BOOTH_PHONE_MS),
+    guestInSession: payPhoneGuestInSession(now)
   };
 }
 export function resetHotspotTrafficForTest() {
@@ -4014,6 +4024,8 @@ export function resetHotspotTrafficForTest() {
   hsTraffic.lastGuestActivityAt = 0;
   hsTraffic.stationSeenAt.clear();
   hsTraffic.staffSeenAt.clear();
+  hsTraffic.staffLastAt = 0;
+  hsTraffic.ipadLastAt = 0;
 }
 function trackHotspotHttp(req, res) {
   const ip = req && req.socket && req.socket.remoteAddress;

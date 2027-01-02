@@ -2440,7 +2440,6 @@ export const LIVE_UI_SECTIONS = [
       "Let an iPad use this laptop's camera",
       "Make this laptop the booth Wi-Fi (no router needed)",
       "Turn it on whenever the app opens",
-      "Auto-clear idle phones (restarts the booth Wi-Fi, so your booth phone and iPad drop too)",
       "Show this to guests as step 1, above their photo QR",
       "Pop up automatically when an update is available"
     ],

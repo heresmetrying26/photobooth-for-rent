@@ -14,10 +14,10 @@ import { deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import http from 'node:http';
 import { hotspotInfo } from './hotspot.mjs';
-import { attachBridgeUpgrade, handleBridgeHttp, hasHotspotBridgeClient, closeBridgeSockets } from './guest-bridge.mjs';
+import { attachBridgeUpgrade, handleBridgeHttp, closeBridgeSockets } from './guest-bridge.mjs';
 import { handleLanStationHttp, getLanStationInfo } from './lan-print-station.mjs';
 import { startLanDiscovery, stopLanDiscovery } from './lan-discovery.mjs';
-import { initPayPhone, handlePayPhoneHttp, payPhoneInfo, setPayPhoneProviders, isPayPhonePath, payPhoneBusy, payPhoneGuestInSession, payPhoneSignedIn } from './pay-phone.mjs';
+import { initPayPhone, handlePayPhoneHttp, payPhoneInfo, setPayPhoneProviders, isPayPhonePath } from './pay-phone.mjs';
 export { setPayPhoneHandler, setPayPhoneLog, payPhoneStateSet, payPhoneForget } from './pay-phone.mjs';
 
 const QR_JS_PATH = fileURLToPath(new URL('qr.js', import.meta.url));
@@ -3966,78 +3966,27 @@ function handleGuide(req, res, url) {
   return send(res, 200, 'text/html; charset=utf-8', guideHtml());
 }
 
-// Hotspot client activity tracker: lets hotspot.mjs know when a guest phone on 192.168.137.*
-// is actively downloading (so auto-recycle NEVER interrupts a save) and whether a persistent booth
-// tablet/station (iPad camera, Sharing Station, Print Station, 360 Arm, Bridge) is on Booth Wi-Fi.
-const HS_STATION_RE = /^\/(?:ipad|bridge|station|qr|share|wall|send|lan-station)(?:\/|$)/i;
-const HS_STATION_TTL_MS = 65_000;
-// The booth's own iPad: the guest screen (/bridge/) and the iPad that uses the laptop's camera. The second one opens /ipad/<PIN> once and then only
-// asks for /helper/ and /local/ (behind its PIN), which counted as a guest's phone.
-const HS_BOOTH_IPAD_RE = /^\/(?:ipad|bridge|helper|local)(?:\/|$)/i;
-// An operator phone locks its screen between guests, and an iPad can drop off for a moment. They still belong to the booth for this long.
-const HS_BOOTH_PHONE_MS = 30 * 60_000;
-const hsTraffic = { activeTransfers: 0, lastGuestActivityAt: 0, stationSeenAt: new Map(), staffSeenAt: new Map(), staffLastAt: 0, ipadLastAt: 0 };
+// Is a guest's phone on the laptop's own hotspot (192.168.137.*) downloading right now? The Clear idle phones button waits a moment for it, and Setup
+// shows it. The booth's own devices (operator phone, iPad, Sharing Station and so on) ask for something all the time and are not counted.
+const HS_BOOTH_RE = /^\/(?:pay|ipad|bridge|helper|local|station|qr|share|wall|send|lan-station)(?:\/|$)/i;
+const hsTraffic = { activeTransfers: 0 };
 
 export function isHotspotClientIp(addr) {
   const ip = String(addr || '').replace(/^::ffff:/, '').trim();
   return /^192\.168\.137\.(?!1$)\d+$/.test(ip);
 }
-export function noteHotspotTraffic(remoteIp, pathname, now = Date.now()) {
-  if (!isHotspotClientIp(remoteIp)) return null;
-  const ip = String(remoteIp).replace(/^::ffff:/, '').trim();
-  const p = String(pathname || '/').split('?')[0];
-  // The owner's / attendant's own phone page asks the laptop every 1.5 s for as long as it is open. Counted as a guest it kept the booth
-  // Wi-Fi "busy" all day, so idle phones were never cleared. It is not a guest; payPhoneBusy() protects a payment or a reprint in progress.
-  if (/^\/pay\//.test(p)) { hsTraffic.staffSeenAt.set(ip, now); hsTraffic.staffLastAt = now; return 'staff'; }
-  const ipad = HS_BOOTH_IPAD_RE.test(p);
-  if (ipad) hsTraffic.ipadLastAt = now;
-  if (ipad || HS_STATION_RE.test(p)) {
-    hsTraffic.stationSeenAt.set(ip, now);
-    return 'station';
-  }
-  hsTraffic.lastGuestActivityAt = now;
-  return 'guest';
+export function isGuestPhoneRequest(remoteIp, pathname) {
+  return isHotspotClientIp(remoteIp) && !HS_BOOTH_RE.test(String(pathname || '/').split('?')[0]);
 }
-export function getHotspotTrafficState(now = Date.now()) {
-  let stationOnHotspot = false;
-  for (const [ip, at] of hsTraffic.stationSeenAt) {
-    if (now - at <= HS_STATION_TTL_MS) stationOnHotspot = true;
-    else hsTraffic.stationSeenAt.delete(ip);
-  }
-  if (!stationOnHotspot) {
-    try { if (hasHotspotBridgeClient()) { stationOnHotspot = true; hsTraffic.ipadLastAt = now; } } catch { /* ignore */ }
-  }
-  for (const [ip, at] of hsTraffic.staffSeenAt) if (now - at > HS_STATION_TTL_MS) hsTraffic.staffSeenAt.delete(ip);
-  return {
-    activeTransfers: Math.max(0, hsTraffic.activeTransfers),
-    lastGuestActivityAt: hsTraffic.lastGuestActivityAt,
-    stationOnHotspot,
-    staffBusy: payPhoneBusy(now),
-    staffPhones: hsTraffic.staffSeenAt.size,
-    boothPhone: (hsTraffic.staffLastAt > 0 && now - hsTraffic.staffLastAt < HS_BOOTH_PHONE_MS && payPhoneSignedIn(now))
-      || (hsTraffic.ipadLastAt > 0 && now - hsTraffic.ipadLastAt < HS_BOOTH_PHONE_MS),
-    guestInSession: payPhoneGuestInSession(now)
-  };
-}
-export function resetHotspotTrafficForTest() {
-  hsTraffic.activeTransfers = 0;
-  hsTraffic.lastGuestActivityAt = 0;
-  hsTraffic.stationSeenAt.clear();
-  hsTraffic.staffSeenAt.clear();
-  hsTraffic.staffLastAt = 0;
-  hsTraffic.ipadLastAt = 0;
-}
+export function getHotspotTrafficState() { return { activeTransfers: Math.max(0, hsTraffic.activeTransfers) }; }
 function trackHotspotHttp(req, res) {
-  const ip = req && req.socket && req.socket.remoteAddress;
-  const kind = noteHotspotTraffic(ip, req && req.url);
-  if (kind !== 'guest') return;
+  if (!isGuestPhoneRequest(req && req.socket && req.socket.remoteAddress, req && req.url)) return;
   hsTraffic.activeTransfers++;
   let done = false;
   const dec = () => {
     if (done) return;
     done = true;
     hsTraffic.activeTransfers = Math.max(0, hsTraffic.activeTransfers - 1);
-    hsTraffic.lastGuestActivityAt = Date.now();
   };
   res.once('finish', dec);
   res.once('close', dec);

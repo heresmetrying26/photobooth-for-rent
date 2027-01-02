@@ -173,12 +173,6 @@ try {
   assert.equal(r.status, 200); assert(/javascript/.test(r.headers.get('content-type')));
   assert.equal(mod.isPayPhonePath('/pay/' + token + '/qrjs'), true); assert.equal(mod.isPayPhonePath('/pay/qr.js'), false, 'iPad sharing keeps its own address');
 
-  // the booth Wi-Fi is not restarted while the phone is in the middle of something
-  assert.equal(mod.payPhoneBusy(), true); assert.equal(mod.payPhoneBusy(Date.now() + 200000), false);
-  mod.payPhoneStateSet({ ready: true, waiting: { id: 'w1', amount: 220, label: 'Classic', at: Date.now() }, reprint: { on: true, slug: 'evSlug1' } });
-  assert.equal(mod.payPhoneBusy(Date.now() + 200000), true, 'a guest is waiting to pay');
-  mod.payPhoneStateSet({ ready: false, reprint: { on: true, slug: 'evSlug1' } });
-
   // the owner role survives a laptop restart; signing out removes it
   const mod2 = await import('../lib/pay-phone.mjs?rp2');
   mod2.initPayPhone(dir);

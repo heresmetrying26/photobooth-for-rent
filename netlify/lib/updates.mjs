@@ -548,16 +548,26 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2027-01-02', title: 'Laptop app 1.1.216: your booth phone stays connected while guests take photos', for: ['app'], app: '1.1.216',
+    date: '2027-01-02', title: 'Laptop app 1.1.216: your booth phone stays connected, and the booth Wi-Fi no longer restarts by itself', for: ['app'], app: '1.1.216',
     items: [
       '📱 Fixed: the phone that confirms GCash payments or sends reprints could say Can’t reach the booth in the middle of a session, even on the booth Wi-Fi. The laptop was restarting the booth Wi-Fi to clear idle guest phones.',
-      '📶 Auto-clear idle phones is now off for everyone, so the booth Wi-Fi no longer restarts by itself to clear phones. Clearing always drops every phone, your own booth phone too.',
-      '👥 Up to 20 phones can join at once, your booth phone and booth iPad included. Some laptop Wi-Fi cards take only 8. When it is full, open Setup, 6 Share, and tap Clear idle phones between guests. For bigger crowds, use a pocket router.',
-      '⚙️ Want it automatic again? Turn on Auto-clear idle phones in Setup, 6 Share. It then waits for the session to end while your booth phone is in use.',
+      '📶 Auto-clear idle phones is removed. Windows cannot drop just one phone, so clearing always dropped your own booth phone and iPad too. The booth Wi-Fi now stays on through the whole event.',
+      '👥 Up to 20 phones can join at once, your booth phone and booth iPad included. Some laptop Wi-Fi cards take only 8. Setup, 6 Share shows how many are on.',
+      '🧹 When it is full, tap Clear idle phones in Setup, 6 Share, between guests. Every phone drops for a few seconds, then your booth phone connects again. For bigger crowds, use a pocket router.',
       '🔄 If the Wi-Fi does drop for a moment, the booth phone connects again by itself within a few seconds. Keep the page open, no need to reload it.',
       '🖥️ The iPad guest screen also notices a lost connection sooner and comes back by itself.',
       '💡 For the steadiest booth Wi-Fi, disconnect the laptop from the venue Wi-Fi, and turn mobile data off on the booth phone.',
       '🧪 This was tested on a simulated booth Wi-Fi. Before an event, please run one full session with your own laptop and phone.'
+    ]
+  },
+  {
+    date: '2027-01-02', title: 'iPad & iPhone 1.1.141 & Website: Qirui and similar Bluetooth label printers stop right after each photo', for: ['ipad', 'website'], ipad: '1.1.141',
+    items: [
+      '🖨️ Bluetooth label printers such as the Qirui QR-368BT, AiYin and Beeprt: no more long blank paper after a photo. Each print is as long as your design, plus a little space to tear.',
+      '🔁 The printer no longer prints the last photo again when you load new paper.',
+      '🧻 If the paper runs out in the middle of a photo, load a new roll and press Print again.',
+      '⚙️ In Setup, Printer, keep Picture mode on Label — Qirui QR-368BT for these printers. Other printers are not changed.',
+      '🧪 This was tested with a simulated printer only. Before an event, please print a test, load new paper, and check that nothing prints by itself.'
     ]
   },
   {

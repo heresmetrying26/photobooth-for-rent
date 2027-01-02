@@ -135,6 +135,8 @@
   }
 
   // ── TSPL2 label printer encoder (Qirui QR-368BT / AiYin / Beeprt, 203 dpi = 8 dots/mm) ──
+  // SET REPRINT OFF + CLS after PRINT: the printer must not print the last picture again when new paper is put in.
+  // Never send FEED (not in the maker's TSPL library; ran out blank paper on a continuous roll): the tear room is part of SIZE.
   function TsplEncoder(paperWidth) {
     this._w   = paperWidth || 576;
     this._buf = [];
@@ -169,11 +171,13 @@
         }
         if (pageH > 8) pageH = pageH & ~7;
       }
-      var hMm = Math.max(1, Math.ceil(pageH / 8));
+      var tearDots = (startY + pageH >= H && feed > 0) ? Math.min(320, Math.max(24, Math.round(feed * 24))) : 0;
+      var hMm = Math.max(1, Math.ceil((pageH + tearDots) / 8));
       this._str('SIZE ' + wMm + ' mm,' + hMm + ' mm\r\n');
       this._str('REFERENCE 0,0\r\n');
       this._str('GAP 0 mm,0 mm\r\n');
       this._str('OFFSET 0 mm\r\n');
+      this._str('SET REPRINT OFF\r\n');
       this._str('CLS\r\n');
       this._str('BITMAP 0,0,' + byteW + ',' + pageH + ',0,');
       for (var y = 0; y < pageH; y++) {
@@ -192,10 +196,7 @@
           this._buf.push(b);
         }
       }
-      this._str('\r\nPRINT 1,1\r\n');
-    }
-    if (feed > 0) {
-      this._str('FEED ' + Math.min(320, Math.max(24, Math.round(feed * 24))) + '\r\n');
+      this._str('\r\nPRINT 1,1\r\nCLS\r\n');
     }
     return this;
   };

@@ -1,7 +1,7 @@
 // Automated verification for Booth Wi-Fi 15-20 phone capacity & never-fail crowd protection:
 //  1. Windows icssvc\Settings\WifiMaxPeers=20 + PeerlessTimeoutEnabled=0 + PowerShell parser syntax check
 //  2. Hardware P2P Max Mobile AP Clients parsing & effectiveCap calculation
-//  3. Smart auto-recycle decision state machine across all safety guards
+//  3. No automatic clearing: the booth Wi-Fi never restarts to make room (scripts/test-operator-phone-wifi.mjs runs it for hours)
 //  4. Live 20-phone concurrent HTTP download + bounded thumbnail worker concurrency (<= 3)
 //  5. Hotspot traffic & station protection tracker + sticky IP during recycle
 //  6. Desktop IPC, preload, and built Booth UI wiring checks
@@ -61,177 +61,6 @@ await check('Hardware P2P Max Mobile AP Clients parser & effectiveCap math', asy
   assert.equal(hotspot.computeEffectiveCap(20, 32), 20);
   assert.equal(hotspot.computeEffectiveCap(20, 0), 20);
   assert.equal(hotspot.computeEffectiveCap(8, 0), 8);
-});
-
-await check('Auto-recycle decision engine protects active downloads, fresh joins, booth stations & flaky drivers while clearing stale full slots', async () => {
-  const T = 10_000_000;
-  // 8/20 on an Intel 8-client hardware card, idle for 35 s -> clears cleanly
-  const rFull = hotspot.evaluateAutoRecycle({
-    enabled: true, clients: 8, maxClients: 20, hwMaxClients: 8,
-    activeTransfers: 0, lastGuestActivityAt: T - 35_000, lastClientJoinAt: T - 50_000,
-    lastRecycleAt: 0, stationOnHotspot: false, now: T
-  });
-  assert.equal(rFull.shouldRecycle, true);
-  assert.equal(rFull.reason, 'full-idle');
-
-  // Active download in flight -> NEVER interrupts
-  const rActive = hotspot.evaluateAutoRecycle({
-    enabled: true, clients: 8, maxClients: 8, hwMaxClients: 8,
-    activeTransfers: 1, lastGuestActivityAt: T - 60_000, lastClientJoinAt: T - 90_000,
-    lastRecycleAt: 0, stationOnHotspot: false, now: T
-  });
-  assert.equal(rActive.shouldRecycle, false);
-  assert.equal(rActive.reason, 'active-transfer');
-
-  // Guest loaded photo 15 s ago (< 30 s grace) -> NEVER interrupts
-  const rRecentHttp = hotspot.evaluateAutoRecycle({
-    enabled: true, clients: 8, maxClients: 8, hwMaxClients: 8,
-    activeTransfers: 0, lastGuestActivityAt: T - 15_000, lastClientJoinAt: T - 90_000,
-    lastRecycleAt: 0, stationOnHotspot: false, now: T
-  });
-  assert.equal(rRecentHttp.shouldRecycle, false);
-  assert.equal(rRecentHttp.reason, 'recent-activity');
-
-  // Brand-new guest just joined Wi-Fi 25 s ago (< 40 s grace) -> gives them time to scan Photo QR
-  const rRecentJoin = hotspot.evaluateAutoRecycle({
-    enabled: true, clients: 8, maxClients: 8, hwMaxClients: 8,
-    activeTransfers: 0, lastGuestActivityAt: T - 120_000, lastClientJoinAt: T - 25_000,
-    lastRecycleAt: 0, stationOnHotspot: false, now: T
-  });
-  assert.equal(rRecentJoin.shouldRecycle, false);
-  assert.equal(rRecentJoin.reason, 'recent-join');
-
-  // Booth Sharing Station / iPad camera connected on Booth Wi-Fi -> blocked & surfaced
-  const rStation = hotspot.evaluateAutoRecycle({
-    enabled: true, clients: 8, maxClients: 8, hwMaxClients: 8,
-    activeTransfers: 0, lastGuestActivityAt: T - 120_000, lastClientJoinAt: T - 120_000,
-    lastRecycleAt: 0, stationOnHotspot: true, now: T
-  });
-  assert.equal(rStation.shouldRecycle, false);
-  assert.equal(rStation.blockedByStation, true);
-  assert.equal(rStation.reason, 'station-connected');
-
-  // Crash-history laptop -> NEVER auto-cycles flaky Wi-Fi driver
-  const rCrash = hotspot.evaluateAutoRecycle({
-    enabled: true, hadCrash: true, clients: 8, maxClients: 8, hwMaxClients: 8,
-    activeTransfers: 0, lastGuestActivityAt: T - 180_000, lastClientJoinAt: T - 180_000,
-    lastRecycleAt: 0, stationOnHotspot: false, now: T
-  });
-  assert.equal(rCrash.shouldRecycle, false);
-  assert.equal(rCrash.reason, 'crash-guard');
-
-  // Auto-recycle paused after a driver error -> stays paused
-  const rPaused = hotspot.evaluateAutoRecycle({
-    enabled: true, paused: true, clients: 8, maxClients: 8, hwMaxClients: 8,
-    activeTransfers: 0, lastGuestActivityAt: T - 180_000, lastClientJoinAt: T - 180_000,
-    lastRecycleAt: 0, stationOnHotspot: false, now: T
-  });
-  assert.equal(rPaused.shouldRecycle, false);
-  assert.equal(rPaused.reason, 'paused');
-
-  // Cooldown (< 180 s since last recycle) -> protects Wi-Fi driver from flapping
-  const rCool = hotspot.evaluateAutoRecycle({
-    enabled: true, clients: 8, maxClients: 8, hwMaxClients: 8,
-    activeTransfers: 0, lastGuestActivityAt: T - 180_000, lastClientJoinAt: T - 180_000,
-    lastRecycleAt: T - 100_000, stationOnHotspot: false, now: T
-  });
-  assert.equal(rCool.shouldRecycle, false);
-  assert.equal(rCool.reason, 'cooldown');
-
-  // Hourly circuit breaker (>= 10 recycles in last hour) -> stops cycling
-  const rHourly = hotspot.evaluateAutoRecycle({
-    enabled: true, clients: 8, maxClients: 8, hwMaxClients: 8,
-    activeTransfers: 0, lastGuestActivityAt: T - 180_000, lastClientJoinAt: T - 180_000,
-    lastRecycleAt: T - 300_000, recyclesLastHour: 10, stationOnHotspot: false, now: T
-  });
-  assert.equal(rHourly.shouldRecycle, false);
-  assert.equal(rHourly.reason, 'hourly-limit');
-
-  // Near-full (7/8 on 8-client card) waits until 120 s idle, then proactively clears BEFORE phone #8/#9 hits a wall
-  const rNearWait = hotspot.evaluateAutoRecycle({
-    enabled: true, clients: 7, maxClients: 8, hwMaxClients: 8,
-    activeTransfers: 0, lastGuestActivityAt: T - 90_000, lastClientJoinAt: T - 140_000,
-    lastRecycleAt: 0, stationOnHotspot: false, now: T
-  });
-  assert.equal(rNearWait.shouldRecycle, false);
-  const rNearGo = hotspot.evaluateAutoRecycle({
-    enabled: true, clients: 7, maxClients: 8, hwMaxClients: 8,
-    activeTransfers: 0, lastGuestActivityAt: T - 130_000, lastClientJoinAt: T - 140_000,
-    lastRecycleAt: 0, stationOnHotspot: false, now: T
-  });
-  assert.equal(rNearGo.shouldRecycle, true);
-  assert.equal(rNearGo.reason, 'near-full-idle');
-
-  // 20-client hardware at 19/20 -> not treated as full (that waits until 20/20); only the 2.5-minute idle rule applies
-  const r19 = hotspot.evaluateAutoRecycle({
-    enabled: true, clients: 19, maxClients: 20, hwMaxClients: 20,
-    activeTransfers: 0, lastGuestActivityAt: T - 140_000, lastClientJoinAt: T - 180_000,
-    lastRecycleAt: 0, stationOnHotspot: false, now: T
-  });
-  assert.equal(r19.shouldRecycle, false);
-  assert.equal(r19.reason, 'below-threshold');
-
-  // 20/20 on 20-client hardware idle 35 s -> recycles
-  const r20 = hotspot.evaluateAutoRecycle({
-    enabled: true, clients: 20, maxClients: 20, hwMaxClients: 20,
-    activeTransfers: 0, lastGuestActivityAt: T - 35_000, lastClientJoinAt: T - 60_000,
-    lastRecycleAt: 0, stationOnHotspot: false, now: T
-  });
-  assert.equal(r20.shouldRecycle, true);
-  assert.equal(r20.reason, 'full-idle');
-
-  // Disabled -> never recycles
-  const rOff = hotspot.evaluateAutoRecycle({
-    enabled: false, clients: 8, maxClients: 8, hwMaxClients: 8,
-    activeTransfers: 0, lastGuestActivityAt: T - 180_000, lastClientJoinAt: T - 180_000,
-    lastRecycleAt: 0, stationOnHotspot: false, now: T
-  });
-  assert.equal(rOff.shouldRecycle, false);
-});
-
-await check('Idle phones are cleared after about 3 minutes also when the Wi-Fi is not full (client request 2026-12-27)', async () => {
-  const T = 10_000_000, idle = {
-    enabled: true, clients: 3, maxClients: 20, hwMaxClients: 20, activeTransfers: 0,
-    lastGuestActivityAt: T - 155_000, lastClientJoinAt: T - 200_000, lastRecycleAt: 0, lastPhotoAt: T - 300_000, now: T
-  };
-  const go = (over) => { const r = hotspot.evaluateAutoRecycle({ ...idle, ...over }); return r.shouldRecycle ? 'CLEAR ' + r.reason : r.reason; };
-  assert.equal(go({}), 'CLEAR idle', 'nobody opened anything for 2.5 minutes');
-  assert.equal(go({ clients: 1 }), 'CLEAR idle', 'one forgotten phone is enough');
-  assert.equal(go({ clients: 0 }), 'disabled-or-empty', 'no phones, nothing to do');
-  assert.equal(go({ lastGuestActivityAt: T - 145_000 }), 'below-threshold', 'used less than 2.5 minutes ago');
-  assert.equal(go({ lastGuestActivityAt: 0, lastClientJoinAt: T - 60_000 }), 'below-threshold', 'a phone that just joined gets its 2.5 minutes');
-  assert.equal(go({ activeTransfers: 1 }), 'active-transfer', 'never during a download');
-  assert.equal(go({ stationOnHotspot: true }), 'station-connected', 'never while a booth tablet or station uses the Wi-Fi');
-  assert.equal(go({ staffBusy: true }), 'staff-busy', 'never during a payment or a phone reprint');
-  assert.equal(go({ clients: 1, staffPhones: 1 }), 'only-staff-phones', 'only the owner\'s phone is connected: nothing to clear');
-  // the operator's phone is on it: there is still room, so the Wi-Fi is not restarted under it (client report 2027-01-02)
-  assert.equal(go({ clients: 2, staffPhones: 1 }), 'operator-phone');
-  assert.equal(go({ boothPhone: true }), 'operator-phone', 'also while that phone is locked, or a booth iPad dropped off for a moment');
-  assert.equal(go({ guestInSession: true }), 'guest-in-session');
-  const full = { clients: 20, lastGuestActivityAt: T - 35_000 };
-  assert.equal(go({ ...full, staffPhones: 1 }), 'CLEAR full-idle', 'full: new guests can\'t join, so it is cleared between guests');
-  assert.equal(go({ ...full, staffPhones: 1, guestInSession: true }), 'guest-in-session', 'but never during a session');
-  assert.equal(go({ ...full, guestInSession: true }), 'CLEAR full-idle', 'no operator phone: nobody at the booth is cut off');
-  assert.equal(go({ lastPhotoAt: T - 20_000 }), 'photo-just-saved', 'a guest is about to join and scan');
-  assert.equal(go({ enabled: false }), 'disabled-or-empty', 'the switch in Setup turns it off');
-  assert.equal(go({ hadCrash: true }), 'crash-guard');
-  assert.equal(go({ lastRecycleAt: T - 100_000 }), 'cooldown');
-  // phones that joined again by themselves and opened nothing: not every 3 minutes, all evening
-  assert.equal(go({ lastRecycleAt: T - 200_000, lastGuestActivityAt: T - 400_000 }), 'came-back-by-themselves');
-  assert.equal(go({ lastRecycleAt: T - 601_000, lastGuestActivityAt: T - 700_000 }), 'CLEAR idle');
-  assert.equal(go({ lastRecycleAt: T - 300_000, lastGuestActivityAt: T - 160_000 }), 'CLEAR idle', 'a real guest came after the last clear');
-  // idle clears use at most 6 of the 10 an hour: a FULL Wi-Fi can still be cleared
-  assert.equal(go({ recyclesLastHour: 6, lastRecycleAt: T - 400_000 }), 'hourly-limit');
-  assert.equal(go({ clients: 20, recyclesLastHour: 6, lastRecycleAt: T - 400_000 }), 'CLEAR full-idle');
-  // the owner's phone page asks every 1.5 s: it is staff, not a guest, and must not keep the Wi-Fi "busy"
-  photos.resetHotspotTrafficForTest();
-  assert.equal(photos.noteHotspotTraffic('192.168.137.20', '/pay/abc123/state?since=1', 5000), 'staff');
-  assert.equal(photos.getHotspotTrafficState(5000).lastGuestActivityAt, 0);
-  assert.equal(photos.getHotspotTrafficState(5000).staffPhones, 1);
-  assert.equal(photos.getHotspotTrafficState(90_000).staffPhones, 0, 'the page was closed');
-  assert.equal(photos.noteHotspotTraffic('192.168.137.21', '/o/somecode', 6000), 'guest');
-  assert.equal(photos.getHotspotTrafficState(6000).lastGuestActivityAt, 6000);
-  photos.resetHotspotTrafficForTest();
 });
 
 await check('Live 20-phone concurrent share server load, bounded thumbnail concurrency (<=2), ETag 304, cache invalidation, traffic tracking & sticky recycle IP', async () => {
@@ -311,23 +140,15 @@ await check('Live 20-phone concurrent share server load, bounded thumbnail concu
     assert.equal(parsedList.files.length, 13, 'new 13th photo appears immediately despite gallery TTL cache');
 
     // Hotspot traffic tracker unit checks
-    photos.resetHotspotTrafficForTest();
     assert.equal(photos.isHotspotClientIp('192.168.137.42'), true);
     assert.equal(photos.isHotspotClientIp('::ffff:192.168.137.42'), true);
     assert.equal(photos.isHotspotClientIp('192.168.137.1'), false);
     assert.equal(photos.isHotspotClientIp('192.168.1.50'), false);
-
-    assert.equal(photos.noteHotspotTraffic('192.168.137.42', '/e/abc/f/1.jpg', 5000), 'guest');
-    let tr = photos.getHotspotTrafficState(5500);
-    assert.equal(tr.lastGuestActivityAt, 5000);
-    assert.equal(tr.stationOnHotspot, false);
-
-    assert.equal(photos.noteHotspotTraffic('192.168.137.19', '/station/abc/list', 6000), 'station');
-    tr = photos.getHotspotTrafficState(6500);
-    assert.equal(tr.stationOnHotspot, true);
-    // Station flag expires cleanly after TTL
-    tr = photos.getHotspotTrafficState(6000 + 70_000);
-    assert.equal(tr.stationOnHotspot, false);
+    // Clear idle phones waits for a guest's download, not for the booth's own devices, which ask for something all the time
+    assert.equal(photos.isGuestPhoneRequest('192.168.137.42', '/e/abc/f/1.jpg?dl=1'), true);
+    assert.equal(photos.isGuestPhoneRequest('192.168.1.50', '/e/abc/f/1.jpg'), false);
+    for (const own of ['/pay/abc123/state?since=1', '/bridge/abc/guest', '/ipad/123456', '/helper/frame', '/station/abc/list']) assert.equal(photos.isGuestPhoneRequest('192.168.137.19', own), false, own);
+    assert.equal(photos.getHotspotTrafficState().activeTransfers, 0, 'nothing is left counted after all those downloads');
 
     // Sticky hotspot IP stays pinned to 192.168.137.1 during a 3 s recycle
     const hsNets = {
@@ -410,26 +231,23 @@ await check('Firewall repair result formatter handles block rules, Public/Privat
   assert.match(locked.warning, /ESET Firewall, Avast/);
 });
 
-await check('Desktop main.mjs, preload.cjs, and built protected/booth.html wire boost, recycle, auto-recycle & the automatic firewall status line cleanly', async () => {
+await check('Desktop main.mjs, preload.cjs, and built protected/booth.html wire boost, recycle & the automatic firewall status line cleanly', async () => {
   assert.match(mainSrc, /getHotspotTrafficState/);
   assert.match(mainSrc, /ipcMain\.handle\('pb4u:hotspotRaiseLimit'/);
   assert.match(mainSrc, /ipcMain\.handle\('pb4u:hotspotRecycle'/);
-  assert.match(mainSrc, /ipcMain\.handle\('pb4u:hotspotAutoRecycle'/);
   assert.match(mainSrc, /ipcMain\.handle\('pb4u:hotspotFixFirewall'/);
   assert.match(preloadSrc, /hotspotRaiseLimit:/);
   assert.match(preloadSrc, /hotspotRecycle:/);
-  assert.match(preloadSrc, /hotspotAutoRecycle:/);
   assert.match(preloadSrc, /hotspotFixFirewall:/);
   assert.match(hotspotSrc, /AllowInboundRules/);
   assert.match(hotspotSrc, /FirewallProduct/);
   assert.match(boothHtml, /id="deskHotspotBoost"/);
   assert.match(boothHtml, /id="deskHotspotRecycle"/);
-  assert.match(boothHtml, /id="deskHotspotAutoRecycle"/);
   assert.doesNotMatch(boothHtml, /id="deskHotspotFw"/, 'the Setup > Share "Fix Firewall" button is gone: the app fixes the firewall by itself');
   assert.match(boothHtml, /id="deskHotspotFwHint"/, 'the status line for the automatic firewall setup stays');
   assert.match(boothHtml, /api\.hotspotRaiseLimit\(20\)/);
   assert.match(boothHtml, /api\.hotspotRecycle\(\)/);
-  assert.match(boothHtml, /api\.hotspotAutoRecycle\(/);
+  for (const [n, src] of [['hotspot.mjs', hotspotSrc], ['main.mjs', mainSrc], ['preload.cjs', preloadSrc], ['booth.html', boothHtml]]) assert.doesNotMatch(src, /hotspotAutoRecycle|hotspotSetAutoRecycle|evaluateAutoRecycle|deskHotspotAutoRecycle|Auto-clear idle/, n + ': automatic clearing is gone');
   assert.doesNotMatch(boothHtml, /api\.hotspotFixFirewall\(\)/, 'Setup > Share no longer asks for the repair by button');
   assert.match(boothHtml, /function renderFirewall\(i\)/);
 });

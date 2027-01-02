@@ -41,8 +41,6 @@ let prov = null;                     // { list(slug), thumb(slug,name), queue(sl
 let seenAt = 0;
 let handler = null;                  // (payload) => Promise<result>, answered by the booth page
 let state = { waiting: null, count: 0, total: 0, ready: false, reprint: null, updatedAt: Date.now() };
-const SESSION_MAX_MS = 20 * 60 * 1000;   // a booth page that says "a guest is busy" for longer than this is not believed (a screen left open)
-let guestOn = false, guestOnAt = 0;      // a guest is choosing, paying, getting ready or taking photos (the booth page says so)
 let logFn = () => {};
 
 function save() { if (!file) return; try { writeFileSync(file, JSON.stringify({ token, keys, roles })); } catch { /* read-only: keep in memory */ } }
@@ -77,7 +75,6 @@ const int = (v, lo, hi) => { const n = Math.floor(Number(v)); return Number.isFi
 
 export function payPhoneStateSet(st) {
   if (!st || typeof st !== 'object') return false;
-  if (!!st.session !== guestOn) { guestOn = !!st.session; guestOnAt = Date.now(); }   // for the booth Wi-Fi only: not sent to the phone
   const w = st.waiting && typeof st.waiting === 'object' ? st.waiting : null;
   const next = {
     waiting: w && txt(w.id, 40) ? { id: txt(w.id, 40), amount: int(w.amount, 0, 1000000), label: txt(w.label, 60), at: int(w.at, 0, Number.MAX_SAFE_INTEGER) } : null,
@@ -122,13 +119,6 @@ export function reprintStats() {
   for (const e of rlog) if (e.at >= from && e.st !== 'fail') { count++; copies += e.c || 1; }
   return { count, copies };
 }
-// A phone is in the middle of something: a guest is waiting to pay, or a tap (payment, reprint, QR) came in the last minute. The booth Wi-Fi
-// is not restarted then to clear idle phones (hotspot.mjs).
-let actedAt = 0;
-export function payPhoneBusy(now = Date.now()) { return !!state.waiting || now - actedAt < 60000 || rlog.some((e) => (e.st === 'wait' || e.st === 'taken') && now - e.at < 130000); }
-// The booth Wi-Fi is never restarted in the middle of a session while the operator's phone is on it (hotspot.mjs).
-export function payPhoneGuestInSession(now = Date.now()) { return guestOn && now - guestOnAt < SESSION_MAX_MS; }
-export function payPhoneSignedIn(now = Date.now()) { return Object.values(keys).some((t) => t > now); }
 export function reprintLog() { refreshLog(); return rlog.map((e) => ({ ...e })); }
 // What the booth page last said about its papers and printers (photos.mjs keeps it). Never the computer's print window: nobody is at the laptop.
 function printChoices() {
@@ -248,7 +238,7 @@ export async function handlePayPhoneHttp(req, res, url, send) {
     return true;
   }
   if (!keyOk(req)) { json(401, { ok: false, locked: true }); return true; }
-  seenAt = actedAt = Date.now();
+  seenAt = Date.now();
   if (body.do === 'confirm') {
     const id = txt(body.id, 40);
     if (!id) { json(400, { ok: false, error: 'Bad request' }); return true; }

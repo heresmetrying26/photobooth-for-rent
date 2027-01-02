@@ -1667,6 +1667,8 @@ enum RovingReceiptRaster {
     }
 
     /// TSPL2 label printer protocol (Qirui QR-368BT / AiYin / Beeprt, 203 dpi = 8 dots/mm, continuous GAP 0 mm,0 mm).
+    /// SET REPRINT OFF + CLS after PRINT: the printer must not print the last picture again when new paper is put in.
+    /// Never send FEED (not in the maker's TSPL library; ran out blank paper on a continuous roll): the tear room is part of SIZE.
     static func encodeTspl(jpegData: Data, widthDots: Int = 576) -> Data? {
         guard let (bits, widthBytes, height) = rasterizeMono(jpegData: jpegData, widthDots: widthDots) else { return nil }
         var out = Data()
@@ -1675,8 +1677,9 @@ enum RovingReceiptRaster {
         var y = 0
         while y < height {
             let pageH = min(maxPageH, height - y)
-            let hMm = max(1, (pageH + 7) / 8)
-            let header = "SIZE \(wMm) mm,\(hMm) mm\r\nREFERENCE 0,0\r\nGAP 0 mm,0 mm\r\nOFFSET 0 mm\r\nCLS\r\nBITMAP 0,0,\(widthBytes),\(pageH),0,"
+            let tearDots = (y + pageH >= height) ? 96 : 0
+            let hMm = max(1, (pageH + tearDots + 7) / 8)
+            let header = "SIZE \(wMm) mm,\(hMm) mm\r\nREFERENCE 0,0\r\nGAP 0 mm,0 mm\r\nOFFSET 0 mm\r\nSET REPRINT OFF\r\nCLS\r\nBITMAP 0,0,\(widthBytes),\(pageH),0,"
             out.append(contentsOf: header.utf8)
             let start = y * widthBytes
             let end = start + pageH * widthBytes
@@ -1684,10 +1687,9 @@ enum RovingReceiptRaster {
             for i in start..<end {
                 out.append(bits[i] ^ 0xFF)
             }
-            out.append(contentsOf: "\r\nPRINT 1,1\r\n".utf8)
+            out.append(contentsOf: "\r\nPRINT 1,1\r\nCLS\r\n".utf8)
             y += pageH
         }
-        out.append(contentsOf: "FEED 96\r\n".utf8)
         return out
     }
 

@@ -20,10 +20,9 @@ async function check(name, fn) {
 const hs = await import('../desktop/lib/hotspot.mjs');
 
 await check('a crash counts and stops auto-start, but never locks anything', () => {
-  const c = { auto: true, autoRecycle: true, crashes: 0 };
+  const c = { auto: true, crashes: 0 };
   assert.equal(hs.noteStartCrash(c), 1);
   assert.equal(c.auto, false);
-  assert.equal(c.autoRecycle, false);
   assert.equal(hs.noteStartCrash(c), 2);
   assert.equal(hs.noteStartCrash(c), 3);
   assert.equal(c.unsafe, undefined, 'no lock flag is ever set any more');

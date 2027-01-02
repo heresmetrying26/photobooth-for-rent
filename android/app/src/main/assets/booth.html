@@ -32601,6 +32601,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
       // Uses GAP 0 mm,0 mm for continuous receipt rolls and standard TSPL2 BITMAP polarity
       // (MSB-first, 0 = black printed dot, 1 = white unprinted dot). Splits very tall strips
       // on blank rows (<= 200 mm per page) so small label frame buffers do not overflow.
+      // SET REPRINT OFF: these printers keep the last picture and print it again by themselves when the paper ran out and new
+      // paper is put in ("no paper" / "cover open" recovery). A guest's photo must only come out once, so every job turns that
+      // off, and the picture is cleared from the printer's memory (CLS) right after PRINT. Always on, no setting for it.
+      // Never send FEED: the maker's own TSPL library has no such command, and on a continuous roll the QR-368BT rolled out blank
+      // paper after the photo. The room to tear is part of the last page instead (a longer SIZE), so the printer stops by itself.
       function TsplEncoder(paperWidth) {
         this._w = paperWidth || 576;
         this._buf = [];
@@ -32636,11 +32641,13 @@ If you want to offset all timestamps of a track such that the first one is zero,
             }
             if (pageH > 8) pageH = pageH & ~7;
           }
-          var hMm = Math.max(1, Math.ceil(pageH / 8));
+          var tearDots = (startY + pageH >= H && feed > 0) ? Math.min(320, Math.max(24, Math.round(feed * 24))) : 0;
+          var hMm = Math.max(1, Math.ceil((pageH + tearDots) / 8));
           this._str('SIZE ' + wMm + ' mm,' + hMm + ' mm\r\n');
           this._str('REFERENCE 0,0\r\n');
           this._str('GAP 0 mm,0 mm\r\n');
           this._str('OFFSET 0 mm\r\n');
+          this._str('SET REPRINT OFF\r\n');
           this._str('CLS\r\n');
           this._str('BITMAP 0,0,' + byteW + ',' + pageH + ',0,');
           for (var y = 0; y < pageH; y++) {
@@ -32659,26 +32666,24 @@ If you want to offset all timestamps of a track such that the first one is zero,
               this._buf.push(b);
             }
           }
-          this._str('\r\nPRINT 1,1\r\n');
-        }
-        if (feed > 0) {
-          this._str('FEED ' + Math.min(320, Math.max(24, Math.round(feed * 24))) + '\r\n');
+          this._str('\r\nPRINT 1,1\r\nCLS\r\n');
         }
         return this;
       };
       TsplEncoder.prototype.textLabel = function (name) {
         var wMm = Math.max(48, Math.round((this._w || 576) / 8));
         var clean = String(name || 'Bluetooth printer').replace(/["\\\r\n]/g, ' ').replace(/[^\x20-\x7E]/g, '?').slice(0, 32);
-        this._str('SIZE ' + wMm + ' mm,30 mm\r\n');
+        this._str('SIZE ' + wMm + ' mm,39 mm\r\n');          // 30 mm of text + 9 mm to tear
         this._str('REFERENCE 0,0\r\n');
         this._str('GAP 0 mm,0 mm\r\n');
         this._str('OFFSET 0 mm\r\n');
+        this._str('SET REPRINT OFF\r\n');
         this._str('CLS\r\n');
         this._str('TEXT 24,24,"3",0,1,1,"PHOTOBOOTH4U"\r\n');
         this._str('TEXT 24,64,"3",0,1,1,"TSPL TEST OK"\r\n');
         this._str('TEXT 24,104,"2",0,1,1,"' + clean + '"\r\n');
         this._str('PRINT 1,1\r\n');
-        this._str('FEED 72\r\n');
+        this._str('CLS\r\n');
         return this;
       };
       TsplEncoder.prototype.getBuffer = function () { return new Uint8Array(this._buf); };
@@ -36389,7 +36394,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
                 <li><b>&ldquo;No internet connection&rdquo; prompt:</b> Tap <b>Stay connected</b> / <b>Keep trying Wi-Fi</b> &mdash; the phone is talking directly to the booth, so no internet is needed.</li>
                 <li><b>Mobile data taking over:</b> Turn <b>Mobile Data OFF</b> briefly (or <b>Airplane Mode ON &rarr; Wi-Fi ON</b>) so the phone opens the booth&rsquo;s local QR instead of cellular data.</li>
                 <li><b>Windows Firewall / Antivirus blocking phones:</b> The laptop app sets up Windows Firewall by itself the first time it opens after an install or update, and again each time you turn the booth Wi-Fi on. Choose <b>Yes</b> if Windows asks. If you run a 3rd-party antivirus (McAfee, Avast, ESET, Norton, Kaspersky), temporarily pause its firewall or allow <b>photobooth4u</b> / port <b>47777</b>.</li>
-                <li><b>Big crowds (8&ndash;20 phones) / weak venue Wi-Fi:</b> Installing or updating the laptop app already raises Windows&rsquo; limit from 8 to 20 phones (if <b>Allow up to 20 phones</b> still shows here, tap it once and choose Yes). Some laptop Wi-Fi cards take only 8 at a time: that number shows here while the booth Wi-Fi is on. Your booth phone and booth iPad count too. When it is full, tap <b>Clear idle phones</b> between guests: the booth Wi-Fi restarts, everyone drops for a few seconds, and your booth phone connects again by itself. Disconnect from weak venue Wi-Fi, or use a pocket router for bigger crowds. <b>Auto-clear idle phones</b> does the same by itself and is off, because it cuts off your booth phone and iPad too.</li>
+                <li><b>Big crowds (8&ndash;20 phones) / weak venue Wi-Fi:</b> Installing or updating the laptop app already raises Windows&rsquo; limit from 8 to 20 phones (if <b>Allow up to 20 phones</b> still shows here, tap it once and choose Yes). Some laptop Wi-Fi cards take only 8 at a time: that number shows here while the booth Wi-Fi is on. Your booth phone and booth iPad count too. When it is full, tap <b>Clear idle phones</b> between guests: the booth Wi-Fi restarts, everyone drops for a few seconds, and your booth phone connects again by itself. Disconnect from weak venue Wi-Fi, or use a pocket router for bigger crowds.</li>
               </ul>
               <p class="tb-g-foot"><a href="https://photobooth4u.netlify.app/how-to-offline-qr/" target="_blank" rel="noopener">Open full visual Offline QR &amp; Booth Wi-Fi guide ↗</a></p>
             </div>
@@ -36399,8 +36404,6 @@ If you want to offset all timestamps of a track such that the first one is zero,
                   needed)</span><input type="checkbox" id="deskHotspotOn"></label>
               <label class="switch-row"><span>Turn it on whenever the app opens</span><input type="checkbox"
                   id="deskHotspotAuto"></label>
-              <label class="switch-row" id="deskHotspotAutoRecycleRow" style="display:none;"><span>Auto-clear idle phones (restarts the booth Wi-Fi, so your booth phone and iPad drop too)</span><input type="checkbox"
-                  id="deskHotspotAutoRecycle"></label>
               <p class="panel-hint" id="deskHotspotHint" style="margin:6px 0 0;"></p>
               <div class="desk-row" id="deskHotspotSetupRow" style="display:none;"><button type="button"
                   class="action-btn" id="deskHotspotSetup" style="width:auto; margin:0;">Set up (one time)</button>
@@ -130217,18 +130220,9 @@ function gcashMissing() {
         var b = document.getElementById('payGcashConfirm'); if (b) b.hidden = payPhoneOn;
         var t = document.getElementById('payGcashPhoneNote'); if (t) t.hidden = !payPhoneOn;
       }
-      // A guest is choosing, paying, getting ready or taking photos: the laptop then never restarts the booth Wi-Fi under the operator's phone
-      // (desktop/lib/hotspot.mjs). Not on the result screen: that guest may be the one who can't join a full Wi-Fi.
-      function payPhoneGuestOn() {
-        try {
-          return !!(state === 'capturing' || pickOpen || (typeof btdOpen !== 'undefined' && btdOpen) || (paySheet && !paySheet.hidden) || (sess && (sess.reviewing || sess.decorating))
-            || (readyOverlay && readyOverlay.classList.contains('ready-active')));
-        } catch (e) { return false; }
-      }
       function payPhoneStateObj() {
         var g = payPhoneWaiting(), st = gcashLogStats();
         return {
-          session: payPhoneGuestOn(),
           ready: payGcashOn() && !gcashMissing(), pinEach: payPhonePinEach(), waiting: g ? { id: g.id, amount: g.price, label: g.label, at: g.at } : null, count: st.count, total: st.total,
           reprint: rpPhoneOn() && rpPhoneSlug ? { on: true, slug: rpPhoneSlug } : null
         };
@@ -157373,7 +157367,6 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         (function () {
           if (!api.hotspot || DESKTOP_ONLINE) return;
           var box = document.getElementById('deskHotspotBox'), on = document.getElementById('deskHotspotOn'), auto = document.getElementById('deskHotspotAuto');
-          var autoRecRow = document.getElementById('deskHotspotAutoRecycleRow'), autoRec = document.getElementById('deskHotspotAutoRecycle');
           var hint = document.getElementById('deskHotspotHint'), setupRow = document.getElementById('deskHotspotSetupRow'), setupBtn = document.getElementById('deskHotspotSetup');
           var crowdRow = document.getElementById('deskHotspotCrowdRow'), boostBtn = document.getElementById('deskHotspotBoost'), recycleBtn = document.getElementById('deskHotspotRecycle');
           var fwHint = document.getElementById('deskHotspotFwHint');
@@ -157405,7 +157398,6 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
               on.disabled = true;
               auto.disabled = true;
               setupRow.style.display = 'none';
-              if (autoRecRow) autoRecRow.style.display = 'none';
               if (boostBtn) boostBtn.style.display = 'none';
               if (recycleBtn) recycleBtn.style.display = 'none';
               if (crowdRow) crowdRow.style.display = 'none';
@@ -157417,11 +157409,6 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
             on.disabled = !!i.busy;
             auto.checked = !!i.auto;
             setupRow.style.display = i.needsSetup ? '' : 'none';
-            if (autoRecRow && autoRec) {
-              autoRecRow.style.display = (isWinHs && api.hotspotAutoRecycle) ? '' : 'none';
-              autoRec.checked = i.autoRecycle === true;
-              autoRec.disabled = !!i.busy;
-            }
             var maxC = Number(i.maxClients) || 8, curC = Number(i.clients) || 0;
             var hwC = Number(i.hwMaxClients) || 0;
             var effC = Number(i.effectiveMaxClients) || (hwC > 0 ? Math.min(maxC, hwC) : maxC);
@@ -157450,9 +157437,7 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
               var nearFull = curC >= Math.max(1, effC - 1);
               var fullNote = '';
               if (nearFull) {
-                if (i.recycleBlockedByStation) fullNote = ' \u2014 full! Auto-clear paused while a booth tablet/station is on Booth Wi-Fi; tap Clear idle phones when ready';
-                else if (i.autoRecycle === true) fullNote = ' \u2014 nearly full! Idle phones will auto-clear once downloads finish, or tap Clear idle phones now';
-                else fullNote = (curC >= effC ? ' \u2014 full! ' : ' \u2014 nearly full! ') + 'Between guests, tap Clear idle phones: everyone drops for a few seconds, and your booth phone connects again by itself';
+                fullNote = (curC >= effC ? ' \u2014 full! ' : ' \u2014 nearly full! ') + 'Between guests, tap Clear idle phones: everyone drops for a few seconds, and your booth phone connects again by itself';
               }
               var capMsg = ' (' + curC + '/' + maxC + ' phones connected' + fullNote + ')';
               var hwNote = '';
@@ -157491,9 +157476,6 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
             api.hotspotSet(on.checked).then(render).catch(function () { refresh(); });
           });
           auto.addEventListener('change', function () { api.hotspotAuto(auto.checked).then(render).catch(function () { }); });
-          if (autoRec && api.hotspotAutoRecycle) {
-            autoRec.addEventListener('change', function () { api.hotspotAutoRecycle(autoRec.checked).then(render).catch(function () { }); });
-          }
           if (boostBtn && api.hotspotRaiseLimit) {
             boostBtn.addEventListener('click', function () {
               boostBtn.disabled = true;

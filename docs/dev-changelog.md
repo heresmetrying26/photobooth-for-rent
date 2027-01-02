@@ -4,6 +4,22 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2027-01-02 - Bluetooth label printers (Qirui QR-368BT, AiYin, Beeprt): no long blank paper after a photo, and no repeat of the last photo when paper is put in again (iPad 1.1.141, website on merge; NOT yet confirmed on the client's printer)
+
+- **Report (client, iPad app 1.1.140, iPad 10th gen, `QR-368BT_2B8A-BLE`):** it prints, but when thermal paper is put in again the last photo is printed again.
+- **Her video (21 s):** red light with no paper, a roll is put in, the light turns green, and the last photo prints with nobody touching the iPad. Long blank paper then follows the photo until she reaches for the power switch.
+- **Her self-test slip:** firmware 8.46EP, `PL SET TSPL | CPCL` (no ESC/POS), print width 80 mm, `MEDIA TYPE CONTINUOUS PAPER`, `PAPER LEN CONTINUOUS`. So the printer already treats the roll as continuous, which is right; it is not looking for a label gap because of a wrong paper setting.
+- **Not the booth sending twice:** her log (20:26 to 20:35) has one `bluetooth print start` / `sent` pair for each job, and none after 20:31:38.
+- **Most likely cause (from the commands, not proven on the printer):** every TSPL job ended with `FEED 120`. The maker's own TSPL library (`@psdk/tspl` 0.7.22, iprtapp.com) has no FEED command, and a continuous roll has no label edge to stop at. The job then never finishes, the paper is pulled or runs out, and the printer does the unfinished job again when paper is back (`SET REPRINT` in the TSC TSPL2 manual).
+- **Fix, always on, no setting:** `TsplEncoder` never sends FEED. The same room to tear (15 mm on a photo) is part of the last page's `SIZE`. Every page also sends `SET REPRINT OFF` before `CLS`, and `CLS` right after `PRINT 1,1`. Same in `bt-thermal.mjs` (both copies) and `encodeTspl` in `ios/roving/RovingPrinterManager.swift` (reaches clients only with the next Roving iOS release). CPCL and ESC/POS are not changed.
+- **Left out on purpose:** `SET GAP OFF` (the maker's switch for moving to the label gap). It could stay on in the printer and upset a client who also prints waybills with it, and the slip shows the paper type is already right.
+- **Side effect:** if the roll runs out in the middle of a photo, the printer no longer redoes that photo by itself. Load paper and tap Print again.
+- **Checked:** `test-bt-thermal-tspl` (4, 4b and 7 updated; fails on the old page), `assemble-booth --check`, `test-booth-startup`, `test-camera-quality`, `test-print-alignment`, `test-voucher-thermal`, `test-photo-printer-only-paper`, `test-updates-notes`. Not compiled here: the Swift lines. No real QR-368BT.
+- **If it still happens on her printer:** set Picture mode to Label, CPCL. Not Force ESC/POS: this model does not speak it.
+- **Released at the owner's request before her test:** iPad & iPhone 1.1.141 (build 150) and the website. Android and the laptop app carry their own copy of the page and get it with their next release. The DNP RX1 USB code that is also on `main` stays off in this app (`PB_USB_PRINTER` is only set in the separate build).
+
+---
+
 ## 2027-01-02 - Features page and Setup guide caught up with the December features (website only, no app release)
 
 - **Why:** the text of `/features/` was last edited on 13 December. Only its version numbers update by themselves (from `/api/updates`).

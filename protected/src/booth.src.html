@@ -35433,19 +35433,20 @@
             </div>
             <p class="filter-desc-note" id="filterDescNote">Original — true-to-camera colours, no filter.</p>
             <div class="lut-toolbar">
-              <button type="button" class="btn btn-sm" id="addLutBtn">+ Add LUT (.cube)</button>
-              <input type="file" id="lutFileInput" accept=".cube" multiple hidden>
-              <span class="panel-hint" style="margin:0;">Import custom <code>.cube</code> color grades as filters.</span>
+              <button type="button" class="btn btn-sm" id="addLutBtn">+ Add LUT or Lightroom preset</button>
+              <input type="file" id="lutFileInput" accept=".cube,.dng,.xmp" multiple hidden>
+              <span class="panel-hint" style="margin:0;">Use your own look as a filter: a <code>.cube</code> LUT, or a Lightroom preset
+                (<code>.dng</code> or <code>.xmp</code>). A preset brings its colours and light, close to Lightroom but not identical.</span>
             </div>
             <div class="lut-active-bar" id="lutActiveBar" hidden>
               <div class="lut-strength-row">
-                <label for="lutStrengthSlider">LUT strength</label>
+                <label for="lutStrengthSlider">Look strength</label>
                 <input type="range" id="lutStrengthSlider" min="0" max="100" step="1" value="100">
                 <span class="ex-badge" id="lutStrengthVal">100%</span>
               </div>
               <div class="lut-actions">
-                <button type="button" class="btn btn-sm" id="lutRenameBtn">Rename LUT</button>
-                <button type="button" class="btn btn-sm" id="lutDeleteBtn">Remove LUT</button>
+                <button type="button" class="btn btn-sm" id="lutRenameBtn">Rename look</button>
+                <button type="button" class="btn btn-sm" id="lutDeleteBtn">Remove look</button>
               </div>
             </div>
             <div class="ex-switch-group">
@@ -41068,8 +41069,8 @@
                   <option value="vibrant">Vibrant Pop</option>
                   <option value="vintage">Vintage Film</option>
                 </select>
-                <button type="button" class="desk-btn" id="spinAddLutBtn" title="Upload a custom .cube LUT file"
-                  style="padding:3px 8px;font-size:11px;margin-left:4px;">+ .cube</button>
+                <button type="button" class="desk-btn" id="spinAddLutBtn" title="Add your own look: a .cube LUT, or a Lightroom preset (.dng or .xmp)"
+                  style="padding:3px 8px;font-size:11px;margin-left:4px;">+ Own look</button>
               </label>
               <label id="spinLutStrengthWrap" hidden title="Custom LUT strength">Strength
                 <input type="range" id="spinLutStrength" min="0" max="100" step="1" value="100">
@@ -43111,6 +43112,7 @@
             <div class="de-box de-mypresets" id="deskEdMyPresets">
               <div class="de-box-head"><b>My presets</b><span class="sp" style="flex:1;"></span><button type="button" class="desk-btn" id="deskEdMySave" title="Save these slider settings as your own preset (kept on your licence code, on every device)">+ Save current</button></div>
               <div class="de-presets" id="deskEdMyList"></div>
+              <button type="button" class="desk-btn" id="deskEdLrAdd" style="margin-top:8px;" title="Add a Lightroom preset (.dng or .xmp) to My presets. Roving Photoman phones connected to this desk show it too.">+ Add Lightroom preset (.dng, .xmp)</button><input type="file" id="deskEdLrFile" accept=".dng,.xmp" multiple hidden>
               <div id="deskEdMyMenu" hidden style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;padding:6px;border:1px dashed rgba(0,0,0,.2);border-radius:10px;"></div>
             </div>
             <div class="de-box">
@@ -58452,6 +58454,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         clearTimeout(tmr);
       }
       /*@include camera/lut-engine.js*/
+      /*@include camera/lr-preset.js*/
       /*@include camera/filter-engine.js*/
       /*@include camera/photo-quality.js*/
       /*@include camera/flash-moment.js*/
@@ -81631,7 +81634,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (filterDescNote) {
           var cl = customLutById(filterKey);
           if (cl) {
-            filterDescNote.textContent = (cl.name || 'Custom LUT') + ' — custom .cube grade (' + Math.round(customLutStrength(cl.id) * 100) + '% strength).';
+            filterDescNote.textContent = (cl.name || 'Custom LUT') + ' — your own look (' + Math.round(customLutStrength(cl.id) * 100) + '% strength).';
           } else {
             filterDescNote.textContent = (typeof pbFilterDesc === 'function' && pbFilterDesc(filterKey)) || 'Original — true-to-camera colours, no filter.';
           }
@@ -81800,14 +81803,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       async function importCubeFiles(fileList, targetTarget) {
         var files = Array.prototype.slice.call(fileList || []);
         if (!files.length) return;
-        var added = [], skipped = 0;
+        var added = [], skipped = 0, whyNot = '', leftOut = [];
         for (var fi = 0; fi < files.length; fi++) {
           var f = files[fi];
           if (!f) continue;
           try {
-            if (f.size > 12 * 1024 * 1024) { skipped++; continue; }
-            var txt = await f.text();
-            var parsed = lutParseCube(txt, { maxSize: 33 });
+            // A Lightroom preset (.dng / .xmp, camera/lr-preset.js) becomes a LUT here and is an ordinary custom LUT from then on.
+            var kind = /\.cube$/i.test(f.name || '') ? 'cube' : await lrSniff(f), parsed, niceName = '';
+            if (kind === 'cube') {
+              if (f.size > 12 * 1024 * 1024) { skipped++; continue; }
+              parsed = lutParseCube(await f.text(), { maxSize: 33 });
+            } else {
+              try {
+                var preset = await lrReadPreset(f, kind);
+                parsed = preset.lut; niceName = preset.name; leftOut = preset.leftOut;
+              } catch (perr) { whyNot = lrErrorText(perr); skipped++; continue; }
+            }
             var pngUrl = lutToPngDataUrl(parsed);
             var assetId = await addAsset(pngUrl);
             var im = new Image();
@@ -81815,7 +81826,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (ASSETS[assetId]) ASSETS[assetId].img = im;
             var unpacked = lutFromImage(im);
             if (unpacked) _lutCache[assetId] = unpacked;
-            var baseName = (f.name || parsed.title || 'Custom LUT').replace(/\.cube$/i, '').replace(/[_-]+/g, ' ').trim().slice(0, 28) || 'Custom LUT';
+            var baseName = (niceName || f.name || parsed.title || 'Custom LUT').replace(/\.(cube|dng|xmp)$/i, '').replace(/[_-]+/g, ' ').trim().slice(0, 28) || 'Custom LUT';
             var lutId = 'lut_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
             var item = { id: lutId, name: baseName, assetId: assetId, size: parsed.size, strength: 100 };
             customLuts.push(item);
@@ -81842,9 +81853,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             try { renderSetupPreview(); } catch (e) { }
           }
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
-          showToast(added.length === 1 ? ('LUT added: ' + lastAdded.name) : (added.length + ' LUTs added'), 2600);
+          var addedMsg = added.length === 1 ? ('Look added: ' + lastAdded.name + '.') : (added.length + ' looks added.');
+          if (added.length === 1 && leftOut.length) addedMsg += ' Left out, as a filter can’t copy it: ' + leftOut.join(', ') + '.';
+          if (skipped) addedMsg += ' ' + skipped + (skipped === 1 ? ' file' : ' files') + ' could not be used.';
+          showToast(addedMsg, leftOut.length || skipped ? 6500 : 2600);
         } else if (skipped) {
-          showToast('Could not read that .cube file. Make sure it is a valid 3D or 1D .cube LUT.', 3800);
+          showToast(whyNot || 'Could not read that .cube file. Make sure it is a valid 3D or 1D .cube LUT.', whyNot ? 6500 : 3800);
         }
       }
 
@@ -81882,7 +81896,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var cl = customLutById(filterKey);
           if (!cl) return;
           var next = typeof askText === 'function'
-            ? await askText({ title: 'Rename LUT filter', hint: 'Shown on filter chips and guest look buttons.', value: cl.name || '', max: 28, ok: 'Save' })
+            ? await askText({ title: 'Rename look', hint: 'Shown on filter chips and guest look buttons.', value: cl.name || '', max: 28, ok: 'Save' })
             : null;
           if (!next) return;
           next = next.trim().slice(0, 28);
@@ -81915,7 +81929,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { reapplyFiltersToShots(); } catch (e) { }
           try { renderSetupPreview(); } catch (e) { }
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
-          showToast('LUT removed.', 2200);
+          showToast('Look removed.', 2200);
         });
       }
 
@@ -88584,7 +88598,40 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           addMyEditPreset(name.slice(0, 30), clean);
         });
         setTimeout(function () { loadMyEditPresets(); }, 1500);
+        var lrBtn = document.getElementById('deskEdLrAdd'), lrFile = document.getElementById('deskEdLrFile');
+        if (lrBtn && lrFile) {
+          lrBtn.addEventListener('click', function () { lrFile.value = ''; lrFile.click(); });
+          lrFile.addEventListener('change', function () { importLrPresetsToDesk(lrFile.files); });
+        }
       })();
+      // Lightroom presets (.dng / .xmp) into My presets, as slider settings (lrToDesk in camera/lr-preset.js). From there they
+      // reach the roving phone apps (deskRemoteState.editPresets) and every device on the licence code, like any other preset.
+      async function importLrPresetsToDesk(fileList) {
+        var files = Array.prototype.slice.call(fileList || []), added = [], whyNot = '', skipped = 0, left = [], rough = false;
+        if (!files.length) return;
+        showToast(files.length === 1 ? 'Reading the preset…' : 'Reading ' + files.length + ' presets…', 20000);
+        for (var i = 0; i < files.length; i++) {
+          await wait(40);   // lets the message show: one preset takes about a second on a slow laptop
+          try {
+            var kind = await lrSniff(files[i]);
+            if (kind === 'cube') { whyNot = 'A .cube LUT works as a booth filter only: Setup › Extras › Decorations › Filter.'; skipped++; continue; }
+            var p = await lrReadPreset(files[i], kind, true), d = lrToDesk(p.settings, pbDevRef);
+            var name = (p.name || String(files[i].name || '').replace(/\.(dng|xmp)$/i, '') || 'Lightroom preset').replace(/[_\s]+/g, ' ').trim().slice(0, 30).trim();
+            var saved = addMyEditPreset(name, d.adj, true);
+            if (!saved) { whyNot = 'You have ' + MY_PRESETS_MAX + ' presets. Delete one first.'; skipped += files.length - i; break; }
+            added.push(saved); rough = d.rough;
+            left = p.leftOut.filter(function (w) { return !/^(clarity|texture|grain|vignette)$/.test(w); });   // the Desk has sliders for these
+          } catch (e) { whyNot = lrErrorText(e); skipped++; }
+        }
+        if (!added.length) { showToast(whyNot || lrErrorText(null), 6500); return; }
+        var last = added[added.length - 1];
+        if (deskEd.it) deskEdUsePreset(last.adj);
+        var msg = added.length === 1 ? 'Added “' + last.name + '” to My presets.' : 'Added ' + added.length + ' presets to My presets.';
+        if (added.length === 1 && left.length) msg += ' Left out: ' + left.join(', ') + '.';
+        if (added.length === 1 && rough) msg += ' It is only a rough match, so check it on a photo.';
+        if (skipped) msg += ' ' + skipped + (skipped === 1 ? ' file' : ' files') + ' could not be used.';
+        showToast(msg, 5500);
+      }
       // Shows whether the photo being edited already has a crop (the crop itself is set in Crop & Reframe).
       function deskEdCropInfoSync() {
         var row = document.getElementById('deskEdCropRow'), info = document.getElementById('deskEdCropInfo');
@@ -94509,7 +94556,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (oldGrp) oldGrp.remove();
         if (typeof customLuts !== 'undefined' && customLuts.length) {
           var grp = document.createElement('optgroup');
-          grp.label = 'Custom LUTs (.cube)';
+          grp.label = 'Your own looks';
           grp.setAttribute('data-custom-luts', '1');
           customLuts.forEach(function (cl) {
             if (!cl || !cl.id) return;

@@ -380,7 +380,7 @@
         function simple(P) { return !(P.hasWb || P.vib || P.needMap || P.mixOn || P.vig || P.skLift); }
         return {
           MIX: MIX, MIX_NAMES: MIX_NAMES, CEN: CEN, SPL: SPL, SPR: SPR, MAP_SIDE: MAP_SIDE,
-          prep: prep, tone: tone, wb: wb, color: color, pixel: pixel, dev: dev, mixer: mixer, buildMap: buildMap, boxBlur: boxBlur,
+          prep: prep, tone: tone, toneFast: toneFast, wb: wb, color: color, pixel: pixel, dev: dev, mixer: mixer, buildMap: buildMap, boxBlur: boxBlur,
           sampleMap: sampleMap, sampleMap3: sampleMap3, hash: hash, grainSize: grainSize, grainData: grainData, devData: devData, active: active, simple: simple
         };
       })();

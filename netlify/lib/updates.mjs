@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.216', date: '2027-01-02' },
   { version: '1.1.215', date: '2026-12-31' },
   { version: '1.1.214', date: '2026-12-31' },
   { version: '1.1.213', date: '2026-12-31' },
@@ -546,6 +547,17 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2027-01-02', title: 'Desktop 1.1.216, Android 1.2.139, iPad & iPhone 1.1.141 & Website: use your Lightroom presets in the booth and on roving phones', for: ['website', 'app', 'android', 'ipad'], app: '1.1.216', android: '1.2.139', ipad: '1.1.141',
+    items: [
+      '🎨 Your Lightroom presets now work as booth filters. Go to Setup, 5 Extras, Decorations, Filter, tap + Add LUT or Lightroom preset, and pick the preset file (DNG or XMP). Strength, rename and remove work as with any look of your own.',
+      '📷 Roving Photoman: on the Photographer Desk, open Edit photo, Looks, My presets and tap + Add Lightroom preset. Roving phones connected to that laptop show it in their photo editor with a star. The phone app itself needs no update.',
+      'ℹ️ It is a close match, not identical to Lightroom. The booth tells you when a preset has something it cannot copy, such as masks or a special profile. Check the look on a test photo first.',
+      '⚠️ Use a look in one place only. If the same look is on as the booth filter and also picked on the Photographer Desk, prints can get it twice.',
+      '📱 On an iPad or iPhone, pick the preset with Choose Files, not from Photos.',
+      '🧪 This was tested in a browser only. Before an event, please add your preset on your own device and take a test print.'
+    ]
+  },
   {
     date: '2027-01-02', title: 'Android 1.2.138: holding the screen in a photo session only shows Online and Offline', for: ['android', 'website'], android: '1.2.138',
     items: [

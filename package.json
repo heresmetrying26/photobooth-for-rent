@@ -52,6 +52,7 @@
     "test:pay-packages": "node scripts/test-pay-packages.mjs",
     "test:voice-clips": "node scripts/test-voice-clips.mjs",
     "test:filters": "node scripts/test-filter-colour.mjs",
+    "test:lr-preset": "node scripts/test-lr-preset.mjs",
     "test:natural-colour": "node scripts/test-natural-colour.mjs",
     "test:sharpen": "node scripts/test-sharpen-before-printing.mjs",
     "test:folders": "node scripts/test-layout-folders.mjs",

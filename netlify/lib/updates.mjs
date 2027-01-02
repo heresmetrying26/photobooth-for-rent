@@ -547,6 +547,16 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2027-01-02', title: 'iPad & iPhone 1.1.141 & Website: Qirui and similar Bluetooth label printers stop right after each photo', for: ['ipad', 'website'], ipad: '1.1.141',
+    items: [
+      '🖨️ Bluetooth label printers such as the Qirui QR-368BT, AiYin and Beeprt: no more long blank paper after a photo. Each print is as long as your design, plus a little space to tear.',
+      '🔁 The printer no longer prints the last photo again when you load new paper.',
+      '🧻 If the paper runs out in the middle of a photo, load a new roll and press Print again.',
+      '⚙️ In Setup, Printer, keep Picture mode on Label — Qirui QR-368BT for these printers. Other printers are not changed.',
+      '🧪 This was tested with a simulated printer only. Before an event, please print a test, load new paper, and check that nothing prints by itself.'
+    ]
+  },
+  {
     date: '2027-01-02', title: 'Android 1.2.138: holding the screen in a photo session only shows Online and Offline', for: ['android', 'website'], android: '1.2.138',
     items: [
       '👆 Android tablet app: when you press and hold the screen during a photo session, the pop-up now has only Online, Offline and Cancel.',

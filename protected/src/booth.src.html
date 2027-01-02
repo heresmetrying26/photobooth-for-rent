@@ -32057,6 +32057,11 @@
       // Uses GAP 0 mm,0 mm for continuous receipt rolls and standard TSPL2 BITMAP polarity
       // (MSB-first, 0 = black printed dot, 1 = white unprinted dot). Splits very tall strips
       // on blank rows (<= 200 mm per page) so small label frame buffers do not overflow.
+      // SET REPRINT OFF: these printers keep the last picture and print it again by themselves when the paper ran out and new
+      // paper is put in ("no paper" / "cover open" recovery). A guest's photo must only come out once, so every job turns that
+      // off, and the picture is cleared from the printer's memory (CLS) right after PRINT. Always on, no setting for it.
+      // Never send FEED: the maker's own TSPL library has no such command, and on a continuous roll the QR-368BT rolled out blank
+      // paper after the photo. The room to tear is part of the last page instead (a longer SIZE), so the printer stops by itself.
       function TsplEncoder(paperWidth) {
         this._w = paperWidth || 576;
         this._buf = [];
@@ -32092,11 +32097,13 @@
             }
             if (pageH > 8) pageH = pageH & ~7;
           }
-          var hMm = Math.max(1, Math.ceil(pageH / 8));
+          var tearDots = (startY + pageH >= H && feed > 0) ? Math.min(320, Math.max(24, Math.round(feed * 24))) : 0;
+          var hMm = Math.max(1, Math.ceil((pageH + tearDots) / 8));
           this._str('SIZE ' + wMm + ' mm,' + hMm + ' mm\r\n');
           this._str('REFERENCE 0,0\r\n');
           this._str('GAP 0 mm,0 mm\r\n');
           this._str('OFFSET 0 mm\r\n');
+          this._str('SET REPRINT OFF\r\n');
           this._str('CLS\r\n');
           this._str('BITMAP 0,0,' + byteW + ',' + pageH + ',0,');
           for (var y = 0; y < pageH; y++) {
@@ -32115,26 +32122,24 @@
               this._buf.push(b);
             }
           }
-          this._str('\r\nPRINT 1,1\r\n');
-        }
-        if (feed > 0) {
-          this._str('FEED ' + Math.min(320, Math.max(24, Math.round(feed * 24))) + '\r\n');
+          this._str('\r\nPRINT 1,1\r\nCLS\r\n');
         }
         return this;
       };
       TsplEncoder.prototype.textLabel = function (name) {
         var wMm = Math.max(48, Math.round((this._w || 576) / 8));
         var clean = String(name || 'Bluetooth printer').replace(/["\\\r\n]/g, ' ').replace(/[^\x20-\x7E]/g, '?').slice(0, 32);
-        this._str('SIZE ' + wMm + ' mm,30 mm\r\n');
+        this._str('SIZE ' + wMm + ' mm,39 mm\r\n');          // 30 mm of text + 9 mm to tear
         this._str('REFERENCE 0,0\r\n');
         this._str('GAP 0 mm,0 mm\r\n');
         this._str('OFFSET 0 mm\r\n');
+        this._str('SET REPRINT OFF\r\n');
         this._str('CLS\r\n');
         this._str('TEXT 24,24,"3",0,1,1,"PHOTOBOOTH4U"\r\n');
         this._str('TEXT 24,64,"3",0,1,1,"TSPL TEST OK"\r\n');
         this._str('TEXT 24,104,"2",0,1,1,"' + clean + '"\r\n');
         this._str('PRINT 1,1\r\n');
-        this._str('FEED 72\r\n');
+        this._str('CLS\r\n');
         return this;
       };
       TsplEncoder.prototype.getBuffer = function () { return new Uint8Array(this._buf); };

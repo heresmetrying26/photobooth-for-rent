@@ -157,8 +157,8 @@ for (const [label, src] of [['booth.html', btInline], ['bt-thermal.mjs', btMjs]]
     d[iLast] = d[iLast + 1] = d[iLast + 2] = 0;
   });
   const tBuf = Buffer.from(new api.TsplEncoder(576).encode(c1, 5).getBuffer());
-  const expectedHdr = Buffer.from('SIZE 2 mm,1 mm\r\nREFERENCE 0,0\r\nGAP 0 mm,0 mm\r\nOFFSET 0 mm\r\nCLS\r\nBITMAP 0,0,2,8,0,');
-  const expectedTail = Buffer.from('\r\nPRINT 1,1\r\nFEED 120\r\n');
+  const expectedHdr = Buffer.from('SIZE 2 mm,16 mm\r\nREFERENCE 0,0\r\nGAP 0 mm,0 mm\r\nOFFSET 0 mm\r\nSET REPRINT OFF\r\nCLS\r\nBITMAP 0,0,2,8,0,');
+  const expectedTail = Buffer.from('\r\nPRINT 1,1\r\nCLS\r\n');
   assert.ok(tBuf.subarray(0, expectedHdr.length).equals(expectedHdr), `${label}: TSPL header mismatch: ${tBuf.subarray(0, 80).toString('latin1')}`);
   const px = tBuf.subarray(expectedHdr.length, expectedHdr.length + 16);
   assert.equal(px[0], 0x7F, `${label}: TSPL (0,0) black must be 0x7F (0=black, 1=white)`);
@@ -178,7 +178,23 @@ for (const [label, src] of [['booth.html', btInline], ['bt-thermal.mjs', btMjs]]
   const tallStr = Buffer.from(new api.TsplEncoder(576).encode(tall, 0).getBuffer()).toString('latin1');
   assert.equal((tallStr.match(/PRINT 1,1\r\n/g) || []).length, 2, `${label}: 2000-dot receipt must split into 2 TSPL pages`);
   assert.ok(tallStr.includes('BITMAP 0,0,72,1016,0,') && tallStr.includes('BITMAP 0,0,72,984,0,'), `${label}: split must land inside blank gap aligned to 8 dots`);
-  assert.ok(!tallStr.includes('FEED '), `${label}: feed=0 must omit FEED`);
+  assert.ok(tallStr.includes('SIZE 72 mm,127 mm') && tallStr.includes('SIZE 72 mm,123 mm'), `${label}: feed=0 must add no tear room`);
+  // No FEED, ever: on a continuous roll the QR-368BT rolled out blank paper after the photo. Tear room = a longer last page only.
+  const tallFeed = Buffer.from(new api.TsplEncoder(576).encode(tall, 5).getBuffer()).toString('latin1');
+  assert.ok(tallFeed.includes('SIZE 72 mm,127 mm') && tallFeed.includes('SIZE 72 mm,138 mm'), `${label}: 15 mm tear room must be on the last page only`);
+  for (const s of [tBuf.toString('latin1'), tallStr, tallFeed]) assert.ok(!/(^|\n)(FEED|FORMFEED|HOME)\b/.test(s), `${label}: TSPL job must never feed by command`);
+
+  // 4b. The printer must never print the last picture again by itself when new paper is put in (client, QR-368BT, 2027-01-02):
+  // every page of a job turns auto-reprint off before its PRINT, and clears the picture from memory right after it.
+  for (const [what, str] of [['one page', tBuf.toString('latin1')], ['two pages', tallStr]]) {
+    const pages = str.split('PRINT 1,1\r\n');
+    const after = pages.pop();
+    assert.ok(pages.length >= 1, `${label}: ${what}: no PRINT found`);
+    for (const pg of pages) assert.ok(pg.includes('\r\nSET REPRINT OFF\r\nCLS\r\nBITMAP '), `${label}: ${what}: a page is printed without SET REPRINT OFF`);
+    assert.equal((str.match(/PRINT 1,1\r\nCLS\r\n/g) || []).length, pages.length, `${label}: ${what}: CLS must follow every PRINT`);
+    assert.ok(after.startsWith('CLS\r\n'), `${label}: ${what}: the job must not end with the picture still in memory`);
+    assert.ok(!/SET REPRINT ON/.test(str), `${label}: ${what}: auto-reprint must never be turned on`);
+  }
 
   // 5. CPCL polarity & framing (1=black, 0=white)
   const cpBuf = Buffer.from(new api.CpclEncoder(576).encode(c1, 2).getBuffer());
@@ -230,12 +246,14 @@ for (const [label, src] of [['booth.html', btInline], ['bt-thermal.mjs', btMjs]]
     assert.equal(writes.length, 1);
     assert.equal(writes[0].chunk, 128);
     assert.equal(writes[0].delay, 12);
-    assert.ok(writes[0].buf.toString('latin1').startsWith('SIZE 72 mm,10 mm\r\nREFERENCE 0,0\r\nGAP 0 mm,0 mm\r\nOFFSET 0 mm\r\n'));
+    assert.ok(writes[0].buf.toString('latin1').startsWith('SIZE 72 mm,25 mm\r\nREFERENCE 0,0\r\nGAP 0 mm,0 mm\r\nOFFSET 0 mm\r\n'));
 
     writes.length = 0;
     await api.btPrinter.testText();
     const txt = writes[0].buf.toString('latin1');
     assert.ok(txt.includes('TSPL TEST OK') && txt.includes('PRINT 1,1'), 'testText must send TSPL TEXT label');
+    assert.ok(txt.includes('SET REPRINT OFF\r\nCLS\r\nTEXT ') && txt.includes('PRINT 1,1\r\nCLS\r\n'), 'testText must turn auto-reprint off too');
+    assert.ok(!txt.includes('FEED') && txt.startsWith('SIZE 72 mm,39 mm'), 'testText must not feed by command');
 
     const badName = new api.TsplEncoder(576).textLabel('QR"368\r\nBT\u00e9').getBuffer();
     const badStr = Buffer.from(badName).toString('latin1');
@@ -257,7 +275,7 @@ for (const [label, src] of [['booth.html', btInline], ['bt-thermal.mjs', btMjs]]
     assert.deepEqual(steps, ['A:TSPL:1/3', 'B:CPCL:2/3', 'C:ESC/POS:3/3'], 'paper length check must run A (TSPL), B (CPCL), C (ESC/POS)');
     assert.equal(writes.length, 3, 'paper length check must send exactly three jobs');
     const w = writes.map((x) => x.buf);
-    assert.ok(w[0].toString('latin1').startsWith('SIZE 72 mm,40 mm\r\n') && w[0].toString('latin1').includes('GAP 0 mm,0 mm') && w[0].toString('latin1').includes('PRINT 1,1'), 'strip A must be a TSPL job of 72 x 40 mm');
+    assert.ok(w[0].toString('latin1').startsWith('SIZE 72 mm,55 mm\r\n') && w[0].toString('latin1').includes('GAP 0 mm,0 mm') && w[0].toString('latin1').includes('PRINT 1,1'), 'strip A must be a TSPL job of 72 x 40 mm + 15 mm tear room');
     assert.ok(w[1].toString('latin1').startsWith('! 0 200 200 '), 'strip B must be a CPCL job');
     assert.ok(w[2][0] === 0x1B && w[2][1] === 0x40 && !w[2].toString('latin1').includes('SIZE '), 'strip C must be a plain ESC/POS job');
     assert.equal(api.btPrinter.effectiveCmd(), before, 'paper length check must not change the saved Picture mode');
@@ -272,6 +290,8 @@ assert.ok(booth.includes('value="escpos">Force ESC/POS (receipt mode)'), 'btProf
 assert.ok(booth.includes("'TSPL Label'") && booth.includes("'CPCL Label'"), 'status line must label TSPL/CPCL');
 assert.ok(swiftBridge.includes('"QR-368"') && swiftBridge.includes('"49535343-8841-"') && swiftBridge.includes('00001800-0000-1000-8000-00805f9b34fb') && swiftBridge.includes('proto = isTspl ? "tspl"'), 'BtPrinterBridge.swift missing QR-368BT/TSPL wiring');
 assert.ok(swiftRoving.includes('encodeTspl') && swiftRoving.includes('bits[i] ^ 0xFF'), 'RovingPrinterManager.swift missing TSPL encoder');
+assert.ok(swiftRoving.includes('SET REPRINT OFF\\r\\nCLS\\r\\nBITMAP') && swiftRoving.includes('PRINT 1,1\\r\\nCLS\\r\\n'), 'RovingPrinterManager.swift must turn auto-reprint off');
+assert.ok(!/"FEED \d/.test(swiftRoving), 'RovingPrinterManager.swift must not feed a label printer by command');
 assert.ok(ktBridge.includes('"QR-368"') && ktBridge.includes('isTsplPrinterName') && ktBridge.includes('49535343-8841-'), 'BTBridge.kt missing QR-368BT/TSPL wiring');
 
 console.log('OK: all TSPL/CPCL & Qirui QR-368BT tests passed.');

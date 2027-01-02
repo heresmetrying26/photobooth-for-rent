@@ -130,6 +130,10 @@
     if (/_E(?:$|[^a-z0-9])/i.test(s)) return false;
     return /^(?:QR[-_ ]?(?:368|488|586|588|668|888)|IP[-_ ]?368|QIRUI|QRPRT|BY[-_ ]?(?:368|426|480|482)|AIYIN|AYIN|BEEPRT)/i.test(s);
   }
+  // Qirui QR-368BT: TSPL repeats the last picture when paper is put in; CPCL does not (client's printer, 2027-01-02).
+  function isCpclLabelDevice(name) {
+    return isTsplDevice(name) && /^QR[-_ ]?368(?:BT)?(?![a-z0-9])/i.test(String(name || '').trim());          // isTsplDevice: not the "_E" (ESC/POS) versions
+  }
   function isKnown58mmPrinter(name) {
     return /(?:^|[^a-z0-9])(?:vo[zx]y[\s_-]*(?:p50|50)|p50|mp[-_ ]?210|pt[-_ ]?210|mpt[-_ ]?(?:ii|iii|2|3)|rpp[-_ ]?(?:02n?|200)|xp[-_ ]?58[a-z0-9]*|pos[-_ ]?58[a-z0-9]*|t[-_ ]?58[a-z0-9]*|gzm?[-_ ]?58|58\s*mm)(?![a-z0-9])/i.test(String(name || ''));
   }
@@ -216,11 +220,21 @@
     }
     return this;
   };
-  CpclEncoder.prototype.encode = function(canvas, feed) {
+  // keepBlank (rows): leave out the empty white rows under the last printed row, except this many. Nothing printed is ever cut.
+  CpclEncoder.prototype.encode = function(canvas, feed, keepBlank) {
     var ctx = canvas.getContext('2d');
     var W = canvas.width, H = canvas.height;
     var byteW = Math.ceil(W / 8);
     var imgData = ctx.getImageData(0, 0, W, H).data;
+    if (keepBlank != null) {
+      var last = -1;
+      for (var ry = H - 1; ry >= 0 && last < 0; ry--) {
+        for (var rx = 0, ri = ry * W * 4; rx < W; rx++, ri += 4) {
+          if (0.299 * imgData[ri] + 0.587 * imgData[ri + 1] + 0.114 * imgData[ri + 2] < 128) { last = ry; break; }
+        }
+      }
+      if (last >= 0) H = Math.min(H, last + 1 + keepBlank);
+    }
     var feedDots = feed > 0 ? Math.min(320, Math.round(feed * 24)) : 0;
     this._str('! 0 200 200 ' + (H + feedDots) + ' 1\r\n');
     this._str('PAGE-WIDTH ' + (byteW * 8) + '\r\n');
@@ -520,6 +534,7 @@
     var prof = {};
     try { prof = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem('pb_bt_profile')) || '{}') || {}; } catch(_) {}
     if (prof.cmd === 'escpos') return 'raster';
+    if (isCpclLabelDevice(this._name) && (!prof.cmd || prof.cmd === 'raster' || (prof.cmd === 'tspl' && !prof.pick))) return 'cpcl';
     if (prof.cmd === 'cat' || prof.cmd === 'luck' || prof.cmd === 'star' || prof.cmd === 'tspl' || prof.cmd === 'cpcl') return prof.cmd;
     if (isTsplDevice(this._name, this._proto)) return 'tspl';
     if (this._proto === 'cpcl') return 'cpcl';
@@ -759,7 +774,8 @@
     }
     if (cmd === 'cpcl') {
       var cpclEnc = new CpclEncoder(effW);
-      cpclEnc.encode(mono, cut ? (feed + 2) : feed);
+      // The QR-368BT feeds about 1 cm past its tear edge by itself: add nothing and leave out the design's white bottom margin.
+      if (isCpclLabelDevice(this._name)) cpclEnc.encode(mono, 0, 16); else cpclEnc.encode(mono, cut ? (feed + 2) : feed);
       return this.write(cpclEnc.getBuffer());
     }
     var enc  = new EscPosEncoder(effW);
@@ -841,6 +857,7 @@
     CpclEncoder      : CpclEncoder,
     isCatDevice      : isCatDevice,
     isTsplDevice     : isTsplDevice,
+    isCpclLabelDevice: isCpclLabelDevice,
     isKnown58mmPrinter: isKnown58mmPrinter,
     PAPER_WIDTHS     : PAPER_WIDTHS,
     toReceiptCanvas  : toReceiptCanvas,

@@ -548,6 +548,16 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2027-01-02', title: 'iPad & iPhone 1.1.142 & Website: the Qirui QR-368BT stops after each photo and no longer repeats it', for: ['ipad', 'website'], ipad: '1.1.142',
+    items: [
+      '🖨️ Qirui QR-368BT: no more long blank paper after a photo, and the last photo no longer prints again when you load new paper. A client checked this on her own printer.',
+      '✂️ Much less blank paper at the end: about 1 cm after the last printed line, instead of about 3 cm. The last 1 cm is added by the printer itself.',
+      '⚙️ Nothing to set. The booth now picks the right print mode for the QR-368BT by itself, even if you chose another one before.',
+      '🧾 Other receipt and label printers print as before.',
+      '🧪 The shorter space has not been tried on a real printer yet. Before an event, please print one test and check that the whole design comes out.'
+    ]
+  },
+  {
     date: '2027-01-02', title: 'Laptop app 1.1.216: your booth phone stays connected, and the booth Wi-Fi no longer restarts by itself', for: ['app'], app: '1.1.216',
     items: [
       '📱 Fixed: the phone that confirms GCash payments or sends reprints could say Can’t reach the booth in the middle of a session, even on the booth Wi-Fi. The laptop was restarting the booth Wi-Fi to clear idle guest phones.',
@@ -561,13 +571,11 @@ export const NOTES = [
     ]
   },
   {
-    date: '2027-01-02', title: 'iPad & iPhone 1.1.141 & Website: Qirui and similar Bluetooth label printers stop right after each photo', for: ['ipad', 'website'], ipad: '1.1.141',
+    date: '2027-01-02', title: 'iPad & iPhone 1.1.141 & Website: first fix for Qirui and similar Bluetooth label printers', for: ['ipad', 'website'], ipad: '1.1.141',
     items: [
-      '🖨️ Bluetooth label printers such as the Qirui QR-368BT, AiYin and Beeprt: no more long blank paper after a photo. Each print is as long as your design, plus a little space to tear.',
-      '🔁 The printer no longer prints the last photo again when you load new paper.',
-      '🧻 If the paper runs out in the middle of a photo, load a new roll and press Print again.',
-      '⚙️ In Setup, Printer, keep Picture mode on Label — Qirui QR-368BT for these printers. Other printers are not changed.',
-      '🧪 This was tested with a simulated printer only. Before an event, please print a test, load new paper, and check that nothing prints by itself.'
+      '🖨️ Our first fix for Bluetooth label printers that roll out long blank paper, or print the last photo again when you load new paper.',
+      '⚠️ On the Qirui QR-368BT this was not enough. Please update to iPad 1.1.142, which fixes it for that printer.',
+      '🔁 AiYin, Beeprt and other label printers: please print a test and load new paper. If the last photo prints again, set Picture mode to Label — CPCL in Setup, Printer.'
     ]
   },
   {

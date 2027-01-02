@@ -133,7 +133,27 @@ for (const [label, src] of [['booth.html', btInline], ['bt-thermal.mjs', btMjs]]
   p._name = 'QR-368BT_99AA';
   p._serviceUuid = '0000ae30-0000-1000-8000-00805f9b34fb';
   p._proto = 'cat';
-  assert.equal(p.effectiveCmd(), 'tspl', `${label}: QR-368BT defaults to TSPL even on ae30`);
+  assert.equal(p.effectiveCmd(), 'cpcl', `${label}: QR-368BT defaults to CPCL even on ae30`);
+  // CPCL is automatic for the QR-368(BT) only; every other label printer keeps TSPL.
+  for (const name of ['QR-368BT', 'QR-368BT_2B8A-BLE', 'QR-368BT_EA12', 'QR368BT', 'QR_368BT', 'QR-368']) {
+    p._name = name; p._proto = 'tspl';
+    assert.equal(api.isCpclLabelDevice(name), true, `${label}: ${name} must be CPCL`);
+    assert.equal(p.effectiveCmd(), 'cpcl', `${label}: ${name} must print CPCL by itself, also when the app says tspl`);
+  }
+  for (const name of ['QR-368C', 'QR-3680', 'QR-368BT_E', 'IP-368BT', 'BY-368BT', 'BY-480BT_7B05', 'BEEPRT-368', 'AiYin_1234', 'QIRUI-368', 'QR-488BT', 'XP-80C', 'C19', '', null]) {
+    assert.equal(api.isCpclLabelDevice(name), false, `${label}: ${name} must not change to CPCL`);
+  }
+  p._name = 'BY-480BT_7B05'; p._proto = '';
+  assert.equal(p.effectiveCmd(), 'tspl', `${label}: BY-480BT stays TSPL`);
+  p._name = 'QR-368BT_99AA';
+  // TSPL saved by an older version (we told QR-368BT owners to pick it) is not a choice; TSPL picked now is.
+  store.set('pb_bt_profile', JSON.stringify({ speed: 'auto', cmd: 'tspl' }));
+  assert.equal(p.effectiveCmd(), 'cpcl', `${label}: old saved tspl on a QR-368BT must become CPCL`);
+  p._name = 'AiYin_1234';
+  assert.equal(p.effectiveCmd(), 'tspl', `${label}: saved tspl on another label printer stays`);
+  p._name = 'QR-368BT_99AA';
+  store.set('pb_bt_profile', JSON.stringify({ speed: 'auto', cmd: 'tspl', pick: true }));
+  assert.equal(p.effectiveCmd(), 'tspl', `${label}: TSPL picked by hand now is kept`);
   store.set('pb_bt_profile', JSON.stringify({ speed: 'auto', cmd: 'cpcl' }));
   assert.equal(p.effectiveCmd(), 'cpcl', `${label}: explicit cpcl overrides auto-TSPL`);
   store.set('pb_bt_profile', JSON.stringify({ speed: 'auto', cmd: 'escpos' }));
@@ -242,6 +262,40 @@ for (const [label, src] of [['booth.html', btInline], ['bt-thermal.mjs', btMjs]]
 
   // 7. printViaBluetooth on inline booth.html uses TSPL + safe 128B/12ms pacing + 576-dot (72mm) width
   if (label === 'booth.html') {
+    // QR-368BT: one CPCL page, nothing added (the printer feeds about 1 cm by itself), no FORM (feed to next label), and the
+    // design's own white bottom margin left out except 2 mm. Nothing that is printed may be cut.
+    const ink = (h, from, to) => makeCanvas(576, h, (d, w) => { for (let y = from; y <= to; y++) { const i = (y * w + 100) * 4; d[i] = d[i + 1] = d[i + 2] = 0; } });
+    const head = (h) => `! 0 200 200 ${h} 1\r\nPAGE-WIDTH 576\r\nCG 72 ${h} 0 0 `;
+    for (const [what, cv, rows] of [
+      ['white margin of 44 rows is cut to 16', ink(997, 10, 952), 969],
+      ['no white margin: nothing is cut', ink(997, 10, 996), 997],
+      ['margin under 2 mm stays as it is', ink(997, 10, 990), 997],
+      ['white parts inside the design stay', ink(997, 900, 900), 917],
+      ['an empty page is not shortened', makeCanvas(576, 80), 80]
+    ]) {
+      writes.length = 0;
+      await api.printViaBluetooth(cv, '80mm', { quality: 'draft' });
+      assert.equal(writes.length, 1); assert.equal(writes[0].chunk, 128);
+      const cj = writes[0].buf.toString('latin1');
+      assert.ok(cj.startsWith(head(rows)), `QR-368BT: ${what}: ${JSON.stringify(cj.slice(0, 56))}`);
+      assert.ok(cj.endsWith('\r\nPRINT\r\n') && !/(^|\n)(FORM|FEED|SIZE|GAP)\b/.test(cj), `QR-368BT: ${what}: must end with PRINT and never feed to a label gap`);
+      assert.equal(writes[0].buf.length, head(rows).length + 72 * rows + '\r\nPRINT\r\n'.length, `QR-368BT: ${what}: every row must be sent`);
+      const body = writes[0].buf.subarray(head(rows).length, head(rows).length + 72 * rows);
+      let dots = 0, want = 0;
+      for (const v of body) for (let k = v; k; k &= k - 1) dots++;
+      for (let i = 0; i < cv._data.length; i += 4) if (cv._data[i] < 128) want++;
+      assert.equal(dots, want, `QR-368BT: ${what}: every printed dot must be in the job`);
+    }
+    // Another CPCL printer keeps its 15 mm.
+    writes.length = 0;
+    const qrName = api.btPrinter._name;
+    api.btPrinter._name = 'QR-380A'; store.set('pb_bt_profile', JSON.stringify({ speed: 'auto', cmd: 'cpcl', pick: true }));
+    await api.printViaBluetooth(makeCanvas(576, 80), '80mm', { quality: 'draft' });
+    assert.ok(writes[0].buf.toString('latin1').startsWith('! 0 200 200 200 1\r\n'), 'other CPCL printers must not change');
+    api.btPrinter._name = qrName; writes.length = 0;
+
+    // The TSPL checks below: TSPL picked by hand.
+    store.set('pb_bt_profile', JSON.stringify({ speed: 'auto', cmd: 'tspl', pick: true }));
     await api.printViaBluetooth(makeCanvas(576, 80), '80mm', { quality: 'draft' });
     assert.equal(writes.length, 1);
     assert.equal(writes[0].chunk, 128);
@@ -284,8 +338,8 @@ for (const [label, src] of [['booth.html', btInline], ['bt-thermal.mjs', btMjs]]
 }
 
 // 8. Booth UI & native bridges static wiring checks
-assert.ok(booth.includes('value="tspl">Label — Qirui QR-368BT (TSPL)'), 'btProfCmd must list TSPL option');
-assert.ok(booth.includes('value="cpcl">Label — CPCL'), 'btProfCmd must list CPCL option');
+assert.ok(booth.includes('value="tspl">Label — TSPL (AiYin, Beeprt, other Qirui)'), 'btProfCmd must list TSPL option');
+assert.ok(booth.includes('value="cpcl">Label — CPCL (Qirui QR-368BT)'), 'btProfCmd must list CPCL option');
 assert.ok(booth.includes('value="escpos">Force ESC/POS (receipt mode)'), 'btProfCmd must list Force ESC/POS option');
 assert.ok(booth.includes("'TSPL Label'") && booth.includes("'CPCL Label'"), 'status line must label TSPL/CPCL');
 assert.ok(swiftBridge.includes('"QR-368"') && swiftBridge.includes('"49535343-8841-"') && swiftBridge.includes('00001800-0000-1000-8000-00805f9b34fb') && swiftBridge.includes('proto = isTspl ? "tspl"'), 'BtPrinterBridge.swift missing QR-368BT/TSPL wiring');

@@ -32049,6 +32049,11 @@
         if (/_E(?:$|[^a-z0-9])/i.test(s)) return false;
         return /^(?:QR[-_ ]?(?:368|488|586|588|668|888)|IP[-_ ]?368|QIRUI|QRPRT|BY[-_ ]?(?:368|426|480|482)|AIYIN|AYIN|BEEPRT)/i.test(s);
       }
+      // Qirui QR-368BT: understands TSPL and CPCL, but in TSPL it prints the last picture again when paper is put in and runs out
+      // blank paper. In CPCL it stops and does not repeat (client's printer, 2027-01-02). So Automatic is CPCL for this model only.
+      function isCpclLabelDevice(name) {
+        return isTsplDevice(name) && /^QR[-_ ]?368(?:BT)?(?![a-z0-9])/i.test(String(name || '').trim());          // isTsplDevice: not the "_E" (ESC/POS) versions
+      }
       function isKnown58mmPrinter(name) {
         return /(?:^|[^a-z0-9])(?:vo[zx]y[\s_-]*(?:p50|50)|p50|mp[-_ ]?210|pt[-_ ]?210|mpt[-_ ]?(?:ii|iii|2|3)|rpp[-_ ]?(?:02n?|200)|xp[-_ ]?58[a-z0-9]*|pos[-_ ]?58[a-z0-9]*|t[-_ ]?58[a-z0-9]*|gzm?[-_ ]?58|58\s*mm)(?![a-z0-9])/i.test(String(name || ''));
       }
@@ -32158,11 +32163,21 @@
         }
         return this;
       };
-      CpclEncoder.prototype.encode = function (canvas, feed) {
+      // keepBlank (rows): leave out the empty white rows under the last printed row, except this many. Nothing printed is ever cut.
+      CpclEncoder.prototype.encode = function (canvas, feed, keepBlank) {
         var ctx = canvas.getContext('2d');
         var W = canvas.width, H = canvas.height;
         var byteW = Math.ceil(W / 8);
         var imgData = ctx.getImageData(0, 0, W, H).data;
+        if (keepBlank != null) {
+          var last = -1;
+          for (var ry = H - 1; ry >= 0 && last < 0; ry--) {
+            for (var rx = 0, ri = ry * W * 4; rx < W; rx++, ri += 4) {
+              if (0.299 * imgData[ri] + 0.587 * imgData[ri + 1] + 0.114 * imgData[ri + 2] < 128) { last = ry; break; }
+            }
+          }
+          if (last >= 0) H = Math.min(H, last + 1 + keepBlank);
+        }
         var feedDots = feed > 0 ? Math.min(320, Math.round(feed * 24)) : 0;
         this._str('! 0 200 200 ' + (H + feedDots) + ' 1\r\n');
         this._str('PAGE-WIDTH ' + (byteW * 8) + '\r\n');
@@ -32258,16 +32273,17 @@
       // text (a hex dump / gibberish). So jobs go out in small pieces with a short pause, and in short image bands.
       var BT_PROFILE_KEY = 'pb_bt_profile';
       function btProfile() {
-        var p = { speed: 'auto', cmd: 'raster' };
+        var p = { speed: 'auto', cmd: 'raster', pick: false };          // pick: this Picture mode was chosen after QR-368BT became CPCL
         try {
           var j = JSON.parse(localStorage.getItem(BT_PROFILE_KEY) || '{}');
+          if (j && j.pick) p.pick = true;
           if (j && (j.speed === 'safe' || j.speed === 'fast')) p.speed = j.speed;
           if (j && (j.cmd === 'star' || j.cmd === 'cat' || j.cmd === 'luck' || j.cmd === 'tspl' || j.cmd === 'cpcl' || j.cmd === 'escpos')) p.cmd = j.cmd;
         } catch (_) { }
         return p;
       }
       function btSetProfile(p) {
-        try { localStorage.setItem(BT_PROFILE_KEY, JSON.stringify({ speed: p && p.speed, cmd: p && p.cmd })); } catch (_) { }
+        try { localStorage.setItem(BT_PROFILE_KEY, JSON.stringify({ speed: p && p.speed, cmd: p && p.cmd, pick: !!(p && p.pick) })); } catch (_) { }
       }
       // A printer that gets data slower than it prints stops and restarts, and each stop leaves a faint line across
       // the picture; each image band is also its own print command, with a seam where it ends. So "Slow and safe"
@@ -32572,6 +32588,8 @@
       BtThermal.prototype.effectiveCmd = function () {
         var prof = btProfile();
         if (prof.cmd === 'escpos') return 'raster';
+        // TSPL saved on an older version (it was the setting we told QR-368BT owners to use) does not count as a choice any more.
+        if (isCpclLabelDevice(this._name) && (prof.cmd === 'raster' || (prof.cmd === 'tspl' && !prof.pick))) return 'cpcl';
         if (prof.cmd === 'cat' || prof.cmd === 'luck' || prof.cmd === 'star' || prof.cmd === 'tspl' || prof.cmd === 'cpcl') return prof.cmd;
         if (isTsplDevice(this._name, this._proto)) return 'tspl';
         if (this._proto === 'cpcl') return 'cpcl';
@@ -32945,7 +32963,9 @@
           marks = [];
         } else if (cmd === 'cpcl') {
           var cpclEnc = new CpclEncoder(effW);
-          cpclEnc.encode(mono, cut ? (feed + 2) : feed);
+          // The QR-368BT moves the paper on by itself after a page, about 1 cm past its tear edge. So nothing is added here, and the
+          // design's own white bottom margin is left out too (2 mm stays), or the receipt ends in about 3 cm of blank paper.
+          if (isCpclLabelDevice(this._name)) cpclEnc.encode(mono, 0, 16); else cpclEnc.encode(mono, cut ? (feed + 2) : feed);
           data = cpclEnc.getBuffer();
           marks = [];
         } else {
@@ -33184,6 +33204,7 @@
         CpclEncoder: CpclEncoder,
         isCatDevice: isCatDevice,
         isTsplDevice: isTsplDevice,
+        isCpclLabelDevice: isCpclLabelDevice,
         isKnown58mmPrinter: isKnown58mmPrinter,
         PAPER_WIDTHS: PAPER_WIDTHS,
         toReceiptCanvas: toReceiptCanvas,
@@ -39637,8 +39658,8 @@
                       <label style="font-size:12px;">Picture mode
                         <select class="mini-select" id="btProfCmd">
                           <option value="raster">Standard / Auto (ESC/POS)</option>
-                          <option value="tspl">Label — Qirui QR-368BT (TSPL)</option>
-                          <option value="cpcl">Label — CPCL</option>
+                          <option value="tspl">Label — TSPL (AiYin, Beeprt, other Qirui)</option>
+                          <option value="cpcl">Label — CPCL (Qirui QR-368BT)</option>
                           <option value="escpos">Force ESC/POS (receipt mode)</option>
                           <option value="star">Compatibility (ESC *)</option>
                           <option value="cat">Pocket / FunPrint (C19)</option>
@@ -70721,9 +70742,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           sp.value = (cur === 'safe' && !small) ? 'auto' : cur;
         };
         window.__pbSyncBtSpeed();
-        const save = () => { try { window._btThermal.btSetProfile({ speed: sp.value, cmd: cm.value }); showToast('Saved. Run the checks again.', 2500); } catch (e) { } };
-        if (sp) sp.addEventListener('change', save);
-        if (cm) cm.addEventListener('change', save);
+        const save = (pick) => { try { window._btThermal.btSetProfile({ speed: sp.value, cmd: cm.value, pick: pick || window._btThermal.btProfile().pick }); showToast('Saved. Run the checks again.', 2500); } catch (e) { } };
+        if (sp) sp.addEventListener('change', () => save(false));
+        if (cm) cm.addEventListener('change', () => save(true));
+        // A QR-368BT still set to TSPL from an older version goes back to Automatic (CPCL for this printer), and the list shows it.
+        window.__pbBtOldTspl = () => {
+          try {
+            const T = window._btThermal, P = T && T.btPrinter, p = T && T.btProfile();
+            if (!P || !P.connected || !T.isCpclLabelDevice(P.name) || p.cmd !== 'tspl' || p.pick) return;
+            T.btSetProfile({ speed: p.speed, cmd: 'raster' });
+            if (cm) cm.value = 'raster';
+          } catch (e) { }
+        };
+        window.__pbBtOldTspl();
       })();
       if (btThermalDisconnectBtn) {
         btThermalDisconnectBtn.addEventListener('click', function () {
@@ -77103,7 +77134,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!key || !T || !T.tuneSet) { showToast('Connect the printer first.', 3000); return; }
         T.tuneSet(key, lv);
         if (key.indexOf('bt:') === 0) {                 // the tune is used on Automatic: undo Fast / Slow and safe
-          try { T.btSetProfile({ speed: 'auto', cmd: T.btProfile().cmd }); if (window.__pbSyncBtSpeed) window.__pbSyncBtSpeed(); } catch (err) { }
+          try { T.btSetProfile({ speed: 'auto', cmd: T.btProfile().cmd, pick: T.btProfile().pick }); if (window.__pbSyncBtSpeed) window.__pbSyncBtSpeed(); } catch (err) { }
         }
         showToast(lv + ' · ' + T.TUNE_NAMES[lv] + ' saved for ' + key.slice(key.indexOf(':') + 1) + '.', 4000);
         thermalSmoothUI();
@@ -77431,6 +77462,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           note.textContent = !btThermalOn ? '' : P && P.connected ? 'Linked' + (pw.bt.last ? ' · last connected ' + pwAgo(pw.bt.last) : '') :
             pw.bt.state === 'reconnecting' ? 'Reconnecting…' : pwBtCan() ? 'Not linked now' + (pwAuto ? ' · the booth keeps trying' : '') + (pw.bt.last ? ' · last connected ' + pwAgo(pw.bt.last) : '') : '';
         }
+        if (window.__pbBtOldTspl) window.__pbBtOldTspl();
         const lh = document.getElementById('btLabelHint');
         if (lh) {
           let isLabel = false;
